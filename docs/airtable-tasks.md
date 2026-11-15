@@ -1,5 +1,7 @@
 # Running Personal Style OS tasks on Airtable
 
+For another user, follow [START_HERE](../START_HERE.md), confirm their session configuration, and map the live schema/types to these task roles. Never default to this owner’s IDs; text-field rules below describe the owner’s schema, not every base.
+
 This is the operating runbook for agents working with base `appjH0Lt1KJNX7vlx`. Read the [field mapping](airtable-field-mapping.md) and [schema snapshot](../schema/personal_style_os_schema.json) before selecting fields. The snapshot is a user-supplied baseline, not a live connection or authorization to mutate data.
 
 ## Start a task

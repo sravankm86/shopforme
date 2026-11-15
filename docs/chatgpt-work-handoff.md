@@ -1,5 +1,7 @@
 # ChatGPT Work handoff — Personal Style OS
 
+This is the **original owner’s profile**. New users should begin with [START_HERE](../START_HERE.md), [CHATGPT instructions](../CHATGPT.md) and their own [session configuration](session-config-template.md). Do not use the base/table IDs or copy the owner-specific starter prompt below unless this base is explicitly selected and authorized.
+
 ## Goal and current state
 
 Operate a private, single-user men's wardrobe and shopping intelligence system using **GitHub for instructions**, **Airtable for operational data**, and a **managed scanner such as Firecrawl for permitted product-page extraction**. ChatGPT coordinates tools available in its executing chat. Custom infrastructure, a continuously running AI worker, a Next.js/Supabase application, swipe UI and Outfit Studio are not prerequisites.

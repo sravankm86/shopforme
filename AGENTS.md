@@ -1,5 +1,9 @@
 # Agent instructions
 
+## Reusable user configuration
+
+START_HERE.md and CHATGPT.md are the entry points for users of the plugin workflow. Read the user's explicit session configuration before Airtable access. The included base/table/field IDs are original-owner examples, not defaults for another user. Map another base's live schema separately; never infer authorization or copy personal settings. The original-owner instructions below apply only when that profile is explicitly selected. Prefer user-triggered plugin workflows; do not require custom deployment for them.
+
 ## Start here
 
 Read README.md, docs/project-status.md, docs/architecture.md, and docs/backlog.md. For Airtable work also read docs/airtable-tasks.md and docs/airtable-field-mapping.md; use schema/personal_style_os_schema.json as the exported baseline. Inspect the actual checkout, Git status, branches, remotes, and applicable instructions before working. Use the existing checkout: cloud tasks are already isolated; do not create a worktree unless explicitly requested. Preserve user changes, research, and any recovered prototype files.

@@ -9,6 +9,10 @@
 - No Airtable tool, Airtable-named runtime variable, or configured Airtable binding was found. Subsequently, the user supplied a partial schema audit from another chat: see [audit details](airtable-schema-audit.md). A subsequent JSON export supplies 7 tables and 83 field definitions with IDs; offline primary/inverse link checks pass. The earlier 92-field total remains unresolved. See [mapping](airtable-field-mapping.md). This thread has not independently queried Airtable; record behavior remains unverified. No base records or fields were modified.
 - No application, synchronization, automation schedule, or paid service was enabled. No cloud-environment configuration was published or changed.
 
+## Reusable plugin workflow
+
+[START_HERE](../START_HERE.md) and [CHATGPT.md](../CHATGPT.md) provide a new-user entry point, private base configuration, upload path, connection/scan/save prompts, acceptance checks and troubleshooting. Original-owner mappings are explicitly separated from another user's schema. Offline checks do not establish app availability or live end-to-end functionality for any account.
+
 ## Prepared here
 
 A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. The [task runbook](airtable-tasks.md) now defines schema-aware task execution, scoped authorization, field conventions, retry/recovery, and verification. The [ChatGPT Work handoff](chatgpt-work-handoff.md) provides loading instructions, a starter prompt and a managed scanning pilot. This is documentation readiness, not live Airtable or catalog readiness.

@@ -1,6 +1,10 @@
 # shopforme — Personal Style OS
 
-A private, single-user men's wardrobe and shopping intelligence project.
+A reusable instruction kit for a private, single-user wardrobe and shopping assistant powered by **ChatGPT + Firecrawl + Airtable**.
+
+**New here? [Start here](START_HERE.md)** for account setup, your own Airtable base, file uploads, copyable prompts and troubleshooting. No local installation or dedicated cloud computer is needed for user-triggered plugin tasks. App availability and capability must be verified in your ChatGPT workspace.
+
+The included Personal Style OS schema is the original owner’s example configuration. Other users must choose their own base and map its actual IDs. This repository is documentation and schema metadata; it is not a hosted service or an automatically connected app.
 
 ## Current stack and status
 
@@ -11,6 +15,13 @@ On November 15, 2026, the local checkout and remote had no commits or project fi
 ## Move to ChatGPT Work
 
 Start with the [ChatGPT Work handoff and copyable starter prompt](docs/chatgpt-work-handoff.md). Connect Airtable and, when ready, Firecrawl in the destination chat. Load the instructions through GitHub tools or upload the listed files. Begin with read-only access checks, then authorize a bounded managed scan. No dedicated cloud computer or custom scanner is required for this route; recurring monitoring still needs an explicitly configured scheduler and durable history.
+
+## Quick links
+
+- [ChatGPT instructions](CHATGPT.md)
+- [Private session configuration template](docs/session-config-template.md)
+- [Connection check](prompts/01-check-connections.md) → [scan one product](prompts/02-scan-product.md) → [save one reviewed candidate](prompts/03-save-candidate.md)
+- [Plugin troubleshooting](docs/plugin-troubleshooting.md)
 
 ## Project guide
 
