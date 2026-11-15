@@ -5,7 +5,7 @@ No schedules or paid services are enabled by this backlog. P0 work is independen
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
 | P0 | Secure Airtable read access (plugin works in another chat; direct access here pending) | Base-scoped authorized schema and record reads succeed without exposing secrets; permissions and network route documented |
-| P0 | Complete partial schema audit (7 tables / 92 fields reported) | Actual table/field IDs, types, links, attachment structures and workflows recorded without private data; proposed-vs-existing diff reviewed |
+| P0 | Reconcile schema counts and validate records (7 tables / 83 exported fields; 92 earlier reported) | Exported IDs/types/inverse links documented; 83-vs-92 discrepancy resolved; attachment structures and workflows inspected without publishing private data; proposed-vs-existing diff reviewed |
 | P0 | Approve non-destructive migration | Minimal additive changes, field ownership, backup/recovery, dry-run examples and explicit approval recorded before mutation |
 | P0 | Establish manual operations | Using approved existing fields, demonstrate owned-item intake, separate inspiration, shortlist decision, purchase and return; preserve records/attachments |
 | P1 | Build read-only Airtable adapter | Uses inspected field IDs and pagination; handles rate limits/errors; fixture tests exercise unknown fields, links and attachments; live bounded read verified |

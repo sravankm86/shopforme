@@ -1,5 +1,9 @@
 # Airtable schema audit supplied by the user
 
+## Subsequent JSON export
+
+The user subsequently supplied [schema JSON](../schema/personal_style_os_schema.json) with every exported table/field ID. See [full mapping](airtable-field-mapping.md). Offline checks found **83 fields**, not the 92 claimed below. All 7 primary-field references and 4 reciprocal link-field references resolve. The original report below is retained as historical evidence; its missing-ID limitation is superseded by the JSON, but its total is not reconciled. No live record or attachment read has occurred here.
+
 Base: Personal Style OS (`appjH0Lt1KJNX7vlx`). Recorded November 15, 2026 from the user's pasted read-only audit performed through Airtable in another chat. This thread did not independently query Airtable. The report says only schema/configuration was read: no records, attachments, private values, or mutations.
 
 ## Reported totals and limits

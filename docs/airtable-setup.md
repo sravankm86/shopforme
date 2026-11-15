@@ -2,9 +2,9 @@
 
 ## Actual inspection status
 
-Base: **Personal Style OS** (`appjH0Lt1KJNX7vlx`). The user supplied a read-only audit from the working Airtable plugin in another chat. See [reported schema and evidence limits](airtable-schema-audit.md): 7 tables, 92 fields, 4 attachment fields, and two inverse many-to-many relationships. Only My Wardrobe's full field list and table ID were included; field IDs and most inventory remain missing.
+Base: **Personal Style OS** (`appjH0Lt1KJNX7vlx`). The user supplied an audit and then a [schema JSON snapshot](../schema/personal_style_os_schema.json) from another chat. The [complete exported field mapping](airtable-field-mapping.md) covers 7 tables and 83 fields, with all table/field IDs, 4 attachment fields and two inverse relationships. Offline reference checks pass. The earlier audit claimed 92 fields; that discrepancy requires a fresh schema count, not invented missing fields.
 
-Direct Airtable tools remain unavailable in this thread. No direct API call, record read, attachment read, or base modification was performed here. The proposed mapping below is not the actual full schema. Existing purchase/return/shortlist tables have no links, so the linked workflows require a reviewed future addition. Wardrobe-to-scenario relationships currently pass through Outfits.
+Direct Airtable tools remain unavailable in this thread. No record/attachment read or base modification was performed here. Views, record formats and workflow conventions remain unchecked. Proposed fields below are not existing schema. Purchase/return/shortlist tables have no links; wardrobe-to-scenario relationships currently pass through Outfits.
 
 ## Secure access required
 

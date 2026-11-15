@@ -1,0 +1,670 @@
+{
+  "baseId": "appjH0Lt1KJNX7vlx",
+  "tables": [
+    {
+      "id": "tblp25kF6NLZDq6rF",
+      "name": "My Wardrobe",
+      "description": null,
+      "primaryFieldId": "fldyly2asgwILHaUH",
+      "fields": [
+        {
+          "id": "fldyly2asgwILHaUH",
+          "name": "Item",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldgEpYCmBP3UAYnA",
+          "name": "Brand",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldJdmLNirAOeqvsn",
+          "name": "Category",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld2TA2C3dMhrCdPt",
+          "name": "Color",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldEmTY5rbLOukcTg",
+          "name": "Size",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldQDrbDCe4KKCqXv",
+          "name": "Order Number",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldQDitfiVFyTTPyl",
+          "name": "Purchase Date",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldTFhXLBzzLktpEB",
+          "name": "Product URL",
+          "type": "url",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld80L40s7GnXQQml",
+          "name": "Photos",
+          "type": "multipleAttachments",
+          "description": null,
+          "options": {
+            "isReversed": false
+          }
+        },
+        {
+          "id": "fldHeRT93QxjW9rhd",
+          "name": "Fabric Composition",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld25JW8BX4HwM6u0",
+          "name": "Care Instructions",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldHMi7QpZn0qbnDh",
+          "name": "Notes",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldSn8H97z4YBmpLK",
+          "name": "Outfits",
+          "type": "multipleRecordLinks",
+          "description": null,
+          "options": {
+            "linkedTableId": "tblnnMzlygjkrGtcJ",
+            "isReversed": false,
+            "prefersSingleRecordLink": false,
+            "inverseLinkFieldId": "fldFfehZn0DI1NrW3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tblkSOmj1ysjobYPr",
+      "name": "Style DNA",
+      "description": null,
+      "primaryFieldId": "fldo3k3xMFqCGVezj",
+      "fields": [
+        {
+          "id": "fldo3k3xMFqCGVezj",
+          "name": "Reference",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldPleWRelLjo8RKc",
+          "name": "Images",
+          "type": "multipleAttachments",
+          "description": null,
+          "options": {
+            "isReversed": false
+          }
+        },
+        {
+          "id": "fldLoc6h9MhqTb0Lv",
+          "name": "Scenario",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldRoruXvGlLF5Ecn",
+          "name": "Rating",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldnpb6VWUXoM3j2L",
+          "name": "What I Like",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldvIkgL2Uapzl7Xz",
+          "name": "What I Dislike",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldlWbPWwwIp9NLps",
+          "name": "Color Tags",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldPdsh5XzfypTOXf",
+          "name": "Texture Tags",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldnvtQnq7zBnxtFA",
+          "name": "Fit Tags",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld6nK69JQcPNFNlw",
+          "name": "Source URL",
+          "type": "url",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldhMlgau1Oj1Zqdk",
+          "name": "Status",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        }
+      ]
+    },
+    {
+      "id": "tbl7k8xvE6GJ9vXI7",
+      "name": "Dressing Scenarios",
+      "description": null,
+      "primaryFieldId": "fldURiaJWrgcHAdlu",
+      "fields": [
+        {
+          "id": "fldURiaJWrgcHAdlu",
+          "name": "Scenario",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldqsXuxmJifCF4nw",
+          "name": "Frequency",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "flduXASyV9BuoJvLX",
+          "name": "Climate",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld1aOLKpxSAmhGmo",
+          "name": "Formality",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldV9hkCgYEMgJgNp",
+          "name": "Goals",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldzw19x78HCatH38",
+          "name": "Constraints",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldbVAaWwFGVec1NC",
+          "name": "Outfits",
+          "type": "multipleRecordLinks",
+          "description": null,
+          "options": {
+            "linkedTableId": "tblnnMzlygjkrGtcJ",
+            "isReversed": false,
+            "prefersSingleRecordLink": false,
+            "inverseLinkFieldId": "fldadsUfI0q2wqgtE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tblnnMzlygjkrGtcJ",
+      "name": "Outfits",
+      "description": null,
+      "primaryFieldId": "fldiai9y6iZFhuq3p",
+      "fields": [
+        {
+          "id": "fldiai9y6iZFhuq3p",
+          "name": "Outfit",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldwPXO4r1XTLRO8Q",
+          "name": "Scenario",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldkbo5FhxarpvWLz",
+          "name": "Garment References (legacy)",
+          "type": "singleLineText",
+          "description": "Legacy text field; use linked Wardrobe Items instead.",
+          "options": null
+        },
+        {
+          "id": "fldBSqFL0LhzxwTiz",
+          "name": "Images",
+          "type": "multipleAttachments",
+          "description": null,
+          "options": {
+            "isReversed": false
+          }
+        },
+        {
+          "id": "fld1D4RWxoUcDwr6v",
+          "name": "Notes",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldAA0ZMbOTVeYD1d",
+          "name": "Rating",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldFfehZn0DI1NrW3",
+          "name": "Wardrobe Items",
+          "type": "multipleRecordLinks",
+          "description": null,
+          "options": {
+            "linkedTableId": "tblp25kF6NLZDq6rF",
+            "isReversed": false,
+            "prefersSingleRecordLink": false,
+            "inverseLinkFieldId": "fldSn8H97z4YBmpLK"
+          }
+        },
+        {
+          "id": "fldadsUfI0q2wqgtE",
+          "name": "Dressing Scenarios",
+          "type": "multipleRecordLinks",
+          "description": null,
+          "options": {
+            "linkedTableId": "tbl7k8xvE6GJ9vXI7",
+            "isReversed": false,
+            "prefersSingleRecordLink": false,
+            "inverseLinkFieldId": "fldbVAaWwFGVec1NC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tblhgB0dAmZRxFsIP",
+      "name": "Shopping Shortlist",
+      "description": null,
+      "primaryFieldId": "fldoW8SZ13Cp3FNWW",
+      "fields": [
+        {
+          "id": "fldoW8SZ13Cp3FNWW",
+          "name": "Product",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldCsIq2KxEuhgE57",
+          "name": "Brand",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldy7nBU4qRAoCvjd",
+          "name": "Category",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldG5bi4sysdxHdn8",
+          "name": "Color",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld0FsonxukWwzI8h",
+          "name": "Price",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldYclHb3h5eNncQJ",
+          "name": "Currency",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld4DOrhPwOAyEP0S",
+          "name": "Product URL",
+          "type": "url",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldIc6bvLP9im43QK",
+          "name": "Images",
+          "type": "multipleAttachments",
+          "description": null,
+          "options": {
+            "isReversed": false
+          }
+        },
+        {
+          "id": "fldkPjWti7CyBs429",
+          "name": "Style Score",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld1joZPS3XJtK48F",
+          "name": "Reason",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld4SHEcu8rOotXcV",
+          "name": "Status",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldpDvAdKXUbEiG1g",
+          "name": "Last Checked",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        }
+      ]
+    },
+    {
+      "id": "tblfeogXtxVH9sxEQ",
+      "name": "Purchase History",
+      "description": null,
+      "primaryFieldId": "fldrPDCyxetw46OCP",
+      "fields": [
+        {
+          "id": "fldrPDCyxetw46OCP",
+          "name": "Item",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "flddIigbEMjh8vCID",
+          "name": "Brand",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldawSneVQZPpirIx",
+          "name": "Product",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldCVGyrziILrxDgD",
+          "name": "Category",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldURFRh1HIUfsoQ5",
+          "name": "Color",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldaiMxhdyfXlUufb",
+          "name": "Size",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldVj3YvfCNF4ktCN",
+          "name": "Order Date",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld3dF70KonOtTGti",
+          "name": "Price",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldik4rFW9vjwDYxp",
+          "name": "Currency",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldCoOYQDUEzHPLUG",
+          "name": "Retailer",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldAcHrtLjMFPBTjO",
+          "name": "Order Number",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldb148EmcQz4htG0",
+          "name": "Status",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldqrbzjRso42lKwp",
+          "name": "Confidence",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldbem5R6REvaxF4o",
+          "name": "Notes",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldrAt8KGnZofDmX9",
+          "name": "Product URL",
+          "type": "url",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldVroH43tp9fBdKt",
+          "name": "Link Verification",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        }
+      ]
+    },
+    {
+      "id": "tblVJ3bkRiy0a0xqk",
+      "name": "Returns & Refunds",
+      "description": null,
+      "primaryFieldId": "fldHO6p66henNodMM",
+      "fields": [
+        {
+          "id": "fldHO6p66henNodMM",
+          "name": "Item",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldIwIYy0O9hv1hV7",
+          "name": "Brand",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldl3cBVaIPV5FZBe",
+          "name": "Product",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldEdJydueRysXS7q",
+          "name": "Category",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld6hU0jthzOCjzVa",
+          "name": "Color",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld6TOHypGzw8gpvA",
+          "name": "Size",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldZUUcQVjtiQKVhw",
+          "name": "Order Date",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldjpw6MnChm89LpB",
+          "name": "Price",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldFD3IVIvSzbU96P",
+          "name": "Currency",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldUESeCJqc41HFST",
+          "name": "Retailer",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldtW1l9csVrVauHj",
+          "name": "Order Number",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fld7AwKotRMNgS7rz",
+          "name": "Status",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldALmaftg6cRKZwx",
+          "name": "Confidence",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldiL8Ph7x0VT0nBW",
+          "name": "Notes",
+          "type": "multilineText",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldIc6TFAF0AxgiDu",
+          "name": "Product URL",
+          "type": "url",
+          "description": null,
+          "options": null
+        },
+        {
+          "id": "fldshnxqNKBdIcVGH",
+          "name": "Link Verification",
+          "type": "singleLineText",
+          "description": null,
+          "options": null
+        }
+      ]
+    }
+  ]
+}

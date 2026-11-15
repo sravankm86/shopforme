@@ -10,7 +10,7 @@ Use GitHub for instructions and automation code; use Airtable for operational da
 
 ## Data and access
 
-- Base: Personal Style OS, appjH0Lt1KJNX7vlx. A user-supplied schema audit is recorded in docs/airtable-schema-audit.md. It is partial and was not independently queried here; do not invent missing field/table IDs or treat proposed fields as existing.
+- Base: Personal Style OS, appjH0Lt1KJNX7vlx. A user-supplied schema audit is recorded in docs/airtable-schema-audit.md. The subsequent JSON export and docs/airtable-field-mapping.md supply 7 tables / 83 field IDs; an earlier 92-field claim remains unresolved. No live query was performed here; do not invent omitted fields or treat proposals as existing.
 - Check connector availability and secure binding names/presence before requesting access. Never print credentials or ask for secret values in chat.
 - Inspect actual tables, field IDs/types, links, attachment structures, and relevant records before implementing synchronization.
 - Do not delete, rename, overwrite, or bulk-change Airtable data without a concrete migration plan and explicit approval. Preserve attachments and workflows.
