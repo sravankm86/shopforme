@@ -54,7 +54,7 @@ Multi-table writes are not a transaction. Plan ordered steps, retain private rec
 
 ## Changes requiring a separate plan
 
-Proposed purchase-to-wardrobe/return links, typed date/money companion fields, explicit ownership lifecycle, catalog offers/variants/history, inspiration separation changes, and job logs are not part of the current schema. Define a minimal additive migration, backup/recovery and dry-run validation, then obtain explicit approval. Do not create an extra database, schedules, paid services, or Firecrawl calls to run current tasks.
+Proposed purchase-to-wardrobe/return links, typed date/money companion fields, explicit ownership lifecycle, catalog offers/variants/history, inspiration separation changes, and job logs are not part of the current schema. Define a minimal additive migration, backup/recovery and dry-run validation, then obtain explicit approval. Do not create an extra database, schedules, paid services, or Firecrawl calls to run Airtable-only tasks. Managed scanning has a separate user-confirmed activation and bounded authorization flow in [the ChatGPT Work handoff](chatgpt-work-handoff.md).
 
 ## Task report template
 

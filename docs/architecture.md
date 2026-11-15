@@ -10,6 +10,12 @@
 
 Airtable also owns proposed catalog observations and job activity/error records once schema additions are approved. No separate database is introduced. Local JSON fixtures/caches may support testing or recovery but are not authoritative operational storage. Historical local JSON prototype persistence was not recovered.
 
+## Managed scanning route
+
+The preferred next operating route is ChatGPT Work coordinating connected Airtable and a user-configured managed scanner such as Firecrawl. GitHub remains the instruction source; Airtable remains the operational source of truth. See the [handoff](chatgpt-work-handoff.md). A dedicated Codex instance or custom scanner is not required for user-triggered tasks. Codex remains useful for repository/code changes. No runtime, authentication, functional scanning or background scheduler is established by documentation.
+
+Managed extraction reduces infrastructure maintenance but leaves source permissions, identity/variant normalization, evidence quality, cost caps, historical observations and safe Airtable writes to the workflow. Recurring monitoring requires a separately approved scheduler and durable data model.
+
 ## Proposed flow
 
 1. Read Airtable preferences, scenarios, and owned garments through inspected stable field mappings.

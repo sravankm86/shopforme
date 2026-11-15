@@ -11,14 +11,14 @@
 
 ## Prepared here
 
-A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. The [task runbook](airtable-tasks.md) now defines schema-aware task execution, scoped authorization, field conventions, retry/recovery, and verification. This is documentation readiness, not live Airtable or catalog readiness.
+A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. The [task runbook](airtable-tasks.md) now defines schema-aware task execution, scoped authorization, field conventions, retry/recovery, and verification. The [ChatGPT Work handoff](chatgpt-work-handoff.md) provides loading instructions, a starter prompt and a managed scanning pilot. This is documentation readiness, not live Airtable or catalog readiness.
 
 ## Blockers and limitations
 
 1. The plugin works in another chat, but direct execution here remains unavailable. Exported field/table IDs are now documented. Reconcile the 83-vs-92 count; record/attachment behavior and views remain unchecked. See [access requirements](airtable-setup.md#secure-access-required).
 2. Previously reported prototype and research files are unavailable here. Recover them from an existing backup if available; do not treat the historical test report as a current pass.
 3. Catalog permission/coverage questions remain unresolved. The two-brand milestone is not passed.
-4. Firecrawl is inactive and outside current scope.
+4. The user intends to restore Firecrawl independently for managed scanning in ChatGPT Work. No call was made here and readiness remains unverified. Follow the [handoff](chatgpt-work-handoff.md) for activation and bounded scan authorization.
 
 ## Historical evidence
 

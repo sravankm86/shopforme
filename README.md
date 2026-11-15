@@ -8,6 +8,10 @@ GitHub stores instructions, documentation, and future automation code. Airtable 
 
 On November 15, 2026, the local checkout and remote had no commits or project files. The previously reported TypeScript catalog prototype and its research/evidence files were not found. Historical reports are retained as context, not current verification.
 
+## Move to ChatGPT Work
+
+Start with the [ChatGPT Work handoff and copyable starter prompt](docs/chatgpt-work-handoff.md). Connect Airtable and, when ready, Firecrawl in the destination chat. Load the instructions through GitHub tools or upload the listed files. Begin with read-only access checks, then authorize a bounded managed scan. No dedicated cloud computer or custom scanner is required for this route; recurring monitoring still needs an explicitly configured scheduler and durable history.
+
 ## Project guide
 
 - [Agent instructions](AGENTS.md)
@@ -34,4 +38,4 @@ Start with a bounded task such as “Suggest three office outfits using garments
 3. Reconcile the export’s 83 fields with the earlier 92-field summary separately; do not invent missing fields.
 4. Plan and approve any necessary schema additions before implementing them.
 
-There are no dependency installation commands, application servers, or executable tests yet. Documentation checks do not establish Airtable or catalog operational readiness. No paid services or schedules are enabled. Firecrawl is inactive.
+There are no dependency installation commands, application servers, or executable tests yet. Documentation checks do not establish Airtable or catalog operational readiness. No paid services or schedules are enabled. Firecrawl is awaiting user setup and destination-chat verification; the handoff documents its bounded activation workflow.
