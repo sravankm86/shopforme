@@ -11,6 +11,7 @@ On November 15, 2026, the local checkout and remote had no commits or project fi
 ## Project guide
 
 - [Agent instructions](AGENTS.md)
+- [Airtable task runbook](docs/airtable-tasks.md)
 - [Product brief](docs/product-brief.md)
 - [Architecture and data ownership](docs/architecture.md)
 - [Airtable setup and proposed schema](docs/airtable-setup.md)
@@ -20,11 +21,17 @@ On November 15, 2026, the local checkout and remote had no commits or project fi
 - [Verified status and blockers](docs/project-status.md)
 - [Historical catalog and supplier findings](docs/catalog-history.md)
 
+## Working with Airtable
+
+Use the [task runbook](docs/airtable-tasks.md) to inspect wardrobe records, suggest outfits, analyze preferences, review shopping candidates, and perform specifically authorized record updates. Prefer the connected Airtable plugin; live access must be available in the executing chat. The exported schema provides stable mappings, not authentication.
+
+Start with a bounded task such as “Suggest three office outfits using garments I own; do not change records.” An authorized read of the relevant live fields and records is required before making personalized claims. Catalog monitoring, schema migrations and paid services are not prerequisites.
+
 ## Next steps
 
-1. Reconcile the JSON export’s 83 fields with the earlier 92-field summary; inspect minimal authorized record/attachment samples using the working Airtable chat.
-2. Inspect the existing base and agree on a non-destructive migration plan before changing it.
-3. Establish manual wardrobe, shortlist, purchase, and return workflows using existing fields.
-4. Add bounded, idempotent automation only after schema and source permissions are verified.
+1. Verify the live fields required by the chosen task and inspect relevant records/attachment structures.
+2. Execute the requested analysis or explicitly authorized record changes, then verify and report results.
+3. Reconcile the export’s 83 fields with the earlier 92-field summary separately; do not invent missing fields.
+4. Plan and approve any necessary schema additions before implementing them.
 
 There are no dependency installation commands, application servers, or executable tests yet. Documentation checks do not establish Airtable or catalog operational readiness. No paid services or schedules are enabled. Firecrawl is inactive.

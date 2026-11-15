@@ -2,7 +2,7 @@
 
 ## Start here
 
-Read README.md, docs/project-status.md, docs/architecture.md, and docs/backlog.md. Inspect the actual checkout, Git status, branches, remotes, and applicable instructions before working. Use the existing checkout: cloud tasks are already isolated; do not create a worktree unless explicitly requested. Preserve user changes, research, and any recovered prototype files.
+Read README.md, docs/project-status.md, docs/architecture.md, and docs/backlog.md. For Airtable work also read docs/airtable-tasks.md and docs/airtable-field-mapping.md; use schema/personal_style_os_schema.json as the exported baseline. Inspect the actual checkout, Git status, branches, remotes, and applicable instructions before working. Use the existing checkout: cloud tasks are already isolated; do not create a worktree unless explicitly requested. Preserve user changes, research, and any recovered prototype files.
 
 ## Current scope
 
@@ -16,6 +16,16 @@ Use GitHub for instructions and automation code; use Airtable for operational da
 - Do not delete, rename, overwrite, or bulk-change Airtable data without a concrete migration plan and explicit approval. Preserve attachments and workflows.
 - Keep wardrobe ownership separate from inspiration. Never infer ownership from an image.
 - Keep personal records/photos and generated evidence out of Git. Retain source references in Airtable.
+
+## Running Airtable tasks
+
+Follow docs/airtable-tasks.md. Discover and prefer the connected Airtable plugin before proposing credentials. Verify the live fields needed for the task and read relevant records with pagination. The 83-vs-92 count discrepancy does not block bounded work on verified fields. Do useful read-only analysis within the user's request; do not require a schema migration first.
+
+Use stable record IDs and the exported table/field IDs when supported. Outfits.Wardrobe Items and Outfits.Dressing Scenarios are the existing link fields; Scenario text and Garment References (legacy) must be preserved. Prices/dates/scores/statuses are text: preserve raw values and inspect conventions. Style DNA images are inspiration, never proof of ownership.
+
+Execute only record writes authorized by the user's concrete task. This instruction set alone does not authorize base changes. Inspect the exact diff, preserve unrelated fields/links/attachments, check for intervening edits and read back results. Respect the explicit approval requirement above for existing-data overwrites, deletion, renaming, bulk changes and schema migrations. Avoid redundant confirmation when authorization already exists. Reconcile ambiguous write outcomes before retrying; multi-table operations are not atomic.
+
+If tools are absent, report that live execution is blocked and continue independent work. Never claim a schema export grants authentication or that tasks were executed merely because their steps are documented.
 
 ## Automation rules
 

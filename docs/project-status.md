@@ -11,7 +11,7 @@
 
 ## Prepared here
 
-A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. This is documentation readiness, not live Airtable or catalog readiness.
+A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. The [task runbook](airtable-tasks.md) now defines schema-aware task execution, scoped authorization, field conventions, retry/recovery, and verification. This is documentation readiness, not live Airtable or catalog readiness.
 
 ## Blockers and limitations
 
