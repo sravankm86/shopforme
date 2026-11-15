@@ -1,0 +1,21 @@
+# Implementation backlog
+
+No schedules or paid services are enabled by this backlog. P0 work is independent of a custom application.
+
+| Priority | Work | Acceptance criteria |
+| --- | --- | --- |
+| P0 | Secure Airtable read access | Base-scoped authorized schema and record reads succeed without exposing secrets; permissions and network route documented |
+| P0 | Inspect and map existing base | Actual table/field IDs, types, links, attachment structures and workflows recorded without private data; proposed-vs-existing diff reviewed |
+| P0 | Approve non-destructive migration | Minimal additive changes, field ownership, backup/recovery, dry-run examples and explicit approval recorded before mutation |
+| P0 | Establish manual operations | Using approved existing fields, demonstrate owned-item intake, separate inspiration, shortlist decision, purchase and return; preserve records/attachments |
+| P1 | Build read-only Airtable adapter | Uses inspected field IDs and pagination; handles rate limits/errors; fixture tests exercise unknown fields, links and attachments; live bounded read verified |
+| P1 | Add approved idempotent writes | Dry-run diff before apply; replay creates no duplicates; manual edits and unknown values preserved; bounded batch failure/recovery tested |
+| P1 | Model catalog and job ownership | Approved Airtable mapping for offers, variants, observations and jobs; stable keys and record/attachment budget documented |
+| P1 | Re-evaluate source permissions | Current source documentation and allowed acquisition scope recorded per retailer; uncertain/restricted sources held; no bypasses |
+| P1 | Recover or rebuild bounded catalog proof | Preserve any recovered prototype; inspect manifests; meaningful tests pass; real permitted normalized products from at least two brands verified with provenance; historical one-brand proof alone does not pass |
+| P1 | Add explainable manual recommendations | Each links owned garments/scenario, candidate evidence and uncertainty; approvals/dismissals retained; no invented compatibility |
+| P2 | Monitoring pilot | Explicit authorization, source rate limits, bounded retries, idempotency, freshness/error reporting and spending limits; source failure preserves stock/history; no paid plan assumed |
+| P2 | Supplier route evaluation | Recovered research labeled candidate-only; permission, coverage, licensing, pricing and sample quality verified before selection; no outreach without authorization |
+| Future | Custom swipe UI / Outfit Studio | Separate product decision; no dependency for Airtable operations |
+| Future | AI outfit previews | Actual owned garment photos used with permission; outputs labeled AI approximations; privacy/cost approval before use |
+| Inactive | Firecrawl | No calls, renewal, or work scheduled; reconsider only after a new explicit user decision |

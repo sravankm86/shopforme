@@ -1,0 +1,25 @@
+# Project status
+
+## Current evidence — November 15, 2026
+
+- `/workspace/shopforme` existed with a clean, unborn local branch `work` and origin `https://github.com/sravankm86/shopforme.git`.
+- Read-only `git ls-remote --symref origin` succeeded with no advertised refs. There were no committed project files locally or remotely at inspection.
+- No applicable pre-existing AGENTS.md, prototype, catalog research, supplier documents, package manifest, lockfile, or generated evidence was found in the checkout.
+- GitHub read access was verified. Commit/push and documentation validation outcomes are recorded in the task delivery report; they must not be inferred from read access.
+- No Airtable tool, Airtable-named runtime variable, or configured Airtable binding was found. Actual schemas and application behavior remain unverified; no base records or fields were modified.
+- No application, synchronization, automation schedule, or paid service was enabled. No cloud-environment configuration was published or changed.
+
+## Prepared here
+
+A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. This is documentation readiness, not live Airtable or catalog readiness.
+
+## Blockers and limitations
+
+1. Airtable schema/record access is needed to validate mappings and implement safe operations. See [access requirements](airtable-setup.md#secure-access-required).
+2. Previously reported prototype and research files are unavailable here. Recover them from an existing backup if available; do not treat the historical test report as a current pass.
+3. Catalog permission/coverage questions remain unresolved. The two-brand milestone is not passed.
+4. Firecrawl is inactive and outside current scope.
+
+## Historical evidence
+
+See [catalog history](catalog-history.md). All prices, availability, network responses, tests, restrictions, and supplier assessments reported there are historical user-provided context. They have not been rechecked in this task. No retailer collection was required for this documentation work.
