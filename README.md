@@ -14,13 +14,14 @@ On November 15, 2026, the local checkout and remote had no commits or project fi
 - [Product brief](docs/product-brief.md)
 - [Architecture and data ownership](docs/architecture.md)
 - [Airtable setup and proposed schema](docs/airtable-setup.md)
+- [User-supplied Airtable schema audit](docs/airtable-schema-audit.md)
 - [Prioritized implementation backlog](docs/backlog.md)
 - [Verified status and blockers](docs/project-status.md)
 - [Historical catalog and supplier findings](docs/catalog-history.md)
 
 ## Next steps
 
-1. Provide secure, read-only Airtable schema and record access, or a redacted schema export.
+1. Complete the partial schema audit with table/field IDs and remaining field definitions using the working Airtable chat.
 2. Inspect the existing base and agree on a non-destructive migration plan before changing it.
 3. Establish manual wardrobe, shortlist, purchase, and return workflows using existing fields.
 4. Add bounded, idempotent automation only after schema and source permissions are verified.

@@ -6,7 +6,7 @@
 - Read-only `git ls-remote --symref origin` succeeded with no advertised refs. There were no committed project files locally or remotely at inspection.
 - No applicable pre-existing AGENTS.md, prototype, catalog research, supplier documents, package manifest, lockfile, or generated evidence was found in the checkout.
 - GitHub read access was verified. Commit/push and documentation validation outcomes are recorded in the task delivery report; they must not be inferred from read access.
-- No Airtable tool, Airtable-named runtime variable, or configured Airtable binding was found. Actual schemas and application behavior remain unverified; no base records or fields were modified.
+- No Airtable tool, Airtable-named runtime variable, or configured Airtable binding was found. Subsequently, the user supplied a partial schema audit from another chat: see [audit details](airtable-schema-audit.md). This thread has not independently queried it; record behavior remains unverified. No base records or fields were modified.
 - No application, synchronization, automation schedule, or paid service was enabled. No cloud-environment configuration was published or changed.
 
 ## Prepared here
@@ -15,7 +15,7 @@ A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a p
 
 ## Blockers and limitations
 
-1. Airtable schema/record access is needed to validate mappings and implement safe operations. See [access requirements](airtable-setup.md#secure-access-required).
+1. The plugin works in another chat, but direct execution here remains unavailable. Complete field/table IDs and the remaining schema inventory are needed; record/attachment behavior also remains unchecked. See [access requirements](airtable-setup.md#secure-access-required).
 2. Previously reported prototype and research files are unavailable here. Recover them from an existing backup if available; do not treat the historical test report as a current pass.
 3. Catalog permission/coverage questions remain unresolved. The two-brand milestone is not passed.
 4. Firecrawl is inactive and outside current scope.

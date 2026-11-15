@@ -2,17 +2,17 @@
 
 ## Actual inspection status
 
-Base: **Personal Style OS** (`appjH0Lt1KJNX7vlx`). On November 15, 2026, no Airtable connector/tool, Airtable-named runtime variable, or configured Airtable binding was available. No API request, schema inspection, record read, or base modification was performed. A GitHub token is present; that does not grant Airtable access.
+Base: **Personal Style OS** (`appjH0Lt1KJNX7vlx`). The user supplied a read-only audit from the working Airtable plugin in another chat. See [reported schema and evidence limits](airtable-schema-audit.md): 7 tables, 92 fields, 4 attachment fields, and two inverse many-to-many relationships. Only My Wardrobe's full field list and table ID were included; field IDs and most inventory remain missing.
 
-The following table names come solely from the user's brief. Table existence, field names/types, links, attachments, views, and workflows are **unverified**. Everything below is a proposal to reconcile with the real schema, not an instruction to recreate or rename existing fields.
+Direct Airtable tools remain unavailable in this thread. No direct API call, record read, attachment read, or base modification was performed here. The proposed mapping below is not the actual full schema. Existing purchase/return/shortlist tables have no links, so the linked workflows require a reviewed future addition. Wardrobe-to-scenario relationships currently pass through Outfits.
 
 ## Secure access required
 
-Provide an authorized Airtable connection supporting schema and record reads for this base, or securely bind a personal access token with `schema.bases:read` and `data.records:read`, scoped to this base. A direct API implementation can use `AIRTABLE_TOKEN` from secure runtime settings; never paste it in chat. API destination: `api.airtable.com`; network access must be allowed if using that route. No credential or network configuration was changed in this task.
+The Airtable plugin already works in another chat; no token is needed to obtain schema reports there. To execute direct integration here, expose an authorized Airtable connection in this thread, or optionally securely bind a personal access token with `schema.bases:read` and `data.records:read`, scoped to this base. A direct API implementation can use `AIRTABLE_TOKEN` from secure runtime settings; never paste it in chat. API destination: `api.airtable.com`; network access must be allowed if using that route. No credential or network configuration was changed in this task.
 
 A redacted schema export can unblock mapping design, but does not verify live access or record behavior. Write scope (`data.records:write`) is unnecessary for inspection and should only be added for approved record operations. Schema changes require a separately approved migration and appropriate scope.
 
-## Inspection checklist
+## Remaining inspection checklist
 
 1. Retrieve base tables and record table IDs, field IDs, names, types, options, computed/read-only fields, and linked-table targets.
 2. Inspect a minimal authorized sample for existing IDs, duplicates, links, statuses, formulas, and attachment object structures; keep private values out of Git/logs.
