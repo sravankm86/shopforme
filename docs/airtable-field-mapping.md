@@ -149,4 +149,4 @@ Table ID: `tblVJ3bkRiy0a0xqk`. Primary field: `fldHO6p66henNodMM`. Fields: 16.
 
 ## Remaining validation
 
-Reconcile 83 exported fields versus the earlier count of 92 through a fresh schema-only count. Obtain view metadata if available. Inspect minimal authorized record/attachment samples to establish formats, missing values, attachment structures and workflow conventions. Direct Airtable execution is still unavailable in this thread; the working Airtable chat can supply these findings without requiring a token.
+Reconcile 83 exported fields versus the earlier count of 92 through a fresh schema-only count. Obtain view metadata if available. Inspect minimal authorized record/attachment samples to establish formats, missing values, attachment structures and workflow conventions. A subsequent connected read verified 7 tables / 83 fields matching IDs, names, primary fields and types; see project-status.md. The origin of the older 92-field claim remains unknown. Record samples do not establish full workflow conventions or write behavior.

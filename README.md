@@ -1,5 +1,7 @@
 # shopforme — Personal Style OS
 
+Read the [complete functional specification](docs/functional-spec.md) and [constitution coverage checklist](docs/requirements-coverage.md) with CHATGPT.md for every project workflow. These include annual budgets, outfit-first ranking, decision history, metrics and image previews; documentation does not establish implementation.
+
 A reusable instruction kit for a private, single-user wardrobe and shopping assistant powered by **ChatGPT + Firecrawl + Airtable**.
 
 **New here? [Start here](START_HERE.md)** for account setup, your own Airtable base, file uploads, copyable prompts and troubleshooting. No local installation or dedicated cloud computer is needed for user-triggered plugin tasks. App availability and capability must be verified in your ChatGPT workspace.
@@ -49,4 +51,4 @@ Start with a bounded task such as “Suggest three office outfits using garments
 3. Reconcile the export’s 83 fields with the earlier 92-field summary separately; do not invent missing fields.
 4. Plan and approve any necessary schema additions before implementing them.
 
-There are no dependency installation commands, application servers, or executable tests yet. Documentation checks do not establish Airtable or catalog operational readiness. No paid services or schedules are enabled. Firecrawl is awaiting user setup and destination-chat verification; the handoff documents its bounded activation workflow.
+There are no dependency installation commands, application servers, or executable tests yet. Documentation checks do not establish Airtable or catalog operational readiness. No paid services or schedules are enabled. Firecrawl tools were discovered in this environment; functional extraction remains untested. The handoff documents bounded activation.

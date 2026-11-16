@@ -1,29 +1,25 @@
 # Project status
 
-## Current evidence — November 15, 2026
+## Current verification — November 15, 2026 (client date)
 
-- `/workspace/shopforme` existed with a clean, unborn local branch `work` and origin `https://github.com/sravankm86/shopforme.git`.
-- Read-only `git ls-remote --symref origin` succeeded with no advertised refs. There were no committed project files locally or remotely at inspection.
-- No applicable pre-existing AGENTS.md, prototype, catalog research, supplier documents, package manifest, lockfile, or generated evidence was found in the checkout.
-- GitHub read access was verified. Commit/push and documentation validation outcomes are recorded in the task delivery report; they must not be inferred from read access.
-- No Airtable tool, Airtable-named runtime variable, or configured Airtable binding was found. Subsequently, the user supplied a partial schema audit from another chat: see [audit details](airtable-schema-audit.md). A subsequent JSON export supplies 7 tables and 83 field definitions with IDs; offline primary/inverse link checks pass. The earlier 92-field total remains unresolved. See [mapping](airtable-field-mapping.md). This thread has not independently queried Airtable; record behavior remains unverified. No base records or fields were modified.
-- No application, synchronization, automation schedule, or paid service was enabled. No cloud-environment configuration was published or changed.
+- Repository cloned into its own directory with existing workspace contents preserved. Starting main commit: 47bc624. Documentation-only instruction kit; no package manifest, executable application, scanner, synchronization or executable test suite was found.
+- GitHub authentication succeeded; metadata reports push/admin permission and a push dry-run succeeded. This establishes access, not an implementation test.
+- Connected Airtable schema read succeeded for the configured owner base. Seven tables and 83 fields match exported table/field IDs, names, primary fields and types. Current metadata does not support the earlier 92-field claim; the origin of that historical count remains unresolved. Link option/inverse metadata was not independently compared through this summary response.
+- A one-record request per table verified record access, including empty Shortlist. Pagination was not followed: these are access samples, not an inventory audit. One inspiration attachment object was observed; attachment mutation and full workflow conventions were not tested. No personal sample values or photographs are committed here.
+- Firecrawl tools are available by metadata discovery. No Firecrawl request, scan, credit purchase or functional authentication test was run. No scheduled or paid job was enabled. Airtable records/schema were not changed; write behavior remains untested.
 
-## Reusable plugin workflow
+## Constitution alignment
 
-[START_HERE](../START_HERE.md) and [CHATGPT.md](../CHATGPT.md) provide a new-user entry point, private base configuration, upload path, connection/scan/save prompts, acceptance checks and troubleshooting. Original-owner mappings are explicitly separated from another user's schema. Offline checks do not establish app availability or live end-to-end functionality for any account.
+The current constitution was re-read and includes a fixed annual wardrobe budget. [Functional specification](functional-spec.md) covers all 11 source sections; [coverage checklist](requirements-coverage.md) maps them to acceptance evidence and current readiness. Entry points and runbooks now load that shared contract. Personal scenario/retailer defaults were removed from active product instructions; catalog-history.md retains historical evidence only.
 
-## Prepared here
+Instruction coverage is complete against the source read for this revision. This is a documentation review claim, not 100% working functionality. Future source changes require reconciliation.
 
-A navigable GitHub instruction set, explicit GitHub/Airtable data ownership, a proposed Airtable operating model, secure access requirements, and acceptance-based backlog. The [task runbook](airtable-tasks.md) now defines schema-aware task execution, scoped authorization, field conventions, retry/recovery, and verification. The [ChatGPT Work handoff](chatgpt-work-handoff.md) provides loading instructions, a starter prompt and a managed scanning pilot. This is documentation readiness, not live Airtable or catalog readiness.
+## Existing capability and remaining work
 
-## Blockers and limitations
+Existing Airtable roles: owned wardrobe, inspiration/preferences, scenarios, outfits, shortlist, purchases and returns. Existing documentation defines bounded reads, scoped authorized writes, managed scanning, ownership separation and recovery rules. The current checkout contains no automation implementation.
 
-1. The plugin works in another chat, but direct execution here remains unavailable. Exported field/table IDs are now documented. Reconcile the 83-vs-92 count; record/attachment behavior and views remain unchecked. See [access requirements](airtable-setup.md#secure-access-required).
-2. Previously reported prototype and research files are unavailable here. Recover them from an existing backup if available; do not treat the historical test report as a current pass.
-3. Catalog permission/coverage questions remain unresolved. The two-brand milestone is not passed.
-4. The user intends to restore Firecrawl independently for managed scanning in ChatGPT Work. No call was made here and readiness remains unverified. Follow the [handoff](chatgpt-work-handoff.md) for activation and bounded scan authorization.
+Dedicated mappings for annual budget/system configuration, brand registry, target outfits/slots, recommendation decision/retention events, and candidate-to-outfit requirements are not established. Inspect current records before deciding whether additive structures are necessary. Metrics, durable feedback history, ranked affordable recommendation execution, reference-based previews, variant-level price history, replay-safe integration writes and schedules are pending implementation or end-to-end verification. Migrations and external operations require their own authorization.
 
-## Historical evidence
+## Historical context
 
-See [catalog history](catalog-history.md). All prices, availability, network responses, tests, restrictions, and supplier assessments reported there are historical user-provided context. They have not been rechecked in this task. No retailer collection was required for this documentation work.
+Earlier status said the repository was empty before the documentation commits and Airtable tools were unavailable in that authoring chat. Those statements are historical, not current blockers. The reported TypeScript prototype/research was not recovered in this checkout. Historical tests, prices, permissions and the single-brand Theory proof in [catalog history](catalog-history.md) are not current test passes or market facts. The historical two-brand milestone remains unpassed.

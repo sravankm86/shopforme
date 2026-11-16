@@ -4,6 +4,10 @@ For another user, follow [START_HERE](../START_HERE.md), confirm their session c
 
 This is the operating runbook for agents working with base `appjH0Lt1KJNX7vlx`. Read the [field mapping](airtable-field-mapping.md) and [schema snapshot](../schema/personal_style_os_schema.json) before selecting fields. The snapshot is a user-supplied baseline, not a live connection or authorization to mutate data.
 
+## Complete workflow requirements
+
+Read [functional-spec.md](functional-spec.md) for F01 annual-budget accounting, F02 decision/retention events and exact metrics, F04 target/slot/configuration roles, F05 outfit-first ranking, F06 image previews and F08 feedback learning. The table patterns below describe existing-schema mechanics, not full product coverage. Missing durable mappings must be reported and designed before authorized persistence; do not overwrite Status/Reason to simulate immutable history. Follow [requirements-coverage.md](requirements-coverage.md) for acceptance checks.
+
 ## Start a task
 
 1. Identify the requested outcome, relevant tables/records, whether reads or writes are needed, and how to verify completion. Infer routine details from existing records and the user's request; ask only for missing facts that prevent useful progress.

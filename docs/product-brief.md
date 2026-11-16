@@ -1,29 +1,21 @@
 # Product brief
 
-## Purpose
+Personal Style OS is a private personal stylist, wardrobe architect and shopping intelligence assistant. Its primary output is a small ranked list of purchases justified by the desirable outfits they enable, current style/scenario needs, confirmed owned garments and the remaining fixed annual wardrobe budget. Existing garments and a no-purchase outcome take priority when they satisfy the need.
 
-Personal Style OS is a private, single-user men's wardrobe and shopping intelligence system. It should support deliberate purchases that complement owned garments and real dressing needs.
+The complete shared requirements and workflow rules are in [functional-spec.md](functional-spec.md); all 11 constitution sections are mapped to acceptance evidence in [requirements-coverage.md](requirements-coverage.md). Read both before executing workflows.
 
-## Goals
+## Product outcomes
 
-- Record owned garments and their actual photos, condition, fit, and use.
-- Learn preferences from explicit feedback and separately stored inspiration images.
-- Monitor favorite brands for new products and genuine observed price changes where authorized.
-- Identify gaps by dressing scenario and explain complementary purchase recommendations.
-- Estimate outfit combinations using garments actually owned; label subjective compatibility as a recommendation, not a fact.
-- Track approvals, dismissals, shortlist decisions, purchases, and returns/refunds.
-- Eventually generate outfit previews using actual garment photos, clearly labeled as AI approximations.
+- Maintain confirmed-owned inventory/photos, separate inspiration, evidence-based preferences and current dressing scenarios.
+- Plan complete or aspirational target outfits with explicit garment slots; connect owned items and candidate products to those requirements.
+- Discover permitted product facts with source/freshness evidence and bounded usage; favor quality, fit, versatility and marginal outfit value over discounts or volume.
+- Rank purchase options and bundles within the verified annual budget; never hardcode budgets, weights, scenarios or favored retailers.
+- Preserve recommendations, explicit decisions, purchases, returns and retention events independently; learn from all feedback without erasing history.
+- Measure Suggestion Acceptance Rate and 30-Day Suggestion Retention Rate exactly as specified in F02; count distinct desirable outfits enabled as secondary value.
+- Provide requested AI outfit previews using actual supplied references, current visualization preferences and clear approximation labels.
 
-## Scenarios
+## Boundaries and readiness
 
-Everyday office; casual social occasions; dinner and evenings out; travel and flights; seasonal Seattle layering. Scenario needs and preferences belong in Airtable and should be editable without code changes.
+Airtable is authoritative for all personal operational state. GitHub stores generic instructions/code/schema metadata. No automatic purchases, unrelated paid work, subscriptions, schedules or schema changes are authorized by the specification. No custom UI, Supabase database or scanner infrastructure is required for user-triggered plugin workflows.
 
-## Boundaries
-
-Inspiration garments are not owned wardrobe items. Retailer availability is source-reported and time-stamped, not guaranteed. Never invent stock, discounts, materials, size mappings, outfit compatibility, or catalog completeness. Unknown information stays unknown.
-
-No custom swipe UI, Outfit Studio, Supabase application, paid integration, or recurring catalog job is required for the current setup. Manual Airtable operations can precede automation.
-
-## Success measures
-
-Immediate success means coherent GitHub instructions and a reviewed operating model for the existing Airtable base. Later success requires traceable garment ownership, reliable shopping decisions, explicit freshness and provenance, and non-destructive idempotent integrations. The historical two-brand catalog milestone remains unpassed.
+The checkout contains instructions and schema metadata, not an executable application. Existing Airtable tables support bounded manual wardrobe workflows; missing budget/configuration, target/slot, recommendation-event and catalog-history mappings prevent claims of complete durable functionality. Previews are a specified capability whose tool/reference workflow remains untested. Current verification belongs in [project status](project-status.md). The historical two-brand catalog milestone is a supporting technical milestone, not the project's success metric.

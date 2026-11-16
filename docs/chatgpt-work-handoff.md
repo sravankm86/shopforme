@@ -13,7 +13,7 @@ Repository: https://github.com/sravankm86/shopforme (main). Base: Personal Style
 A repository link alone does not guarantee ChatGPT can read it. Use the available GitHub connection or upload these files into the destination chat/project. If a GitHub connector is unavailable, no Codex cloud computer is required just to read uploaded instructions.
 
 1. [AGENTS.md](../AGENTS.md): agent behavior and boundaries.
-2. [Product brief](product-brief.md): goals and scenarios.
+2. [Product brief](product-brief.md), [functional specification](functional-spec.md) and [constitution coverage](requirements-coverage.md): full product behavior and acceptance criteria.
 3. This handoff: managed scanning and startup workflow.
 4. [Airtable task runbook](airtable-tasks.md): record operations and verification.
 5. [Field mapping](airtable-field-mapping.md) and [schema JSON](../schema/personal_style_os_schema.json): existing IDs and types.
@@ -87,7 +87,7 @@ If a candidate has ambiguous variants or duplicate identity, report it for revie
 
 ## Retailer scope and holds
 
-Targets: Wax London, Corridor NYC, Todd Snyder, PAIGE, AG Jeans, Theory, Magnanni, Nordstrom and Bloomingdale's. See catalog-history.md before collection. Earlier reports identified extraction restrictions for several retailers; permission for recurring or full-catalog collection was not established. Theory had one historical product proof at USD 995.00, not a current price. Only one brand was verified historically; the two-brand milestone remains unpassed.
+Read current retailer targets and source configuration from Airtable. The retailers in catalog-history.md are historical research scope, not current favorite-brand defaults. See catalog-history.md before collection. Earlier reports identified extraction restrictions for several retailers; permission for recurring or full-catalog collection was not established. Theory had one historical product proof at USD 995.00, not a current price. Only one brand was verified historically; the two-brand milestone remains unpassed.
 
 Check each source's current permitted method. If automated extraction is restricted or uncertain, hold it and suggest a permitted manual or authorized supplier route. Do not contact suppliers or pay for access without authorization. A crawler delivering HTML does not resolve licensing.
 
@@ -99,7 +99,7 @@ The intended owner of future catalog observations and job logs remains Airtable,
 
 ## Starter prompt to paste in ChatGPT Work
 
-> Resume shopforme / Personal Style OS using the attached repository instructions (or read main at https://github.com/sravankm86/shopforme if GitHub tools are available). Read AGENTS.md, docs/chatgpt-work-handoff.md, docs/airtable-tasks.md, docs/airtable-field-mapping.md, docs/product-brief.md and docs/project-status.md. Confirm which files you actually read. Discover available Airtable and Firecrawl tools. First verify read-only access to base appjH0Lt1KJNX7vlx and compare the relevant live schema to the export. Report access, schema differences and a proposed bounded first shopping task. Do not modify records/schema, scan with Firecrawl, spend credits, purchase anything or enable schedules yet. I will separately confirm Firecrawl readiness and authorize the first scan's URL and limits. Preserve wardrobe/inspiration separation, existing records and attachments. Do not request secret values in chat.
+> Resume shopforme / Personal Style OS using the attached repository instructions (or read main at https://github.com/sravankm86/shopforme if GitHub tools are available). Read AGENTS.md, CHATGPT.md, docs/functional-spec.md, docs/requirements-coverage.md, docs/chatgpt-work-handoff.md, docs/airtable-tasks.md, docs/airtable-field-mapping.md, docs/product-brief.md and docs/project-status.md. Confirm which files you actually read. Discover available Airtable and Firecrawl tools. First verify read-only access to base appjH0Lt1KJNX7vlx and compare the relevant live schema to the export. Report access, schema differences and a proposed bounded first shopping task. Do not modify records/schema, scan with Firecrawl, spend credits, purchase anything or enable schedules yet. I will separately confirm Firecrawl readiness and authorize the first scan's URL and limits. Preserve wardrobe/inspiration separation, existing records and attachments. Do not request secret values in chat.
 
 After access verification, a bounded follow-up can be: “Scan this permitted product URL: [URL]. Maximum one page, no follow-up crawl, and at most [explicit credit/cost cap]. Show evidence and a recommendation only; do not write Airtable.” A later explicit request can authorize saving selected candidates. Read-back verification is required for any write.
 

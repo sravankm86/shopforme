@@ -1,5 +1,9 @@
 # Architecture
 
+## Full product flow
+
+Follow [functional-spec.md](functional-spec.md): current preferences/scenarios, wardrobe and annual budget → target outfits and missing slots → candidates mapped across slots → explainable ranked affordable purchases → separate review/purchase/return/retention events → acceptance and 30-day retention measurement → evidence-based preference updates. Requested reference-based previews support outfit decisions. Logical roles and missing mappings are listed in F04; none are silently created by this architecture.
+
 ## Responsibilities
 
 | System | Owns | Does not own |

@@ -11,8 +11,10 @@ Schema source: <discover read-only / my uploaded schema filename>
 Use original Personal Style OS mapping: <yes only for appjH0Lt1KJNX7vlx / no>
 Timezone: <your timezone>
 Currency preference: <your currency; never override source currency>
-Scenarios: <your dressing scenarios>
-Retailer/source scope: <your approved targets; source permission still needs review>
+Scenarios: <current Airtable configuration reference; no durable personal defaults here>
+Retailer/source scope: <current Airtable configuration reference; source permission still needs review>
+Annual budget/year/currency/refund policy: <current Airtable reference; unknown if unmapped>
+Ranking/visualization/usage limits: <current Airtable references; no invented defaults>
 Firecrawl ready: <yes / not yet>
 Default scan authorization: none; authorize each bounded task separately
 Airtable record writes: none until specifically requested

@@ -1,5 +1,7 @@
 # Start here: ChatGPT + Firecrawl + Airtable
 
+Read the [complete functional specification](docs/functional-spec.md) and [constitution coverage checklist](docs/requirements-coverage.md) with CHATGPT.md for every project workflow. These include annual budgets, outfit-first ranking, decision history, metrics and image previews; documentation does not establish implementation.
+
 shopforme is an instruction kit for a personal wardrobe and shopping assistant. ChatGPT coordinates tasks, Firecrawl extracts permitted product-page facts, and Airtable stores your records. There is no application to install or server to start. This repository does not itself connect accounts or run background scans.
 
 “ChatGPT Work” here means the ChatGPT chat/project or work workspace where you use the connected apps. It is not a guarantee of a specific plan or mode. App availability, administrator permissions and supported read/write tools vary by account. Verify the actual tools in the same chat.
@@ -40,6 +42,8 @@ UI labels can change. The acceptance test is a real tool operation in that chat,
 **Upload route:** open the repository's Code menu and download the ZIP, extract it on your computer, then upload these files to the chat/project:
 
 - CHATGPT.md
+- docs/functional-spec.md
+- docs/requirements-coverage.md
 - Your completed private session configuration
 - docs/airtable-tasks.md
 - docs/chatgpt-work-handoff.md

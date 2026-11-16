@@ -4,8 +4,14 @@ No schedules or paid services are enabled by this backlog. P0 work is independen
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
+| P0 | Map annual budget and configuration | Verified live mapping for allowance/year/currency/refund policy, usage limits, ranking and visualization preferences; accurate remaining-budget examples; no hardcoded values |
+| P0 | Model target outfits and slots | Reuse existing structures where verified; candidate-to-multiple-slot and owned-garment relationships; complete versus aspirational looks distinguished |
+| P0 | Model recommendation and feedback events | Stable identities, explicit decisions/timestamps, source evidence, purchase/return/retention links and preserved history; approved additive migration only if needed |
+| P0 | Implement outfit-first recommendation workflow | F05 ranked small list shows owned reuse, gaps, distinct marginal outfits, exceptional products, duplicate/rejection checks, budget fit and uncertainties |
+| P0 | Implement outcome metrics | F02 acceptance and 30-day retention formulas, cohorts/exclusions/unknowns and zero denominator behavior verified; no invented user metrics |
+| P1 | Verify reference-based preview workflow | Current visualization preferences; actual wardrobe/product references supplied; faithful attributes and approximation labels; originals preserved |
 | P0 | Load ChatGPT Work handoff | Instructions actually read via GitHub or uploads; destination tools discovered; read-only access report produced |
-| P0 | Secure Airtable read access (plugin works in another chat; direct access here pending) | Base-scoped authorized schema and record reads succeed without exposing secrets; permissions and network route documented |
+| P0 | Maintain verified Airtable access (schema and bounded samples succeeded in this environment) | Base-scoped authorized schema and record reads succeed without exposing secrets; permissions and network route documented |
 | P0 | Reconcile schema counts and validate records (7 tables / 83 exported fields; 92 earlier reported) | Exported IDs/types/inverse links documented; 83-vs-92 discrepancy resolved; attachment structures and workflows inspected without publishing private data; proposed-vs-existing diff reviewed |
 | P0 | Approve non-destructive migration | Minimal additive changes, field ownership, backup/recovery, dry-run examples and explicit approval recorded before mutation |
 | P0 | Execute and verify operations using docs/airtable-tasks.md | Using approved existing fields, demonstrate owned-item intake, separate inspiration, shortlist decision, purchase and return; preserve records/attachments |
