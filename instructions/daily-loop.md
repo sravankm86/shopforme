@@ -8,6 +8,7 @@ Each job reads Config first. Each ends by updating the rows it touched.
 
 1. Search email since "Email sync last checked" for orders, shipments, returns and refunds from the brands in the Brands table and other stores the person uses.
 2. Add new items as Unconfirmed. Mark returned or refunded items. Follow the Airtable-wins rule in AGENTS.md.
+   When you add an item's photo, follow the photo rule in data-model.md.
 3. Update "Email sync last checked".
 
 ## 2. Outfits and gaps

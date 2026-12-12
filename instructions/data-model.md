@@ -27,6 +27,15 @@ The person reviews outfits and marks each one in one of three ways:
 
 Good and Reject are never both ticked. Only the person ticks them.
 
+## Wardrobe photos
+
+The first photo of a wardrobe item is the one collages show, so it must show only the item.
+
+- Pick the retailer's product-only image: a flat lay, a hanger shot, or the item on a plain background.
+- Never use a model or lifestyle shot as the first photo when the product page has a product-only one.
+- Keep other photos after it. If no product-only image exists, keep what is there and say so.
+- Use only images from the retailer's own product page. Never post the person's own photos anywhere public.
+
 ## Config keys
 
 | Key | Meaning |
