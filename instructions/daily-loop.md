@@ -14,8 +14,10 @@ Each job reads Config first. Each ends by updating the rows it touched.
 
 **When:** after a wardrobe or scenario change.
 
-1. For each scenario, build outfits from Kept and Unconfirmed items.
-2. Where a scenario lacks a good outfit, add or update a Gap with the missing piece and size.
+1. Read every rejected outfit (Reject ticked) and its reason first. Don't suggest those combinations again, and avoid what the reasons point to (a piece, a colour pairing, a fit, a fabric) in new outfits.
+2. For each scenario, build up to 10 outfits from Kept and Unconfirmed items. Items can be reused across scenarios. Follow the scenario's goals and the quality preferences doc, and note in the outfit when a piece may be outgrown.
+3. Never delete a rejected outfit. It stays as feedback. Replace it with a new outfit if the scenario drops below what's useful.
+4. Where a scenario lacks a good outfit, add or update a Gap with the missing piece and size. Don't force an outfit that doesn't fit the scenario.
 
 ## 3. Picks
 

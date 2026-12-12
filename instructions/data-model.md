@@ -6,7 +6,7 @@ Each person's Airtable base has these tables. Names can differ slightly; match b
 | --- | --- | --- |
 | My Wardrobe | Items bought and their status | Item, brand, category, size, colour, price, order date, Status (Kept, Returned, Return started, Unconfirmed) where the base has it, photo, product link |
 | Dressing Scenarios | Occasions the person enters | Name, season, formality, notes |
-| Outfits | Combinations of owned items | Wardrobe items, scenarios, images, rating (Love, OK, No) |
+| Outfits | Combinations of owned items | Wardrobe items, scenarios, images, rating (Love, OK, No), Reject (tick to reject), Reject reason |
 | Style DNA | Inspiration and likes or dislikes | Reference image, what I like, what I dislike, scenario |
 | Gaps | Missing pieces per scenario | Scenario, missing piece, size needed, priority, Status (Open, Picks ready, Filled, Dropped), picks |
 | Shopping Shortlist | Candidate products | Product, brand, price, link, image, gap, Decision (Liked, Passed), pass reason, decided on |
