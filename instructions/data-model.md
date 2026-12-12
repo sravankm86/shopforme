@@ -5,7 +5,7 @@ Each person's Airtable base has these tables. Names can differ slightly; match b
 | Table | Purpose | Key fields |
 | --- | --- | --- |
 | My Wardrobe | Items bought and their status | Item, brand, category, size, colour, price, order date, Status (Kept, Returned, Return started, Unconfirmed) where the base has it, photo, product link |
-| Dressing Scenarios | Occasions the person enters | Name, season, formality, notes |
+| Dressing Scenarios | Occasions the person enters | Name, climate (season or temperature range), formality, goals, constraints |
 | Outfits | Combinations of owned items | Wardrobe items, scenarios, images, rating (Love, OK, No), Good (tick if liked), Reject (tick if strongly disliked), Reject reason |
 | Style DNA | Inspiration and likes or dislikes | Reference image, what I like, what I dislike, scenario |
 | Gaps | Missing pieces per scenario | Scenario, missing piece, size needed, priority, Status (Open, Picks ready, Filled, Dropped), picks |
@@ -26,6 +26,10 @@ The person reviews outfits and marks each one in one of three ways:
 - **Neither** ticked: okay-ish, no strong opinion.
 
 Good and Reject are never both ticked. Only the person ticks them.
+
+## Dressing scenarios
+
+Make one scenario per real situation. Its climate and constraints decide what fits. When two scenarios dress the same way, for example indoors at a set temperature whatever the season, merge them into one instead of splitting by weather.
 
 ## Wardrobe photos
 
