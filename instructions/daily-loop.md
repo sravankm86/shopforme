@@ -28,4 +28,4 @@ Each job reads Config first. Each ends by updating the rows it touched.
 
 ## 4. Decisions
 
-The person swipes on the page. A yes is a shortlist decision only. It never buys anything. Record Decision, pass reason and date.
+The person swipes on the page. A like is a shortlist decision only. It never buys anything. Record Decision, pass reason and date.

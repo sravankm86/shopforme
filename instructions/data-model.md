@@ -4,12 +4,12 @@ Each person's Airtable base has these tables. Names can differ slightly; match b
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| My Wardrobe | Items bought and their status | Item, brand, category, size, colour, price, order date, Status (Kept, Returned, Return started, Unconfirmed), photo, product link |
+| My Wardrobe | Items bought and their status | Item, brand, category, size, colour, price, order date, Status (Kept, Returned, Return started, Unconfirmed) where the base has it, photo, product link |
 | Dressing Scenarios | Occasions the person enters | Name, season, formality, notes |
 | Outfits | Combinations of owned items | Wardrobe items, scenarios, images, rating (Love, OK, No) |
 | Style DNA | Inspiration and likes or dislikes | Reference image, what I like, what I dislike, scenario |
 | Gaps | Missing pieces per scenario | Scenario, missing piece, size needed, priority, Status (Open, Picks ready, Filled, Dropped), picks |
-| Shopping Shortlist | Candidate products | Product, brand, price, link, image, gap, Decision (Yes, No, Maybe), pass reason, decided on |
+| Shopping Shortlist | Candidate products | Product, brand, price, link, image, gap, Decision (Liked, Passed), pass reason, decided on |
 | Brands | Favourite brands and where to find deals | Brand, favourite, website, deal email sender, source (Stated or Inferred) |
 | Budget Rules | Spending limits | Rule, limit, period, notes |
 | Sizes | Current sizes (mainly for children) | Category, size, source |
@@ -24,3 +24,4 @@ Each person's Airtable base has these tables. Names can differ slightly; match b
 | Quality preferences doc | URL of the Drive doc on fabrics, fit, care and what to avoid |
 | Picks per gap max | Most picks to offer for one gap (default 3) |
 | Email sync last checked | Date emails were last read into the wardrobe |
+| Swipe page | URL of the person's swipe page |
