@@ -49,6 +49,7 @@ model, **v2** = added in version 2.
 | Reject | Checkbox | | I |
 | Reject reason | Long text | also the written note | I |
 | Locked | Checkbox | | I |
+| Human override | Checkbox | set by the page's edit Save; only the person clears it | I v2.1 |
 | Retired | Checkbox | | I v2 |
 | Dressing Scenarios | Link to Dressing Scenarios | | |
 | Rating, Notes, Images | as in v1 | | |

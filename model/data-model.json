@@ -287,6 +287,12 @@
           "airtable_field": "Locked"
         },
         {
+          "name": "human_override",
+          "type": "bool",
+          "airtable_field": "Human override",
+          "notes": "Set when a person saves an edit to the look; only the person clears it. Runs never change it and count its pieces first (R-L11)."
+        },
+        {
           "name": "reject",
           "type": "bool",
           "airtable_field": "Reject"

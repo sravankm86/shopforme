@@ -46,6 +46,18 @@ in each Scenario's Constraints; those add to these and win where stricter.
   No. 12.
 - **R-L10 Don't force fit.** If no good look exists for a scenario and band,
   record a Gap instead of building a weak look.
+- **R-L11 Human override.** When a person saves their own edit to a look, the
+  look's Human override flag is set. Only the person clears it. Until then:
+  - an outfit run never changes, retires or rebuilds that look;
+  - its pieces count first toward the repeat limits (R-R1, R-R2), scenario
+    rules (R-S1) and weather tags (R-W3), and machine-built looks are fitted
+    around what is left;
+  - if the person's edit itself breaks a limit or rule, keep the look as saved
+    and tell the person, rather than changing it.
+  In the person's words: "Any output saved by a human will have an override
+  flag of yes, and that takes a priority, and all the limits are enforced in
+  the next run by prioritizing what a human has overwritten ahead of what the
+  machine has picked."
 
 ## Weather
 
@@ -86,6 +98,9 @@ in each Scenario's Constraints; those add to these and win where stricter.
   the same gap don't add up toward a piece's limit; count the most-used pick.
 - **R-R5 Over-repeated is a gap.** When the limit forces a scenario short of
   looks, record a Gap for the missing piece rather than breaking the limit.
+- **R-R6 Human override counts first.** When counting toward a limit, count
+  pieces in Human override looks first (R-L11). If that leaves no room for a
+  machine look, rebuild or retire the machine look, never the overridden one.
 - Limits live in Config so a person can change them.
 
 ## Gaps and shopping
@@ -105,8 +120,8 @@ in each Scenario's Constraints; those add to these and win where stricter.
 
 ## Agent behavior
 
-- **R-A1 Ask first** before anything that deletes, retires a Locked or Good
-  look, spends money or sends a message.
+- **R-A1 Ask first** before anything that deletes, retires a Locked, Good or
+  Human override look, spends money or sends a message.
 - **R-A2 Say where facts come from.** Mail, product page, the person's words,
   or inferred.
 - **R-A3 Written feedback.** The person reviews looks by scrolling and writing
@@ -115,3 +130,5 @@ in each Scenario's Constraints; those add to these and win where stricter.
   add it to Style Rules with Source = the person and the date.
 - **R-A5 No secrets in the repo.** Base ids, order email, sizes and anything
   personal live in the person's Config table, never in this repo.
+- **R-A6 The person's save wins.** A run starts from the person's saved edits
+  (Human override looks), then fills the rest. It never clears the flag.
