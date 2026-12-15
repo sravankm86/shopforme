@@ -1,0 +1,106 @@
+# Ontology
+
+The entities, how they relate, and the concepts derived from them. Written as
+classes, relationships and constraints so it can be implemented in any store
+(Airtable, SQL, a graph, a custom app).
+
+## Classes
+
+| Class | What it is | One record per |
+| --- | --- | --- |
+| Person | Whose wardrobe this is | person (one base each) |
+| Piece | A garment or pair of shoes the person has or had | physical item |
+| Look | A combination of pieces for one scenario (also called outfit) | combination |
+| Scenario | A reason to dress, with its own constraints | scenario per person |
+| WeatherBand | A feels-like temperature range | band (configuration, not data) |
+| StyleRule | A rule the person stated in their own words | rule |
+| StyleReference | An inspiration image with likes and dislikes | reference |
+| Gap | A missing piece that would unlock looks | gap |
+| ShoppingPick | A product that could fill a gap | product + color + size |
+| Brand | A brand the person buys from | brand |
+| BudgetRule | A spending limit | rule |
+| SizeProfile | The person's current size per category | category |
+| Setting | A key/value setting for this person (Config) | key |
+| Purchase, Return | Order and return events (optional) | event |
+| Discrepancy | A mismatch between mail and the base, flagged once | mismatch |
+
+## Relationships
+
+```mermaid
+erDiagram
+    PERSON ||--o{ PIECE : owns
+    PERSON ||--o{ SCENARIO : dresses-for
+    PERSON ||--o{ STYLE_RULE : states
+    PERSON ||--o{ SETTING : configures
+    LOOK }o--|{ PIECE : "base pieces + shoes"
+    LOOK }o--o{ PIECE : "warm layer"
+    LOOK }o--o{ PIECE : "insulation"
+    LOOK }o--|| SCENARIO : "occasion"
+    PIECE }o--o{ SCENARIO : "scenario preference"
+    LOOK }o--o{ SHOPPING_PICK : "needs (tentative)"
+    GAP }o--o{ SCENARIO : "for"
+    GAP ||--o{ SHOPPING_PICK : "picks"
+    SCENARIO ||--o{ STYLE_REFERENCE : inspires
+    STYLE_RULE }o--o{ SCENARIO : "applies to"
+    SHOPPING_PICK }o--o| BRAND : "from"
+    PIECE }o--o| BRAND : "from"
+```
+
+As triples:
+
+| Subject | Predicate | Object | Cardinality |
+| --- | --- | --- | --- |
+| Look | hasBasePiece | Piece (Layer Base or Shoes) | 1..n |
+| Look | hasWarmLayer | Piece (Layer Warm) | 0..n, usually 0..1 |
+| Look | hasInsulation | Piece (Layer Insulation) | 0..n, usually 0..1 |
+| Look | hasOccasion | Scenario | exactly 1 |
+| Look | needsPick | ShoppingPick | 0..n |
+| Piece | preferredFor | Scenario | 0..n (empty = any) |
+| Piece | hasLayer | Layer | exactly 1 |
+| Piece | hasWeatherMode | Hot, Cold or All | exactly 1 |
+| Piece | hasStatus | Status | exactly 1 |
+| Gap | forScenario | Scenario | 1..n |
+| Gap | hasPick | ShoppingPick | 0..3 open picks |
+| ShoppingPick | unlocks | Look (tentative) | 0..n |
+| StyleRule | appliesTo | Scenario | 0..n (empty = all) |
+| Scenario | hasConstraints | text | 0..1 |
+
+## Constraints (what makes a valid look)
+
+A look is valid when all of these hold. The ids point to [rules.md](rules.md).
+
+1. It has at least one Base piece and one pair of Shoes, except Home looks,
+   which need no shoes (R-L1).
+2. Every base piece and shoe is in the base list, every Warm piece in the warm
+   list, every Insulation piece in the insulation list (R-L2).
+3. It does not mix Hot and Cold pieces (R-W3).
+4. Every piece allows the look's Occasion through its Scenario preference
+   (R-S1).
+5. Every piece is Kept, unless the look is tentative and the missing piece is
+   a shopping pick (R-L4).
+6. No piece goes past the repeat limits (R-R1 to R-R3).
+7. It follows every StyleRule and scenario constraint the person stated (R-P1).
+
+## Derived concepts
+
+| Concept | Rule |
+| --- | --- |
+| Look mode | Cold if any base or shoe is Cold, else Hot if any is Hot, else All |
+| Fits band | see [facets.md](facets.md#weather-band) |
+| Base kind | Hot base in the Hot band, Cool base in the other bands |
+| Live look | not retired, not rejected, no picks, all pieces Kept |
+| Tentative look | has one or more picks |
+| Broken look | a linked piece is no longer Kept |
+| Piece usage | number of live looks that use the piece, per scenario and overall |
+| Layer coverage | for each live Cool-base look: does it have a warm layer, and an insulation layer? A missing layer is a gap |
+| Pick value | number of tentative looks a pick unlocks, and which scenarios and bands they fill |
+| Gap | a scenario and band with too few live looks, a cool-base look without a matching layer, or a piece that is over-repeated |
+
+## Inference the agent may make, and what it may not
+
+May infer and write (the person can change it): Layer from category, Short
+name, collage crop and cutout, Occasion of a new look, gap rows, picks.
+
+Must not infer as fact: Weather mode from a product photo, fit, size, whether a
+piece was kept or returned, or any style preference. Ask, or read it from mail
+or the product page and say where it came from.

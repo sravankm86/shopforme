@@ -1,5 +1,12 @@
 # Agent instructions
 
+> **Version 2 (Dec 15, 2026) is the current version.** Start with
+> [model/README.md](model/README.md): taxonomy, facets, ontology, rules, a
+> database-neutral data model, the Airtable mapping, the jobs list, and the
+> shared interface in [interface/](interface/README.md). Each person's own
+> context lives in their Airtable base, not here. Where this file conflicts with
+> `model/`, `model/` wins; the rest of this file is version 1 history.
+
 ## Reusable user configuration
 
 START_HERE.md and CHATGPT.md are the entry points for users of the plugin workflow. Read the user's explicit session configuration before Airtable access. The included base/table/field IDs are original-owner examples, not defaults for another user. Map another base's live schema separately; never infer authorization or copy personal settings. The original-owner instructions below apply only when that profile is explicitly selected. Prefer user-triggered plugin workflows; do not require custom deployment for them.

@@ -1,0 +1,2283 @@
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
+import {FieldType} from '@airtable/blocks/interface/models';
+
+const SLOT: Record<string, number> = {
+    outerwear: 0,
+    overshirt: 0,
+    jacket: 0,
+    sweaters: 1,
+    sweater: 1,
+    sweatshirt: 1,
+    hoodie: 1,
+    shirt: 2,
+    shirts: 2,
+    polo: 2.5,
+    tops: 2.5,
+    't-shirt': 2.5,
+    'one-pieces': 2,
+    sets: 2,
+    bottoms: 3,
+    pants: 3,
+    jeans: 3,
+    trousers: 3,
+    shorts: 3,
+    shoes: 4,
+    boots: 4,
+    'derby shoes': 4,
+    sneakers: 4,
+    loafers: 4,
+    accessories: 5,
+};
+
+const SCENARIO_ICON: Record<string, string> = {
+    Home: '🏠',
+    Office: '💼',
+    'Casual outing': '🍽️',
+    'Formal outing': '🎩',
+    Event: '🎉',
+    Workout: '🏋️',
+    'Outdoor activity': '🥾',
+    // Common scenarios in other people's bases
+    Travel: '✈️',
+    Flight: '✈️',
+    'Family visit': '👪',
+    'Family event': '🎊',
+    'House party': '🎈',
+    'Play date': '🧸',
+    'Play at park': '🛝',
+    Outing: '🚶',
+    School: '🎒',
+};
+
+
+type Piece = {
+    id: string;
+    name: string;
+    photo: string | null;
+    w: number;
+    h: number;
+    slot: number;
+    box: number[] | null;
+    blend: boolean;
+    accent: string | null;
+    cut: string | null;
+    short: string | null;
+    mode: string;
+    isShorts: boolean;
+};
+
+const SURFACE = '#F3F0EB';
+const UI_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif';
+const TITLE_FONT = 'ui-serif, "New York", "Iowan Old Style", "Charter", Georgia, serif';
+
+const ICONS: Record<string, React.ReactNode> = {
+    up: (
+        <>
+            <path d="M7 10v12" />
+            <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+        </>
+    ),
+    down: (
+        <>
+            <path d="M17 14V2" />
+            <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+        </>
+    ),
+    lock: (
+        <>
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </>
+    ),
+    unlock: (
+        <>
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 7.75-1.4" />
+        </>
+    ),
+    note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+};
+
+function Icon({name, size = 20, filled = false}: {name: string; size?: number; filled?: boolean}) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill={filled ? 'currentColor' : 'none'}
+            fillOpacity={filled ? 0.18 : 0}
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            {ICONS[name]}
+        </svg>
+    );
+}
+const WEATHERS = [
+    {key: 'Hot', icon: '☀️', label: 'Hot, over 70°F', short: 'Hot', group: 0},
+    {key: 'Pleasant', icon: '🌤️', label: 'Pleasant, 60–70°F', short: 'Pleasant', group: 1},
+    {key: 'Cool', icon: '🍂', label: 'Cool, 45–60°F', short: 'Cool', group: 1},
+    {key: 'Cold', icon: '❄️', label: 'Cold, under 45°F', short: 'Cold', group: 1},
+];
+const BAND_KEYS = WEATHERS.map(w => w.key);
+
+// Shorts: a Shorts category, or a bottoms piece whose name says short(s) (not "short sleeve").
+function isShortsPiece(cat: string, name: string, short: string) {
+    if (cat === 'shorts') return true;
+    const t = `${name} ${short}`;
+    return /\bshorts?\b/i.test(t) && !/short[- ]sleeve/i.test(t) && !/\b(tee|t-shirt|shirt|polo|top)s?\b/i.test(t);
+}
+
+function parseCrop(s: string) {
+    if (!s) return {box: null, blend: false, accent: null};
+    const [b, bl, ac] = s.split(';');
+    const nums = (b || '').split(',').map(Number);
+    const box = nums.length === 4 && nums.every(n => !isNaN(n)) && nums[2] > nums[0] && nums[3] > nums[1] ? nums : null;
+    return {box, blend: bl === '1', accent: ac && /^#[0-9a-fA-F]{6}$/.test(ac) ? ac : null};
+}
+
+function mix(hex: string, base: string, t: number) {
+    const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    const c = a.map((x, i) => Math.round(b[i] + (x - b[i]) * t));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+function FilterRow(props: {
+    label: string;
+    items: {key: string; icon: string; label: string; plus?: boolean; group?: number}[];
+    value: string;
+    onChange: (v: string) => void;
+    count: (k: string) => number;
+    hideZero?: boolean;
+    ink: string;
+    sub: string;
+    pill: string;
+    dark: boolean;
+}) {
+    const {label, items, value, onChange, count, hideZero, ink, sub, pill, dark} = props;
+    const stack = items.length > 5;
+    return (
+        <div className="flex items-center" style={{padding: '6px 6px 6px 12px', gap: 8}}>
+            <div style={{width: 58, flexShrink: 0, color: sub, fontSize: 12, fontWeight: 600, letterSpacing: '0.02em'}}>{label}</div>
+            <div role="radiogroup" aria-label={label} className="flex flex-1" style={{gap: 2, minWidth: 0}}>
+                {items.map((it, idx) => {
+                    const on = value === it.key;
+                    const sep = idx > 0 && it.group !== undefined && items[idx - 1].group !== it.group;
+                    const n = count(it.key);
+                    const empty = n === 0 && !on;
+                    const isText = it.icon === 'All';
+                    return (
+                        <React.Fragment key={it.key}>
+                        {sep && (
+                            <div
+                                aria-hidden="true"
+                                style={{width: 1, alignSelf: 'stretch', margin: '8px 4px', flexShrink: 0, background: dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}}
+                            />
+                        )}
+                        <button
+                            role="radio"
+                            aria-checked={on}
+                            aria-label={`${it.label}, ${n ? n : 'no'} ${n === 1 ? 'look' : 'looks'}`}
+                            title={it.label}
+                            onClick={() => onChange(it.key)}
+                            className={stack ? 'flex flex-1 flex-col items-center justify-center rounded-xl' : 'flex flex-1 items-center justify-center rounded-xl'}
+                            style={{
+                                height: stack ? 46 : 40,
+                                minWidth: 0,
+                                gap: stack ? 2 : 4,
+                                background: on ? pill : 'transparent',
+                                boxShadow: on ? (dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10), 0 1px 1px rgba(0,0,0,0.04)') : 'none',
+                                opacity: empty ? 0.35 : 1,
+                                transition: 'background 160ms ease, box-shadow 160ms ease',
+                                color: ink,
+                                border: 'none',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {it.plus && <span style={{fontSize: 13, fontWeight: 700, color: on ? ink : sub, lineHeight: 1, marginRight: -2}}>+</span>}
+                            <span style={{fontSize: isText ? 13 : 17, fontWeight: isText ? 600 : 400, lineHeight: 1, filter: on || isText ? 'none' : 'saturate(0.85)'}}>
+                                {it.icon}
+                            </span>
+                            {!(hideZero && n === 0) && (
+                            <span
+                                style={{
+                                    fontSize: 12,
+                                    fontWeight: on ? 700 : 500,
+                                    color: on ? ink : sub,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    lineHeight: 1,
+                                }}
+                            >
+                                {n}
+                            </span>
+                            )}
+                        </button>
+                        </React.Fragment>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+function Deck(props: any) {
+    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks} =
+        props;
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    const outfitRecords = useRecords(outfits);
+    const wardrobeRecords = useRecords(wardrobe);
+    const [scenario, setScenario] = useState<string>('All');
+    const [temp, setTempRaw] = useState<string>(() => {
+        try {
+            const v = window.localStorage.getItem('outfits.weather2') || 'Pleasant';
+            return BAND_KEYS.includes(v) ? v : 'Pleasant';
+        } catch {
+            return 'Pleasant';
+        }
+    });
+    const setTemp = (v: string) => {
+        setTempRaw(v);
+        try {
+            window.localStorage.setItem('outfits.weather2', v);
+        } catch {}
+    };
+    const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
+
+    const byId: Record<string, Piece> = {};
+    for (const r of wardrobeRecords) {
+        const att = r.getCellValue(photos) as any[] | null;
+        const first = att && att.length ? att[0] : null;
+        const th = first?.thumbnails?.large;
+        const url = first ? th?.url || first.url : null;
+        const cat = r.getCellValueAsString(category).trim().toLowerCase();
+        const c = parseCrop(crop ? r.getCellValueAsString(crop) : '');
+        byId[r.id] = {
+            id: r.id,
+            name: r.name,
+            photo: url,
+            w: th?.width || first?.width || 1000,
+            h: th?.height || first?.height || 1000,
+            slot: SLOT[cat] ?? 9,
+            ...c,
+            cut: cutout ? r.getCellValueAsString(cutout).trim() || null : null,
+            short: short ? r.getCellValueAsString(short).trim() || null : null,
+            mode: (wmode ? r.getCellValueAsString(wmode) : '') || 'All',
+            isShorts: isShortsPiece(cat, r.name, short ? r.getCellValueAsString(short) : ''),
+        };
+    }
+    const toPieces = (r: any, f: any): Piece[] =>
+        f
+            ? ((r.getCellValue(f) as any[]) || [])
+                  .map(
+                      l =>
+                          byId[l.id] || {
+                              id: l.id,
+                              name: l.name,
+                              photo: null,
+                              w: 1,
+                              h: 1,
+                              slot: 9,
+                              box: null,
+                              blend: false,
+                              accent: null,
+                              cut: null,
+                              short: null,
+                              mode: 'All',
+                              isShorts: false,
+                          },
+                  )
+                  .sort((a, b) => a.slot - b.slot)
+            : [];
+
+    const choiceNames = (f: any) => ((f?.options?.choices as any[]) || []).map(c => c.name as string);
+    const rows = outfitRecords
+        .filter(r => !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length))
+        .map(r => {
+            const pv = purpose ? r.getCellValueAsString(purpose) : '';
+            const sc = purpose
+                ? pv
+                    ? [pv]
+                    : []
+                : scenarios
+                  ? ((r.getCellValue(scenarios) as any[]) || []).map(s => s.name as string)
+                  : [];
+            const pieces = toPieces(r, items);
+            const modes = pieces.map(p => p.mode);
+            const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
+            return {
+                record: r,
+                name: r.name,
+                num: num ? Number(r.getCellValue(num)) || 0 : 0,
+                sc,
+                lookMode,
+                shorts: pieces.some(p => p.isShorts),
+                pieces,
+                warmPieces: toPieces(r, warm),
+                insulPieces: toPieces(r, insul),
+                liked: good ? !!r.getCellValue(good) : false,
+                isLocked: locked ? !!r.getCellValue(locked) : false,
+                note: reason ? r.getCellValueAsString(reason) : '',
+            };
+        });
+    rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
+    const used = new Set<string>();
+    rows.forEach(x => x.sc.forEach((n: string) => used.add(n)));
+    const scenarioOptions = purpose ? choiceNames(purpose).filter(n => used.has(n) || SCENARIO_ICON[n]) : Array.from(used).sort();
+    const isHome = (x: any) => x.sc.includes('Home');
+    // Hot: Hot base. Pleasant: Cool base. Cool: Cool base + Warm layer. Cold: + Insulated layer (never Home).
+    const isCoolBase = (x: any) => x.lookMode !== 'Hot' && (!x.shorts || x.sc.includes('Workout') || isHome(x));
+    const fitsWeather = (x: any, t: string) => {
+        if (t === 'Hot') return x.lookMode !== 'Cold';
+        if (t === 'Pleasant') return isCoolBase(x);
+        if (isHome(x) || x.lookMode === 'Hot') return false;
+        if (x.shorts && !x.sc.includes('Workout')) return false;
+        if (t === 'Cool') return x.warmPieces.length > 0;
+        if (t === 'Cold') return x.insulPieces.length > 0;
+        return false;
+    };
+    const fitsScenario = (x: any, s: string) => s === 'All' || x.sc.includes(s);
+    const weatherItems = scenario === 'Home' ? WEATHERS.filter(w => w.key === 'Hot' || w.key === 'Pleasant') : WEATHERS;
+    const band = weatherItems.some(w => w.key === temp) ? temp : 'Pleasant';
+    const shown = rows.filter(x => fitsScenario(x, scenario) && fitsWeather(x, band));
+    const weatherCount = (t: string) => rows.filter(x => fitsScenario(x, scenario) && fitsWeather(x, t)).length;
+    const scenarioCount = (s: string) => rows.filter(x => fitsWeather(x, band) && fitsScenario(x, s)).length;
+    const scenarioItems = [{key: 'All', icon: 'All', label: 'All scenarios'}].concat(
+        scenarioOptions.map(n => ({key: n, icon: SCENARIO_ICON[n] || n.slice(0, 2), label: n})),
+    );
+    // Hot base: breathable pieces for 70°F+. Cool base: anything for under 70°F.
+    const baseKind = (_x: any) => (band === 'Hot' ? 'Hot base' : 'Cool base');
+    // Which layers a look shows for the chosen weather.
+    const layersFor = (x: any) => {
+        if (isHome(x)) return {warm: false, insul: false};
+        if (band === 'Cool') return {warm: true, insul: false};
+        if (band === 'Cold') return {warm: true, insul: true};
+        return {warm: false, insul: false};
+    };
+
+    const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
+
+    const doLike = async (o: any) => {
+        if (!good) return;
+        const fields: any = {[good.id]: !o.liked};
+        if (reject) fields[reject.id] = false;
+        await outfits.updateRecordAsync(o.record, fields);
+    };
+    const doReject = async (o: any, why: string) => {
+        const fields: any = {[reject.id]: true};
+        if (reason) fields[reason.id] = why;
+        if (good) fields[good.id] = false;
+        await outfits.updateRecordAsync(o.record, fields);
+        setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
+    };
+    const saveNote = async (o: any, text: string) => {
+        if (!reason) return;
+        await outfits.updateRecordAsync(o.record, {[reason.id]: text});
+    };
+    const doUndo = async () => {
+        if (!undo) return;
+        const fields: any = {[reject.id]: false};
+        if (reason) fields[reason.id] = undo.prev || '';
+        await outfits.updateRecordAsync(undo.record, fields);
+        setUndo(null);
+    };
+    const toggleLock = async (o: any) => {
+        await outfits.updateRecordAsync(o.record, {[locked.id]: !o.isLocked});
+    };
+    useEffect(() => {
+        if (!undo) return;
+        const t = setTimeout(() => setUndo(null), 6000);
+        return () => clearTimeout(t);
+    }, [undo]);
+
+    const pageBg = dark ? '#111113' : '#FAFAF8';
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#A1A1A6' : '#6E6E73';
+    const track = dark ? '#2C2C2E' : '#EEEDEA';
+    const pill = dark ? '#48484A' : '#FFFFFF';
+
+    return (
+        <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
+            <div
+                className="sticky top-0 px-4 pb-3 pt-3"
+                style={{
+                    zIndex: 20,
+                    background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                }}
+            >
+                <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
+                    <div className="overflow-hidden rounded-2xl" style={{background: track}}>
+                        <FilterRow
+                            label="Scenario"
+                            items={scenarioItems}
+                            value={scenario}
+                            onChange={setScenario}
+                            count={scenarioCount}
+                            ink={ink}
+                            sub={sub}
+                            pill={pill}
+                            dark={dark}
+                        />
+                        <div style={{height: 1, margin: '0 12px', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}} />
+                        <FilterRow
+                            label="Weather"
+                            items={weatherItems}
+                            value={band}
+                            onChange={setTemp}
+                            count={weatherCount}
+                            hideZero
+                            ink={ink}
+                            sub={sub}
+                            pill={pill}
+                            dark={dark}
+                        />
+                    </div>
+                    <div className="mt-2 flex items-baseline justify-between" style={{color: sub, fontSize: 13, fontWeight: 500}}>
+                        <span style={{color: ink, fontWeight: 600}}>
+                            {shown.length} {shown.length === 1 ? 'look' : 'looks'}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 40}}>
+                {shown.map(o => (
+                    <OutfitCard
+                        key={o.record.id}
+                        o={o}
+                        dark={dark}
+                        ink={ink}
+                        sub={sub}
+                        canEdit={canEdit}
+                        hasLock={!!locked}
+                        hasGood={!!good}
+                        hasNote={!!reason}
+                        onLike={() => doLike(o)}
+                        onReject={(why: string) => doReject(o, why)}
+                        onSaveNote={(t: string) => saveNote(o, t)}
+                        onLock={() => toggleLock(o)}
+                        layers={layersFor(o)}
+                        baseKind={baseKind(o)}
+                        surfaceBg={pageBg}
+                    />
+                ))}
+                {!shown.length && (
+                    <div className="mt-16 flex flex-col items-center text-center">
+                        <div className="text-4xl">✨</div>
+                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>
+                            {band === 'Cold' ? 'No insulated layer yet' : band === 'Cool' ? 'No warm layer yet' : 'No looks here yet'}
+                        </p>
+                    </div>
+                )}
+            </div>
+            {undo && (
+                <div
+                    className="fixed left-1/2 flex items-center gap-3 rounded-full px-4"
+                    style={{
+                        bottom: TAB_H + 16,
+                        transform: 'translateX(-50%)',
+                        height: 44,
+                        background: dark ? '#F5F5F7' : '#1D1D1F',
+                        color: dark ? '#1D1D1F' : '#FFFFFF',
+                        boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                        zIndex: 50,
+                    }}
+                >
+                    <span>Hid {undo.name}</span>
+                    <button onClick={doUndo} style={{fontWeight: 600, color: dark ? '#0A84FF' : '#64D2FF'}}>
+                        Undo
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLike, onReject, onSaveNote, onLock, layers, baseKind}: any) {
+    const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
+    const [names, setNames] = useState(false);
+    const [mode, setMode] = useState<null | 'down' | 'note'>(null);
+    const [text, setText] = useState('');
+    const [saving, setSaving] = useState(false);
+    const rateable = canEdit && !o.isLocked;
+
+    const pieces: Piece[] = o.pieces;
+    const uppers = pieces.filter(p => p.slot < 3);
+    const lowers = pieces.filter(p => p.slot === 3);
+    const shoes = pieces.filter(p => p.slot === 4);
+    const extras = pieces.filter(p => p.slot > 4);
+    const main = uppers[0] || pieces[0];
+    const accent = main?.accent || '#B8B0A4';
+    const surface = mix(accent, SURFACE, 0.1);
+    const leftCol = uppers.length ? uppers : lowers;
+    const rightTop = uppers.length ? lowers : [];
+    const layerFlex = (i: number, n: number) => (n > 1 ? (i === 0 ? 3 : 1.7) : 1);
+
+    const pillBg = dark ? '#1C1C1E' : '#FFFFFF';
+    const hair = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+    const iconBtn = (on: boolean, tint: string) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 999,
+        color: on ? tint : sub,
+        background: 'transparent',
+        transition: 'color 160ms ease',
+    });
+    const green = dark ? '#30D158' : '#248A3D';
+    const red = dark ? '#FF453A' : '#D70015';
+    const blue = dark ? '#0A84FF' : '#0066CC';
+
+    const open = (m: 'down' | 'note') => {
+        setText(o.note || '');
+        setMode(m);
+    };
+    const close = () => {
+        setMode(null);
+        setText('');
+    };
+    const submit = async () => {
+        setSaving(true);
+        try {
+            if (mode === 'down') await onReject(text.trim());
+            else await onSaveNote(text.trim());
+        } finally {
+            setSaving(false);
+            close();
+        }
+    };
+
+    return (
+        <article>
+            <div
+                onClick={() => setNames(n => !n)}
+                className="relative select-none overflow-hidden"
+                style={{
+                    borderRadius: 24,
+                    background: surface,
+                    aspectRatio: '1 / 1',
+                    cursor: 'pointer',
+                    boxShadow: dark
+                        ? '0 16px 32px rgba(0,0,0,0.5)'
+                        : '0 1px 2px rgba(0,0,0,0.04), 0 16px 32px -16px rgba(60,40,20,0.24)',
+                }}
+            >
+                <div className="absolute inset-0 flex" style={{padding: 24, gap: 8}}>
+                    <div className="flex min-w-0 flex-col" style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
+                        {leftCol.map((p, i) => (
+                            <div key={p.id} className="flex min-h-0" style={{flex: layerFlex(i, leftCol.length)}}>
+                                <Cut p={p} />
+                            </div>
+                        ))}
+                    </div>
+                    {(rightTop.length > 0 || shoes.length > 0 || extras.length > 0) && (
+                        <div className="flex min-w-0 flex-col" style={{gap: 8, flex: 1}}>
+                            {rightTop.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 7}}>
+                                    <Cut p={p} />
+                                </div>
+                            ))}
+                            {shoes.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 3}}>
+                                    <Cut p={p} />
+                                </div>
+                            ))}
+                            {extras.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 2}}>
+                                    <Cut p={p} />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                {o.num > 0 && (
+                    <div
+                        className="pointer-events-none absolute flex items-center rounded-full"
+                        style={{
+                            top: 16,
+                            left: 16,
+                            height: 32,
+                            padding: '0 12px',
+                            background: 'rgba(255,255,255,0.92)',
+                            color: '#1D1D1F',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+                            fontSize: 15,
+                            fontWeight: 700,
+                            letterSpacing: '-0.01em',
+                            fontVariantNumeric: 'tabular-nums',
+                        }}
+                        aria-label={`Outfit ${o.num}`}
+                    >
+                        <span style={{opacity: 0.45, marginRight: 1}}>#</span>
+                        {o.num}
+                    </div>
+                )}
+                {(o.liked || o.isLocked) && (
+                    <div
+                        className="pointer-events-none absolute flex items-center justify-center rounded-full"
+                        style={{
+                            top: 16,
+                            right: 16,
+                            width: 32,
+                            height: 32,
+                            background: 'rgba(255,255,255,0.92)',
+                            color: o.isLocked ? '#0066CC' : '#248A3D',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+                        }}
+                        title={o.isLocked ? 'Locked' : 'You liked this'}
+                    >
+                        <Icon name={o.isLocked ? 'lock' : 'up'} size={16} filled />
+                    </div>
+                )}
+                {names && (
+                    <div
+                        className="absolute rounded-2xl"
+                        style={{
+                            left: 16,
+                            right: 16,
+                            bottom: 16,
+                            padding: '12px 16px',
+                            fontSize: 13,
+                            fontWeight: 500,
+                            lineHeight: '20px',
+                            background: 'rgba(255,255,255,0.86)',
+                            backdropFilter: 'blur(14px)',
+                            WebkitBackdropFilter: 'blur(14px)',
+                            color: '#1D1D1F',
+                        }}
+                    >
+                        {pieces.map(p => (
+                            <div key={p.id} className="truncate">
+                                {p.name}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            <div style={{padding: '12px 4px 0'}}>
+                <div style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: sub, marginBottom: 2}}>{baseKind}</div>
+                <div style={{fontSize: 16, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em', color: ink}}>
+                    {pieces.map(p => p.short || p.name).join('  ·  ')}
+                </div>
+                <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: sub}}>
+                    {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
+                </div>
+            </div>
+
+            {layers.warm && (
+                <Layer
+                    title="Warm layer"
+                    pieces={o.warmPieces}
+                    gap="No warm layer yet"
+                    folded={fold.warm}
+                    onToggle={() => setFold(f => ({...f, warm: !f.warm}))}
+                    dark={dark}
+                    ink={ink}
+                    sub={sub}
+                />
+            )}
+            {layers.insul && (
+                <Layer
+                    title="Insulated layer"
+                    pieces={o.insulPieces}
+                    gap="No insulated layer yet"
+                    folded={fold.insul}
+                    onToggle={() => setFold(f => ({...f, insul: !f.insul}))}
+                    dark={dark}
+                    ink={ink}
+                    sub={sub}
+                />
+            )}
+
+            {canEdit && !mode && (
+                <div className="flex items-center justify-between" style={{marginTop: 8, gap: 8, paddingLeft: 4}}>
+                    {hasNote ? (
+                        <button
+                            onClick={() => open('note')}
+                            className="flex min-w-0 flex-1 items-center text-left"
+                            style={{gap: 8, minHeight: 44, color: o.note ? ink : sub, fontSize: 15, fontWeight: 500}}
+                        >
+                            <span className="shrink-0" style={{color: sub}}>
+                                <Icon name="note" size={18} />
+                            </span>
+                            <span className="truncate">{o.note || 'Add a note'}</span>
+                        </button>
+                    ) : (
+                        <span />
+                    )}
+                    <div
+                        className="flex shrink-0 items-center rounded-full"
+                        style={{background: pillBg, border: `1px solid ${hair}`, padding: 2}}
+                    >
+                        {rateable && (
+                            <button
+                                aria-label="Not for me"
+                                title="Not for me"
+                                onClick={() => open('down')}
+                                className="flex items-center justify-center"
+                                style={iconBtn(false, red)}
+                            >
+                                <Icon name="down" />
+                            </button>
+                        )}
+                        {rateable && hasGood && (
+                            <button
+                                aria-label={o.liked ? 'Remove like' : 'I like it'}
+                                title={o.liked ? 'Remove like' : 'I like it'}
+                                aria-pressed={o.liked}
+                                onClick={onLike}
+                                className="flex items-center justify-center"
+                                style={iconBtn(o.liked, green)}
+                            >
+                                <Icon name="up" filled={o.liked} />
+                            </button>
+                        )}
+                        {hasLock && (
+                            <button
+                                aria-label={o.isLocked ? 'Unlock' : 'Lock as final'}
+                                title={o.isLocked ? 'Unlock' : 'Lock as final'}
+                                aria-pressed={o.isLocked}
+                                onClick={onLock}
+                                className="flex items-center justify-center"
+                                style={iconBtn(o.isLocked, blue)}
+                            >
+                                <Icon name={o.isLocked ? 'lock' : 'unlock'} filled={o.isLocked} />
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {mode && (
+                <div className="flex flex-col" style={{marginTop: 16, gap: 8}}>
+                    <textarea
+                        autoFocus
+                        value={text}
+                        onChange={e => setText(e.target.value)}
+                        placeholder={mode === 'down' ? "What's off about this look?" : 'Your note on this look'}
+                        rows={3}
+                        className="rounded-2xl"
+                        style={{
+                            padding: 12,
+                            background: dark ? '#1C1C1E' : '#FFFFFF',
+                            color: ink,
+                            border: `1px solid ${dark ? '#3A3A3C' : '#E5E5EA'}`,
+                            outline: 'none',
+                            fontSize: 16,
+                            fontFamily: UI_FONT,
+                        }}
+                    />
+                    <div className="flex" style={{gap: 8}}>
+                        <button
+                            disabled={saving}
+                            className="flex-1 rounded-full"
+                            style={{
+                                height: 44,
+                                fontSize: 15,
+                                fontWeight: 600,
+                                color: dark ? '#1D1D1F' : '#FFFFFF',
+                                background: mode === 'down' ? red : ink,
+                                opacity: saving ? 0.6 : 1,
+                            }}
+                            onClick={submit}
+                        >
+                            {mode === 'down' ? 'Save and hide look' : 'Save note'}
+                        </button>
+                        <button
+                            className="rounded-full"
+                            style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? '#2C2C2E' : '#EEEDEA', color: ink}}
+                            onClick={close}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            )}
+        </article>
+    );
+}
+
+function Layer({title, pieces, gap, folded, onToggle, dark, ink, sub}: any) {
+    const has = pieces.length > 0;
+    const accent = (has && pieces[0].accent) || '#B8B0A4';
+    return (
+        <section style={{marginTop: 16}}>
+            <button
+                onClick={onToggle}
+                aria-expanded={!folded}
+                className="flex w-full items-center justify-between text-left"
+                style={{minHeight: 44, padding: '0 4px', color: ink, background: 'transparent', border: 'none', cursor: 'pointer'}}
+            >
+                <span className="flex min-w-0 items-baseline" style={{gap: 8}}>
+                    <span style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: sub}}>{title}</span>
+                    <span className="truncate" style={{fontSize: 15, fontWeight: 600, color: has ? ink : sub}}>
+                        {has ? pieces.map((p: Piece) => p.short || p.name).join('  ·  ') : 'Gap'}
+                    </span>
+                </span>
+                <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                    style={{transform: folded ? 'rotate(-90deg)' : 'none', transition: 'transform 160ms ease', flexShrink: 0}} aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+            </button>
+            {!folded &&
+                (has ? (
+                    <div
+                        className="flex select-none overflow-hidden"
+                        style={{
+                            borderRadius: 20,
+                            background: mix(accent, SURFACE, 0.1),
+                            aspectRatio: '2 / 1',
+                            padding: 16,
+                            gap: 8,
+                            boxShadow: dark ? '0 10px 24px rgba(0,0,0,0.45)' : '0 1px 2px rgba(0,0,0,0.04), 0 12px 24px -14px rgba(60,40,20,0.22)',
+                        }}
+                    >
+                        {pieces.map((p: Piece) => (
+                            <div key={p.id} className="flex min-h-0 min-w-0 flex-1">
+                                <Cut p={p} />
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div
+                        className="flex items-center justify-center text-center"
+                        style={{
+                            borderRadius: 20,
+                            aspectRatio: '3 / 1',
+                            padding: 16,
+                            border: `1.5px dashed ${dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'}`,
+                            color: sub,
+                            fontSize: 14,
+                            fontWeight: 500,
+                        }}
+                    >
+                        {gap}
+                    </div>
+                ))}
+        </section>
+    );
+}
+
+function Cut({p}: {p: Piece}) {
+    if (!p.photo) {
+        return (
+            <div
+                className="flex min-h-0 w-full flex-1 items-center justify-center rounded-2xl p-3 text-center"
+                style={{border: "1.5px dashed rgba(0,0,0,0.15)", color: "rgba(0,0,0,0.55)", fontSize: 13}}
+            >
+                {p.short || p.name}
+            </div>
+        );
+    }
+    const b = p.box || [0, 0, 1, 1];
+    const vx = b[0] * p.w;
+    const vy = b[1] * p.h;
+    const vw = (b[2] - b[0]) * p.w;
+    const vh = (b[3] - b[1]) * p.h;
+    const clipId = `c-${p.id}`;
+    if (p.cut) {
+        return (
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+                <svg
+                    viewBox={`${vx} ${vy} ${vw} ${vh}`}
+                    preserveAspectRatio="xMidYMid meet"
+                    width="100%"
+                    height="100%"
+                    style={{display: 'block', overflow: 'hidden', filter: 'drop-shadow(0 8px 12px rgba(60,40,20,0.16))'}}
+                    aria-label={p.short || p.name}
+                    role="img"
+                >
+                    <defs>
+                        <clipPath id={`${clipId}-box`}>
+                            <rect x={vx} y={vy} width={vw} height={vh} />
+                        </clipPath>
+                        <clipPath id={clipId}>
+                            <path d={p.cut} transform={`scale(${p.w / 1000} ${p.h / 1000})`} clipRule="evenodd" />
+                        </clipPath>
+                    </defs>
+                    <g clipPath={`url(#${clipId}-box)`}>
+                        <g clipPath={`url(#${clipId})`}>
+                            <image href={p.photo} x={0} y={0} width={p.w} height={p.h} preserveAspectRatio="none" />
+                        </g>
+                    </g>
+                </svg>
+            </div>
+        );
+    }
+    return (
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+            <svg
+                viewBox={`${vx} ${vy} ${vw} ${vh}`}
+                preserveAspectRatio="xMidYMid meet"
+                width="100%"
+                height="100%"
+                style={{mixBlendMode: p.blend ? 'multiply' : 'normal', display: 'block', overflow: 'hidden'}}
+                aria-label={p.short || p.name}
+                role="img"
+            >
+                <defs>
+                    <clipPath id={clipId}>
+                        <rect x={vx} y={vy} width={vw} height={vh} rx={p.blend ? 0 : Math.min(vw, vh) * 0.08} />
+                    </clipPath>
+                </defs>
+                <image
+                    href={p.photo}
+                    x={0}
+                    y={0}
+                    width={p.w}
+                    height={p.h}
+                    preserveAspectRatio="none"
+                    clipPath={`url(#${clipId})`}
+                />
+            </svg>
+        </div>
+    );
+}
+
+
+// Tables and fields are found by name (see model/airtable-mapping.md), so the same
+// code runs on any base built from the model. An ID also works.
+function tableIn(base: any, key: string) {
+    return base.getTableByIdIfExists?.(key) || base.getTableByNameIfExists?.(key) || null;
+}
+function fieldIn(table: any, key: string) {
+    if (!table || !key) return null;
+    return table.getFieldByIdIfExists?.(key) || table.getFieldByNameIfExists?.(key) || null;
+}
+
+const OUTFITS = 'Outfits';
+const WARDROBE = 'My Wardrobe';
+const F = {
+    // Shopping Shortlist
+    decision: 'Decision',
+    passReason: 'Pass reason',
+    decidedOn: 'Decided on',
+    images: 'Images',
+    brand: 'Brand',
+    price: 'Price',
+    currency: 'Currency',
+    reason: 'Reason',
+    url: 'Product URL',
+    category: 'Category',
+    type: 'Type',
+    wmode: 'Weather mode',
+    short: 'Short name',
+    crop: 'Collage crop',
+    cutout: 'Collage cutout',
+    // Outfits
+    num: 'No.',
+    occasion: 'Occasion',
+    items: 'Wardrobe Items',
+    warm: 'Warm layer',
+    insul: 'Insulation',
+    picks: 'Shopping picks',
+    retired: 'Retired',
+    reject: 'Reject',
+    // My Wardrobe
+    wPhotos: 'Photos',
+    wCategory: 'Category',
+    wCrop: 'Collage crop',
+    wCutout: 'Collage cutout',
+    wShort: 'Short name',
+    wMode: 'Weather mode',
+};
+const SC_ORDER = ['Home', 'Office', 'Casual outing', 'Formal outing', 'Event', 'Workout', 'Outdoor activity'];
+const STATES = ['To decide', 'Liked', 'Passed'];
+
+function today() {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+const str = (r: any, f: any) => (f ? r.getCellValueAsString(f).trim() : '');
+
+function toPiece(r: any, f: {photos: any; category: any; crop: any; cutout: any; short: any; mode: any; type?: any}): Piece {
+    const att = (f.photos ? (r.getCellValue(f.photos) as any[]) : null) || [];
+    const first = att[0];
+    const th = first?.thumbnails?.large;
+    const cat = str(r, f.category).toLowerCase();
+    const type = f.type ? str(r, f.type) : '';
+    const short = str(r, f.short) || null;
+    let slot = SLOT[cat];
+    if (slot === undefined) {
+        if (type === 'Insulation') slot = 0;
+        else if (type === 'Warm') slot = 1;
+        else if (type === 'Shoes') slot = 4;
+        else slot = /short|pant|trouser|jean/i.test(`${short} ${r.name}`) ? 3 : 2;
+    }
+    return {
+        id: r.id,
+        name: r.name,
+        photo: first ? th?.url || first.url : null,
+        w: th?.width || first?.width || 1000,
+        h: th?.height || first?.height || 1000,
+        slot,
+        ...parseCrop(str(r, f.crop)),
+        cut: str(r, f.cutout) || null,
+        short,
+        mode: str(r, f.mode) || 'All',
+        isShorts: isShortsPiece(cat, r.name, short || ''),
+    };
+}
+
+function money(price: string, cur: string) {
+    if (!price) return '';
+    if (/^[^\d.,\s]/.test(price)) return price; // already formatted, e.g. a currency field
+    if (/[A-Z]{3}/.test(price)) return price.replace(/\s*\(sale, was ([^)]+)\)/, ' · was $1');
+    const sym = cur === 'USD' || !cur ? '$' : cur === 'GBP' ? '£' : cur === 'EUR' ? '€' : `${cur} `;
+    return `${sym}${price}`.replace(/\s*\(sale, was ([^)]+)\)/, ` · was ${sym}$1`);
+}
+
+
+function Shop({shop, outfits, wardrobe}: any) {
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    const sf = (id: string) => fieldIn(shop, id);
+    const of = (id: string) => fieldIn(outfits, id);
+    const wf = (id: string) => fieldIn(wardrobe, id);
+    const pickRecords = useRecords(shop);
+    const outfitRecords = useRecords(outfits);
+    const wardrobeRecords = useRecords(wardrobe);
+    const [filter, setFilter] = useState('To decide');
+    const [openId, setOpenId] = useState<string | null>(null);
+
+    const wById: Record<string, Piece> = {};
+    for (const r of wardrobeRecords) {
+        wById[r.id] = toPiece(r, {photos: wf(F.wPhotos), category: wf(F.wCategory), crop: wf(F.wCrop), cutout: wf(F.wCutout), short: wf(F.wShort), mode: wf(F.wMode)});
+    }
+    const picks = pickRecords.map(r => {
+        const piece = toPiece(r, {photos: sf(F.images), category: sf(F.category), crop: sf(F.crop), cutout: sf(F.cutout), short: sf(F.short), mode: sf(F.wmode), type: sf(F.type)});
+        const d = str(r, sf(F.decision));
+        return {
+            record: r,
+            piece,
+            type: str(r, sf(F.type)) || 'Base',
+            brand: str(r, sf(F.brand)),
+            price: money(str(r, sf(F.price)), str(r, sf(F.currency))),
+            reason: str(r, sf(F.reason)),
+            url: str(r, sf(F.url)),
+            passWhy: str(r, sf(F.passReason)),
+            state: d === 'Liked' ? 'Liked' : d === 'Passed' ? 'Passed' : 'To decide',
+        };
+    });
+    const pById: Record<string, any> = {};
+    picks.forEach(p => (pById[p.record.id] = p));
+
+    const links = (r: any, id: string) => ((of(id) ? (r.getCellValue(of(id)) as any[]) : null) || []).map(l => l.id as string);
+    const looks = outfitRecords
+        .filter(r => links(r, F.picks).length > 0)
+        .filter(r => !(of(F.retired) && r.getCellValue(of(F.retired))) && !(of(F.reject) && r.getCellValue(of(F.reject))))
+        .map(r => {
+            const pickIds = links(r, F.picks).filter(id => pById[id]);
+            const pp = pickIds.map(id => pById[id]);
+            const fromW = (id: string) => links(r, id).map(x => wById[x]).filter(Boolean);
+            const pieces = [...fromW(F.items), ...pp.filter(p => p.type === 'Base' || p.type === 'Shoes').map(p => p.piece)].sort((a, b) => a.slot - b.slot);
+            const warmPieces = [...fromW(F.warm), ...pp.filter(p => p.type === 'Warm').map(p => p.piece)];
+            const insulPieces = [...fromW(F.insul), ...pp.filter(p => p.type === 'Insulation').map(p => p.piece)];
+            const sc = str(r, of(F.occasion));
+            const modes = [...pieces, ...warmPieces, ...insulPieces].map(p => p.mode);
+            const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
+            const baseKind = insulPieces.length || warmPieces.length || lookMode === 'Cold' ? 'Cool base' : lookMode === 'Hot' ? 'Hot base' : 'Hot or cool base';
+            return {record: r, num: Number(of(F.num) ? r.getCellValue(of(F.num)) : 0) || 0, sc: sc ? [sc] : [], pickIds, pieces, warmPieces, insulPieces, baseKind};
+        })
+        .sort((a, b) => a.num - b.num);
+    const looksFor = (id: string) => looks.filter(l => l.pickIds.includes(id));
+
+    const canEdit = shop.hasPermissionToUpdateRecords();
+    const decide = async (p: any, value: string | null, note: string) => {
+        const fields: any = {};
+        if (sf(F.decision)) fields[F.decision] = value ? {name: value} : null;
+        if (sf(F.passReason)) fields[F.passReason] = value === 'Passed' ? note : '';
+        if (sf(F.decidedOn)) fields[F.decidedOn] = value ? today() : null;
+        await shop.updateRecordAsync(p.record, fields);
+    };
+
+    const pageBg = dark ? '#111113' : '#FAFAF8';
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#A1A1A6' : '#6E6E73';
+    const track = dark ? '#2C2C2E' : '#EEEDEA';
+    const pill = dark ? '#48484A' : '#FFFFFF';
+    const theme = {dark, ink, sub, track, pill, pageBg};
+    const shell = {minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'} as any;
+
+    const open = openId ? pById[openId] : null;
+    if (open) {
+        return (
+            <div style={shell} className="pb-12">
+                <Detail p={open} looks={looksFor(open.record.id)} onBack={() => setOpenId(null)} canEdit={canEdit} onDecide={decide} t={theme} />
+            </div>
+        );
+    }
+
+    const counts: Record<string, number> = {'To decide': 0, Liked: 0, Passed: 0};
+    picks.forEach(p => counts[p.state]++);
+    const shown = picks
+        .filter(p => p.state === filter)
+        .map(p => ({p, ls: looksFor(p.record.id)}))
+        .sort((a, b) => b.ls.length - a.ls.length || a.p.record.name.localeCompare(b.p.record.name));
+
+    return (
+        <div style={shell} className="pb-12">
+            <div
+                className="sticky top-0 px-4 pb-3 pt-3"
+                style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}
+            >
+                <div className="mx-auto" style={{maxWidth: 440}}>
+                    <Segmented items={STATES} value={filter} onChange={setFilter} count={(k: string) => counts[k]} t={theme} />
+                </div>
+            </div>
+            <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 12}}>
+                {shown.map(({p, ls}) => (
+                    <PickRow key={p.record.id} p={p} ls={ls} onOpen={() => setOpenId(p.record.id)} t={theme} />
+                ))}
+                {!shown.length && (
+                    <div className="mt-16 flex flex-col items-center text-center">
+                        <div className="text-4xl">🛍️</div>
+                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>
+                            {filter === 'To decide' ? 'Nothing left to decide' : `Nothing ${filter.toLowerCase()} yet`}
+                        </p>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function Segmented({items, value, onChange, count, t}: any) {
+    return (
+        <div role="radiogroup" aria-label="Decision" className="flex rounded-2xl" style={{background: t.track, padding: 4, gap: 2}}>
+            {items.map((k: string) => {
+                const on = value === k;
+                return (
+                    <button
+                        key={k}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => onChange(k)}
+                        className="flex flex-1 items-center justify-center rounded-xl"
+                        style={{
+                            height: 40,
+                            gap: 6,
+                            background: on ? t.pill : 'transparent',
+                            boxShadow: on ? (t.dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10)') : 'none',
+                            color: t.ink,
+                            fontSize: 14,
+                            fontWeight: on ? 600 : 500,
+                            border: 'none',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        {k}
+                        <span style={{fontSize: 12, color: on ? t.ink : t.sub, fontVariantNumeric: 'tabular-nums'}}>{count(k)}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+function scenarioCounts(ls: any[]) {
+    const c: Record<string, number> = {};
+    ls.forEach(l => l.sc.forEach((s: string) => (c[s] = (c[s] || 0) + 1)));
+    // Canonical scenarios first, then any person-specific ones (kids: Play date, School) in the order seen.
+    const extra = Object.keys(c).filter(s => !SC_ORDER.includes(s));
+    return [...SC_ORDER.filter(s => c[s]), ...extra].map(s => ({s, n: c[s]}));
+}
+
+function Tile({p, size}: {p: Piece; size: number}) {
+    return (
+        <div
+            className="flex shrink-0 overflow-hidden"
+            style={{width: size, height: size, borderRadius: size > 120 ? 28 : 18, background: mix(p.accent || '#B8B0A4', SURFACE, 0.12), padding: size > 120 ? 28 : 10}}
+        >
+            <Cut p={p} />
+        </div>
+    );
+}
+
+function PickRow({p, ls, onOpen, t}: any) {
+    const sc = scenarioCounts(ls);
+    return (
+        <button
+            onClick={onOpen}
+            className="flex w-full items-center text-left"
+            style={{gap: 14, padding: 10, borderRadius: 24, background: t.dark ? '#1C1C1E' : '#FFFFFF', border: 'none', cursor: 'pointer', color: t.ink,
+                boxShadow: t.dark ? 'none' : '0 1px 2px rgba(0,0,0,0.04), 0 8px 20px -12px rgba(60,40,20,0.18)'}}
+        >
+            <Tile p={p.piece} size={88} />
+            <div className="flex min-w-0 flex-1 flex-col" style={{gap: 2}}>
+                <div className="truncate" style={{fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em'}}>{p.piece.short || p.record.name}</div>
+                <div className="truncate" style={{fontSize: 13, color: t.sub}}>{p.price}</div>
+                <div className="truncate" style={{fontSize: 13, fontWeight: 600, marginTop: 4, color: ls.length ? t.ink : t.sub}}>
+                    {ls.length ? (
+                        <>
+                            {ls.length} {ls.length === 1 ? 'look' : 'looks'}
+                            <span style={{fontWeight: 500, color: t.sub}}>{'  ·  ' + sc.map(x => `${SCENARIO_ICON[x.s] || ''} ${x.n}`).join('   ')}</span>
+                        </>
+                    ) : (
+                        'No looks yet'
+                    )}
+                </div>
+            </div>
+            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={t.sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink: 0}}>
+                <path d="m9 6 6 6-6 6" />
+            </svg>
+        </button>
+    );
+}
+
+function Detail({p, looks, onBack, canEdit, onDecide, t}: any) {
+    const [scenario, setScenario] = useState('All');
+    const [passing, setPassing] = useState(false);
+    const [text, setText] = useState('');
+    const [saving, setSaving] = useState(false);
+    const sc = scenarioCounts(looks);
+    const items = [{key: 'All', icon: 'All', label: 'All scenarios'}].concat(sc.map(x => ({key: x.s, icon: SCENARIO_ICON[x.s] || x.s.slice(0, 2), label: x.s})));
+    const shown = looks.filter((l: any) => scenario === 'All' || l.sc.includes(scenario));
+    const green = t.dark ? '#30D158' : '#248A3D';
+    const red = t.dark ? '#FF453A' : '#D70015';
+    const run = async (v: string | null, note: string) => {
+        setSaving(true);
+        try {
+            await onDecide(p, v, note);
+        } finally {
+            setSaving(false);
+            setPassing(false);
+            setText('');
+        }
+    };
+    const btn = (bg: string, fg: string) => ({height: 48, borderRadius: 999, fontSize: 16, fontWeight: 600, background: bg, color: fg, border: 'none', cursor: 'pointer', opacity: saving ? 0.6 : 1});
+
+    return (
+        <>
+            <div
+                className="sticky top-0 px-4 pb-3 pt-2"
+                style={{zIndex: 20, background: t.dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}
+            >
+                <div className="mx-auto flex flex-col" style={{maxWidth: 440, gap: 6}}>
+                    <button onClick={onBack} className="flex items-center self-start" style={{height: 40, gap: 2, color: t.dark ? '#0A84FF' : '#0066CC', fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
+                        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="m15 18-6-6 6-6" />
+                        </svg>
+                        Shopping list
+                    </button>
+                    {looks.length > 1 && sc.length > 1 && (
+                        <div className="overflow-hidden rounded-2xl" style={{background: t.track}}>
+                            <FilterRow label="Scenario" items={items} value={scenario} onChange={setScenario}
+                                count={(k: string) => (k === 'All' ? looks.length : looks.filter((l: any) => l.sc.includes(k)).length)}
+                                ink={t.ink} sub={t.sub} pill={t.pill} dark={t.dark} />
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            <div className="mx-auto flex flex-col px-4" style={{maxWidth: 440}}>
+                <div className="flex flex-col items-center text-center" style={{paddingTop: 8}}>
+                    <Tile p={p.piece} size={240} />
+                    <div style={{marginTop: 18, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: t.sub}}>{p.brand}</div>
+                    <h1 style={{margin: '4px 0 0', fontFamily: TITLE_FONT, fontSize: 28, lineHeight: '34px', fontWeight: 600, letterSpacing: '-0.01em'}}>{p.piece.short || p.record.name}</h1>
+                    <div style={{marginTop: 6, fontSize: 15, color: t.sub}}>
+                        {p.price}
+                        {p.url && (
+                            <>
+                                {'  ·  '}
+                                <a href={p.url} target="_blank" rel="noopener noreferrer" style={{color: t.dark ? '#0A84FF' : '#0066CC', fontWeight: 500}}>
+                                    View item
+                                </a>
+                            </>
+                        )}
+                    </div>
+                    {p.reason && <p style={{marginTop: 12, fontSize: 15, lineHeight: '22px', color: t.sub, maxWidth: 380}}>{p.reason}</p>}
+                </div>
+
+                {canEdit && (
+                    <div style={{marginTop: 20}}>
+                        {p.state !== 'To decide' && !passing ? (
+                            <div className="flex items-center justify-between rounded-2xl" style={{padding: '10px 16px', background: t.track, gap: 12}}>
+                                <div className="min-w-0">
+                                    <div style={{fontWeight: 600, color: p.state === 'Liked' ? green : red}}>{p.state}</div>
+                                    {p.state === 'Passed' && p.passWhy && <div style={{fontSize: 14, color: t.sub}}>{p.passWhy}</div>}
+                                </div>
+                                <button onClick={() => run(null, '')} style={{color: t.dark ? '#0A84FF' : '#0066CC', fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', minHeight: 44}}>
+                                    Undo
+                                </button>
+                            </div>
+                        ) : passing ? (
+                            <div className="flex flex-col" style={{gap: 8}}>
+                                <textarea autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Why pass on this one?" rows={3} className="rounded-2xl"
+                                    style={{padding: 12, background: t.dark ? '#1C1C1E' : '#FFFFFF', color: t.ink, border: `1px solid ${t.dark ? '#3A3A3C' : '#E5E5EA'}`, outline: 'none', fontSize: 16, fontFamily: UI_FONT}} />
+                                <div className="flex" style={{gap: 8}}>
+                                    <button disabled={saving} className="flex-1" style={btn(red, '#FFFFFF')} onClick={() => run('Passed', text.trim())}>Pass</button>
+                                    <button style={{...btn(t.track, t.ink), padding: '0 20px'}} onClick={() => { setPassing(false); setText(''); }}>Cancel</button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex" style={{gap: 8}}>
+                                <button disabled={saving} className="flex flex-1 items-center justify-center" style={{...btn(t.track, t.ink), gap: 8}} onClick={() => setPassing(true)}>
+                                    <Icon name="down" size={18} /> Pass
+                                </button>
+                                <button disabled={saving} className="flex flex-1 items-center justify-center" style={{...btn(t.ink, t.dark ? '#1D1D1F' : '#FFFFFF'), gap: 8}} onClick={() => run('Liked', '')}>
+                                    <Icon name="up" size={18} /> Like
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                <div style={{marginTop: 32, marginBottom: 12, fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: t.sub}}>
+                    {looks.length ? `${looks.length} ${looks.length === 1 ? 'look' : 'looks'} it unlocks` : 'No looks yet'}
+                </div>
+                <div className="flex flex-col" style={{gap: 40}}>
+                    {shown.map((l: any) => (
+                        <LookCard key={l.record.id} o={l} pickId={p.record.id} t={t} />
+                    ))}
+                </div>
+            </div>
+        </>
+    );
+}
+
+function LookCard({o, pickId, t}: any) {
+    const [names, setNames] = useState(false);
+    const [fold, setFold] = useState({warm: false, insul: false});
+    const pieces: Piece[] = o.pieces;
+    const uppers = pieces.filter(p => p.slot < 3);
+    const lowers = pieces.filter(p => p.slot === 3);
+    const shoes = pieces.filter(p => p.slot === 4);
+    const extras = pieces.filter(p => p.slot > 4);
+    const main = uppers[0] || pieces[0];
+    const surface = mix(main?.accent || '#B8B0A4', SURFACE, 0.1);
+    const leftCol = uppers.length ? uppers : lowers;
+    const rightTop = uppers.length ? lowers : [];
+    const layerFlex = (i: number, n: number) => (n > 1 ? (i === 0 ? 3 : 1.7) : 1);
+    const accentText = t.dark ? '#0A84FF' : '#0066CC';
+    const nameOf = (p: Piece) => (
+        <span key={p.id} style={{color: p.id === pickId ? accentText : t.ink}}>
+            {p.short || p.name}
+        </span>
+    );
+    const all = [...pieces];
+    return (
+        <article>
+            <div
+                onClick={() => setNames(n => !n)}
+                className="relative select-none overflow-hidden"
+                style={{borderRadius: 24, background: surface, aspectRatio: '1 / 1', cursor: 'pointer',
+                    boxShadow: t.dark ? '0 16px 32px rgba(0,0,0,0.5)' : '0 1px 2px rgba(0,0,0,0.04), 0 16px 32px -16px rgba(60,40,20,0.24)'}}
+            >
+                <div className="absolute inset-0 flex" style={{padding: 24, gap: 8}}>
+                    <div className="flex min-w-0 flex-col" style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
+                        {leftCol.map((p, i) => (
+                            <div key={p.id} className="flex min-h-0" style={{flex: layerFlex(i, leftCol.length)}}>
+                                <Cut p={p} />
+                            </div>
+                        ))}
+                    </div>
+                    {(rightTop.length > 0 || shoes.length > 0 || extras.length > 0) && (
+                        <div className="flex min-w-0 flex-col" style={{gap: 8, flex: 1}}>
+                            {rightTop.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 7}}><Cut p={p} /></div>
+                            ))}
+                            {shoes.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 3}}><Cut p={p} /></div>
+                            ))}
+                            {extras.map(p => (
+                                <div key={p.id} className="flex min-h-0" style={{flex: 2}}><Cut p={p} /></div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                {o.num > 0 && (
+                    <div className="pointer-events-none absolute flex items-center rounded-full"
+                        style={{top: 16, left: 16, height: 32, padding: '0 12px', background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', boxShadow: '0 1px 4px rgba(0,0,0,0.12)', fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums'}}
+                        aria-label={`Outfit ${o.num}`}>
+                        <span style={{opacity: 0.45, marginRight: 1}}>#</span>
+                        {o.num}
+                    </div>
+                )}
+                {names && (
+                    <div className="absolute rounded-2xl"
+                        style={{left: 16, right: 16, bottom: 16, padding: '12px 16px', fontSize: 13, fontWeight: 500, lineHeight: '20px', background: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', color: '#1D1D1F'}}>
+                        {[...all, ...o.warmPieces, ...o.insulPieces].map((p: Piece) => (
+                            <div key={p.id} className="truncate">{p.name}</div>
+                        ))}
+                    </div>
+                )}
+            </div>
+            <div style={{padding: '12px 4px 0'}}>
+                <div style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: t.sub, marginBottom: 2}}>{o.baseKind}</div>
+                <div style={{fontSize: 16, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em'}}>
+                    {pieces.map((p, i) => (
+                        <React.Fragment key={p.id}>
+                            {i > 0 && <span style={{color: t.sub}}>{'  ·  '}</span>}
+                            {nameOf(p)}
+                        </React.Fragment>
+                    ))}
+                </div>
+                <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: t.sub}}>
+                    {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
+                </div>
+            </div>
+            {o.warmPieces.length > 0 && (
+                <Layer title="Warm layer" pieces={o.warmPieces} gap="" folded={fold.warm} onToggle={() => setFold(f => ({...f, warm: !f.warm}))} dark={t.dark} ink={t.ink} sub={t.sub} />
+            )}
+            {o.insulPieces.length > 0 && (
+                <Layer title="Insulated layer" pieces={o.insulPieces} gap="" folded={fold.insul} onToggle={() => setFold(f => ({...f, insul: !f.insul}))} dark={t.dark} ink={t.ink} sub={t.sub} />
+            )}
+        </article>
+    );
+}
+
+
+// ---------- Add to wardrobe ----------
+
+const AF = {
+    item: 'Item',
+    brand: 'Brand',
+    category: 'Category',
+    color: 'Color',
+    photos: 'Photos',
+    size: 'Size',
+    date: 'Purchase Date',
+    url: 'Product URL',
+    type: 'Type',
+    mode: 'Weather mode',
+    scenarios: 'Scenario preference',
+    notes: 'Notes',
+    status: 'Status',
+    short: 'Short name',
+};
+const OTHER = '__other__';
+const TYPE_ICON: Record<string, string> = {Base: '👕', Warm: '🧶', Insulation: '🧥', Shoes: '👟'};
+const MODE_ICON: Record<string, string> = {All: '🌗', Hot: '☀️', Cold: '❄️'};
+const KEEP_PLURAL = ['pants', 'shorts', 'jeans', 'trousers', 'sneakers', 'loafers', 'boots', 'shoes', 'derby shoes', 'chinos', 'joggers'];
+
+const titleCase = (s: string) => s.replace(/\b\w/g, c => c.toUpperCase());
+function typeWord(cat: string) {
+    const c = cat.trim().toLowerCase();
+    if (!c) return '';
+    if (c === 't-shirt' || c === 't-shirts' || c === 'tops') return 'Tee';
+    if (KEEP_PLURAL.includes(c)) return titleCase(c.replace('derby shoes', 'derbies'));
+    return titleCase(c.endsWith('s') ? c.slice(0, -1) : c);
+}
+const choices = (f: any): string[] =>
+    f && (f.config.type === FieldType.SINGLE_SELECT || f.config.type === FieldType.MULTIPLE_SELECTS) ? f.config.options.choices.map((c: any) => c.name) : [];
+
+function ItemForm({table, record, onClose}: any) {
+    const records = useRecords(table);
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    const fld = (id: string) => fieldIn(table, id);
+    const fileRef = useRef<HTMLInputElement>(null);
+
+    const blank = () => ({
+        item: '',
+        brand: '',
+        category: '',
+        color: '',
+        size: '',
+        date: today(),
+        url: '',
+        type: 'Base',
+        mode: 'All',
+        scenarios: [] as string[],
+        notes: '',
+        status: 'Kept',
+        short: '',
+    });
+    const rv = (id: string) => (record && fld(id) ? record.getCellValueAsString(fld(id)).trim() : '');
+    const fromRecord = () => ({
+        item: rv(AF.item),
+        brand: rv(AF.brand),
+        category: rv(AF.category),
+        color: rv(AF.color),
+        size: rv(AF.size),
+        date: rv(AF.date),
+        url: rv(AF.url),
+        type: rv(AF.type) || 'Base',
+        mode: rv(AF.mode) || 'All',
+        scenarios: fld(AF.scenarios) ? ((record.getCellValue(fld(AF.scenarios)) || []) as any[]).map(c => c.name) : [],
+        notes: rv(AF.notes),
+        status: rv(AF.status) || 'Kept',
+        short: rv(AF.short),
+    });
+    const [initial] = useState(() => (record ? fromRecord() : blank()));
+    const [v, setV] = useState(initial);
+    const [removed, setRemoved] = useState<string[]>([]);
+    const [slide, setSlide] = useState(0);
+    const [catOther, setCatOther] = useState(false);
+    const [file, setFile] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string | null>(null);
+    const [more, setMore] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [done, setDone] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const catField = fld(AF.category);
+    const catSelect = choices(catField);
+    const catOptions: string[] = useMemo(() => {
+        if (catSelect.length) return catSelect;
+        if (!catField) return [];
+        const seen = new Map<string, string>();
+        for (const r of records || []) {
+            const s = (r.getCellValueAsString(catField) || '').trim();
+            if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
+        }
+        return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+    }, [records, catField, catSelect.join('|')]);
+
+    const autoShort = [v.brand.trim(), v.color.trim() ? titleCase(v.color.trim()) : '', typeWord(v.category)].filter(Boolean).join(' ');
+    const set = (k: string, val: any) => setV(o => ({...o, [k]: val}));
+
+    const pickFile = (f: File | null) => {
+        setFile(f);
+        if (preview) URL.revokeObjectURL(preview);
+        setPreview(f ? URL.createObjectURL(f) : null);
+    };
+
+    const cell = (id: string, val: any) => {
+        const f = fld(id);
+        if (!f || val === '' || val == null || (Array.isArray(val) && !val.length)) return undefined;
+        const t = f.config.type;
+        if (t === FieldType.SINGLE_SELECT) return choices(f).includes(val) ? {name: val} : undefined;
+        if (t === FieldType.MULTIPLE_SELECTS) return (val as string[]).filter(x => choices(f).includes(x)).map(name => ({name}));
+        if (t === FieldType.NUMBER || t === FieldType.CURRENCY) return Number(val) || undefined;
+        return val;
+    };
+
+    const short = record ? v.short : autoShort;
+    const existing: any[] = record && fld(AF.photos) ? record.getCellValue(fld(AF.photos)) || [] : [];
+    const kept = existing.filter(a => !removed.includes(a.id));
+    const slides = kept.map(a => ({id: a.id, url: a.thumbnails?.large?.url || a.url})).concat(preview ? [{id: '__new__', url: preview}] : []);
+    const removeSlide = (id: string) => {
+        if (id === '__new__') pickFile(null);
+        else setRemoved(r => [...r, id]);
+        setSlide(0);
+    };
+
+    const canCreate = record ? table.hasPermissionToUpdateRecords([record]) : table.hasPermissionToCreateRecords();
+    const ready = v.item.trim().length > 0 && !saving;
+
+    const saveEdit = async () => {
+        setSaving(true);
+        setError(null);
+        try {
+            const pairs: [string, string, any][] = [
+                ['item', AF.item, v.item.trim()],
+                ['brand', AF.brand, v.brand.trim()],
+                ['category', AF.category, v.category.trim()],
+                ['color', AF.color, v.color.trim()],
+                ['size', AF.size, v.size.trim()],
+                ['date', AF.date, v.date],
+                ['url', AF.url, v.url.trim()],
+                ['type', AF.type, v.type],
+                ['mode', AF.mode, v.mode],
+                ['scenarios', AF.scenarios, v.scenarios],
+                ['notes', AF.notes, v.notes.trim()],
+                ['status', AF.status, v.status],
+                ['short', AF.short, v.short.trim()],
+            ];
+            const fields: any = {};
+            for (const [key, id, val] of pairs) {
+                const f = fld(id);
+                if (!f) continue;
+                const norm = (x: any) => (Array.isArray(x) ? JSON.stringify(x) : String(x ?? '').trim());
+                if (norm(val) === norm((initial as any)[key])) continue;
+                const c = cell(id, val);
+                fields[id] = c !== undefined ? c : f.config.type === FieldType.MULTIPLE_SELECTS ? [] : null;
+            }
+            if (removed.length && fld(AF.photos)) {
+                fields[AF.photos] = kept.map(a => ({id: a.id, url: a.url, filename: a.filename}));
+            }
+            if (Object.keys(fields).length) await table.updateRecordAsync(record, fields);
+            let photoNote = '';
+            if (file && fld(AF.photos)) {
+                if (table.hasPermissionToUploadAttachmentBlobs(record, AF.photos)) {
+                    await table.uploadAttachmentBlobsToRecordAsync(record, AF.photos, [{blob: file, filename: file.name}]);
+                } else {
+                    photoNote = ' The photo could not be added here.';
+                }
+            }
+            onClose && onClose(`Saved ${v.short.trim() || v.item.trim()}.${photoNote}`);
+        } catch (e: any) {
+            setError(e?.message || 'Something went wrong.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const save = async () => {
+        setSaving(true);
+        setError(null);
+        try {
+            const pairs: [string, any][] = [
+                [AF.item, v.item.trim()],
+                [AF.brand, v.brand.trim()],
+                [AF.category, v.category.trim()],
+                [AF.color, v.color.trim()],
+                [AF.size, v.size.trim()],
+                [AF.date, v.date],
+                [AF.url, v.url.trim()],
+                [AF.type, v.type],
+                [AF.mode, v.mode],
+                [AF.scenarios, v.scenarios],
+                [AF.notes, v.notes.trim()],
+                [AF.status, 'Kept'],
+                [AF.short, short.trim()],
+            ];
+            const fields: any = {};
+            for (const [id, val] of pairs) {
+                const c = cell(id, val);
+                if (c !== undefined) fields[id] = c;
+            }
+            const id = await table.createRecordAsync(fields);
+            let photoNote = '';
+            if (file && fld(AF.photos)) {
+                if (table.hasPermissionToUploadAttachmentBlobs(id, AF.photos)) {
+                    await table.uploadAttachmentBlobsToRecordAsync(id, AF.photos, [{blob: file, filename: file.name}]);
+                } else {
+                    photoNote = ' The photo could not be added here.';
+                }
+            }
+            if (onClose) {
+                onClose(`${short.trim() || v.item.trim()} is in your wardrobe.${photoNote}`);
+                return;
+            }
+            setDone(`${v.item.trim()} is in your wardrobe.${photoNote}`);
+            setV(blank());
+            setCatOther(false);
+            pickFile(null);
+            setMore(false);
+        } catch (e: any) {
+            setError(e?.message || 'Something went wrong.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const pageBg = dark ? '#111113' : '#FAFAF8';
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#A1A1A6' : '#6E6E73';
+    const track = dark ? '#2C2C2E' : '#EEEDEA';
+    const pill = dark ? '#48484A' : '#FFFFFF';
+    const card = dark ? '#1C1C1E' : '#FFFFFF';
+    const line = dark ? '#3A3A3C' : '#E5E5EA';
+    const t = {dark, ink, sub, track, pill, card, line};
+
+    const input = {
+        width: '100%',
+        height: 48,
+        padding: '0 14px',
+        borderRadius: 14,
+        background: card,
+        color: ink,
+        border: `1px solid ${line}`,
+        outline: 'none',
+        fontSize: 16,
+        fontFamily: UI_FONT,
+    } as any;
+
+    const typeChoices = choices(fld(AF.type)).length ? choices(fld(AF.type)) : ['Base', 'Warm', 'Insulation', 'Shoes'];
+    const modeChoices = choices(fld(AF.mode)).length ? choices(fld(AF.mode)) : ['All', 'Hot', 'Cold'];
+    const scChoices = choices(fld(AF.scenarios));
+
+    const textOrChips = (key: string, id: string, label: string, placeholder: string) => {
+        const f = fld(id);
+        if (!f) return null;
+        const ch = choices(f);
+        return (
+            <Row label={label} t={t}>
+                {ch.length ? (
+                    <Chips items={ch.map(c => ({key: c, label: c}))} value={(v as any)[key]} onChange={(x: string) => set(key, (v as any)[key] === x ? '' : x)} t={t} />
+                ) : (
+                    <input value={(v as any)[key]} onChange={e => set(key, e.target.value)} placeholder={placeholder} style={input} />
+                )}
+            </Row>
+        );
+    };
+
+    if (!canCreate) {
+        return <div className="p-4 text-sm">{record ? "This page can't edit your wardrobe." : "This page can't add records for you."}</div>;
+    }
+
+    const selectValue = catOther ? OTHER : v.category;
+
+    return (
+        <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-48">
+            {onClose && (
+                <div className="sticky top-0 px-4 pb-2 pt-2" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+                    <div className="mx-auto flex items-center justify-between" style={{maxWidth: 440}}>
+                        <button onClick={() => onClose(null)} className="flex items-center" style={{height: 40, gap: 2, color: dark ? '#0A84FF' : '#0066CC', fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
+                            <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="m15 18-6-6 6-6" />
+                            </svg>
+                            Wardrobe
+                        </button>
+                        <span style={{fontSize: 15, fontWeight: 600}}>{record ? 'Edit piece' : 'New piece'}</span>
+                        <span style={{width: 92}} />
+                    </div>
+                </div>
+            )}
+            <div className="mx-auto flex flex-col px-4 pt-4" style={{maxWidth: 440, gap: 20}}>
+                {done && (
+                    <div className="flex items-center justify-between rounded-2xl" style={{padding: '12px 16px', background: dark ? 'rgba(48,209,88,0.16)' : '#E8F6EC', gap: 12}}>
+                        <span style={{fontSize: 15, fontWeight: 500}}>{done}</span>
+                        <button onClick={() => setDone(null)} aria-label="Dismiss" style={{color: sub, fontSize: 20, lineHeight: 1, background: 'transparent', border: 'none', cursor: 'pointer', minWidth: 32, minHeight: 32}}>
+                            ×
+                        </button>
+                    </div>
+                )}
+
+                <input ref={fileRef} type="file" accept="image/*" style={{display: 'none'}} onChange={e => pickFile((e.target.files && e.target.files[0]) || null)} />
+                {record && slides.length > 0 ? (
+                    <div className="flex flex-col" style={{gap: 8}}>
+                        <div className="relative">
+                            <Carousel slides={slides} radius={28} pad={20} bg={SURFACE} index={slide} onIndex={setSlide} t={t} />
+                            <div className="absolute flex justify-center" style={{left: 0, right: 0, bottom: 28, gap: 8}}>
+                                <button onClick={() => fileRef.current && fileRef.current.click()} className="rounded-full" style={{padding: '8px 14px', background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}>
+                                    {preview ? 'Change new photo' : 'Add photo'}
+                                </button>
+                                {slides[slide] && (
+                                    <button onClick={() => removeSlide(slides[slide].id)} className="rounded-full" style={{padding: '8px 14px', background: 'rgba(255,255,255,0.92)', color: '#D70015', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}>
+                                        Remove
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        <span style={{fontSize: 12, color: sub, paddingLeft: 4}}>The first photo is the one used in outfit collages.</span>
+                    </div>
+                ) : (
+                <button
+                    onClick={() => fileRef.current && fileRef.current.click()}
+                    className="relative flex flex-col items-center justify-center overflow-hidden"
+                    style={{
+                        width: '100%',
+                        aspectRatio: '1 / 1',
+                        borderRadius: 28,
+                        background: preview ? '#F3F0EB' : track,
+                        border: preview ? 'none' : `1.5px dashed ${dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}`,
+                        cursor: 'pointer',
+                        color: sub,
+                    }}
+                    aria-label={preview ? 'Change photo' : 'Add a photo'}
+                >
+                    {preview ? (
+                        <>
+                            <img src={preview} alt="" style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+                            <span className="absolute rounded-full" style={{bottom: 16, padding: '8px 14px', background: 'rgba(255,255,255,0.9)', color: '#1D1D1F', fontSize: 14, fontWeight: 600}}>
+                                Change photo
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <svg width={36} height={36} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                                <circle cx="12" cy="13" r="3" />
+                            </svg>
+                            <span style={{marginTop: 10, fontSize: 16, fontWeight: 600, color: ink}}>Add a photo</span>
+                            <span style={{marginTop: 2, fontSize: 13}}>Flat lay or product shot works best</span>
+                        </>
+                    )}
+                </button>
+                )}
+
+                <Row label="What is it?" t={t}>
+                    <input value={v.item} onChange={e => set('item', e.target.value)} placeholder="e.g. Navy merino crew sweater" style={input} />
+                </Row>
+
+                <Row label="Layer" t={t}>
+                    <Chips items={typeChoices.map(c => ({key: c, label: c, icon: TYPE_ICON[c]}))} value={v.type} onChange={(x: string) => set('type', x)} t={t} even />
+                </Row>
+
+                {catField && (
+                    <Row label="Kind" t={t}>
+                        <div className="relative">
+                            <select
+                                aria-label="Kind"
+                                value={selectValue}
+                                onChange={e => {
+                                    const x = e.target.value;
+                                    if (x === OTHER) {
+                                        setCatOther(true);
+                                        set('category', '');
+                                    } else {
+                                        setCatOther(false);
+                                        set('category', x);
+                                    }
+                                }}
+                                style={{...input, appearance: 'none', WebkitAppearance: 'none', paddingRight: 40, color: selectValue ? ink : sub, cursor: 'pointer'}}
+                            >
+                                <option value="">Choose a kind</option>
+                                {catOptions.map(c => (
+                                    <option key={c} value={c}>
+                                        {c}
+                                    </option>
+                                ))}
+                                <option value={OTHER}>Other…</option>
+                            </select>
+                            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                                style={{position: 'absolute', right: 14, top: 15, pointerEvents: 'none'}} aria-hidden="true">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                        </div>
+                        {catOther && (
+                            <input autoFocus aria-label="Other kind" value={v.category} onChange={e => set('category', e.target.value)} placeholder="Type the kind, e.g. Overshirt" style={input} />
+                        )}
+                    </Row>
+                )}
+
+                <Row label="Weather" t={t}>
+                    <Chips items={modeChoices.map(c => ({key: c, label: c, icon: MODE_ICON[c]}))} value={v.mode} onChange={(x: string) => set('mode', x)} t={t} even />
+                </Row>
+
+                {scChoices.length > 0 && (
+                    <Row label="Only for" hint="Leave empty for any scenario" t={t}>
+                        <Chips
+                            items={scChoices.map(c => ({key: c, label: c, icon: SCENARIO_ICON[c]}))}
+                            value={v.scenarios}
+                            multi
+                            onChange={(x: string) => set('scenarios', v.scenarios.includes(x) ? v.scenarios.filter(s => s !== x) : [...v.scenarios, x])}
+                            t={t}
+                        />
+                    </Row>
+                )}
+
+                {textOrChips('brand', AF.brand, 'Brand', 'e.g. lululemon')}
+                {textOrChips('color', AF.color, 'Color', 'e.g. Navy')}
+
+                {record && fld(AF.short) && (
+                    <Row label="Short name" hint="Shown under each look" t={t}>
+                        <input value={v.short} onChange={e => set('short', e.target.value)} placeholder={autoShort || 'e.g. Vuori Navy Tee'} style={input} />
+                    </Row>
+                )}
+
+                {record && choices(fld(AF.status)).length > 0 && (
+                    <Row label="Status" hint="Anything but Kept leaves this list" t={t}>
+                        <Chips items={choices(fld(AF.status)).map(c => ({key: c, label: c}))} value={v.status} onChange={(x: string) => set('status', x)} t={t} />
+                    </Row>
+                )}
+
+                <button
+                    onClick={() => setMore(m => !m)}
+                    aria-expanded={more}
+                    className="flex items-center justify-between"
+                    style={{minHeight: 44, color: ink, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0}}
+                >
+                    <span style={{fontSize: 15, fontWeight: 600}}>More details</span>
+                    <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                        style={{transform: more ? 'none' : 'rotate(-90deg)', transition: 'transform 160ms ease'}} aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+                {more && (
+                    <div className="flex flex-col" style={{gap: 20, marginTop: -8}}>
+                        {textOrChips('size', AF.size, 'Size', 'e.g. M or 32x30')}
+                        {fld(AF.date) && (
+                            <Row label="Bought on" t={t}>
+                                <input type="date" value={v.date} onChange={e => set('date', e.target.value)} style={input} />
+                            </Row>
+                        )}
+                        {fld(AF.url) && (
+                            <Row label="Product link" t={t}>
+                                <input type="url" value={v.url} onChange={e => set('url', e.target.value)} placeholder="https://" style={input} />
+                            </Row>
+                        )}
+                        {fld(AF.notes) && (
+                            <Row label="Notes" t={t}>
+                                <textarea value={v.notes} onChange={e => set('notes', e.target.value)} rows={3} placeholder="Fit, fabric, anything to remember" style={{...input, height: 'auto', padding: 12}} />
+                            </Row>
+                        )}
+                    </div>
+                )}
+                {error && <div style={{color: dark ? '#FF453A' : '#D70015', fontSize: 14}}>{error}</div>}
+            </div>
+
+            <div className="fixed left-0 right-0 px-4" style={{bottom: TAB_H, paddingTop: 12, paddingBottom: 12, zIndex: 30, background: dark ? 'rgba(17,17,19,0.9)' : 'rgba(250,250,248,0.9)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+                <button
+                    disabled={!ready}
+                    onClick={record ? saveEdit : save}
+                    className="mx-auto block w-full"
+                    style={{
+                        maxWidth: 440,
+                        height: 52,
+                        borderRadius: 999,
+                        background: ink,
+                        color: dark ? '#1D1D1F' : '#FFFFFF',
+                        fontSize: 17,
+                        fontWeight: 600,
+                        border: 'none',
+                        cursor: ready ? 'pointer' : 'default',
+                        opacity: ready ? 1 : 0.35,
+                    }}
+                >
+                    {record ? (saving ? 'Saving…' : 'Save changes') : saving ? 'Adding…' : 'Add to wardrobe'}
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function Row({label, hint, t, children}: any) {
+    return (
+        <div className="flex flex-col" style={{gap: 8}}>
+            <div className="flex items-baseline justify-between">
+                <span style={{fontSize: 13, fontWeight: 600, color: t.sub, letterSpacing: '0.01em'}}>{label}</span>
+                {hint && <span style={{fontSize: 12, color: t.sub}}>{hint}</span>}
+            </div>
+            {children}
+        </div>
+    );
+}
+
+function Chips({items, value, onChange, multi, even, t}: any) {
+    return (
+        <div role={multi ? 'group' : 'radiogroup'} className={even ? 'flex rounded-2xl' : 'flex flex-wrap'} style={even ? {background: t.track, padding: 4, gap: 2} : {gap: 8}}>
+            {items.map((it: any) => {
+                const on = multi ? value.includes(it.key) : value === it.key;
+                return (
+                    <button
+                        key={it.key}
+                        role={multi ? 'checkbox' : 'radio'}
+                        aria-checked={on}
+                        onClick={() => onChange(it.key)}
+                        className={even ? 'flex flex-1 items-center justify-center rounded-xl' : 'flex items-center rounded-full'}
+                        style={{
+                            height: even ? 40 : 36,
+                            padding: even ? 0 : '0 14px',
+                            gap: 6,
+                            fontSize: 14,
+                            fontWeight: on ? 600 : 500,
+                            color: even ? t.ink : on ? (t.dark ? '#1D1D1F' : '#FFFFFF') : t.ink,
+                            background: even ? (on ? t.pill : 'transparent') : on ? t.ink : t.track,
+                            boxShadow: even && on ? (t.dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10)') : 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            minWidth: 0,
+                        }}
+                    >
+                        {it.icon && <span style={{fontSize: 15, lineHeight: 1}}>{it.icon}</span>}
+                        <span className="truncate">{it.label}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+// ---------- Wardrobe ----------
+
+function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (el && index === 0 && el.scrollLeft !== 0) el.scrollLeft = 0;
+    }, [slides.length]);
+    const onScroll = () => {
+        const el = ref.current;
+        if (!el || !el.clientWidth) return;
+        const i = Math.round(el.scrollLeft / el.clientWidth);
+        if (i !== index) onIndex(i);
+    };
+    return (
+        <div className="relative overflow-hidden" style={{borderRadius: radius, background: bg, aspectRatio: '1 / 1'}}>
+            <div
+                ref={ref}
+                onScroll={onScroll}
+                className="wd-car flex h-full w-full"
+                style={{overflowX: slides.length > 1 ? 'auto' : 'hidden', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any}
+            >
+                {slides.map((x: any) => (
+                    <div key={x.id} className="flex h-full shrink-0 items-center justify-center" style={{width: '100%', scrollSnapAlign: 'center', padding: pad}}>
+                        <img src={x.url} alt="" loading="lazy" draggable={false} style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', mixBlendMode: 'multiply'}} />
+                    </div>
+                ))}
+            </div>
+            {slides.length > 1 && (
+                <div className="pointer-events-none absolute flex justify-center" style={{left: 0, right: 0, bottom: 8, gap: 5}}>
+                    {slides.map((x: any, i: number) => (
+                        <span key={x.id} style={{width: 6, height: 6, borderRadius: 999, background: i === index ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.2)'}} />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+const LAYER_ORDER = ['Base', 'Warm', 'Insulation', 'Shoes'];
+
+function PieceCard({p, onOpen, t}: any) {
+    const [i, setI] = useState(0);
+    return (
+        <article>
+            <div onClick={onOpen} style={{cursor: 'pointer'}} role="button" aria-label={`Edit ${p.title}`}>
+                {p.slides.length ? (
+                    <Carousel slides={p.slides} radius={20} pad={12} bg={SURFACE} index={i} onIndex={setI} t={t} />
+                ) : (
+                    <div className="flex items-center justify-center text-center" style={{borderRadius: 20, aspectRatio: '1 / 1', border: `1.5px dashed ${t.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}`, color: t.sub, fontSize: 13, padding: 12}}>
+                        No photo yet
+                    </div>
+                )}
+            </div>
+            <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
+                <span style={{fontSize: 14, fontWeight: 600, lineHeight: '19px', letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'} as any}>{p.title}</span>
+                <span className="truncate" style={{fontSize: 12, color: t.sub}}>
+                    {[p.type, p.kind].filter(Boolean).join('  ·  ')}
+                    {p.slides.length > 1 ? `  ·  ${p.slides.length} photos` : ''}
+                </span>
+            </button>
+        </article>
+    );
+}
+
+function Wardrobe({table}: any) {
+    const records = useRecords(table);
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    const fld = (id: string) => fieldIn(table, id);
+    const [open, setOpen] = useState<string | null>(null);
+    const [layer, setLayer] = useState('All');
+    const [msg, setMsg] = useState<string | null>(null);
+    useEffect(() => {
+        if (!msg) return;
+        const id = setTimeout(() => setMsg(null), 4000);
+        return () => clearTimeout(id);
+    }, [msg]);
+
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#A1A1A6' : '#6E6E73';
+    const t = {dark, ink, sub, track: dark ? '#2C2C2E' : '#EEEDEA', pill: dark ? '#48484A' : '#FFFFFF'};
+    const str = (r: any, id: string) => (fld(id) ? r.getCellValueAsString(fld(id)).trim() : '');
+
+    const pieces = (records || [])
+        .filter((r: any) => {
+            const st = str(r, AF.status);
+            return !st || st === 'Kept';
+        })
+        .map((r: any) => {
+            const atts: any[] = fld(AF.photos) ? r.getCellValue(fld(AF.photos)) || [] : [];
+            return {
+                r,
+                id: r.id,
+                title: str(r, AF.short) || r.name,
+                type: str(r, AF.type) || 'Base',
+                kind: str(r, AF.category),
+                slides: atts.map(a => ({id: a.id, url: a.thumbnails?.large?.url || a.url})),
+            };
+        })
+        .sort((a: any, b: any) => LAYER_ORDER.indexOf(a.type) - LAYER_ORDER.indexOf(b.type) || a.title.localeCompare(b.title));
+
+    const close = (m: string | null) => {
+        setOpen(null);
+        if (m) setMsg(m);
+        try {
+            window.scrollTo(0, 0);
+        } catch {}
+    };
+    const go = (k: string) => {
+        setOpen(k);
+        try {
+            window.scrollTo(0, 0);
+        } catch {}
+    };
+
+    if (open) {
+        const rec = open === 'new' ? null : (records || []).find((r: any) => r.id === open);
+        if (open === 'new' || rec) return <ItemForm key={open} table={table} record={rec || null} onClose={close} />;
+    }
+
+    const layers = [{key: 'All', icon: 'All', label: 'All layers'}].concat(LAYER_ORDER.map(k => ({key: k, icon: TYPE_ICON[k], label: k})));
+    const count = (k: string) => pieces.filter((p: any) => k === 'All' || p.type === k).length;
+    const shown = pieces.filter((p: any) => layer === 'All' || p.type === layer);
+    const canAdd = table.hasPermissionToCreateRecords();
+
+    return (
+        <div style={{minHeight: '100vh', background: dark ? '#111113' : '#FAFAF8', color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
+            <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
+            <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+                <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
+                    <div className="overflow-hidden rounded-2xl" style={{background: t.track}}>
+                        <FilterRow label="Layer" items={layers} value={layer} onChange={setLayer} count={count} ink={ink} sub={sub} pill={t.pill} dark={dark} />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                        <span style={{fontSize: 13, fontWeight: 600}}>
+                            {shown.length} {shown.length === 1 ? 'piece' : 'pieces'}
+                        </span>
+                        {canAdd && (
+                            <button
+                                onClick={() => go('new')}
+                                className="flex items-center rounded-full"
+                                style={{height: 36, padding: '0 14px 0 10px', gap: 4, background: ink, color: dark ? '#1D1D1F' : '#FFFFFF', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer'}}
+                            >
+                                <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14" />
+                                </svg>
+                                Add piece
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </div>
+            <div className="mx-auto px-4 pt-2" style={{maxWidth: 440}}>
+                {msg && (
+                    <div className="mb-3 flex items-center justify-between rounded-2xl" style={{padding: '12px 16px', background: dark ? 'rgba(48,209,88,0.16)' : '#E8F6EC', gap: 12}}>
+                        <span style={{fontSize: 15, fontWeight: 500}}>{msg}</span>
+                        <button onClick={() => setMsg(null)} aria-label="Dismiss" style={{color: sub, fontSize: 20, lineHeight: 1, background: 'transparent', border: 'none', cursor: 'pointer', minWidth: 32, minHeight: 32}}>
+                            ×
+                        </button>
+                    </div>
+                )}
+                <div className="grid grid-cols-2" style={{columnGap: 12, rowGap: 24}}>
+                    {shown.map((p: any) => (
+                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} />
+                    ))}
+                </div>
+                {!shown.length && (
+                    <div className="mt-16 flex flex-col items-center text-center">
+                        <div className="text-4xl">🧺</div>
+                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>Nothing here yet</p>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// ---------- App shell: one tab bar across Outfits, Wardrobe and Shopping ----------
+
+const SHOP_TABLE = 'Shopping Shortlist';
+const TAB_H = 64;
+
+const TAB_ICONS: Record<string, React.ReactNode> = {
+    outfits: (
+        <>
+            <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+        </>
+    ),
+    shop: (
+        <>
+            <path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z" />
+            <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+        </>
+    ),
+    wardrobe: (
+        <>
+            <path d="M10 6.5a2 2 0 1 1 2.8 1.84c-.5.22-.8.7-.8 1.24V10.5" />
+            <path d="M12 10.5 3.6 17.2a1 1 0 0 0 .62 1.8h15.56a1 1 0 0 0 .62-1.8L12 10.5z" />
+        </>
+    ),
+};
+
+function App() {
+    const base = useBase();
+    const outfits = tableIn(base, OUTFITS);
+    const wardrobe = tableIn(base, WARDROBE);
+    const shop = tableIn(base, SHOP_TABLE);
+    const primary = base.tables[0]?.id;
+    const [tab, setTabRaw] = useState<string>(shop && primary === shop.id ? 'shop' : wardrobe && primary === wardrobe.id ? 'wardrobe' : 'outfits');
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    if (!outfits || !wardrobe || !shop) {
+        return <div className="p-4 text-sm">This page needs the Outfits, My Wardrobe and Shopping Shortlist tables.</div>;
+    }
+    const setTab = (k: string) => {
+        if (k !== tab) {
+            setTabRaw(k);
+            try {
+                window.scrollTo(0, 0);
+            } catch {}
+        }
+    };
+    const of = (id: string) => fieldIn(outfits, id);
+    const wf = (id: string) => fieldIn(wardrobe, id);
+    const deckProps = {
+        outfits,
+        wardrobe,
+        items: of('Wardrobe Items'),
+        scenarios: null,
+        good: of('Good'),
+        reject: of('Reject'),
+        reason: of('Reject reason'),
+        locked: of('Locked'),
+        purpose: of('Occasion'),
+        warm: of('Warm layer'),
+        insul: of('Insulation'),
+        retired: of('Retired'),
+        num: of('No.'),
+        picks: of('Shopping picks'),
+        wmode: wf('Weather mode'),
+        photos: wf('Photos'),
+        category: wf('Category'),
+        crop: wf('Collage crop'),
+        cutout: wf('Collage cutout'),
+        short: wf('Short name'),
+    };
+    const tabs = [
+        {key: 'outfits', label: 'Outfits'},
+        {key: 'wardrobe', label: 'Wardrobe'},
+        {key: 'shop', label: 'Shopping'},
+    ];
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#8E8E93' : '#8A8A8E';
+    return (
+        <div style={{background: dark ? '#111113' : '#FAFAF8', minHeight: '100vh'}}>
+            <div style={{display: tab === 'outfits' ? 'block' : 'none', paddingBottom: TAB_H}}>
+                {deckProps.items && deckProps.photos && deckProps.category ? <Deck {...deckProps} /> : <div className="p-4 text-sm">Outfit fields are missing.</div>}
+            </div>
+            <div style={{display: tab === 'shop' ? 'block' : 'none', paddingBottom: TAB_H}}>
+                <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} />
+            </div>
+            <div style={{display: tab === 'wardrobe' ? 'block' : 'none', paddingBottom: TAB_H}}>
+                <Wardrobe table={wardrobe} />
+            </div>
+
+            <nav
+                aria-label="Pages"
+                className="fixed left-0 right-0 flex justify-center"
+                style={{
+                    bottom: 0,
+                    height: TAB_H,
+                    zIndex: 60,
+                    background: dark ? 'rgba(28,28,30,0.88)' : 'rgba(255,255,255,0.88)',
+                    backdropFilter: 'blur(20px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                    borderTop: `0.5px solid ${dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,
+                    paddingBottom: 'env(safe-area-inset-bottom)',
+                    fontFamily: UI_FONT,
+                }}
+            >
+                <div className="flex w-full" style={{maxWidth: 440}}>
+                    {tabs.map(x => {
+                        const on = x.key === tab;
+                        return (
+                            <button
+                                key={x.key}
+                                onClick={() => setTab(x.key)}
+                                aria-current={on ? 'page' : undefined}
+                                className="flex flex-1 flex-col items-center justify-center"
+                                style={{gap: 3, color: on ? ink : sub, background: 'transparent', border: 'none', cursor: 'pointer', minHeight: 44}}
+                            >
+                                <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 1.9 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    {TAB_ICONS[x.key]}
+                                </svg>
+                                <span style={{fontSize: 11, fontWeight: on ? 600 : 500, letterSpacing: '0.01em'}}>{x.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </nav>
+        </div>
+    );
+}
+
+initializeBlock({interface: () => <App />});
