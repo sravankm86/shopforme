@@ -45,6 +45,7 @@ const SCENARIO_ICON: Record<string, string> = {
     'Family event': '🎊',
     'House party': '🎈',
     'Play date': '🧸',
+    'Play at park': '🛝',
     Outing: '🚶',
     School: '🎒',
 };

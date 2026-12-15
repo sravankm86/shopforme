@@ -20,3 +20,5 @@
 
 ChatGPT + Firecrawl + Airtable instruction kit (`docs/`, `prompts/`,
 `schema/`).
+
+- Dec 15, 2026: Atharv's base moved to v2. Child scenarios confirmed: Home, Casual outing, Family visit, Family event, Play date, Play at park, Travel. Interface icon added for Play at park.

@@ -30,7 +30,7 @@ yes.
 | Shopping Shortlist | Type, Weather mode, Scenario preference, Short name, Collage crop, Collage cutout, Outfits | agent |
 | Config | model_version, person_name, relationship, managed_by, thresholds, limits | agent, parent checks |
 
-## Scenario mapping (proposed, needs the parent's yes)
+## Scenario mapping (confirmed by the parent Dec 15, 2026)
 
 | v1 scenario row | v2 Occasion | Bands it covers |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ yes.
 | Hot family visits | Family visit | Hot, Pleasant |
 | Hot family events | Family event | Hot, Pleasant |
 | Cold house parties / play dates | Play date | Cool, Cold |
-| Cold outdoors | Outdoor activity | Cool, Cold |
+| Cold outdoors | Play at park | Cool, Cold |
 | Flight day | Travel | any |
 
 The weather word moves out of the scenario name into the weather band, so each
@@ -58,3 +58,19 @@ v2 scenario can hold looks for several bands.
 Install the shared element ([../interface](../interface/README.md)) on a new
 page in "Atharv's outfits". Leave the old pages until the parent says the new
 one works.
+
+## Status (Dec 15, 2026)
+
+Done, add-only (no records or fields deleted, Locked looks only got an Occasion):
+- Outfits: new Occasion field, set on all 97 looks using the mapping above.
+- My Wardrobe and Shopping Shortlist: new Scenario preference field (left empty).
+- My Wardrobe: Type and Short name filled on every kept piece.
+- Unlocked looks #94-97: the cardigan moved from Wardrobe Items into Warm layer.
+- Config: model_version = 2.0.
+- Interface: new "Outfits v2" page running interface/source.tsx; the old pages stay.
+
+Still open for the parent:
+- Weather mode on each piece (blank today; blank reads as All).
+- Optional Scenario preference on pieces that only suit some scenarios.
+- Check the Type guesses on Warm and Insulation pieces.
+- Locked looks with a sweater inside Wardrobe Items stay as they are until the parent says to move it into Warm layer.
