@@ -1,5 +1,12 @@
 # shopforme — Personal Style OS
 
+> **Version 2 (Dec 15, 2026) is the current version.** Start with
+> [model/README.md](model/README.md): taxonomy, facets, ontology, rules, a
+> database-neutral data model, the Airtable mapping, the jobs list, and the
+> shared interface in [interface/](interface/README.md). Each person's own
+> context lives in their Airtable base, not here. Where this file conflicts with
+> `model/`, `model/` wins; the rest of this file is version 1 history.
+
 Read the [complete functional specification](docs/functional-spec.md) and [constitution coverage checklist](docs/requirements-coverage.md) with CHATGPT.md for every project workflow. These include annual budgets, outfit-first ranking, decision history, metrics and image previews; documentation does not establish implementation.
 
 A reusable instruction kit for a private, single-user wardrobe and shopping assistant powered by **ChatGPT + Firecrawl + Airtable**.

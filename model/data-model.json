@@ -1,0 +1,653 @@
+{
+  "version": "2.0",
+  "updated": "2026-12-15",
+  "enums": {
+    "layer": [
+      "Base",
+      "Warm",
+      "Insulation",
+      "Shoes"
+    ],
+    "weather_mode": [
+      "All",
+      "Hot",
+      "Cold"
+    ],
+    "piece_status": [
+      "Unconfirmed",
+      "Kept",
+      "Return started",
+      "Returned",
+      "Worn out",
+      "Outgrown",
+      "Passed on"
+    ],
+    "canonical_scenarios": [
+      "Home",
+      "Office",
+      "Casual outing",
+      "Formal outing",
+      "Event",
+      "Workout",
+      "Outdoor activity"
+    ],
+    "weather_band": [
+      {
+        "name": "Hot",
+        "min_f": 70,
+        "base": "Hot base",
+        "layers": []
+      },
+      {
+        "name": "Pleasant",
+        "min_f": 60,
+        "max_f": 70,
+        "base": "Cool base",
+        "layers": []
+      },
+      {
+        "name": "Cool",
+        "min_f": 45,
+        "max_f": 60,
+        "base": "Cool base",
+        "layers": [
+          "Warm"
+        ]
+      },
+      {
+        "name": "Cold",
+        "max_f": 45,
+        "base": "Cool base",
+        "layers": [
+          "Warm",
+          "Insulation"
+        ]
+      }
+    ],
+    "gap_status": [
+      "Open",
+      "Picks ready",
+      "Filled",
+      "Dropped"
+    ],
+    "gap_priority": [
+      "High",
+      "Medium",
+      "Low"
+    ],
+    "decision": [
+      "Liked",
+      "Passed"
+    ],
+    "rule_kind": [
+      "Hard",
+      "Preference"
+    ]
+  },
+  "repeat_limits": {
+    "Base": {
+      "per_scenario": 2,
+      "overall": 4
+    },
+    "Warm": {
+      "per_scenario": 2,
+      "overall": 4
+    },
+    "Insulation": null,
+    "Shoes": null
+  },
+  "entities": {
+    "Piece": {
+      "airtable_table": "My Wardrobe",
+      "fields": [
+        {
+          "name": "item",
+          "type": "text",
+          "airtable_field": "Item",
+          "required": true
+        },
+        {
+          "name": "brand",
+          "type": "text",
+          "airtable_field": "Brand"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "airtable_field": "Category"
+        },
+        {
+          "name": "color",
+          "type": "text",
+          "airtable_field": "Color"
+        },
+        {
+          "name": "size",
+          "type": "text",
+          "airtable_field": "Size"
+        },
+        {
+          "name": "photos",
+          "type": "images",
+          "airtable_field": "Photos"
+        },
+        {
+          "name": "layer",
+          "type": "enum:layer",
+          "airtable_field": "Type",
+          "required": true
+        },
+        {
+          "name": "weather_mode",
+          "type": "enum:weather_mode",
+          "airtable_field": "Weather mode",
+          "required": true
+        },
+        {
+          "name": "scenario_preference",
+          "type": "set:scenario",
+          "airtable_field": "Scenario preference"
+        },
+        {
+          "name": "status",
+          "type": "enum:piece_status",
+          "airtable_field": "Status",
+          "required": true
+        },
+        {
+          "name": "short_name",
+          "type": "text",
+          "airtable_field": "Short name",
+          "required": true
+        },
+        {
+          "name": "fabric",
+          "type": "text",
+          "airtable_field": "Fabric Composition"
+        },
+        {
+          "name": "care",
+          "type": "long_text",
+          "airtable_field": "Care Instructions"
+        },
+        {
+          "name": "retailer",
+          "type": "text",
+          "airtable_field": "Retailer"
+        },
+        {
+          "name": "order_number",
+          "type": "text",
+          "airtable_field": "Order Number"
+        },
+        {
+          "name": "purchase_date",
+          "type": "date",
+          "airtable_field": "Purchase Date"
+        },
+        {
+          "name": "price_paid",
+          "type": "money",
+          "airtable_field": "Price Paid"
+        },
+        {
+          "name": "product_url",
+          "type": "url",
+          "airtable_field": "Product URL"
+        },
+        {
+          "name": "notes",
+          "type": "long_text",
+          "airtable_field": "Notes"
+        },
+        {
+          "name": "collage_crop",
+          "type": "text",
+          "airtable_field": "Collage crop"
+        },
+        {
+          "name": "collage_cutout",
+          "type": "long_text",
+          "airtable_field": "Collage cutout"
+        },
+        {
+          "name": "looks",
+          "type": "refs:Look",
+          "airtable_field": "Outfits",
+          "inverse_of": "Look.pieces"
+        },
+        {
+          "name": "looks_as_warm",
+          "type": "refs:Look",
+          "airtable_field": "Outfits 2",
+          "inverse_of": "Look.warm_layer"
+        },
+        {
+          "name": "looks_as_insulation",
+          "type": "refs:Look",
+          "airtable_field": "Outfits 3",
+          "inverse_of": "Look.insulation"
+        }
+      ]
+    },
+    "Look": {
+      "airtable_table": "Outfits",
+      "fields": [
+        {
+          "name": "number",
+          "type": "auto_number",
+          "airtable_field": "No.",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "airtable_field": "Outfit"
+        },
+        {
+          "name": "occasion",
+          "type": "enum:scenario",
+          "airtable_field": "Occasion",
+          "required": true
+        },
+        {
+          "name": "pieces",
+          "type": "refs:Piece",
+          "airtable_field": "Wardrobe Items",
+          "required": true
+        },
+        {
+          "name": "warm_layer",
+          "type": "refs:Piece",
+          "airtable_field": "Warm layer"
+        },
+        {
+          "name": "insulation",
+          "type": "refs:Piece",
+          "airtable_field": "Insulation"
+        },
+        {
+          "name": "shopping_picks",
+          "type": "refs:ShoppingPick",
+          "airtable_field": "Shopping picks"
+        },
+        {
+          "name": "scenario",
+          "type": "ref:Scenario",
+          "airtable_field": "Dressing Scenarios"
+        },
+        {
+          "name": "good",
+          "type": "bool",
+          "airtable_field": "Good"
+        },
+        {
+          "name": "locked",
+          "type": "bool",
+          "airtable_field": "Locked"
+        },
+        {
+          "name": "reject",
+          "type": "bool",
+          "airtable_field": "Reject"
+        },
+        {
+          "name": "reject_reason",
+          "type": "long_text",
+          "airtable_field": "Reject reason"
+        },
+        {
+          "name": "retired",
+          "type": "bool",
+          "airtable_field": "Retired"
+        },
+        {
+          "name": "rating",
+          "type": "enum",
+          "airtable_field": "Rating"
+        },
+        {
+          "name": "notes",
+          "type": "long_text",
+          "airtable_field": "Notes"
+        },
+        {
+          "name": "images",
+          "type": "images",
+          "airtable_field": "Images"
+        }
+      ],
+      "derived": [
+        "look_mode",
+        "fits_band",
+        "base_kind",
+        "look_kind"
+      ]
+    },
+    "Scenario": {
+      "airtable_table": "Dressing Scenarios",
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "airtable_field": "Scenario",
+          "required": true
+        },
+        {
+          "name": "frequency",
+          "type": "text",
+          "airtable_field": "Frequency"
+        },
+        {
+          "name": "climate",
+          "type": "text",
+          "airtable_field": "Climate"
+        },
+        {
+          "name": "formality",
+          "type": "text",
+          "airtable_field": "Formality"
+        },
+        {
+          "name": "goals",
+          "type": "long_text",
+          "airtable_field": "Goals"
+        },
+        {
+          "name": "constraints",
+          "type": "long_text",
+          "airtable_field": "Constraints"
+        },
+        {
+          "name": "target_looks",
+          "type": "integer",
+          "airtable_field": "Target looks"
+        },
+        {
+          "name": "looks",
+          "type": "refs:Look",
+          "airtable_field": "Outfits"
+        },
+        {
+          "name": "gaps",
+          "type": "refs:Gap",
+          "airtable_field": "Gaps"
+        }
+      ]
+    },
+    "Gap": {
+      "airtable_table": "Gaps",
+      "fields": [
+        {
+          "name": "gap",
+          "type": "text",
+          "airtable_field": "Gap",
+          "required": true
+        },
+        {
+          "name": "scenarios",
+          "type": "refs:Scenario",
+          "airtable_field": "Scenario"
+        },
+        {
+          "name": "missing_piece",
+          "type": "long_text",
+          "airtable_field": "Missing piece"
+        },
+        {
+          "name": "layer",
+          "type": "enum:layer",
+          "airtable_field": "Type"
+        },
+        {
+          "name": "weather_mode",
+          "type": "enum:weather_mode",
+          "airtable_field": "Weather mode"
+        },
+        {
+          "name": "size_needed",
+          "type": "text",
+          "airtable_field": "Size needed"
+        },
+        {
+          "name": "priority",
+          "type": "enum:gap_priority",
+          "airtable_field": "Priority"
+        },
+        {
+          "name": "status",
+          "type": "enum:gap_status",
+          "airtable_field": "Status",
+          "required": true
+        },
+        {
+          "name": "picks",
+          "type": "refs:ShoppingPick",
+          "airtable_field": "Picks"
+        },
+        {
+          "name": "notes",
+          "type": "long_text",
+          "airtable_field": "Notes"
+        }
+      ]
+    },
+    "ShoppingPick": {
+      "airtable_table": "Shopping Shortlist",
+      "fields": [
+        {
+          "name": "product",
+          "type": "text",
+          "airtable_field": "Product",
+          "required": true
+        },
+        {
+          "name": "brand",
+          "type": "text",
+          "airtable_field": "Brand"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "airtable_field": "Category"
+        },
+        {
+          "name": "color",
+          "type": "text",
+          "airtable_field": "Color"
+        },
+        {
+          "name": "size",
+          "type": "text",
+          "airtable_field": "Size"
+        },
+        {
+          "name": "price",
+          "type": "money",
+          "airtable_field": "Price"
+        },
+        {
+          "name": "product_url",
+          "type": "url",
+          "airtable_field": "Product URL"
+        },
+        {
+          "name": "images",
+          "type": "images",
+          "airtable_field": "Images"
+        },
+        {
+          "name": "layer",
+          "type": "enum:layer",
+          "airtable_field": "Type"
+        },
+        {
+          "name": "weather_mode",
+          "type": "enum:weather_mode",
+          "airtable_field": "Weather mode"
+        },
+        {
+          "name": "scenario_preference",
+          "type": "set:scenario",
+          "airtable_field": "Scenario preference"
+        },
+        {
+          "name": "short_name",
+          "type": "text",
+          "airtable_field": "Short name"
+        },
+        {
+          "name": "collage_crop",
+          "type": "text",
+          "airtable_field": "Collage crop"
+        },
+        {
+          "name": "collage_cutout",
+          "type": "long_text",
+          "airtable_field": "Collage cutout"
+        },
+        {
+          "name": "style_score",
+          "type": "number",
+          "airtable_field": "Style Score"
+        },
+        {
+          "name": "reason",
+          "type": "long_text",
+          "airtable_field": "Reason"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "airtable_field": "Status"
+        },
+        {
+          "name": "last_checked",
+          "type": "date",
+          "airtable_field": "Last Checked"
+        },
+        {
+          "name": "gaps",
+          "type": "refs:Gap",
+          "airtable_field": "Gaps"
+        },
+        {
+          "name": "looks",
+          "type": "refs:Look",
+          "airtable_field": "Outfits"
+        },
+        {
+          "name": "decision",
+          "type": "enum:decision",
+          "airtable_field": "Decision"
+        },
+        {
+          "name": "pass_reason",
+          "type": "long_text",
+          "airtable_field": "Pass reason"
+        },
+        {
+          "name": "decided_on",
+          "type": "date",
+          "airtable_field": "Decided on"
+        }
+      ]
+    },
+    "Setting": {
+      "airtable_table": "Config",
+      "fields": [
+        {
+          "name": "key",
+          "type": "text",
+          "airtable_field": "Key",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "text",
+          "airtable_field": "Value"
+        },
+        {
+          "name": "url",
+          "type": "url",
+          "airtable_field": "URL"
+        },
+        {
+          "name": "notes",
+          "type": "long_text",
+          "airtable_field": "Notes"
+        }
+      ]
+    },
+    "StyleRule": {
+      "airtable_table": "Style Rules",
+      "optional": true,
+      "fields": [
+        {
+          "name": "rule",
+          "type": "long_text",
+          "airtable_field": "Rule",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "enum:rule_kind",
+          "airtable_field": "Kind"
+        },
+        {
+          "name": "scenarios",
+          "type": "refs:Scenario",
+          "airtable_field": "Scenarios"
+        },
+        {
+          "name": "layer",
+          "type": "enum:layer",
+          "airtable_field": "Type"
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "airtable_field": "Source"
+        },
+        {
+          "name": "added_on",
+          "type": "date",
+          "airtable_field": "Added on"
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "airtable_field": "Active"
+        }
+      ]
+    },
+    "StyleReference": {
+      "airtable_table": "Style DNA",
+      "optional": true
+    },
+    "Brand": {
+      "airtable_table": "Brands",
+      "optional": true
+    },
+    "BudgetRule": {
+      "airtable_table": "Budget Rules",
+      "optional": true
+    },
+    "SizeProfile": {
+      "airtable_table": "Sizes",
+      "optional": true
+    },
+    "Purchase": {
+      "airtable_table": "Purchase History",
+      "optional": true
+    },
+    "Return": {
+      "airtable_table": "Returns & Refunds",
+      "optional": true
+    },
+    "Discrepancy": {
+      "airtable_table": "Discrepancy Log",
+      "optional": true
+    }
+  }
+}
