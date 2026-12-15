@@ -19,6 +19,7 @@ the agent in chat. Ids are for reference in chat and in the backlog.
 | --- | --- | --- | --- |
 | J6 | Keep a look I like | Outfits page | 👍 Good |
 | J7 | Protect a look from changes | Outfits page | 🔒 Locked |
+| J7a | Edit a look myself and have my edit win | Outfits page | ✏️ edit, Save sets Human override; later runs fit around it (R-L11) |
 | J8 | Reject a look and say why | Outfits page | 👎 asks for the reason, then hides it |
 | J9 | Leave a note on a look | Outfits page | 💬 |
 | J10 | Get rejected looks rebuilt | chat | agent reads reasons, fixes, rebuilds (R-L7) |

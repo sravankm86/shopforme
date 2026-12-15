@@ -15,7 +15,7 @@ derived, who sets it, and what it means for the rules.
 | Weather band | Look (view time) | Hot, Pleasant, Cool, Cold | chosen at view time | derived | person picks it on the page |
 | Look mode | Look | Hot, Cold, All | one | derived from pieces | nobody |
 | Base kind | Look in a band | Hot base, Cool base | one | derived | nobody |
-| Review state | Look | New, Good, Rejected, Locked, Retired | Locked/Retired override others | stored as flags | person (Retired also agent on the person's word) |
+| Review state | Look | New, Good, Rejected, Locked, Human override, Retired | Locked/Human override/Retired override others | stored as flags | person (Retired also agent on the person's word) |
 | Look kind | Look | Live, Tentative, Broken | one | derived | nobody |
 | Decision | Pick | To decide, Liked, Passed | one | stored | person |
 | Gap priority | Gap | High, Medium, Low | one | stored | agent, person can change |

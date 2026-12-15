@@ -57,6 +57,7 @@ shared repo.
 | scenario | ref(Scenario) | | link to the scenario row |
 | good | bool | | model look |
 | locked | bool | | never changed by the agent |
+| human_override | bool | | set when a person saves an edit; only the person clears it (R-L11) |
 | reject | bool | | hidden |
 | reject_reason | long_text | | also holds written notes |
 | retired | bool | | hidden, kept |
@@ -151,3 +152,5 @@ the Shopping page. The rest are context for the agent.
 3. Every Kept piece has layer, weather_mode and short_name.
 4. Every Open gap names a scenario and a layer.
 5. No Locked look changed since the last check.
+6. No Human override look changed, retired or rebuilt by a run, and the repeat
+   count put its pieces first (R-L11, R-R6).

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1 (December 15, 2026)
+
+- Human override (R-L11, R-R6, R-A6): a look the person saves gets a Human
+  override flag that only the person clears. Outfit runs never change, retire
+  or rebuild it, and its pieces count first toward repeat limits, scenario
+  rules and weather tags. New field `human_override` (Airtable: Human override
+  checkbox on Outfits) and job J7a.
+
 ## 2.0 (December 15, 2026)
 
 - New `model/` folder: taxonomy, facets, ontology, rules, data model (Markdown
