@@ -506,9 +506,7 @@ function Deck(props: any) {
                         sub={sub}
                         canEdit={canEdit}
                         hasLock={!!locked}
-                        hasGood={!!good}
                         hasNote={!!reason}
-                        onLike={() => doLike(o)}
                         onReject={(why: string) => doReject(o, why)}
                         onSaveNote={(t: string) => saveNote(o, t)}
                         onLock={() => toggleLock(o)}
