@@ -59,7 +59,7 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 "#12" in chat means No. 12 (rule R-L9).
 
 **Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
-names, the occasion chip. Pieces grouped by layer: base (Base and Dress
+names, the occasion chip, plus a subtle `Updated by [agent or Manual]` line beneath the outfit name. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
 missing layer shows as "No warm layer yet" with no count.
 
