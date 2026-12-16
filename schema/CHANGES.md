@@ -1,10 +1,14 @@
 # Schema changes
 
-Current version: 3.3
+Current version: 3.4
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 3.4
+- Outfits v2 takes its occasion chips from Terms (Facet Occasion): active terms in Order, with their Icon; a retired term with Maps to shows under its replacement. Give the page's custom element read access to Terms (Term, Facet, Order, Icon, Maps to, Retired) and rebuild it from `interface/source.tsx`.
+- Give each active Occasion term an Order and an Icon. Occasion names stay the person's own; nothing about them goes in the code.
 
 ## 3.3
 - Separate outfit feedback from audit attribution: `Reject` is the thumbs-down signal; `Locked` means loved and frozen. Remove `Good` from the schema; a lock is the positive signal and hard protection.

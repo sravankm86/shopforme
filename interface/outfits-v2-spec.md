@@ -10,7 +10,8 @@ same.
 1. Build the base first ([../jobs/setup-base.md](../jobs/setup-base.md)).
 2. In Airtable: Interfaces > new interface > a blank page. Add a **custom
    element** bound to the **Outfits** table. Give it access to **Outfits**,
-   **My Wardrobe** and **Shopping Shortlist**, with editing on.
+   **My Wardrobe** and **Shopping Shortlist**, with editing on, and to
+   **Terms** (Term, Facet, Order, Icon, Maps to, Retired), read only.
 3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
    readable source is over the element's size limit).
 4. Keep only this page in the interface (rule: the person's screen is
