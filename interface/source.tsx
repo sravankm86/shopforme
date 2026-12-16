@@ -1249,7 +1249,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
     );
 }
 
-// Tables and fields are found by name (see model/airtable-mapping.md), so the same
+// Tables and fields are found by name (see schema/wardrobe-base.schema.json), so the same
 // code runs on any base built from the model. An ID also works.
 function tableIn(base: any, key: string) {
     return base.getTableByIdIfExists?.(key) || base.getTableByNameIfExists?.(key) || null;
@@ -1754,7 +1754,7 @@ const AF = {
     size: 'Size',
     date: 'Purchase Date',
     url: 'Product URL',
-    type: 'Type',
+    type: 'Layer',
     mode: 'Weather mode',
     scenarios: 'Scenario preference',
     notes: 'Notes',
@@ -2556,7 +2556,8 @@ function App() {
         cutout: wf('Collage cutout'),
         short: wf('Short name'),
         override: of('Human override'),
-        wtype: wf('Type'),
+        // The schema names this field Layer; older bases called it Type.
+        wtype: wf('Layer') || wf('Type'),
         wstatus: wf('Status'),
     };
     const tabs = [
