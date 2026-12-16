@@ -9,7 +9,15 @@ to X from 3 to 9 March", "a wedding on Saturday").
 - Custom: create a `Dressing Scenarios` record with Kind `Trip` or `One-off`,
   Occasion (a Term), Start, End, Location and Scenario status `Planned`. Look
   up the forecast for the place and dates and set Weather bands from the
-  bands' Range in Terms (use feels-like). Ask only what you can't look up.
+  bands' Range in Terms (use feels-like). With no forecast yet, use climate
+  averages (taxonomy.md, Weather band) and say so. Ask only what you can't
+  look up.
+- One scenario has one Occasion. A trip that mixes occasions (days out plus a
+  dressy dinner) gets one scenario per occasion, same dates and place.
+  If it's unclear which occasion a part belongs to, ask once.
+- If the place is where the person lives, it's not a trip: use the Standing
+  scenarios. Config key `Home location` holds where they live; if it's
+  missing, ask and save it.
   Put the person's own words for it in Goals or Constraints.
 
 ## 2. Gather what binds the looks
@@ -26,7 +34,9 @@ to X from 3 to 9 March", "a wedding on Saturday").
 
 For each band, combine Kept pieces into looks per `model/rules.md` (shape,
 layers by band, no mixing Hot and Cold pieces) and the person's Rules. Respect
-Limits (per piece, per occasion) after counting override looks. If a slot
+Limits (per piece, per occasion) after counting override looks. Trip and
+One-off looks count toward a piece's repeat limits but not toward the
+Standing occasion caps, unless the person's Rules say otherwise. If a slot
 can't be filled well, record or update a `Gaps` record instead of forcing it.
 
 ## 4. Save and show

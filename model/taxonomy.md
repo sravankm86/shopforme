@@ -3,18 +3,19 @@
 The controlled vocabularies. Each list is closed unless it says it can be
 extended per person. Names here are the exact values stored in the database.
 
-## 1. Layer (field: Type)
+## 1. Layer (field: Layer; called Type in version 2 bases)
 
 How a piece is worn in a look. Every kept piece has exactly one layer.
 
 | Value | Meaning | Examples |
 | --- | --- | --- |
 | Base | Worn next to the skin or as the bottom half. Every look has base pieces. | T-shirt, polo, shirt, henley, vest, pants, jeans, shorts, romper, set |
+| Dress Jacket | A second base layer worn over the shirt that stays on all day. Goes in Wardrobe Items, counts like Base in repeat limits, never makes a look a warm-layer look. | Dressy vest, waistcoat |
 | Warm | A removable layer added when it is cool (45 to 60°F by default). | Sweater, cardigan, sweatshirt, hoodie, overshirt, light jacket worn indoors, long-sleeve layer worn open |
 | Insulation | The outer layer for cold, rain or wind. | Coat, puffer, parka, insulated jacket, rain coat, shell |
 | Shoes | Footwear. | Sneakers, loafers, derbies, boots, sandals, mules |
 
-Parked (named, not used yet): Socks, Belt, Sunglasses. They may be added later
+Parked (stored as Layer values but not placed in looks yet): Socks, Belt. Not yet named: Sunglasses. They may be added later
 as more layer values; until then they are not part of any look.
 
 Rules of thumb for choosing the layer:
@@ -22,6 +23,9 @@ Rules of thumb for choosing the layer:
 - A shirt worn buttoned as the top is Base. The same overshirt worn open over a
   tee is Warm. Pick the way the person actually wears it.
 - A rain coat is Insulation with Weather mode All.
+- A pullover sweater or sweatshirt can't come off without lifting the top
+  under it. Store it as Base when worn as the top, Warm only when the person
+  wears it over a shirt. One piece, one Layer: ask if unsure.
 - A set or one-piece (romper, pajama set, tee and shorts set) is Base.
 
 ## 2. Garment category (field: Category)
@@ -70,6 +74,14 @@ The thresholds below are the defaults; a person can override them in Config.
 | Cold | below 45°F | Cool base + Warm layer + Insulation |
 
 Rain and wind add an Insulation layer from the forecast, whatever the band.
+
+On the Outfits v2 page the chips use plainer labels: band **Pleasant** shows as
+"❄️ Cool" and band **Cool** shows as "🧥 + warm layer". The stored value is
+always the band name in this table.
+
+No forecast yet (a trip more than about 10 days out): use the place's climate
+averages for those dates, say so to the person, and plan for the colder end.
+Re-check the forecast a few days before.
 
 Kinds of base (always name the kind, never just "base"):
 

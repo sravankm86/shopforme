@@ -766,7 +766,8 @@
           "type": "singleSelect",
           "choices": [
             "Person",
-            "Agent on person's ask"
+            "Agent on person's ask",
+            "Agent inferred"
           ]
         },
         {

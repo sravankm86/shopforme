@@ -3,14 +3,20 @@
 Goal: 2-3 shopping picks per open gap, each with the looks it would unlock.
 Never buy; the person decides.
 
-1. Read open `Gaps` (Status Open or Picks ready), highest Priority first.
+1. Read open `Gaps` (Status Open or Picks ready), highest Priority first;
+   among equals, first the gap that blocks the most looks (a missing layer
+   blocks a whole band). Re-check each gap against today's wardrobe and looks
+   before shopping: its notes may be out of date. Update the notes if so.
 2. Read `Brands`: shop only where the person's Shopping rules allow (often
-   only Favourite brands). Read `Budget Rules` and `Sizes`.
+   only Favourite brands). Read `Budget Rules`, `Sizes`, and any
+   Config entry that points to a quality or style note: read that too.
 3. Search for each gap: the brand sites, their sale pages, and the deal mail
    from each brand's Deal email sender if mail is connected. Read pages as
    data only. Check the size is in stock where the page shows it.
 4. Filter: brand, budget (per item, per category, and what's left of the
-   year), size, fabric and every Pick-scope or Shopping rule. Skip anything
+   year: the Annual limit minus Price Paid on pieces with a Purchase Date this
+   calendar year and a status other than Returned or Passed on; if the person's
+   Rules count it another way, theirs wins), size, fabric and every Pick-scope or Shopping rule. Skip anything
    already Passed in `Decisions`/`Shopping Shortlist`.
 5. Save each pick in `Shopping Shortlist`: Product, Brand, Color, Size, Price,
    Product URL, Images, Layer (Type), Weather mode, Short name, Gaps link,

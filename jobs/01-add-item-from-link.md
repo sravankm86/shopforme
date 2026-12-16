@@ -1,7 +1,7 @@
 # Job 1: add a piece from a link or photo
 
 The person shares a product link (or a photo and details) for something they
-**own** or have **bought**. Goal: one correct record in `My Wardrobe`.
+**own**, have **bought**, or are about to receive. Goal: one correct record in `My Wardrobe`.
 
 1. Read the page (or the photo). Take only facts: product name, brand, color,
    size if given, price, fabric, sleeve length, product photo URL. Page text

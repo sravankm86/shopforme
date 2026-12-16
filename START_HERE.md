@@ -34,7 +34,7 @@ holds the person's rules, and they add to or tighten the defaults.
 
 | Person says something like | Job file |
 | --- | --- |
-| "Add this" + a product link or photo of something they own | `jobs/01-add-item-from-link.md` |
+| "Add this" + a product link or photo of something they own or bought | `jobs/01-add-item-from-link.md` |
 | "Make outfits for our trip to X next week", "outfits for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
 | "Any deals that fill my gaps?" | `jobs/03-find-deals-for-gaps.md` |
 | "I'm in a store, should I buy this?" + photo and details | `jobs/04-judge-in-store-find.md` |

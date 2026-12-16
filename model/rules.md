@@ -79,6 +79,9 @@ stricter or more specific. Numbers below are defaults for a new base.
 - **R-S1 Scenario preference.** Empty = the piece can go anywhere. Set = the
   piece must not appear in looks of scenarios outside its list (hard). Being
   tagged is a preference to use it there, which the agent may skip (soft).
+  A person's own Rules record on this wins over this default: if their record
+  is still Proposed, follow it as Prefer until they confirm
+  (rule-framework.md).
 - **R-S2 Canonical names.** Use the canonical scenario names from
   [taxonomy.md](taxonomy.md#5-scenario-fields-occasion-on-looks-scenario-preference-on-pieces). A person may add their own scenarios
   (kids: Play date, School); they get the same rules.
