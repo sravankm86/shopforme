@@ -113,17 +113,16 @@ arrival. Reuse a common name when it means the same thing, so icons carry over
 | Passed on | Given away | No |
 
 
-## 7. Look review state (fields: Good, Reject, Locked, Retired)
+## 7. Look review state (fields: Reject, Locked, Retired)
 
 | State | Meaning | Who sets it |
 | --- | --- | --- |
 | New | No opinion yet | default |
-| Good | Liked: keep it and use it as a model | person |
 | Rejected | Strongly disliked, with a written reason | person |
-| Locked | Final: never changed by an agent | person |
+| Locked | Loved and frozen: never changed by an agent | person |
 | Retired | Kept for the record, hidden from every page | agent on the person's word, or person |
 
-Locked wins over Good and Rejected. Rejected and Retired looks are never shown.
+Locked wins over Rejected. A legacy `Good` field, if a base still has it, is not read. Rejected and Retired looks are never shown.
 
 ## 8. Shopping
 

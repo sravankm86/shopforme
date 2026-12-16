@@ -37,11 +37,11 @@ Proposed before a job.
 
 ## Strength and precedence
 
-1. **Human override.** A look the person saved themselves beats every rule.
+1. **Locked.** A look the person Locked (loves and freezes) beats every rule.
    Keep it as is; fit everything else around it.
 2. **Must.** Never break. A look that breaks a Must is not shown.
-3. **Limit.** A count cap (per piece, per occasion, per gap). Count Human
-   override looks first, then fill what is left.
+3. **Limit.** A count cap (per piece, per occasion, per gap). Count Locked
+   looks first, then fill what is left.
 4. **Prefer.** Choose this when there is a real choice. Breaking it is allowed
    but say why.
 
@@ -58,7 +58,7 @@ confirms. Keep a matching open record in `Questions`.
 2. Collect the rules whose Occasions and Weather bands are empty or include
    them, plus rules linked to its scenario or its pieces.
 3. Check every Must. Any failure: drop or rebuild the look.
-4. Check Limits across all live looks, counting Human override looks first.
+4. Check Limits across all live looks, counting Locked looks first.
 5. Among looks that pass, rank by how many Prefer rules they meet.
 6. If nothing passes, don't force one: record a Gap (see `rules.md`, R-L10).
 

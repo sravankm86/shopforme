@@ -526,7 +526,7 @@
         {
           "name": "Human override",
           "type": "checkbox",
-          "description": "Set when the person saves the look on the page. Agents never change these looks. Only the person clears it."
+          "description": "Legacy (before 3.3). No longer a lock: leave it as is. Only Locked protects a look."
         },
         {
           "name": "Last updated by",
@@ -543,7 +543,7 @@
     },
     {
       "name": "Rules",
-      "description": "Every rule and standing preference, one per record. Precedence: Human override > Must > Limit > Prefer. See model/rule-framework.md.",
+      "description": "Every rule and standing preference, one per record. Precedence: Locked look > Must > Limit > Prefer. See model/rule-framework.md.",
       "fields": [
         {
           "name": "Rule ID",

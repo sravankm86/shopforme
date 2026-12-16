@@ -30,7 +30,7 @@ each job lists the rest it needs.
   question. Ask it only if the job needs the answer now, in the same words.
 - Speak in the person's terms: occasion and weather-band names from Terms,
   looks as `#N`.
-- Rule precedence: a look the person saved (Human override) beats every rule,
+- Rule precedence: a look the person Locked beats every rule,
   then Must, then Limit, then Prefer.
 - When the person tells you something lasting (a like, a dislike, a rule, a
   correction), follow `jobs/05-record-feedback.md` in the same turn.
