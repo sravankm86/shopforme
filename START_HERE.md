@@ -59,7 +59,7 @@ interface/           the Outfits page the person uses: spec and code
   you finish. The next agent starts with only this repo and the base.
 - **The person's words win.** Quote them. Anything you inferred is marked
   `Agent inferred` and stays `Proposed` until they confirm.
-- **A look the person saved (Human override) is never changed by an agent.**
+- **A look the person Locked (loves and freezes) is never changed by an agent. `Last updated by` is audit-only; `Reject` is negative feedback.**
 - **Ask before** you buy, pay, return, message anyone, delete records or
   remove anything from the base. Adding what the schema needs (job 0) is fine.
 - **When you change this repo** in a way bases must follow, raise the
