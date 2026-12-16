@@ -30,6 +30,7 @@ so a half-migrated base still loads.
 | Outfits | Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by. |
 | My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes |
 | Shopping Shortlist | Product, Short name, Brand, Price, Images, Reason, Decision, Pass reason, Decided on, Type, Weather mode, Collage crop, Collage cutout |
+| Terms (read only, optional) | Term, Facet, Order, Icon, Maps to, Retired |
 
 ## Outfits tab
 
@@ -43,16 +44,21 @@ second counts.
    - 🧥 **+ warm layer**: band Cool. Cool looks that have a Warm or
      Insulation layer. Never Home.
    Chip counts are totals across all occasions.
-2. **Occasion** (second row). One chip per occasion with live looks, each with
-   an icon. Counts are within the chosen weather.
+2. **Occasion** (second row). Counts are within the chosen weather. The
+   chips are the base's own occasions, not a list in the code: Terms records
+   with Facet "Occasion" and Retired unticked, in Order, each with its own
+   Icon. A look tagged with a retired term that has Maps to counts and shows
+   under that term. A new base sets its occasions in Terms; the page needs
+   no change. With no Terms table or no occasion terms, the chips fall back
+   to the Occasion field's choices that have looks or a known icon.
 
 Tapping a selected chip clears it. No chip selected = no filter. The weather
 and occasion choices are remembered on the device. A remembered "Cold" from
 the older four-band page opens as the warm-layer chip.
 
 **Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
-with Shopping picks; those live on the Shopping tab). Occasions the person has
-retired are hidden from the chips.
+with Shopping picks; those live on the Shopping tab). Occasions retired in
+Terms are never chips, even when the Occasion field still has them as choices.
 
 **Order and numbering.** Occasion order, then Hot before All before Cold, then
 No. Each card shows the look's own **No.** as "#N", which never changes, so
@@ -102,10 +108,9 @@ pinned at the top while scrolling, tab bar at the bottom.
 
 ## Known limits (to fix in the code)
 
-- Occasion icons (🏠 Home, ⚽ Casual outing, 🎉 Event, ...), the occasion
-  order and the list of retired occasions (empty here) are in the code. They should come from the Terms table
-  (fields Icon and Retired, facet Occasion). Until then, a new person's own
-  occasions show with no icon, and old choices that can't be removed from a
-  select field may show as chips.
+- The element must have the Terms table in its config to read occasions
+  from the base. Without it the page falls back to the Occasion field's
+  choices, and old choices that can't be removed from a select field may
+  show as chips.
 - Belt and Socks layers are parked: shown on the Wardrobe tab, not placed in
   looks.

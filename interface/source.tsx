@@ -129,10 +129,14 @@ const WEATHERS = [
     {key: 'Pleasant', icon: '❄️', label: 'Cool, under 70°F', short: 'Cool', group: 1},
     {key: 'Cool', icon: '🧥', plus: true, label: 'Cool with a warm layer', short: 'Warm layer', group: 1},
 ];
-// Occasions the person has retired: hidden from the chips. Old occasion names
-// that now mean another one.
-const RETIRED_OCCASIONS: string[] = [];
-const OCCASION_ALIASES: Record<string, string> = {Visit: 'Casual outing'};
+// Occasions come from the base, not the code: Terms records with Facet
+// Occasion. Active terms (Retired unticked) are the chips, in Order; a retired
+// term with Maps to shows its looks under that term. With no Terms table or no
+// occasion terms, the chips fall back to the Occasion field's choices that have
+// looks or a known icon. termIcons holds each term's own Icon (set by App).
+type OccasionTerms = {active: string[]; aliases: Record<string, string>; icons: Record<string, string>};
+let termIcons: Record<string, string> = {};
+const occIcon = (n: string) => termIcons[n] || SCENARIO_ICON[n] || '';
 const BAND_KEYS = WEATHERS.map(w => w.key);
 
 // Shorts: a Shorts category, or a bottoms piece whose name says short(s) (not "short sleeve").
@@ -237,8 +241,10 @@ function FilterRow(props: {
 }
 
 function Deck(props: any) {
-    const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus} =
+    const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus, occTerms} =
         props;
+    const terms: OccasionTerms | null = occTerms && occTerms.active.length ? occTerms : null;
+    const aliases: Record<string, string> = terms ? terms.aliases : {};
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
     const outfitRecords = useRecords(outfits);
@@ -332,7 +338,7 @@ function Deck(props: any) {
         .filter(r => !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length))
         .map(r => {
             const raw = purpose ? r.getCellValueAsString(purpose) : '';
-            const pv = OCCASION_ALIASES[raw] || raw;
+            const pv = aliases[raw] || raw;
             const sc = purpose
                 ? pv
                     ? [pv]
@@ -362,9 +368,11 @@ function Deck(props: any) {
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
     const used = new Set<string>();
     rows.forEach(x => x.sc.forEach((n: string) => used.add(n)));
-    const scenarioOptions = purpose
-        ? choiceNames(purpose).filter(n => !RETIRED_OCCASIONS.includes(n) && (used.has(n) || SCENARIO_ICON[n]))
-        : Array.from(used).sort();
+    const scenarioOptions = terms
+        ? terms.active
+        : purpose
+          ? choiceNames(purpose).filter(n => used.has(n) || SCENARIO_ICON[n])
+          : Array.from(used).sort();
     // Occasion order, then Hot before All before Cold, then No. Each look keeps its own No.
     const MODE_ORDER: Record<string, number> = {Hot: 0, All: 1, Cold: 2};
     const occIndex = (x: any) => {
@@ -394,7 +402,7 @@ function Deck(props: any) {
     // Occasion counts are within the selected weather.
     const weatherCount = (t: string) => rows.filter(x => fitsWeather(x, t)).length;
     const scenarioCount = (s: string) => rows.filter(x => fitsScenario(x, s) && fitsWeather(x, band)).length;
-    const scenarioItems = scenarioOptions.map(n => ({key: n, icon: SCENARIO_ICON[n] || n.slice(0, 2), label: n}));
+    const scenarioItems = scenarioOptions.map(n => ({key: n, icon: occIcon(n) || n.slice(0, 2), label: n}));
     // Hot base: breathable pieces for 70°F+. Cool base: anything for under 70°F.
     const baseKind = (x: any) =>
         (band ? band === 'Hot' : x.lookMode === 'Hot') ? 'Hot base' : 'Cool base';
@@ -551,7 +559,7 @@ function Deck(props: any) {
                 <EditSheet
                     look={editing}
                     pool={Object.values(byId)}
-                    occs={purpose ? choiceNames(purpose).filter(n => !RETIRED_OCCASIONS.includes(n)) : []}
+                    occs={terms ? terms.active : purpose ? choiceNames(purpose) : []}
                     hasWarm={!!warm}
                     hasInsul={!!insul}
                     dark={dark}
@@ -730,7 +738,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                     {pieces.map(p => p.short || p.name).join('  ·  ')}
                 </div>
                 <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: sub}}>
-                    {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
+                    {o.sc.map((n: string) => `${occIcon(n)} ${n}`).join('  ·  ')}
                 </div>
                 {o.updatedBy && <div style={{marginTop: 3, fontSize: 11, fontWeight: 500, lineHeight: '16px', color: sub, opacity: 0.85}}>Updated by {o.updatedBy}</div>}
             </div>
@@ -1169,7 +1177,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
                                         color: ink,
                                     }}
                                 >
-                                    {`${SCENARIO_ICON[o] || ''} ${o}`.trim()}
+                                    {`${occIcon(o)} ${o}`.trim()}
                                 </button>
                             ))}
                         </div>
@@ -1506,7 +1514,7 @@ function PickRow({p, ls, onOpen, t}: any) {
                     {ls.length ? (
                         <>
                             {ls.length} {ls.length === 1 ? 'look' : 'looks'}
-                            <span style={{fontWeight: 500, color: t.sub}}>{'  ·  ' + sc.map(x => `${SCENARIO_ICON[x.s] || ''} ${x.n}`).join('   ')}</span>
+                            <span style={{fontWeight: 500, color: t.sub}}>{'  ·  ' + sc.map(x => `${occIcon(x.s)} ${x.n}`).join('   ')}</span>
                         </>
                     ) : (
                         'No looks yet'
@@ -1526,7 +1534,7 @@ function Detail({p, looks, onBack, canEdit, onDecide, t}: any) {
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
     const sc = scenarioCounts(looks);
-    const items = [{key: 'All', icon: 'All', label: 'All occasions'}].concat(sc.map(x => ({key: x.s, icon: SCENARIO_ICON[x.s] || x.s.slice(0, 2), label: x.s})));
+    const items = [{key: 'All', icon: 'All', label: 'All occasions'}].concat(sc.map(x => ({key: x.s, icon: occIcon(x.s) || x.s.slice(0, 2), label: x.s})));
     const shown = looks.filter((l: any) => scenario === 'All' || l.sc.includes(scenario));
     const green = t.dark ? '#30D158' : '#248A3D';
     const red = t.dark ? '#FF453A' : '#D70015';
@@ -1709,7 +1717,7 @@ function LookCard({o, pickId, t}: any) {
                     ))}
                 </div>
                 <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: t.sub}}>
-                    {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
+                    {o.sc.map((n: string) => `${occIcon(n)} ${n}`).join('  ·  ')}
                 </div>
             </div>
             {o.warmPieces.length > 0 && (
@@ -2127,7 +2135,7 @@ function ItemForm({table, record, onClose}: any) {
                 {scChoices.length > 0 && (
                     <Row label="Only for" hint="Leave empty for any scenario" t={t}>
                         <Chips
-                            items={scChoices.map(c => ({key: c, label: c, icon: SCENARIO_ICON[c]}))}
+                            items={scChoices.map(c => ({key: c, label: c, icon: occIcon(c) || undefined}))}
                             value={v.scenarios}
                             multi
                             onChange={(x: string) => set('scenarios', v.scenarios.includes(x) ? v.scenarios.filter(s => s !== x) : [...v.scenarios, x])}
@@ -2492,11 +2500,42 @@ const TAB_ICONS: Record<string, React.ReactNode> = {
     ),
 };
 
+const TERMS = 'Terms';
+// Reads the base's occasion terms (see OccasionTerms) and hands them to Deck.
+function readOccasionTerms(table: any, records: any[]): OccasionTerms {
+    const tf = (k: string) => fieldIn(table, k);
+    const term = tf('Term'), facet = tf('Facet'), order = tf('Order'), icon = tf('Icon'), retiredF = tf('Retired'), mapsTo = tf('Maps to');
+    const str = (r: any, f: any) => (f ? r.getCellValueAsString(f).trim() : '');
+    const occ = records.filter(r => str(r, facet) === 'Occasion' && str(r, term));
+    const live = occ
+        .filter(r => !(retiredF && r.getCellValue(retiredF)))
+        .sort((a, b) => (Number(order ? a.getCellValue(order) : 0) || 0) - (Number(order ? b.getCellValue(order) : 0) || 0));
+    const active = live.map(r => str(r, term));
+    const aliases: Record<string, string> = {};
+    occ.filter(r => retiredF && r.getCellValue(retiredF)).forEach(r => {
+        const to = str(r, mapsTo);
+        if (to && active.includes(to)) aliases[str(r, term)] = to;
+    });
+    const icons: Record<string, string> = {};
+    live.forEach(r => {
+        const i = str(r, icon);
+        if (i) icons[str(r, term)] = i;
+    });
+    return {active, aliases, icons};
+}
+function DeckWithTerms({terms, deckProps}: any) {
+    const records = useRecords(terms);
+    const occTerms = readOccasionTerms(terms, records);
+    termIcons = occTerms.icons;
+    return <Deck {...deckProps} occTerms={occTerms} />;
+}
+
 function App() {
     const base = useBase();
     const outfits = tableIn(base, OUTFITS);
     const wardrobe = tableIn(base, WARDROBE);
     const shop = tableIn(base, SHOP_TABLE);
+    const terms = tableIn(base, TERMS);
     const primary = base.tables[0]?.id;
     const [tab, setTabRaw] = useState<string>(shop && primary === shop.id ? 'shop' : wardrobe && primary === wardrobe.id ? 'wardrobe' : 'outfits');
     const {colorScheme} = useColorScheme();
@@ -2549,7 +2588,15 @@ function App() {
     return (
         <div style={{background: dark ? '#111113' : '#FAFAF8', minHeight: '100vh'}}>
             <div style={{display: tab === 'outfits' ? 'block' : 'none', paddingBottom: TAB_H}}>
-                {deckProps.items && deckProps.photos && deckProps.category ? <Deck {...deckProps} /> : <div className="p-4 text-sm">Outfit fields are missing.</div>}
+                {deckProps.items && deckProps.photos && deckProps.category ? (
+                    terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? (
+                        <DeckWithTerms terms={terms} deckProps={deckProps} />
+                    ) : (
+                        <Deck {...deckProps} occTerms={null} />
+                    )
+                ) : (
+                    <div className="p-4 text-sm">Outfit fields are missing.</div>
+                )}
             </div>
             <div style={{display: tab === 'shop' ? 'block' : 'none', paddingBottom: TAB_H}}>
                 <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} />
