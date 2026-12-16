@@ -1,6 +1,6 @@
 {
   "$comment": "Wardrobe base schema. Table and field names are the contract: agents and the interface find everything by name. Choices marked person_defined come from the person's Terms; the lists are examples. Fields marked manual can't be created through the Airtable API. Keep version equal to the one at the top of schema/CHANGES.md.",
-  "version": "3.2",
+  "version": "3.3",
   "tables": [
     {
       "name": "Terms",
@@ -469,21 +469,16 @@
         {
           "name": "Reject",
           "type": "checkbox",
-          "description": "Strongly disliked: hidden, never rebuilt the same way."
+          "description": "Thumbs down: the person dislikes this outfit. Hidden from the active outfits view; record the reason and avoid repeating the rejected combination."
         },
         {
           "name": "Reject reason",
           "type": "multilineText"
         },
         {
-          "name": "Good",
-          "type": "checkbox",
-          "description": "Liked: keep and use as a model."
-        },
-        {
           "name": "Locked",
           "type": "checkbox",
-          "description": "Final: agents don't change it."
+          "description": "Thumbs up plus freeze: the person loves this outfit. Keep it exactly as saved; agents must not edit, replace, rebuild or retire it. Only the person can unlock it."
         },
         {
           "name": "No.",
@@ -536,7 +531,7 @@
         {
           "name": "Last updated by",
           "type": "singleLineText",
-          "description": "Audit attribution for the latest outfit write: exact agent name or ID for agent-created or agent-edited looks; Manual for a person-edited look. If Manual or User, agents must never change the look. Human override remains the hard protection flag."
+          "description": "Audit attribution only: exact agent name/ID for agent writes; Manual for person edits. This field records who last changed the outfit and is not a feedback or lock signal."
         },
         {
           "name": "Look",
