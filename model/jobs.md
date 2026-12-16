@@ -7,7 +7,7 @@ the agent in chat. Ids are for reference in chat and in the backlog.
 
 | Id | Job | Where | How |
 | --- | --- | --- | --- |
-| J1 | See looks for what I'm doing today | Outfits page | pick a scenario, then a weather band |
+| J1 | See looks for what I'm doing today | Outfits page | pick a weather band, then an occasion; tap a chip again to clear it |
 | J2 | See what to add when it's cool or cold | Outfits page | Cool shows the warm layer, Cold adds insulation, each folds |
 | J3 | Refer to a look by number | Outfits page, chat | "#12" |
 | J4 | See which pieces make a look | Outfits page | tap the collage for short names |

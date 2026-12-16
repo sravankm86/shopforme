@@ -97,6 +97,12 @@ const ICONS: Record<string, React.ReactNode> = {
         </>
     ),
     note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+    edit: (
+        <>
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </>
+    ),
 };
 
 function Icon({name, size = 20, filled = false}: {name: string; size?: number; filled?: boolean}) {
@@ -227,27 +233,32 @@ function FilterRow(props: {
 }
 
 function Deck(props: any) {
-    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks} =
+    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, override, wtype, wstatus} =
         props;
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
     const outfitRecords = useRecords(outfits);
     const wardrobeRecords = useRecords(wardrobe);
-    const [scenario, setScenario] = useState<string>('All');
+    // Tapping the selected chip again clears it; no chip selected means no filter.
+    const [scenario, setScenarioRaw] = useState<string>('');
+    const setScenario = (v: string) => setScenarioRaw(cur => (cur === v ? '' : v));
     const [temp, setTempRaw] = useState<string>(() => {
         try {
-            const v = window.localStorage.getItem('outfits.weather2') || 'Pleasant';
-            return BAND_KEYS.includes(v) ? v : 'Pleasant';
+            const v = window.localStorage.getItem('outfits.weather2');
+            if (v === null) return 'Pleasant';
+            return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
         } catch {
             return 'Pleasant';
         }
     });
-    const setTemp = (v: string) => {
+    const setTemp = (k: string) => {
+        const v = k === temp ? '' : k;
         setTempRaw(v);
         try {
             window.localStorage.setItem('outfits.weather2', v);
         } catch {}
     };
+    const [editing, setEditing] = useState<any>(null);
     const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
 
     const byId: Record<string, Piece> = {};
@@ -270,7 +281,9 @@ function Deck(props: any) {
             short: short ? r.getCellValueAsString(short).trim() || null : null,
             mode: (wmode ? r.getCellValueAsString(wmode) : '') || 'All',
             isShorts: isShortsPiece(cat, r.name, short ? r.getCellValueAsString(short) : ''),
-        };
+            type: wtype ? r.getCellValueAsString(wtype) : '',
+            kept: !wstatus || !r.getCellValueAsString(wstatus) || r.getCellValueAsString(wstatus) === 'Kept',
+        } as any;
     }
     const toPieces = (r: any, f: any): Piece[] =>
         f
@@ -323,6 +336,8 @@ function Deck(props: any) {
                 insulPieces: toPieces(r, insul),
                 liked: good ? !!r.getCellValue(good) : false,
                 isLocked: locked ? !!r.getCellValue(locked) : false,
+                isOverride: override ? !!r.getCellValue(override) : false,
+                occ: pv,
                 note: reason ? r.getCellValueAsString(reason) : '',
             };
         });
@@ -334,28 +349,32 @@ function Deck(props: any) {
     // Hot: Hot base. Pleasant: Cool base. Cool: Cool base + Warm layer. Cold: + Insulated layer (never Home).
     const isCoolBase = (x: any) => x.lookMode !== 'Hot' && (!x.shorts || x.sc.includes('Workout') || isHome(x));
     const fitsWeather = (x: any, t: string) => {
+        if (!t) return true;
         if (t === 'Hot') return x.lookMode !== 'Cold';
-        if (t === 'Pleasant') return isCoolBase(x);
-        if (isHome(x) || x.lookMode === 'Hot') return false;
+        if (t === 'Pleasant' || isHome(x)) return isCoolBase(x);
+        if (x.lookMode === 'Hot') return false;
         if (x.shorts && !x.sc.includes('Workout')) return false;
         if (t === 'Cool') return x.warmPieces.length > 0;
         if (t === 'Cold') return x.insulPieces.length > 0;
         return false;
     };
-    const fitsScenario = (x: any, s: string) => s === 'All' || x.sc.includes(s);
-    const weatherItems = scenario === 'Home' ? WEATHERS.filter(w => w.key === 'Hot' || w.key === 'Pleasant') : WEATHERS;
-    const band = weatherItems.some(w => w.key === temp) ? temp : 'Pleasant';
-    const shown = rows.filter(x => fitsScenario(x, scenario) && fitsWeather(x, band));
-    const weatherCount = (t: string) => rows.filter(x => fitsScenario(x, scenario) && fitsWeather(x, t)).length;
-    const scenarioCount = (s: string) => rows.filter(x => fitsWeather(x, band) && fitsScenario(x, s)).length;
-    const scenarioItems = [{key: 'All', icon: 'All', label: 'All scenarios'}].concat(
-        scenarioOptions.map(n => ({key: n, icon: SCENARIO_ICON[n] || n.slice(0, 2), label: n})),
-    );
+    const fitsScenario = (x: any, s: string) => !s || x.sc.includes(s);
+    const occasion = scenarioOptions.includes(scenario) ? scenario : '';
+    const weatherItems = WEATHERS;
+    const band = !temp ? '' : weatherItems.some(w => w.key === temp) ? temp : 'Pleasant';
+    const shown = rows.filter(x => fitsScenario(x, occasion) && fitsWeather(x, band));
+    // Filters apply top to bottom: Weather (top row) counts are totals,
+    // Occasion counts are within the selected weather.
+    const weatherCount = (t: string) => rows.filter(x => fitsWeather(x, t)).length;
+    const scenarioCount = (s: string) => rows.filter(x => fitsScenario(x, s) && fitsWeather(x, band)).length;
+    const scenarioItems = scenarioOptions.map(n => ({key: n, icon: SCENARIO_ICON[n] || n.slice(0, 2), label: n}));
     // Hot base: breathable pieces for 70°F+. Cool base: anything for under 70°F.
-    const baseKind = (_x: any) => (band === 'Hot' ? 'Hot base' : 'Cool base');
+    const baseKind = (x: any) =>
+        band ? (band === 'Hot' ? 'Hot base' : 'Cool base') : x.lookMode === 'Hot' ? 'Hot base' : x.lookMode === 'Cold' ? 'Cool base' : 'Hot or cool base';
     // Which layers a look shows for the chosen weather.
     const layersFor = (x: any) => {
         if (isHome(x)) return {warm: false, insul: false};
+        if (!band) return {warm: x.warmPieces.length > 0, insul: x.insulPieces.length > 0};
         if (band === 'Cool') return {warm: true, insul: false};
         if (band === 'Cold') return {warm: true, insul: true};
         return {warm: false, insul: false};
@@ -390,6 +409,17 @@ function Deck(props: any) {
     const toggleLock = async (o: any) => {
         await outfits.updateRecordAsync(o.record, {[locked.id]: !o.isLocked});
     };
+    // Saving an edit marks the look as a human override; outfit runs keep it as set.
+    const canOverride = !!override && outfits.hasPermissionToUpdateRecords();
+    const saveEdit = async (o: any, sel: any) => {
+        const fields: any = {};
+        if (items) fields[items.id] = sel.items.map((id: string) => ({id}));
+        if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
+        if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
+        if (purpose && sel.occ) fields[purpose.id] = {name: sel.occ};
+        fields[override.id] = true;
+        await outfits.updateRecordAsync(o.record, fields);
+    };
     useEffect(() => {
         if (!undo) return;
         const t = setTimeout(() => setUndo(null), 6000);
@@ -416,11 +446,12 @@ function Deck(props: any) {
                 <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
                     <div className="overflow-hidden rounded-2xl" style={{background: track}}>
                         <FilterRow
-                            label="Scenario"
-                            items={scenarioItems}
-                            value={scenario}
-                            onChange={setScenario}
-                            count={scenarioCount}
+                            label="Weather"
+                            items={weatherItems}
+                            value={band}
+                            onChange={setTemp}
+                            count={weatherCount}
+                            hideZero
                             ink={ink}
                             sub={sub}
                             pill={pill}
@@ -428,12 +459,11 @@ function Deck(props: any) {
                         />
                         <div style={{height: 1, margin: '0 12px', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}} />
                         <FilterRow
-                            label="Weather"
-                            items={weatherItems}
-                            value={band}
-                            onChange={setTemp}
-                            count={weatherCount}
-                            hideZero
+                            label="Occasion"
+                            items={scenarioItems}
+                            value={occasion}
+                            onChange={setScenario}
+                            count={scenarioCount}
                             ink={ink}
                             sub={sub}
                             pill={pill}
@@ -464,6 +494,8 @@ function Deck(props: any) {
                         onReject={(why: string) => doReject(o, why)}
                         onSaveNote={(t: string) => saveNote(o, t)}
                         onLock={() => toggleLock(o)}
+                        onEdit={() => setEditing(o)}
+                        canOverride={canOverride}
                         layers={layersFor(o)}
                         baseKind={baseKind(o)}
                         surfaceBg={pageBg}
@@ -497,11 +529,23 @@ function Deck(props: any) {
                     </button>
                 </div>
             )}
+            {editing && (
+                <EditSheet
+                    look={editing}
+                    pool={Object.values(byId)}
+                    occs={purpose ? choiceNames(purpose) : []}
+                    hasWarm={!!warm}
+                    hasInsul={!!insul}
+                    dark={dark}
+                    onClose={() => setEditing(null)}
+                    onSave={(sel: any) => saveEdit(editing, sel)}
+                />
+            )}
         </div>
     );
 }
 
-function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLike, onReject, onSaveNote, onLock, layers, baseKind}: any) {
+function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLike, onReject, onSaveNote, onLock, onEdit, canOverride, layers, baseKind}: any) {
     const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
     const [names, setNames] = useState(false);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
@@ -619,7 +663,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                         {o.num}
                     </div>
                 )}
-                {(o.liked || o.isLocked) && (
+                {(o.liked || o.isLocked || o.isOverride) && (
                     <div
                         className="pointer-events-none absolute flex items-center justify-center rounded-full"
                         style={{
@@ -628,12 +672,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                             width: 32,
                             height: 32,
                             background: 'rgba(255,255,255,0.92)',
-                            color: o.isLocked ? '#0066CC' : '#248A3D',
+                            color: o.isLocked ? '#0066CC' : o.isOverride ? '#8E44AD' : '#248A3D',
                             boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
                         }}
-                        title={o.isLocked ? 'Locked' : 'You liked this'}
+                        title={o.isLocked ? 'Locked' : o.isOverride ? 'Your edit' : 'You liked this'}
                     >
-                        <Icon name={o.isLocked ? 'lock' : 'up'} size={16} filled />
+                        <Icon name={o.isLocked ? 'lock' : o.isOverride ? 'edit' : 'up'} size={16} filled />
                     </div>
                 )}
                 {names && (
@@ -738,6 +782,17 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                                 style={iconBtn(o.liked, green)}
                             >
                                 <Icon name="up" filled={o.liked} />
+                            </button>
+                        )}
+                        {canOverride && (
+                            <button
+                                aria-label="Edit outfit"
+                                title="Edit outfit"
+                                onClick={onEdit}
+                                className="flex items-center justify-center"
+                                style={iconBtn(o.isOverride, '#8E44AD')}
+                            >
+                                <Icon name="edit" />
                             </button>
                         )}
                         {hasLock && (
@@ -942,6 +997,230 @@ function Cut({p}: {p: Piece}) {
     );
 }
 
+
+// Full-screen editor for one look. Saving sets Human override on the record.
+function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}: any) {
+    const [sel, setSel] = useState<any>(() => ({
+        items: look.pieces.map((p: any) => p.id),
+        warm: look.warmPieces.map((p: any) => p.id),
+        insul: look.insulPieces.map((p: any) => p.id),
+        occ: look.occ || '',
+    }));
+    const [adding, setAdding] = useState<string | null>(null);
+    const [q, setQ] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const sub = dark ? '#A1A1A6' : '#6E6E73';
+    const bg = dark ? '#111113' : '#FAFAF8';
+    const card = dark ? '#1C1C1E' : '#FFFFFF';
+    const line = dark ? '#3A3A3C' : '#E5E5EA';
+    const accent = '#8E44AD';
+    const byId: Record<string, any> = {};
+    pool.forEach((p: any) => (byId[p.id] = p));
+    const groups = [
+        {key: 'items', title: 'Pieces', hint: 'Tops, bottoms and shoes', types: ['Base', 'Shoes', '']},
+        hasWarm && {key: 'warm', title: 'Warm layer', hint: 'Worn over the base at 45–60°F', types: ['Warm']},
+        hasInsul && {key: 'insul', title: 'Insulated layer', hint: 'Coat or jacket under 45°F', types: ['Insulation']},
+    ].filter(Boolean) as any[];
+    const remove = (k: string, id: string) => setSel((s: any) => ({...s, [k]: s[k].filter((x: string) => x !== id)}));
+    const add = (k: string, id: string) => {
+        setSel((s: any) => ({...s, [k]: s[k].includes(id) ? s[k] : s[k].concat(id)}));
+        setAdding(null);
+        setQ('');
+    };
+    const save = async () => {
+        if (!sel.items.length) return;
+        setBusy(true);
+        setErr('');
+        try {
+            await onSave(sel);
+            onClose();
+        } catch {
+            setErr("That didn't save. Try again.");
+        } finally {
+            setBusy(false);
+        }
+    };
+    const label = (p: any) => (p ? p.short || p.name : 'Unknown piece');
+    const thumb = (p: any, size: number) => (
+        <div
+            className="shrink-0 overflow-hidden"
+            style={{width: size, height: size, borderRadius: 12, background: SURFACE, display: 'flex', alignItems: 'center', justifyContent: 'center'}}
+        >
+            {p && p.photo ? (
+                <img src={p.photo} alt="" style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+            ) : (
+                <span style={{fontSize: 11, color: '#8A8A8E'}}>No photo</span>
+            )}
+        </div>
+    );
+    const head = (txt: string) => (
+        <div style={{fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: sub, padding: '12px 4px 4px'}}>{txt}</div>
+    );
+    const picker = (gr: any) => {
+        const words = q.trim().toLowerCase();
+        const cand = pool
+            .filter((p: any) => p.kept && !sel[gr.key].includes(p.id))
+            .filter((p: any) => !words || `${p.name} ${p.short || ''} ${p.type}`.toLowerCase().includes(words));
+        const byLabel = (x: any, y: any) => label(x).localeCompare(label(y));
+        const fit = cand.filter((p: any) => gr.types.includes(p.type)).sort(byLabel);
+        const rest = cand.filter((p: any) => !gr.types.includes(p.type)).sort(byLabel);
+        const row = (p: any) => (
+            <button
+                key={p.id}
+                onClick={() => add(gr.key, p.id)}
+                className="flex w-full items-center text-left"
+                style={{gap: 12, padding: '8px 4px', minHeight: 56, borderBottom: `0.5px solid ${line}`, color: ink}}
+            >
+                {thumb(p, 44)}
+                <div className="min-w-0 flex-1">
+                    <div className="truncate" style={{fontSize: 15, fontWeight: 500}}>
+                        {label(p)}
+                    </div>
+                    <div className="truncate" style={{fontSize: 12, color: sub}}>
+                        {[p.type || 'No type', p.mode && p.mode !== 'All' ? p.mode : ''].filter(Boolean).join(' · ')}
+                    </div>
+                </div>
+                <span style={{fontSize: 22, color: accent, fontWeight: 400}}>+</span>
+            </button>
+        );
+        return (
+            <div className="rounded-2xl" style={{marginTop: 8, background: card, border: `1px solid ${line}`, padding: '8px 12px 12px'}}>
+                <div className="flex items-center" style={{gap: 8}}>
+                    <input
+                        autoFocus
+                        value={q}
+                        onChange={x => setQ(x.target.value)}
+                        placeholder="Search your wardrobe"
+                        style={{flex: 1, height: 40, padding: '0 12px', borderRadius: 10, border: `1px solid ${line}`, background: bg, color: ink, fontSize: 16, outline: 'none', fontFamily: UI_FONT}}
+                    />
+                    <button
+                        onClick={() => {
+                            setAdding(null);
+                            setQ('');
+                        }}
+                        style={{height: 40, padding: '0 8px', color: sub, fontSize: 15}}
+                    >
+                        Done
+                    </button>
+                </div>
+                <div style={{maxHeight: 360, overflowY: 'auto', marginTop: 4}}>
+                    {fit.length > 0 && head(gr.title)}
+                    {fit.map(row)}
+                    {rest.length > 0 && head('Other pieces')}
+                    {rest.map(row)}
+                    {!cand.length && <div style={{padding: 16, color: sub, fontSize: 14, textAlign: 'center'}}>Nothing matches</div>}
+                </div>
+            </div>
+        );
+    };
+    return (
+        <div role="dialog" aria-modal="true" aria-label="Edit outfit" className="fixed inset-0 overflow-y-auto" style={{zIndex: 100, background: bg, color: ink, fontFamily: UI_FONT, fontSize: 15}}>
+            <div
+                className="sticky top-0"
+                style={{
+                    zIndex: 2,
+                    background: dark ? 'rgba(17,17,19,0.92)' : 'rgba(250,250,248,0.92)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    borderBottom: `0.5px solid ${line}`,
+                }}
+            >
+                <div className="mx-auto flex items-center justify-between px-4" style={{maxWidth: 440, height: 52}}>
+                    <button onClick={onClose} disabled={busy} style={{minHeight: 44, color: sub, fontSize: 16}}>
+                        Cancel
+                    </button>
+                    <div style={{fontSize: 17, fontWeight: 600}}>{look.num ? `Edit #${look.num}` : 'Edit outfit'}</div>
+                    <button
+                        onClick={save}
+                        disabled={busy || !sel.items.length}
+                        style={{minHeight: 44, color: accent, fontSize: 16, fontWeight: 700, opacity: busy || !sel.items.length ? 0.4 : 1}}
+                    >
+                        {busy ? 'Saving…' : 'Save'}
+                    </button>
+                </div>
+            </div>
+            <div className="mx-auto flex flex-col px-4" style={{maxWidth: 440, gap: 28, paddingTop: 16, paddingBottom: 48}}>
+                {occs.length > 0 && (
+                    <section>
+                        <div style={{fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: sub, marginBottom: 8}}>Occasion</div>
+                        <div className="flex flex-wrap" style={{gap: 8}}>
+                            {occs.map((o: string) => (
+                                <button
+                                    key={o}
+                                    onClick={() => setSel((s: any) => ({...s, occ: o}))}
+                                    aria-pressed={sel.occ === o}
+                                    className="rounded-full"
+                                    style={{
+                                        minHeight: 36,
+                                        padding: '0 14px',
+                                        fontSize: 14,
+                                        fontWeight: 500,
+                                        border: `1px solid ${sel.occ === o ? accent : line}`,
+                                        background: sel.occ === o ? (dark ? 'rgba(142,68,173,0.3)' : 'rgba(142,68,173,0.1)') : card,
+                                        color: ink,
+                                    }}
+                                >
+                                    {`${SCENARIO_ICON[o] || ''} ${o}`.trim()}
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                )}
+                {groups.map(gr => (
+                    <section key={gr.key}>
+                        <div className="flex items-baseline justify-between" style={{marginBottom: 8}}>
+                            <div style={{fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: sub}}>{gr.title}</div>
+                            <div style={{fontSize: 12, color: sub}}>{gr.hint}</div>
+                        </div>
+                        <div className="flex flex-col rounded-2xl" style={{background: card, border: `1px solid ${line}`, padding: '4px 12px'}}>
+                            {sel[gr.key].map((id: string) => {
+                                const p = byId[id];
+                                return (
+                                    <div key={id} className="flex items-center" style={{gap: 12, padding: '8px 0', borderBottom: `0.5px solid ${line}`}}>
+                                        {thumb(p, 52)}
+                                        <div className="min-w-0 flex-1 truncate" style={{fontSize: 15, fontWeight: 500}}>
+                                            {label(p)}
+                                        </div>
+                                        <button
+                                            aria-label={`Remove ${label(p)}`}
+                                            onClick={() => remove(gr.key, id)}
+                                            className="flex items-center justify-center rounded-full"
+                                            style={{width: 36, height: 36, color: sub, fontSize: 20}}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                            {!sel[gr.key].length && (
+                                <div style={{padding: '12px 0', color: sub, fontSize: 14}}>{gr.key === 'items' ? 'Add at least one piece' : 'None'}</div>
+                            )}
+                            {adding !== gr.key && (
+                                <button
+                                    onClick={() => {
+                                        setAdding(gr.key);
+                                        setQ('');
+                                    }}
+                                    className="text-left"
+                                    style={{minHeight: 44, color: accent, fontSize: 15, fontWeight: 600}}
+                                >
+                                    + Add a piece
+                                </button>
+                            )}
+                        </div>
+                        {adding === gr.key && picker(gr)}
+                    </section>
+                ))}
+                {err && <div style={{color: dark ? '#FF453A' : '#D70015', fontSize: 14}}>{err}</div>}
+                <p style={{fontSize: 13, color: sub, lineHeight: '18px'}}>
+                    Saving marks this look as your edit. Later outfit runs keep it as you set it and fit everything else around it.
+                </p>
+            </div>
+        </div>
+    );
+}
 
 // Tables and fields are found by name (see model/airtable-mapping.md), so the same
 // code runs on any base built from the model. An ID also works.
@@ -1240,7 +1519,7 @@ function Detail({p, looks, onBack, canEdit, onDecide, t}: any) {
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
     const sc = scenarioCounts(looks);
-    const items = [{key: 'All', icon: 'All', label: 'All scenarios'}].concat(sc.map(x => ({key: x.s, icon: SCENARIO_ICON[x.s] || x.s.slice(0, 2), label: x.s})));
+    const items = [{key: 'All', icon: 'All', label: 'All occasions'}].concat(sc.map(x => ({key: x.s, icon: SCENARIO_ICON[x.s] || x.s.slice(0, 2), label: x.s})));
     const shown = looks.filter((l: any) => scenario === 'All' || l.sc.includes(scenario));
     const green = t.dark ? '#30D158' : '#248A3D';
     const red = t.dark ? '#FF453A' : '#D70015';
@@ -1271,7 +1550,7 @@ function Detail({p, looks, onBack, canEdit, onDecide, t}: any) {
                     </button>
                     {looks.length > 1 && sc.length > 1 && (
                         <div className="overflow-hidden rounded-2xl" style={{background: t.track}}>
-                            <FilterRow label="Scenario" items={items} value={scenario} onChange={setScenario}
+                            <FilterRow label="Occasion" items={items} value={scenario} onChange={setScenario}
                                 count={(k: string) => (k === 'All' ? looks.length : looks.filter((l: any) => l.sc.includes(k)).length)}
                                 ink={t.ink} sub={t.sub} pill={t.pill} dark={t.dark} />
                         </div>
@@ -2043,7 +2322,7 @@ function Wardrobe({table}: any) {
     const dark = colorScheme === 'dark';
     const fld = (id: string) => fieldIn(table, id);
     const [open, setOpen] = useState<string | null>(null);
-    const [layer, setLayer] = useState('All');
+    const [cat, setCat] = useState('All');
     const [msg, setMsg] = useState<string | null>(null);
     useEffect(() => {
         if (!msg) return;
@@ -2069,6 +2348,7 @@ function Wardrobe({table}: any) {
                 title: str(r, AF.short) || r.name,
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
+                ckey: str(r, AF.category).toLowerCase().replace(/\s+/g, ' '),
                 slides: atts.map(a => ({id: a.id, url: a.thumbnails?.large?.url || a.url})),
             };
         })
@@ -2093,9 +2373,21 @@ function Wardrobe({table}: any) {
         if (open === 'new' || rec) return <ItemForm key={open} table={table} record={rec || null} onClose={close} />;
     }
 
-    const layers = [{key: 'All', icon: 'All', label: 'All layers'}].concat(LAYER_ORDER.map(k => ({key: k, icon: TYPE_ICON[k], label: k})));
-    const count = (k: string) => pieces.filter((p: any) => k === 'All' || p.type === k).length;
-    const shown = pieces.filter((p: any) => layer === 'All' || p.type === layer);
+    // Category filter: merge case and simple plurals (Shirt/Shirts, shoes/Shoes) for the chips only.
+    const keys = new Set(pieces.map((p: any) => p.ckey));
+    pieces.forEach((p: any) => {
+        if (!p.ckey) p.ckey = '~other';
+        else if (p.ckey.endsWith('s') && keys.has(p.ckey.slice(0, -1))) p.ckey = p.ckey.slice(0, -1);
+    });
+    const catMap: Record<string, {key: string; label: string; n: number}> = {};
+    pieces.forEach((p: any) => {
+        const k = p.ckey;
+        if (!catMap[k]) catMap[k] = {key: k, label: k === '~other' ? 'No category' : k.charAt(0).toUpperCase() + k.slice(1), n: 0};
+        catMap[k].n++;
+    });
+    const cats = [{key: 'All', label: 'All', n: pieces.length}].concat(Object.values(catMap).sort((a, b) => (a.key === '~other' ? 1 : b.key === '~other' ? -1 : b.n - a.n || a.label.localeCompare(b.label))));
+    const active = cat === 'All' || catMap[cat] ? cat : 'All';
+    const shown = pieces.filter((p: any) => active === 'All' || p.ckey === active);
     const canAdd = table.hasPermissionToCreateRecords();
 
     return (
@@ -2103,8 +2395,23 @@ function Wardrobe({table}: any) {
             <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
             <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
                 <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
-                    <div className="overflow-hidden rounded-2xl" style={{background: t.track}}>
-                        <FilterRow label="Layer" items={layers} value={layer} onChange={setLayer} count={count} ink={ink} sub={sub} pill={t.pill} dark={dark} />
+                    <div className="wd-car flex" role="tablist" aria-label="Category" style={{gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px', padding: '2px 16px'}}>
+                        {cats.map(c => {
+                            const on = c.key === active;
+                            return (
+                                <button
+                                    key={c.key}
+                                    role="tab"
+                                    aria-selected={on}
+                                    onClick={() => setCat(c.key)}
+                                    className="flex shrink-0 items-center rounded-full"
+                                    style={{height: 36, padding: '0 14px', gap: 6, whiteSpace: 'nowrap', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer', border: 'none', background: on ? ink : t.track, color: on ? (dark ? '#1D1D1F' : '#FFFFFF') : ink}}
+                                >
+                                    {c.label}
+                                    <span style={{fontSize: 12, fontWeight: 500, opacity: 0.7}}>{c.n}</span>
+                                </button>
+                            );
+                        })}
                     </div>
                     <div className="mt-2 flex items-center justify-between">
                         <span style={{fontSize: 13, fontWeight: 600}}>
@@ -2221,6 +2528,9 @@ function App() {
         crop: wf('Collage crop'),
         cutout: wf('Collage cutout'),
         short: wf('Short name'),
+        override: of('Human override'),
+        wtype: wf('Type'),
+        wstatus: wf('Status'),
     };
     const tabs = [
         {key: 'outfits', label: 'Outfits'},
