@@ -1,4 +1,4 @@
-# Moving Atharv's base to version 2
+# Moving a child's base to version 2 (worked example)
 
 A worked example of moving a version 1 base (a child's wardrobe) to the v2
 model. Nothing is deleted; Locked looks are not changed without the parent's
@@ -56,7 +56,7 @@ v2 scenario can hold looks for several bands.
 ## Interface
 
 Install the shared element ([../interface](../interface/README.md)) on a new
-page in "Atharv's outfits". Leave the old pages until the parent says the new
+page in the child's outfits interface. Leave the old pages until the parent says the new
 one works.
 
 ## Status (Dec 15, 2026)

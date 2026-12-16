@@ -1,0 +1,101 @@
+# Outfits v2: interface spec
+
+The person's only screen. One Airtable custom element ([source.tsx](source.tsx))
+with three tabs: Outfits, Wardrobe, Shopping. This file says what it must do,
+so it can be rebuilt on a new base, or redone in another tool, and look the
+same. Where this file and [README.md](README.md) differ, this file wins.
+
+## Install on a new base
+
+1. Build the base first ([../jobs/setup-base.md](../jobs/setup-base.md)).
+2. In Airtable: Interfaces > new interface > a blank page. Add a **custom
+   element** bound to the **Outfits** table. Give it access to **Outfits**,
+   **My Wardrobe** and **Shopping Shortlist**, with editing on.
+3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
+   readable source is over the element's size limit).
+4. Keep only this page in the interface (rule: the person's screen is
+   Outfits v2 alone).
+
+An agent with the Airtable connector can do steps 2 and 3 with its
+custom-element tools; the API alone can't make interfaces.
+
+## Binding: by name only
+
+The element finds tables and fields by **name**, never by id, so the same
+build works on every base made from the schema. Missing fields are skipped,
+so a half-migrated base still loads.
+
+| Table | Fields it reads or writes |
+| --- | --- |
+| Outfits | Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Good, Locked, Retired, Human override, No. |
+| My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes |
+| Shopping Shortlist | Product, Short name, Brand, Price, Images, Reason, Decision, Pass reason, Decided on, Type, Weather mode, Collage crop, Collage cutout |
+
+## Outfits tab
+
+**Filters, top to bottom.** Two chip rows. The first filter narrows what the
+second counts.
+
+1. **Weather** (first row). Chips:
+   - ☀️ **Hot**: over 70°F. Looks with no Cold piece.
+   - ❄️ **Cool**: 60-70°F (weather band Pleasant). Base-only looks with no Hot
+     piece and no shorts outside Home.
+   - 🧥 **+ warm layer**: 45-60°F (band Cool). Cool looks that have a Warm or
+     Insulation layer. Never Home.
+   Chip counts are totals across all occasions.
+2. **Occasion** (second row). One chip per occasion with live looks, each with
+   an icon. Counts are within the chosen weather.
+
+Tapping a selected chip clears it. No chip selected = no filter. The weather
+choice is remembered on the device.
+
+**Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
+with Shopping picks; those live on the Shopping tab). Occasions the person has
+retired are hidden from the chips.
+
+**Order and numbering.** Occasion order, then Hot before All before Cold, then
+No. Each shown look gets a serial **#1..N** computed on the page; the look's
+own name is not changed.
+
+**Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
+names, the occasion chip. Pieces grouped by layer: base (Base and Dress
+Jacket together), then Warm layer, then Insulated layer, each foldable. A
+missing layer shows as "No warm layer yet" with no count.
+
+**Actions on a card.**
+- 👎 Reject: asks what's off, saves it to Reject reason, sets Reject, hides
+  the look, offers Undo.
+- 👍 Good.
+- 🔒 Locked (a locked look can't be rejected).
+- 💬 Note.
+- ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
+  Save. Save sets **Human override**. Agents never change those looks.
+
+## Wardrobe tab
+
+A grid of Kept pieces (or no status), filterable by layer. Tap to edit; + adds
+a piece. The form covers photo, item, brand, category, color, size, purchase
+date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
+Status. Any status but Kept takes the piece off the list.
+
+## Shopping tab
+
+Picks grouped by Decision: To decide (empty), Liked, Passed. A pick opens its
+photos, price, reason, the tentative looks it unlocks (as collages) and
+**Like** / **Pass**. Pass asks for a reason (Pass reason). Both set Decided on
+to today.
+
+## Visual rules
+
+Light and dark mode follow the device. System font, 44px tap targets, chips
+pinned at the top while scrolling, tab bar at the bottom.
+
+## Known limits (to fix in the code)
+
+- Occasion icons (🏠 Home, ⚽ Casual outing, 🎉 Event, ...) and the list of
+  retired occasions are in the code. They should come from the Terms table
+  (fields Icon and Retired, facet Occasion). Until then, a new person's own
+  occasions show with no icon, and old choices that can't be removed from a
+  select field may show as chips.
+- Belt and Socks layers are parked: shown on the Wardrobe tab, not placed in
+  looks.

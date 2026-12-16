@@ -88,10 +88,14 @@ Purpose, Weather, Garment References. Leave them; don't delete.
 | Dressing Scenarios | Scenario (primary), Frequency, Climate, Formality, Goals, Constraints, Outfits, Gaps; v2 optional: Target looks (Number) |
 | Gaps | Gap (primary), Scenario (link), Missing piece, Priority, Status (Open, Picks ready, Filled, Dropped), Picks (link), Notes; v2 optional: Type, Weather mode; kids: Size needed |
 | Config | Key (primary), Value, URL, Notes. Keys in [person-settings](../templates/person-settings.md) |
-| Style Rules (v2, optional) | Rule (primary, long text ok), Kind (Hard, Preference), Scenarios (link), Type, Source, Added on, Active |
+| Rules, Decisions, Questions, Terms (v3, required) | exact fields in [../schema/wardrobe-base.schema.json](../schema/wardrobe-base.schema.json) |
+| Dressing Scenarios (v3 additions) | Occasion, Weather bands, Kind (Standing, Trip, One-off), Start, End, Location, Scenario status (Active, Planned, Past) |
 | Style DNA, Brands, Budget Rules, Sizes, Purchase History, Returns & Refunds, Discrepancy Log | as in v1, optional |
 
 ## Standing up a new person's base
+
+Version 3: follow [../jobs/setup-base.md](../jobs/setup-base.md), which builds
+every table from the schema file. The steps below are the version 2 outline.
 
 1. Create a base named "<Name> - Wardrobe" (or copy an existing base's
    structure without records).
@@ -110,5 +114,5 @@ Purpose, Weather, Garment References. Leave them; don't delete.
 Add the v2 fields above (never delete old ones), fill Type, Weather mode and
 Short name for every Kept piece, set Occasion on each look, move warm pieces
 out of Wardrobe Items into Warm layer (ask first on Locked looks), then build
-the interface. See [../migrations/atharv-v2.md](../migrations/atharv-v2.md)
+the interface. See [../docs/v1/migration-v1-to-v2.md](../docs/v1/migration-v1-to-v2.md)
 for a worked example.

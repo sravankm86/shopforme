@@ -1,17 +1,16 @@
 # shopforme — Personal Style OS
 
-> **Version 2 (Dec 15, 2026) is the current version.** Start with
-> [model/README.md](model/README.md): taxonomy, facets, ontology, rules, a
-> database-neutral data model, the Airtable mapping, the jobs list, and the
-> shared interface in [interface/](interface/README.md). Each person's own
-> context lives in their Airtable base, not here. Where this file conflicts with
-> `model/`, `model/` wins; the rest of this file is version 1 history.
+> **Version 3 (Dec 16, 2026) is the current version. Start at
+> [START_HERE.md](START_HERE.md).** Generic method, jobs and setup live in
+> this repo; every person's own rules, looks and decisions live in their
+> Airtable base. Where this file conflicts with START_HERE.md, `jobs/` or
+> `model/`, those win; the rest of this file is version 1 history.
 
 Read the [complete functional specification](docs/functional-spec.md) and [constitution coverage checklist](docs/requirements-coverage.md) with CHATGPT.md for every project workflow. These include annual budgets, outfit-first ranking, decision history, metrics and image previews; documentation does not establish implementation.
 
 A reusable instruction kit for a private, single-user wardrobe and shopping assistant powered by **ChatGPT + Firecrawl + Airtable**.
 
-**New here? [Start here](START_HERE.md)** for account setup, your own Airtable base, file uploads, copyable prompts and troubleshooting. No local installation or dedicated cloud computer is needed for user-triggered plugin tasks. App availability and capability must be verified in your ChatGPT workspace.
+**Version 1 setup: [docs/v1/start-here.md](docs/v1/start-here.md)** for account setup, your own Airtable base, file uploads, copyable prompts and troubleshooting. No local installation or dedicated cloud computer is needed for user-triggered plugin tasks. App availability and capability must be verified in your ChatGPT workspace.
 
 The included Personal Style OS schema is the original owner’s example configuration. Other users must choose their own base and map its actual IDs. This repository is documentation and schema metadata; it is not a hosted service or an automatically connected app.
 

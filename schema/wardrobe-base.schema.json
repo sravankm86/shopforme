@@ -1,0 +1,1232 @@
+{
+  "$comment": "Wardrobe base schema, version 3.0. Table and field names are the contract: agents and the interface find everything by name. Choices marked person_defined come from the person's Terms; the lists are examples. Fields marked manual can't be created through the Airtable API.",
+  "version": "3.0",
+  "tables": [
+    {
+      "name": "Terms",
+      "description": "Controlled vocabulary (taxonomy). One record per allowed value of a facet. Select fields elsewhere use only these terms. Retired terms stay for history.",
+      "fields": [
+        {
+          "name": "Term",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Facet",
+          "type": "singleSelect",
+          "choices": [
+            "Occasion",
+            "Weather band",
+            "Weather mode",
+            "Layer",
+            "Category",
+            "Piece status",
+            "Gap status",
+            "Gap priority",
+            "Pick decision"
+          ]
+        },
+        {
+          "name": "Definition",
+          "type": "multilineText"
+        },
+        {
+          "name": "Range",
+          "type": "singleLineText",
+          "description": "For weather bands: the temperature range."
+        },
+        {
+          "name": "Order",
+          "type": "number",
+          "options": {
+            "precision": 0
+          }
+        },
+        {
+          "name": "Icon",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Aliases",
+          "type": "singleLineText",
+          "description": "Other words the person uses for this term, comma separated."
+        },
+        {
+          "name": "Maps to",
+          "type": "singleLineText",
+          "description": "For retired terms: the term that replaced it."
+        },
+        {
+          "name": "Retired",
+          "type": "checkbox"
+        },
+        {
+          "name": "Source quote",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "My Wardrobe",
+      "description": "The person's pieces. Status says whether a piece is kept, returned or still to confirm.",
+      "fields": [
+        {
+          "name": "Item",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Brand",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Category",
+          "type": "singleSelect",
+          "choices": [
+            "Tops",
+            "Bottoms",
+            "Sweaters",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Dress",
+            "Shoes",
+            "Accessories"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example."
+        },
+        {
+          "name": "Color",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Size",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Unconfirmed",
+            "Kept",
+            "Return started",
+            "Returned",
+            "Outgrown",
+            "Passed on"
+          ],
+          "description": "Only Kept pieces go in live looks."
+        },
+        {
+          "name": "Photos",
+          "type": "multipleAttachments"
+        },
+        {
+          "name": "Layer",
+          "type": "singleSelect",
+          "choices": [
+            "Base",
+            "Dress Jacket",
+            "Warm",
+            "Insulation",
+            "Shoes",
+            "Belt",
+            "Socks"
+          ],
+          "description": "Base, Dress Jacket (a second base layer), Warm, Insulation, Shoes. Belt and Socks are parked."
+        },
+        {
+          "name": "Weather mode",
+          "type": "singleSelect",
+          "choices": [
+            "All",
+            "Hot",
+            "Cold"
+          ],
+          "description": "Hot = breathable, hot days only. Cold = cool weather only. All = both."
+        },
+        {
+          "name": "Scenario preference",
+          "type": "multipleSelects",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example.",
+          "description": "Optional. If set, the piece only goes in looks for these occasions. Empty = any."
+        },
+        {
+          "name": "Status evidence",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Retailer",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Order Number",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Purchase Date",
+          "type": "date"
+        },
+        {
+          "name": "Price Paid",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "$"
+          }
+        },
+        {
+          "name": "Product URL",
+          "type": "url"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        },
+        {
+          "name": "Short name",
+          "type": "singleLineText",
+          "description": "2-3 words: brand + color + type."
+        },
+        {
+          "name": "Collage crop",
+          "type": "singleLineText",
+          "description": "Written by the agent for outfit collages."
+        },
+        {
+          "name": "Collage cutout",
+          "type": "multilineText",
+          "description": "Written by the agent for outfit collages."
+        }
+      ]
+    },
+    {
+      "name": "Dressing Scenarios",
+      "description": "Reasons the person dresses. A scenario = one occasion in one or more weather bands, optionally a trip with dates and a place.",
+      "fields": [
+        {
+          "name": "Scenario",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Frequency",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Climate",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Formality",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Goals",
+          "type": "multilineText"
+        },
+        {
+          "name": "Constraints",
+          "type": "multilineText",
+          "description": "The person's own words for this scenario."
+        },
+        {
+          "name": "Occasion",
+          "type": "singleSelect",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example."
+        },
+        {
+          "name": "Weather bands",
+          "type": "multipleSelects",
+          "choices": [
+            "Hot",
+            "Pleasant",
+            "Cool",
+            "Cold"
+          ]
+        },
+        {
+          "name": "Kind",
+          "type": "singleSelect",
+          "choices": [
+            "Standing",
+            "Trip",
+            "One-off"
+          ]
+        },
+        {
+          "name": "Start",
+          "type": "date"
+        },
+        {
+          "name": "End",
+          "type": "date"
+        },
+        {
+          "name": "Location",
+          "type": "singleLineText",
+          "description": "Where, for a trip or one-off, so the agent can check the forecast."
+        },
+        {
+          "name": "Scenario status",
+          "type": "singleSelect",
+          "choices": [
+            "Active",
+            "Planned",
+            "Past"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gaps",
+      "description": "A missing piece for a scenario's looks. Each open gap gets shopping picks.",
+      "fields": [
+        {
+          "name": "Gap",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Scenario",
+          "type": "multipleRecordLinks",
+          "links_to": "Dressing Scenarios",
+          "inverse_name": "Gaps"
+        },
+        {
+          "name": "Missing piece",
+          "type": "multilineText"
+        },
+        {
+          "name": "Size needed",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Priority",
+          "type": "singleSelect",
+          "choices": [
+            "High",
+            "Medium",
+            "Low"
+          ]
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Open",
+            "Picks ready",
+            "Filled",
+            "Dropped"
+          ]
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "Shopping Shortlist",
+      "description": "Candidate products to fill gaps. Decision is set from the Shopping tab.",
+      "fields": [
+        {
+          "name": "Product",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Brand",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Category",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Color",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Size",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Price",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "$"
+          }
+        },
+        {
+          "name": "Product URL",
+          "type": "url"
+        },
+        {
+          "name": "Images",
+          "type": "multipleAttachments"
+        },
+        {
+          "name": "Reason",
+          "type": "multilineText"
+        },
+        {
+          "name": "Status",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Last Checked",
+          "type": "date"
+        },
+        {
+          "name": "Decision",
+          "type": "singleSelect",
+          "choices": [
+            "Liked",
+            "Passed"
+          ]
+        },
+        {
+          "name": "Pass reason",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Decided on",
+          "type": "date"
+        },
+        {
+          "name": "Gaps",
+          "type": "multipleRecordLinks",
+          "links_to": "Gaps",
+          "inverse_name": "Picks"
+        },
+        {
+          "name": "Type",
+          "type": "singleSelect",
+          "choices": [
+            "Base",
+            "Warm",
+            "Insulation",
+            "Shoes"
+          ],
+          "description": "Layer of the pick."
+        },
+        {
+          "name": "Weather mode",
+          "type": "singleSelect",
+          "choices": [
+            "All",
+            "Hot",
+            "Cold"
+          ]
+        },
+        {
+          "name": "Short name",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Collage crop",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Collage cutout",
+          "type": "multilineText"
+        },
+        {
+          "name": "Scenario preference",
+          "type": "multipleSelects",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example."
+        }
+      ]
+    },
+    {
+      "name": "Outfits",
+      "description": "Looks built from wardrobe pieces for a dressing scenario.",
+      "fields": [
+        {
+          "name": "Outfit",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Wardrobe Items",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Outfits",
+          "description": "Base pieces (including Dress Jacket) and shoes."
+        },
+        {
+          "name": "Dressing Scenarios",
+          "type": "multipleRecordLinks",
+          "links_to": "Dressing Scenarios",
+          "inverse_name": "Outfits"
+        },
+        {
+          "name": "Images",
+          "type": "multipleAttachments"
+        },
+        {
+          "name": "Rating",
+          "type": "singleSelect",
+          "choices": [
+            "Love",
+            "OK",
+            "No"
+          ]
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        },
+        {
+          "name": "Reject",
+          "type": "checkbox",
+          "description": "Strongly disliked: hidden, never rebuilt the same way."
+        },
+        {
+          "name": "Reject reason",
+          "type": "multilineText"
+        },
+        {
+          "name": "Good",
+          "type": "checkbox",
+          "description": "Liked: keep and use as a model."
+        },
+        {
+          "name": "Locked",
+          "type": "checkbox",
+          "description": "Final: agents don't change it."
+        },
+        {
+          "name": "No.",
+          "type": "autoNumber",
+          "manual": true,
+          "description": "Stable look number, shown as #N. The API can't create this type: add it by hand."
+        },
+        {
+          "name": "Retired",
+          "type": "checkbox",
+          "description": "Hidden from the page, kept for history."
+        },
+        {
+          "name": "Warm layer",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Outfits 2",
+          "description": "Warm pieces worn over the base in the Cool band."
+        },
+        {
+          "name": "Insulation",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Outfits 3",
+          "description": "Coat or jacket for the Cold band, rain or wind."
+        },
+        {
+          "name": "Shopping picks",
+          "type": "multipleRecordLinks",
+          "links_to": "Shopping Shortlist",
+          "inverse_name": "Outfits",
+          "description": "A look with picks is tentative: shown on the Shopping tab only."
+        },
+        {
+          "name": "Occasion",
+          "type": "singleSelect",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example."
+        },
+        {
+          "name": "Human override",
+          "type": "checkbox",
+          "description": "Set when the person saves the look on the page. Agents never change these looks. Only the person clears it."
+        },
+        {
+          "name": "Look",
+          "type": "multipleLookupValues",
+          "manual": true,
+          "description": "Lookup of Wardrobe Items > Photos. Add by hand."
+        }
+      ]
+    },
+    {
+      "name": "Rules",
+      "description": "Every rule and standing preference, one per record. Precedence: Human override > Must > Limit > Prefer. See model/rule-framework.md.",
+      "fields": [
+        {
+          "name": "Rule ID",
+          "type": "singleLineText",
+          "description": "Short stable slug. Never reused; supersede instead."
+        },
+        {
+          "name": "Statement",
+          "type": "multilineText"
+        },
+        {
+          "name": "Strength",
+          "type": "singleSelect",
+          "choices": [
+            "Must",
+            "Limit",
+            "Prefer"
+          ]
+        },
+        {
+          "name": "Scope",
+          "type": "singleSelect",
+          "choices": [
+            "Piece",
+            "Look",
+            "Look set",
+            "Gap",
+            "Pick",
+            "Wardrobe sync",
+            "Interface",
+            "Agent"
+          ]
+        },
+        {
+          "name": "Category",
+          "type": "singleSelect",
+          "choices": [
+            "Weather",
+            "Layer",
+            "Repeat",
+            "Composition",
+            "Fabric",
+            "Occasion",
+            "Wardrobe data",
+            "Shopping",
+            "Interface",
+            "Process"
+          ]
+        },
+        {
+          "name": "Occasions",
+          "type": "multipleSelects",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example.",
+          "description": "Empty = every occasion."
+        },
+        {
+          "name": "Weather bands",
+          "type": "multipleSelects",
+          "choices": [
+            "Hot",
+            "Pleasant",
+            "Cool",
+            "Cold"
+          ],
+          "description": "Empty = every band."
+        },
+        {
+          "name": "Condition",
+          "type": "multilineText"
+        },
+        {
+          "name": "Requirement",
+          "type": "multilineText"
+        },
+        {
+          "name": "Parameters",
+          "type": "multilineText",
+          "description": "JSON for numbers and lists."
+        },
+        {
+          "name": "Scenarios",
+          "type": "multipleRecordLinks",
+          "links_to": "Dressing Scenarios",
+          "inverse_name": "Rules"
+        },
+        {
+          "name": "Pieces",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Rules"
+        },
+        {
+          "name": "Source",
+          "type": "singleSelect",
+          "choices": [
+            "Person stated",
+            "Agent inferred"
+          ]
+        },
+        {
+          "name": "Source quote",
+          "type": "multilineText"
+        },
+        {
+          "name": "Source date",
+          "type": "date"
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Active",
+            "Proposed",
+            "Superseded",
+            "Retired"
+          ]
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        },
+        {
+          "name": "Supersedes",
+          "type": "multipleRecordLinks",
+          "links_to": "Rules",
+          "inverse_name": "From field: Supersedes"
+        }
+      ]
+    },
+    {
+      "name": "Decisions",
+      "description": "Append-only log of what the person decided, with their reason.",
+      "fields": [
+        {
+          "name": "Decision",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Date",
+          "type": "date"
+        },
+        {
+          "name": "Kind",
+          "type": "singleSelect",
+          "choices": [
+            "Accept look",
+            "Reject look",
+            "Edit look",
+            "Pick liked",
+            "Pick passed",
+            "Item added",
+            "Item removed",
+            "Rule set",
+            "Bulk action",
+            "Answer",
+            "Note"
+          ]
+        },
+        {
+          "name": "Reason",
+          "type": "multilineText"
+        },
+        {
+          "name": "Looks",
+          "type": "multipleRecordLinks",
+          "links_to": "Outfits",
+          "inverse_name": "Decisions"
+        },
+        {
+          "name": "Pieces",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Decisions"
+        },
+        {
+          "name": "Picks",
+          "type": "multipleRecordLinks",
+          "links_to": "Shopping Shortlist",
+          "inverse_name": "Decisions"
+        },
+        {
+          "name": "Rules",
+          "type": "multipleRecordLinks",
+          "links_to": "Rules",
+          "inverse_name": "Decisions"
+        },
+        {
+          "name": "Made by",
+          "type": "singleSelect",
+          "choices": [
+            "Person",
+            "Agent on person's ask"
+          ]
+        },
+        {
+          "name": "Recorded by",
+          "type": "singleLineText",
+          "description": "Which agent or app wrote this row."
+        }
+      ]
+    },
+    {
+      "name": "Questions",
+      "description": "Open questions an agent put to the person, so no one asks twice or acts on a guess.",
+      "fields": [
+        {
+          "name": "Question",
+          "type": "multilineText"
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Open",
+            "Answered",
+            "Dropped"
+          ]
+        },
+        {
+          "name": "Asked on",
+          "type": "date"
+        },
+        {
+          "name": "Why it matters",
+          "type": "multilineText"
+        },
+        {
+          "name": "Pieces",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Questions"
+        },
+        {
+          "name": "Looks",
+          "type": "multipleRecordLinks",
+          "links_to": "Outfits",
+          "inverse_name": "Questions"
+        },
+        {
+          "name": "Answer",
+          "type": "multilineText"
+        },
+        {
+          "name": "Answered on",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "name": "Brands",
+      "description": "Brands the person buys from, with size notes and deal mail senders.",
+      "fields": [
+        {
+          "name": "Brand",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Favourite",
+          "type": "checkbox"
+        },
+        {
+          "name": "Source",
+          "type": "singleSelect",
+          "choices": [
+            "Stated",
+            "Inferred"
+          ]
+        },
+        {
+          "name": "Evidence",
+          "type": "multilineText"
+        },
+        {
+          "name": "Categories",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Website",
+          "type": "url"
+        },
+        {
+          "name": "Deal email sender",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "Budget Rules",
+      "description": "Spending limits. Blank limit = not set.",
+      "fields": [
+        {
+          "name": "Rule",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Scope",
+          "type": "singleSelect",
+          "choices": [
+            "Annual",
+            "Per item",
+            "Per category"
+          ]
+        },
+        {
+          "name": "Category",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Limit",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "$"
+          }
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "Sizes",
+      "description": "Current size per category and when to size up.",
+      "fields": [
+        {
+          "name": "Category",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Current size",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Source",
+          "type": "singleSelect",
+          "choices": [
+            "Stated",
+            "Inferred",
+            "Measured"
+          ]
+        },
+        {
+          "name": "Measured on",
+          "type": "date"
+        },
+        {
+          "name": "Size up when",
+          "type": "multilineText"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "Config",
+      "description": "Simple settings (see templates/person-settings.md).",
+      "fields": [
+        {
+          "name": "Key",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Value",
+          "type": "singleLineText"
+        },
+        {
+          "name": "URL",
+          "type": "url"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    },
+    {
+      "name": "Style DNA",
+      "description": "Inspiration looks: what the person likes and dislikes.",
+      "fields": [
+        {
+          "name": "Reference",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Images",
+          "type": "multipleAttachments"
+        },
+        {
+          "name": "Scenario",
+          "type": "multipleRecordLinks",
+          "links_to": "Dressing Scenarios",
+          "inverse_name": "Style DNA"
+        },
+        {
+          "name": "Rating",
+          "type": "singleSelect",
+          "choices": [
+            "Love",
+            "OK",
+            "No"
+          ]
+        },
+        {
+          "name": "What I Like",
+          "type": "multilineText"
+        },
+        {
+          "name": "What I Dislike",
+          "type": "multilineText"
+        },
+        {
+          "name": "Color Tags",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Source URL",
+          "type": "url"
+        }
+      ]
+    },
+    {
+      "name": "Discrepancy Log",
+      "description": "Each mismatch between mail and the base, flagged once.",
+      "fields": [
+        {
+          "name": "Issue",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Table",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Record",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Email date",
+          "type": "date"
+        },
+        {
+          "name": "Airtable date",
+          "type": "date"
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Flagged",
+            "Fixed from email",
+            "Resolved"
+          ]
+        },
+        {
+          "name": "Flagged on",
+          "type": "date"
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        }
+      ]
+    }
+  ],
+  "seed": {
+    "Terms": [
+      {
+        "Term": "Hot",
+        "Facet": "Weather band",
+        "Definition": "Dress for warm weather: base only, breathable.",
+        "Order": 1,
+        "Range": "over 70 F feels-like"
+      },
+      {
+        "Term": "Pleasant",
+        "Facet": "Weather band",
+        "Definition": "Mild: base only.",
+        "Order": 2,
+        "Range": "60-70 F"
+      },
+      {
+        "Term": "Cool",
+        "Facet": "Weather band",
+        "Definition": "Base plus a warm layer.",
+        "Order": 3,
+        "Range": "45-60 F"
+      },
+      {
+        "Term": "Cold",
+        "Facet": "Weather band",
+        "Definition": "Base, warm layer and insulation.",
+        "Order": 4,
+        "Range": "under 45 F"
+      },
+      {
+        "Term": "All",
+        "Facet": "Weather mode",
+        "Definition": "Works in every band.",
+        "Order": 1
+      },
+      {
+        "Term": "Hot",
+        "Facet": "Weather mode",
+        "Definition": "Breathable; only in Hot looks.",
+        "Order": 2
+      },
+      {
+        "Term": "Cold",
+        "Facet": "Weather mode",
+        "Definition": "Warm fabrics; only in Pleasant, Cool or Cold looks.",
+        "Order": 3
+      },
+      {
+        "Term": "Base",
+        "Facet": "Layer",
+        "Definition": "Worn next to the skin or as the bottom half.",
+        "Order": 1
+      },
+      {
+        "Term": "Dress Jacket",
+        "Facet": "Layer",
+        "Definition": "A vest or similar worn over the base as a second base layer; counts like Base.",
+        "Order": 2
+      },
+      {
+        "Term": "Warm",
+        "Facet": "Layer",
+        "Definition": "Sweater, cardigan or fleece over the base; comes off indoors.",
+        "Order": 3
+      },
+      {
+        "Term": "Insulation",
+        "Facet": "Layer",
+        "Definition": "Coat or jacket for cold, rain or wind.",
+        "Order": 4
+      },
+      {
+        "Term": "Shoes",
+        "Facet": "Layer",
+        "Definition": "Footwear.",
+        "Order": 5
+      },
+      {
+        "Term": "Belt",
+        "Facet": "Layer",
+        "Definition": "Parked; not placed in looks.",
+        "Order": 6
+      },
+      {
+        "Term": "Socks",
+        "Facet": "Layer",
+        "Definition": "Parked; not placed in looks.",
+        "Order": 7
+      },
+      {
+        "Term": "Kept",
+        "Facet": "Piece status",
+        "Definition": "Owned and in use; the only status used in looks.",
+        "Order": 1
+      },
+      {
+        "Term": "Unconfirmed",
+        "Facet": "Piece status",
+        "Definition": "Bought, not confirmed kept; not used in looks until confirmed.",
+        "Order": 2
+      },
+      {
+        "Term": "Return started",
+        "Facet": "Piece status",
+        "Definition": "Being returned.",
+        "Order": 3
+      },
+      {
+        "Term": "Returned",
+        "Facet": "Piece status",
+        "Definition": "Returned; never re-add.",
+        "Order": 4
+      },
+      {
+        "Term": "Outgrown",
+        "Facet": "Piece status",
+        "Definition": "No longer fits.",
+        "Order": 5
+      },
+      {
+        "Term": "Passed on",
+        "Facet": "Piece status",
+        "Definition": "Given away.",
+        "Order": 6
+      },
+      {
+        "Term": "Open",
+        "Facet": "Gap status",
+        "Definition": "Needs picks.",
+        "Order": 1
+      },
+      {
+        "Term": "Picks ready",
+        "Facet": "Gap status",
+        "Definition": "Has picks to decide on.",
+        "Order": 2
+      },
+      {
+        "Term": "Filled",
+        "Facet": "Gap status",
+        "Definition": "Bought and kept.",
+        "Order": 3
+      },
+      {
+        "Term": "Dropped",
+        "Facet": "Gap status",
+        "Definition": "Person doesn't want it.",
+        "Order": 4
+      },
+      {
+        "Term": "High",
+        "Facet": "Gap priority",
+        "Definition": "Needed soon for a weekly scenario.",
+        "Order": 1
+      },
+      {
+        "Term": "Medium",
+        "Facet": "Gap priority",
+        "Definition": "Useful.",
+        "Order": 2
+      },
+      {
+        "Term": "Low",
+        "Facet": "Gap priority",
+        "Definition": "Nice to have.",
+        "Order": 3
+      },
+      {
+        "Term": "Liked",
+        "Facet": "Pick decision",
+        "Definition": "Person would buy it.",
+        "Order": 1
+      },
+      {
+        "Term": "Passed",
+        "Facet": "Pick decision",
+        "Definition": "Person doesn't want it; never offer again.",
+        "Order": 2
+      }
+    ],
+    "Terms_note": "Occasion and Category terms come from the person during onboarding."
+  }
+}

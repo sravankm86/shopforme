@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Build (or top up) a wardrobe base from schema/wardrobe-base.schema.json.
+
+Usage:
+  AIRTABLE_TOKEN=... python3 setup/build_base.py --workspace wspXXXX --name "Kid - Wardrobe"
+  AIRTABLE_TOKEN=... python3 setup/build_base.py --base appXXXX      # add what's missing only
+  python3 setup/build_base.py --workspace wspXXXX --name X --dry-run  # print the plan, call nothing
+
+The token needs the scopes schema.bases:read, schema.bases:write and
+data.records:write, and access to the workspace or base. It is read from the
+environment only; never put it in a file or in this repo.
+
+What it does:
+  1. Creates the base (with --workspace) or reads it (with --base).
+  2. Creates every table and field in the schema that the base doesn't have,
+     matched by name. It never renames, retypes or deletes anything.
+  3. Adds link fields in a second pass, once every table exists.
+  4. Seeds the Terms table with the framework's terms that aren't there yet.
+  5. Prints the fields marked "manual" (types the API can't create) and the
+     interface steps (interface/outfits-v2-spec.md), which are done by hand.
+Standard library only.
+"""
+import argparse, json, os, sys, time, urllib.request, urllib.error
+
+API = "https://api.airtable.com/v0"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMA = os.path.join(HERE, "..", "schema", "wardrobe-base.schema.json")
+COLORS = ["blueLight2", "cyanLight2", "tealLight2", "greenLight2", "yellowLight2",
+          "orangeLight2", "redLight2", "pinkLight2", "purpleLight2", "grayLight2"]
+
+
+class Api:
+    def __init__(self, token, dry):
+        self.token, self.dry = token, dry
+
+    def call(self, method, path, body=None):
+        if self.dry and method != "GET":
+            print(f"  [dry-run] {method} {path}")
+            return {}
+        req = urllib.request.Request(API + path, method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Authorization": f"Bearer {self.token}",
+                                              "Content-Type": "application/json"})
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(req) as r:
+                    time.sleep(0.25)  # stay under 5 requests a second
+                    return json.loads(r.read() or b"{}")
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    time.sleep(30)
+                    continue
+                sys.exit(f"Airtable said {e.code} on {method} {path}: {e.read().decode()[:500]}")
+        sys.exit("Airtable kept rate-limiting; try again later.")
+
+
+def field_body(f):
+    """Airtable field JSON for a schema field. Returns None for manual fields."""
+    if f.get("manual"):
+        return None
+    t, body = f["type"], {"name": f["name"], "type": f["type"]}
+    if f.get("description"):
+        body["description"] = f["description"][:20000]
+    if t in ("singleSelect", "multipleSelects"):
+        body["options"] = {"choices": [{"name": c, "color": COLORS[i % len(COLORS)]}
+                                       for i, c in enumerate(f["choices"])]}
+    elif t == "checkbox":
+        body["options"] = {"icon": "check", "color": "greenBright"}
+    elif t == "date":
+        body["options"] = {"dateFormat": {"name": "iso"}}
+    elif t in ("number", "currency"):
+        body["options"] = f.get("options", {"precision": 0})
+    elif t == "multipleRecordLinks":
+        body["options"] = {"linkedTableId": None}  # filled in pass 2
+    return body
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--workspace", help="workspace id (wsp...) to create a new base in")
+    ap.add_argument("--name", help="name of the new base")
+    ap.add_argument("--base", help="existing base id (app...): add what's missing only")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan; change nothing")
+    ap.add_argument("--no-seed", action="store_true", help="skip seeding the Terms table")
+    a = ap.parse_args()
+    if not a.base and not (a.workspace and a.name):
+        ap.error("give --base, or --workspace and --name")
+
+    schema = json.load(open(SCHEMA))
+    tables = schema["tables"]
+    token = os.environ.get("AIRTABLE_TOKEN", "")
+    if not token and not a.dry_run:
+        sys.exit("Set AIRTABLE_TOKEN in the environment (a personal access token).")
+    api = Api(token, a.dry_run)
+
+    # 1. base
+    existing = {}
+    if a.base:
+        base_id = a.base
+        if token:
+            for t in api.call("GET", f"/meta/bases/{base_id}/tables")["tables"]:
+                existing[t["name"]] = {"id": t["id"], "fields": {f["name"]: f for f in t["fields"]}}
+        print(f"Base {base_id}: {len(existing)} tables found.")
+    else:
+        first = tables[0]
+        primary = field_body(first["fields"][0])
+        print(f"Creating base '{a.name}' with table '{first['name']}'")
+        res = api.call("POST", "/meta/bases", {"name": a.name, "workspaceId": a.workspace,
+                                                "tables": [{"name": first["name"], "description": first.get("description", ""),
+                                                            "fields": [primary]}]})
+        base_id = res.get("id", "appDRYRUN")
+        for t in res.get("tables", []):
+            existing[t["name"]] = {"id": t["id"], "fields": {f["name"]: f for f in t["fields"]}}
+
+    # 2. tables and plain fields
+    manual = []
+    for t in tables:
+        plain = [f for f in t["fields"] if f["type"] != "multipleRecordLinks"]
+        if t["name"] not in existing:
+            body = [field_body(plain[0])] + [b for b in map(field_body, plain[1:]) if b]
+            print(f"+ table {t['name']} ({len(body)} fields)")
+            res = api.call("POST", f"/meta/bases/{base_id}/tables",
+                           {"name": t["name"], "description": t.get("description", ""), "fields": body})
+            existing[t["name"]] = {"id": res.get("id", "tblDRYRUN"),
+                                   "fields": {f["name"]: f for f in res.get("fields", body)}}
+        else:
+            have = existing[t["name"]]["fields"]
+            for f in plain:
+                if f["name"] in have:
+                    if have[f["name"]].get("type") not in (None, f["type"]):
+                        print(f"! {t['name']}.{f['name']} is {have[f['name']]['type']}, schema says {f['type']}. Left as is.")
+                    continue
+                b = field_body(f)
+                if b:
+                    print(f"+ field {t['name']}.{f['name']}")
+                    api.call("POST", f"/meta/bases/{base_id}/tables/{existing[t['name']]['id']}/fields", b)
+                    have[f["name"]] = b
+        manual += [(t["name"], f) for f in t["fields"] if f.get("manual") and f["name"] not in existing[t["name"]]["fields"]]
+
+    # 3. link fields (Airtable creates the inverse field on the other table)
+    for t in tables:
+        have = existing[t["name"]]["fields"]
+        for f in t["fields"]:
+            if f["type"] != "multipleRecordLinks" or f["name"] in have:
+                continue
+            target = existing[f["links_to"]]["id"]
+            b = field_body(f)
+            b["options"] = {"linkedTableId": target}
+            print(f"+ link {t['name']}.{f['name']} -> {f['links_to']}")
+            res = api.call("POST", f"/meta/bases/{base_id}/tables/{existing[t['name']]['id']}/fields", b)
+            have[f["name"]] = b
+            inv = f.get("inverse_name")
+            inv_id = res.get("options", {}).get("inverseLinkFieldId")
+            if inv and inv_id and f["links_to"] != t["name"]:
+                api.call("PATCH", f"/meta/bases/{base_id}/tables/{target}/fields/{inv_id}", {"name": inv})
+                existing[f["links_to"]]["fields"][inv] = {"type": "multipleRecordLinks"}
+
+    # 4. seed Terms
+    if not a.no_seed and "Terms" in existing:
+        have_terms = set()
+        if token and not base_id.endswith("DRYRUN"):
+            offset = None
+            while True:
+                q = f"/{base_id}/{existing['Terms']['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
+                page = api.call("GET", q)
+                for r in page.get("records", []):
+                    have_terms.add((r["fields"].get("Facet"), r["fields"].get("Term")))
+                offset = page.get("offset")
+                if not offset:
+                    break
+        new = [t for t in schema["seed"]["Terms"] if (t["Facet"], t["Term"]) not in have_terms]
+        print(f"+ {len(new)} terms")
+        for i in range(0, len(new), 10):
+            api.call("POST", f"/{base_id}/{existing['Terms']['id']}",
+                     {"records": [{"fields": t} for t in new[i:i + 10]], "typecast": True})
+
+    # 5. what's left by hand
+    print("\nDone with the API part. By hand:")
+    for tname, f in manual:
+        print(f"  - {tname}: add field '{f['name']}' ({f['type']}). {f.get('description', '')}")
+    print("  - Person-defined choices (Occasion, Category, Scenario preference): set them to the")
+    print("    person's own terms in Terms, then in each select field.")
+    print("  - Interface: follow interface/outfits-v2-spec.md (custom element on Outfits).")
+    print(f"\nBase id: {base_id}. Give an agent this id and the repo; it starts at START_HERE.md.")
+
+
+if __name__ == "__main__":
+    main()

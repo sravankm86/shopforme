@@ -41,7 +41,7 @@ the agent in chat. Ids are for reference in chat and in the backlog.
 | Id | Job | Where | How |
 | --- | --- | --- | --- |
 | J18 | Tell the agent how I dress for a scenario | chat | saved to that scenario's Constraints |
-| J19 | Add a personal rule | chat | saved to Style Rules in my words |
+| J19 | Add a personal rule | chat | saved to Rules in my words, logged in Decisions |
 | J20 | Add or rename a scenario | chat | agent updates Occasion, Scenario preference and Dressing Scenarios |
 | J21 | Change weather thresholds or repeat limits | chat | saved in Config |
 

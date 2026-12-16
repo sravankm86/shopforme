@@ -1,0 +1,25 @@
+# Job 5: record feedback, rules and answers
+
+Run this whenever the person says what they think, in any job. The goal is
+that no agent ever has to ask again.
+
+| They say | Write |
+| --- | --- |
+| They like or keep a look | Decision (Accept look) with their reason; tick Good on the look |
+| They reject a look | Decision (Reject look) with their reason; tick Reject, fill Reject reason |
+| They edit a look themselves | Human override is set by the page; log Decision (Edit look) if they said why |
+| A lasting rule or preference ("never pajamas outside") | Rule, Source `Person stated`, Source quote = their exact words, date; plus Decision (Rule set) |
+| A change to an existing rule | New Rule that Supersedes the old; old one Status `Superseded`; Decision (Rule set) |
+| Like or pass on a pick | Decision (Pick liked / Pick passed) with reason; set the pick's Decision and Pass reason |
+| An answer to an open question | Question: Answer (their words), Answered on, Status `Answered`; then make the Rule, Decision or field change it settles |
+| Something you inferred and want to confirm | Rule with Source `Agent inferred`, Status `Proposed`; Question with Why it matters |
+
+Rules for writing:
+
+- Quote them. Paraphrase only in Statement, never in Source quote or Reason.
+- One rule per record. Fill Strength, Scope, Occasions, Weather bands, and
+  Parameters for numbers.
+- Decisions are append-only: never edit or delete an old row.
+- Don't save guesses as their words. Don't save anything about their health,
+  money or other people beyond what the wardrobe needs.
+- Say back in a few words what you recorded ("Got it: no pajamas outside").

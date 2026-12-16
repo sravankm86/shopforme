@@ -130,7 +130,10 @@ Derived, never stored: look_mode, fits_band(band), base_kind, look_kind
 | Entity | Airtable table | Fields |
 | --- | --- | --- |
 | Setting | Config | key (text), value (text), url, notes. Keys in [person-settings](../templates/person-settings.md) |
-| StyleRule | Style Rules | rule (long_text), kind enum(Hard, Preference), scenarios refs(Scenario), layer enum, source (text, e.g. "Sravan, chat"), added_on (date), active (bool) |
+| Rule | Rules | rule_id, statement, strength enum(Must, Limit, Prefer), scope enum, category enum, occasions, weather_bands, condition, requirement, parameters (json), scenarios refs, pieces refs, source enum(Person stated, Agent inferred), source_quote, source_date, status enum(Active, Proposed, Superseded, Retired), supersedes ref(Rule). See [rule-framework.md](rule-framework.md) |
+| Decision | Decisions | decision, date, kind enum, reason (their words), looks/pieces/picks/rules refs, made_by enum(Person, Agent on person's ask), recorded_by (text). Append-only |
+| Question | Questions | question, status enum(Open, Answered, Dropped), asked_on, why_it_matters, pieces/looks refs, answer, answered_on |
+| Term | Terms | term, facet enum, definition, range, order, icon, aliases, maps_to, retired (bool), source_quote |
 | StyleReference | Style DNA | title, image, likes, dislikes, scenarios |
 | Brand | Brands | name, tier/fit notes, sizes, avoid (bool) |
 | BudgetRule | Budget Rules | category, max price, notes |
@@ -141,7 +144,7 @@ Derived, never stored: look_mode, fits_band(band), base_kind, look_kind
 
 ## Minimal set to run the app
 
-Piece, Look, Scenario and Config are required. Gap and ShoppingPick turn on
+Piece, Look, Scenario, Rule, Decision, Question and Term are required. Gap and ShoppingPick turn on
 the Shopping page. The rest are context for the agent.
 
 ## Integrity checks (run after any bulk change)

@@ -1,12 +1,13 @@
 # Person settings (Config table)
 
 Everything specific to one person lives in their own base: settings in the
-Config table, their rules in Style Rules and in each scenario's Constraints.
+Config table, their rules in the Rules table (limits too, from version 3:
+the limit keys below are only read when the Rules table has no Limit rule).
 Nothing here is filled in; copy the keys into the person's Config table.
 
 | Key | Example value | Used for |
 | --- | --- | --- |
-| person_name | Atharv | how the agent addresses or names them |
+| person_name | the person's first name | how the agent addresses or names them |
 | model_version | 2.0 | which version of this repo the base follows |
 | relationship | self / child / partner | who manages the wardrobe |
 | managed_by | the parent's name | for a child's base |

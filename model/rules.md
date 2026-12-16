@@ -2,8 +2,9 @@
 
 Every rule the app and the agent follow. Each rule has an id so other files,
 the interface code and chat can point to it. Rules here are shared by every
-person. A person's own rules live in their base, in the Style Rules table and
-in each Scenario's Constraints; those add to these and win where stricter.
+person. A person's own rules live in their base, in the Rules table (see
+[rule-framework.md](rule-framework.md)); those add to these and win where
+stricter or more specific. Numbers below are defaults for a new base.
 
 ## Pieces
 
@@ -54,10 +55,6 @@ in each Scenario's Constraints; those add to these and win where stricter.
     around what is left;
   - if the person's edit itself breaks a limit or rule, keep the look as saved
     and tell the person, rather than changing it.
-  In the person's words: "Any output saved by a human will have an override
-  flag of yes, and that takes a priority, and all the limits are enforced in
-  the next run by prioritizing what a human has overwritten ahead of what the
-  machine has picked."
 
 ## Weather
 
@@ -101,7 +98,8 @@ in each Scenario's Constraints; those add to these and win where stricter.
 - **R-R6 Human override counts first.** When counting toward a limit, count
   pieces in Human override looks first (R-L11). If that leaves no room for a
   machine look, rebuild or retire the machine look, never the overridden one.
-- Limits live in Config so a person can change them.
+- A person's own limits live in their Rules table (Strength Limit, numbers in
+  Parameters) and replace these defaults.
 
 ## Gaps and shopping
 
@@ -127,7 +125,8 @@ in each Scenario's Constraints; those add to these and win where stricter.
 - **R-A3 Written feedback.** The person reviews looks by scrolling and writing
   notes, not swiping.
 - **R-A4 Capture rules in the person's words.** When the person states a rule,
-  add it to Style Rules with Source = the person and the date.
+  add it to the Rules table with Source quote = their words and the date, and
+  log it in Decisions.
 - **R-A5 No secrets in the repo.** Base ids, order email, sizes and anything
   personal live in the person's Config table, never in this repo.
 - **R-A6 The person's save wins.** A run starts from the person's saved edits

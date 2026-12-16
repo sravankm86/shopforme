@@ -1,0 +1,47 @@
+# Job 2: build looks for a scenario (everyday or custom)
+
+The person asks for looks for an occasion, or for a custom scenario ("our trip
+to X from 3 to 9 March", "a wedding on Saturday").
+
+## 1. Pin down the scenario
+
+- Everyday: match it to an Active Standing scenario.
+- Custom: create a `Dressing Scenarios` record with Kind `Trip` or `One-off`,
+  Occasion (a Term), Start, End, Location and Scenario status `Planned`. Look
+  up the forecast for the place and dates and set Weather bands from the
+  bands' Range in Terms (use feels-like). Ask only what you can't look up.
+  Put the person's own words for it in Goals or Constraints.
+
+## 2. Gather what binds the looks
+
+- Rules that apply (rule-framework.md, "Checking a look"): those for this
+  occasion and these bands, those linked to the scenario or to pieces.
+- The scenario's Goals and Constraints text.
+- Live looks for the same occasion (to reuse and to count repeats).
+- Looks with Human override: never change them; count them first.
+- Rejected looks and their reasons: never rebuild the same combination; avoid
+  what the reasons point to.
+
+## 3. Build
+
+For each band, combine Kept pieces into looks per `model/rules.md` (shape,
+layers by band, no mixing Hot and Cold pieces) and the person's Rules. Respect
+Limits (per piece, per occasion) after counting override looks. If a slot
+can't be filled well, record or update a `Gaps` record instead of forcing it.
+
+## 4. Save and show
+
+- Save each look in `Outfits`: name `<Occasion> <n>` (or the trip name), pieces
+  in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
+  Dressing Scenarios link. Leave Reject, Good, Locked and Human override
+  unticked.
+- For a trip, also give a packing list: each piece once, with how many looks
+  it is in.
+- Show the looks by `#N` with one line each, and point the person to the
+  Outfits v2 page. Mention any gaps.
+- Feedback that follows goes through job 5.
+
+## When the trip is over
+
+Set Scenario status to `Past`. Keep its looks (tick Retired if the person
+wants them off the page).

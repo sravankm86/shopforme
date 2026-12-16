@@ -1,5 +1,8 @@
 # Interface
 
+> **Current spec: [outfits-v2-spec.md](outfits-v2-spec.md).** Where this
+> file differs (filter order, chip names), the spec wins.
+
 One Airtable custom element that holds the whole app: three tabs (Outfits,
 Wardrobe, Shopping) with a tab bar at the bottom. The same code runs on every
 person's base because it finds tables and fields by name
@@ -9,7 +12,7 @@ person's base because it finds tables and fields by name
 
 | File | What |
 | --- | --- |
-| source.tsx | the readable source (React, Airtable interface SDK) |
+| source.tsx | the code running on the live page today, in compact form (React, Airtable interface SDK). The older readable v2.1 source is in git history; the live code has the v3 behavior in [outfits-v2-spec.md](outfits-v2-spec.md) |
 | build.sh | builds the minified file the element accepts |
 | package.json, tsconfig.json, tailwind.config.ts | the element's allowed dependencies: @airtable/blocks 2.0.1, react 19, tailwind 3 |
 

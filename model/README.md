@@ -25,7 +25,9 @@ database or a custom app can implement the same thing.
    weather mode, scenario preference, occasion, weather band, status).
 3. [ontology.md](ontology.md): the entities, how they relate, and the
    derived concepts (live look, tentative look, hot base, cool base).
-4. [rules.md](rules.md): every rule an agent or the app must follow.
+4. [rules.md](rules.md): the shared default rules, and
+   [rule-framework.md](rule-framework.md): how a person's own rules are stored
+   and applied.
 5. [data-model.md](data-model.md) and [data-model.json](data-model.json): the
    database-neutral data model.
 6. [airtable-mapping.md](airtable-mapping.md): how the model maps to Airtable,
@@ -42,7 +44,8 @@ Before any work for a person:
 
 1. Read this folder.
 2. Read the person's settings (their base's Config table) and their own rules
-   (Style Rules table and each scenario's Constraints).
+   (Rules table; see [rule-framework.md](rule-framework.md)), their open
+   Questions and their recent Decisions.
 3. Read the live schema of their base. Find tables and fields by the names in
    [airtable-mapping.md](airtable-mapping.md); never reuse another person's IDs.
 4. Follow [rules.md](rules.md). A person's own rule wins over a default here
@@ -51,13 +54,8 @@ Before any work for a person:
 
 ## Who runs on this version
 
-Find a base by its name. Base ids stay out of this repo.
-
-| Person | Base | Status |
-| --- | --- | --- |
-| Sravan | Sravan - Wardrobe | On v2 |
-| Atharv | Atharv - Wardrobe | Moving to v2, see [../migrations/atharv-v2.md](../migrations/atharv-v2.md) |
-| Wife | not created yet | App or Airtable interface to be decided |
+The person names their base when a session starts. Names of people and base
+ids stay out of this repo.
 
 ## Older documents
 

@@ -1,11 +1,10 @@
 # Agent instructions
 
-> **Version 2 (Dec 15, 2026) is the current version.** Start with
-> [model/README.md](model/README.md): taxonomy, facets, ontology, rules, a
-> database-neutral data model, the Airtable mapping, the jobs list, and the
-> shared interface in [interface/](interface/README.md). Each person's own
-> context lives in their Airtable base, not here. Where this file conflicts with
-> `model/`, `model/` wins; the rest of this file is version 1 history.
+> **Version 3 (Dec 16, 2026) is the current version. Start at
+> [START_HERE.md](START_HERE.md).** Generic method, jobs and setup live in
+> this repo; every person's own rules, looks and decisions live in their
+> Airtable base. Where this file conflicts with START_HERE.md, `jobs/` or
+> `model/`, those win; the rest of this file is version 1 history.
 
 ## Reusable user configuration
 

@@ -84,7 +84,7 @@ what it is called. A look never mixes Hot and Cold pieces.
 ## 5. Scenario (fields: Occasion on looks, Scenario preference on pieces)
 
 Why the person is dressing. The list is per person: each person's base holds
-their own scenarios. The canonical adult set (Sravan's) is:
+their own scenarios, as Terms (facet Occasion). An example adult set:
 
 | Scenario | Indoor or outdoor | Notes |
 | --- | --- | --- |
