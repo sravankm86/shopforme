@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.1 (December 16, 2026)
+
+- `interface/source.tsx` brought up to date with the live page: edit pencil
+  that saves a look and sets Human override ("Your edit" badge), Weather row
+  first with total counts, Occasion row (renamed from Scenario) counting within
+  the chosen weather, tap a chip again to clear it, Home looks follow the
+  Pleasant rule in any band, and a Category filter on the Wardrobe tab.
+  Tables and fields are still found by name.
+
 ## 2.1 (December 15, 2026)
 
 - Human override (R-L11, R-R6, R-A6): a look the person saves gets a Human
