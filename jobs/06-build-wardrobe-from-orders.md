@@ -1,5 +1,10 @@
 # Job 6: build the wardrobe from order emails
 
+**Reads:** `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
+step 3 (filling fields).
+Base: every `My Wardrobe` record, `Decisions` (Item removed), Config,
+`Sizes`, `Brands`, `Questions`.
+
 The person says something like "scan my email for what I bought" or "build the
 wardrobe from my orders". Goal: every piece the wearer bought and still has is
 in `My Wardrobe`, once, with its order number and source. Nothing returned,

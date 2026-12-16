@@ -1,5 +1,11 @@
 # Job 2: build looks for a scenario (everyday or custom)
 
+**Reads:** `model/rules.md` sections Looks, Weather, Occasions, Limits;
+`model/rule-framework.md` section Checking a look. For a trip with no
+forecast, `model/taxonomy.md` section 4 (Weather band).
+Base: `Dressing Scenarios`, owned pieces, live looks for the occasion
+(including Human override and Rejected ones), `Gaps`, Config `home_location`.
+
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
 
@@ -22,7 +28,7 @@ to X from 3 to 9 March", "a wedding on Saturday").
 
 ## 2. Gather what binds the looks
 
-- Rules that apply (rule-framework.md, "Checking a look"): those for this
+- Rules that apply (see Checking a look): those for this
   occasion and these bands, those linked to the scenario or to pieces.
 - The scenario's Goals and Constraints text.
 - Live looks for the same occasion (to reuse and to count repeats).
@@ -32,7 +38,7 @@ to X from 3 to 9 March", "a wedding on Saturday").
 
 ## 3. Build
 
-For each band, combine Kept pieces into looks per `model/rules.md` (shape,
+For each band, combine owned pieces into looks per `model/rules.md` (shape,
 layers by band, no mixing Hot and Cold pieces) and the person's Rules. Respect
 Limits (per piece, per occasion) after counting override looks. Trip and
 One-off looks count toward a piece's repeat limits but not toward the

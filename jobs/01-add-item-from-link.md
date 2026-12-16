@@ -1,5 +1,8 @@
 # Job 1: add a piece from a link or photo
 
+**Reads:** `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
+Base: `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
+
 The person shares a product link (or a photo and details) for something they
 **own**, have **bought**, or are about to receive. Goal: one correct record in
 `My Wardrobe`. (Still deciding whether to buy? That's job 4.)
@@ -13,8 +16,8 @@ The person shares a product link (or a photo and details) for something they
 3. Fill the fields:
    - Item, Brand, Color, Size, Product URL, Price Paid (if known), Retailer.
    - Category, Layer, Weather mode: one term each from `Terms`. Decide Layer
-     and Weather mode from fabric and cut using `model/taxonomy.md` and the
-     person's Weather-category rules. If fabric is unknown, leave Weather mode
+     and Weather mode from fabric and cut using the taxonomy sections above
+     and the person's Rules. If fabric is unknown, leave Weather mode
      empty and add a Question.
    - Short name: 2-3 words, brand + color + type, unique in the wardrobe.
    - Status: `Kept` if they said they own it, otherwise `Unconfirmed`.

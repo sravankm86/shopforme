@@ -1,5 +1,9 @@
 # Job 4: judge a possible buy
 
+**Reads:** `model/taxonomy.md` sections 1-3; `model/rules.md` sections Looks,
+Weather; job 3 step 4 (budget); job 2 section 3.
+Base: owned pieces, `Gaps`, `Sizes`, `Brands`, `Budget Rules`.
+
 The person is thinking of buying something and asks "should I buy this?". It
 comes one of two ways:
 
@@ -18,8 +22,8 @@ clear buy or skip. This job adds nothing to the wardrobe.
    - Budget: per item, per category, what's left this year (job 3, step 4).
    - Size against `Sizes` and the brand's notes.
    - Any Must rule about fabric or type.
-3. Build 2-5 possible looks with Kept pieces, following job 2 for the
-   occasions it suits. Don't save them.
+3. Build 2-5 possible looks with owned pieces, as job 2 section 3 says, for
+   the occasions it suits. Don't save them.
 4. Check what it adds: does it fill an open Gap, relieve a piece at its limit,
    or nearly duplicate something owned (same layer, color, type)?
 5. Answer: **Buy** or **Skip**, a one-line reason, the looks (pieces by Short

@@ -1,5 +1,8 @@
 # Set up a new base
 
+**Reads:** `schema/wardrobe-base.schema.json`, `setup/build_base.py` if you
+run code, `interface/outfits-v2-spec.md` for the page.
+
 Builds an empty base with every table and field the jobs need, from
 `schema/wardrobe-base.schema.json`. Adding a person's pieces, scenarios and
 rules is the next step (below).

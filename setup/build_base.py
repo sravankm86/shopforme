@@ -89,6 +89,9 @@ def main():
         ap.error("give --base, or --workspace and --name")
 
     schema = json.load(open(SCHEMA))
+    changes = open(os.path.join(os.path.dirname(SCHEMA), "CHANGES.md")).read()
+    if f"Current version: {schema['version']}" not in changes:
+        sys.exit("schema/CHANGES.md and the schema disagree on the version; fix one first.")
     tables = schema["tables"]
     token = os.environ.get("AIRTABLE_TOKEN", "")
     if not token and not a.dry_run:

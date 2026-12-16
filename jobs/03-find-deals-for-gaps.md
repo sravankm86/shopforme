@@ -1,5 +1,10 @@
 # Job 3: find deals that fill gaps
 
+**Reads:** `model/rules.md` sections Gaps and shopping, Looks, Weather,
+Limits; job 2 sections 3-4 (for the tentative looks).
+Base: `Gaps`, `Brands`, `Budget Rules`, `Sizes`, `Shopping Shortlist`,
+`Decisions` (Pick passed), owned pieces, live looks, Config.
+
 Goal: a few shopping picks per open gap (the person's picks-per-gap limit), each
 with the looks it would unlock.
 Never buy; the person decides.
@@ -25,7 +30,7 @@ Never buy; the person decides.
    the picks-per-gap Limit.
 6. Build tentative looks: for each pick, 1-3 looks in `Outfits` that use it,
    with the pick in Shopping picks (these stay off the Outfits page and show
-   on the Shopping tab). Follow the same rules as job 2.
+   on the Shopping tab). Build them as job 2 sections 3-4 say.
 7. Set the gap to `Picks ready`. Report: per gap, the picks with price and
    sale end date if shown, and the number of looks each unlocks.
 

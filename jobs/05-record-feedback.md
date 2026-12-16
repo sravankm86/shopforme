@@ -1,5 +1,9 @@
 # Job 5: record feedback, rules and answers
 
+**Reads:** `model/rule-framework.md` sections The Rule record, Changing rules,
+only when you write a Rule.
+Base: `Decisions`, `Rules`, `Questions`, and the look or pick it is about.
+
 Run this whenever the person says what they think, in any job. The goal is
 that no agent ever has to ask again.
 
