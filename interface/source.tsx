@@ -237,7 +237,7 @@ function FilterRow(props: {
 }
 
 function Deck(props: any) {
-    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, override, wtype, wstatus} =
+    const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus} =
         props;
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
@@ -353,11 +353,10 @@ function Deck(props: any) {
                 pieces,
                 warmPieces: toPieces(r, warm),
                 insulPieces: toPieces(r, insul),
-                liked: good ? !!r.getCellValue(good) : false,
                 isLocked: locked ? !!r.getCellValue(locked) : false,
-                isOverride: override ? !!r.getCellValue(override) : false,
                 occ: pv,
                 note: reason ? r.getCellValueAsString(reason) : '',
+                updatedBy: updatedBy ? r.getCellValueAsString(updatedBy).trim() : '',
             };
         });
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
@@ -409,16 +408,9 @@ function Deck(props: any) {
 
     const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
 
-    const doLike = async (o: any) => {
-        if (!good) return;
-        const fields: any = {[good.id]: !o.liked};
-        if (reject) fields[reject.id] = false;
-        await outfits.updateRecordAsync(o.record, fields);
-    };
     const doReject = async (o: any, why: string) => {
         const fields: any = {[reject.id]: true};
         if (reason) fields[reason.id] = why;
-        if (good) fields[good.id] = false;
         await outfits.updateRecordAsync(o.record, fields);
         setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
     };
@@ -436,15 +428,16 @@ function Deck(props: any) {
     const toggleLock = async (o: any) => {
         await outfits.updateRecordAsync(o.record, {[locked.id]: !o.isLocked});
     };
-    // Saving an edit marks the look as a human override; outfit runs keep it as set.
-    const canOverride = !!override && outfits.hasPermissionToUpdateRecords();
+    // Manual edits are attributed for audit; only Locked freezes an outfit.
+    const canOverride = !!updatedBy && outfits.hasPermissionToUpdateRecords();
     const saveEdit = async (o: any, sel: any) => {
+        if (o.isLocked) return;
         const fields: any = {};
         if (items) fields[items.id] = sel.items.map((id: string) => ({id}));
         if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
         if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
         if (purpose && sel.occ) fields[purpose.id] = {name: sel.occ};
-        fields[override.id] = true;
+        if (updatedBy) fields[updatedBy.id] = 'Manual';
         await outfits.updateRecordAsync(o.record, fields);
     };
     useEffect(() => {
@@ -515,9 +508,7 @@ function Deck(props: any) {
                         sub={sub}
                         canEdit={canEdit}
                         hasLock={!!locked}
-                        hasGood={!!good}
                         hasNote={!!reason}
-                        onLike={() => doLike(o)}
                         onReject={(why: string) => doReject(o, why)}
                         onSaveNote={(t: string) => saveNote(o, t)}
                         onLock={() => toggleLock(o)}
@@ -572,7 +563,7 @@ function Deck(props: any) {
     );
 }
 
-function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLike, onReject, onSaveNote, onLock, onEdit, canOverride, layers, baseKind}: any) {
+function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers, baseKind}: any) {
     const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
     const [names, setNames] = useState(false);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
@@ -690,7 +681,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                         {o.num}
                     </div>
                 )}
-                {(o.liked || o.isLocked || o.isOverride) && (
+                {o.isLocked && (
                     <div
                         className="pointer-events-none absolute flex items-center justify-center rounded-full"
                         style={{
@@ -699,12 +690,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                             width: 32,
                             height: 32,
                             background: 'rgba(255,255,255,0.92)',
-                            color: o.isLocked ? '#0066CC' : o.isOverride ? '#8E44AD' : '#248A3D',
+                            color: '#0066CC',
                             boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
                         }}
-                        title={o.isLocked ? 'Locked' : o.isOverride ? 'Your edit' : 'You liked this'}
+                        title="Loved and frozen"
                     >
-                        <Icon name={o.isLocked ? 'lock' : o.isOverride ? 'edit' : 'up'} size={16} filled />
+                        <Icon name="lock" size={16} filled />
                     </div>
                 )}
                 {names && (
@@ -741,6 +732,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                 <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: sub}}>
                     {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
                 </div>
+                {o.updatedBy && <div style={{marginTop: 3, fontSize: 11, fontWeight: 500, lineHeight: '16px', color: sub, opacity: 0.85}}>Updated by {o.updatedBy}</div>}
             </div>
 
             {layers.warm && (
@@ -799,25 +791,13 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasGood, hasNote, onLi
                                 <Icon name="down" />
                             </button>
                         )}
-                        {rateable && hasGood && (
-                            <button
-                                aria-label={o.liked ? 'Remove like' : 'I like it'}
-                                title={o.liked ? 'Remove like' : 'I like it'}
-                                aria-pressed={o.liked}
-                                onClick={onLike}
-                                className="flex items-center justify-center"
-                                style={iconBtn(o.liked, green)}
-                            >
-                                <Icon name="up" filled={o.liked} />
-                            </button>
-                        )}
-                        {canOverride && (
+                        {canOverride && !o.isLocked && (
                             <button
                                 aria-label="Edit outfit"
                                 title="Edit outfit"
                                 onClick={onEdit}
                                 className="flex items-center justify-center"
-                                style={iconBtn(o.isOverride, '#8E44AD')}
+                                style={iconBtn(false, '#8E44AD')}
                             >
                                 <Icon name="edit" />
                             </button>
@@ -2539,7 +2519,6 @@ function App() {
         wardrobe,
         items: of('Wardrobe Items'),
         scenarios: null,
-        good: of('Good'),
         reject: of('Reject'),
         reason: of('Reject reason'),
         locked: of('Locked'),
@@ -2555,7 +2534,7 @@ function App() {
         crop: wf('Collage crop'),
         cutout: wf('Collage cutout'),
         short: wf('Short name'),
-        override: of('Human override'),
+        updatedBy: of('Last updated by'),
         // The schema names this field Layer; older bases called it Type.
         wtype: wf('Layer') || wf('Type'),
         wstatus: wf('Status'),

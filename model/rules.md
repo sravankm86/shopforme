@@ -31,11 +31,14 @@ numbers or preferences of any one person.
 - **R-L4 Live vs tentative.** A look with shopping picks is tentative: hidden
   from the Outfits tab, shown on the Shopping tab. When the pick is bought and
   Kept, move it into the look and clear the pick.
-- **R-L5 Locked.** A Locked look is never changed, retired or rebuilt by an
-  agent. Ask first, even for a field fix.
-- **R-L6 Good.** A look marked Good is a model for new looks and stays as is.
-- **R-L7 Reject.** A rejected look is hidden and has a reason. Fix the cause
-  (or record the person's rule), then build a replacement.
+- **R-L5 Locked.** A Locked look means the person loves it and wants it frozen.
+  Agents never edit, replace, rebuild or retire it. Only the person unlocks it.
+- **R-L6 Reject.** Reject is the thumbs-down feedback signal: the person does
+  not like the look. Keep the reason, hide it from active looks, and avoid
+  repeating the rejected combination. Reject is independent of Locked.
+- **R-L7 Last updated by.** Audit attribution only: exact agent name/ID or
+  `Manual`. It never expresses feedback and never substitutes for Locked.
+  `Manual` records who last edited the look; it is not itself a lock.
 - **R-L8 Retire, don't delete.** Retired looks are hidden and kept.
 - **R-L9 Stable number.** Each look keeps its No.; "#12" in chat means No. 12.
 - **R-L10 Don't force fit.** If no good look exists for an occasion and band,

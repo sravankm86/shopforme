@@ -27,7 +27,7 @@ so a half-migrated base still loads.
 
 | Table | Fields it reads or writes |
 | --- | --- |
-| Outfits | Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Good, Locked, Retired, Human override, No. |
+| Outfits | Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by. |
 | My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes |
 | Shopping Shortlist | Product, Short name, Brand, Price, Images, Reason, Decision, Pass reason, Decided on, Type, Weather mode, Collage crop, Collage cutout |
 
@@ -59,18 +59,18 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 "#12" in chat means No. 12 (rule R-L9).
 
 **Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
-names, the occasion chip. Pieces grouped by layer: base (Base and Dress
+names, the occasion chip, plus a subtle `Updated by [agent or Manual]` line beneath the outfit name. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
 missing layer shows as "No warm layer yet" with no count.
 
 **Actions on a card.**
 - 👎 Reject: asks what's off, saves it to Reject reason, sets Reject, hides
   the look, offers Undo.
-- 👍 Good.
-- 🔒 Locked (a locked look can't be rejected).
+- 🔒 Love / freeze: toggles Locked. A locked look is loved and frozen; agents cannot edit, reject, replace, rebuild or retire it. Unlock before changing it.
+- 👎 Reject: negative feedback only; it is separate from Locked.
 - 💬 Note.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
-  Save. Save sets **Human override**. Agents never change those looks.
+  Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
 ## Wardrobe tab
 
