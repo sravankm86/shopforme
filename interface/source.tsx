@@ -237,7 +237,7 @@ function FilterRow(props: {
 }
 
 function Deck(props: any) {
-    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, override, wtype, wstatus} =
+    const {outfits, wardrobe, items, scenarios, good, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, override, updatedBy, wtype, wstatus} =
         props;
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
@@ -445,6 +445,7 @@ function Deck(props: any) {
         if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
         if (purpose && sel.occ) fields[purpose.id] = {name: sel.occ};
         fields[override.id] = true;
+        if (updatedBy) fields[updatedBy.id] = 'Manual';
         await outfits.updateRecordAsync(o.record, fields);
     };
     useEffect(() => {
@@ -2556,6 +2557,7 @@ function App() {
         cutout: wf('Collage cutout'),
         short: wf('Short name'),
         override: of('Human override'),
+        updatedBy: of('Last updated by'),
         wtype: wf('Type'),
         wstatus: wf('Status'),
     };
