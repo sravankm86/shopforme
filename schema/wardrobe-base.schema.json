@@ -1,6 +1,6 @@
 {
   "$comment": "Wardrobe base schema. Table and field names are the contract: agents and the interface find everything by name. Choices marked person_defined come from the person's Terms; the lists are examples. Fields marked manual can't be created through the Airtable API. Keep version equal to the one at the top of schema/CHANGES.md.",
-  "version": "3.1",
+  "version": "3.2",
   "tables": [
     {
       "name": "Terms",
@@ -532,6 +532,11 @@
           "name": "Human override",
           "type": "checkbox",
           "description": "Set when the person saves the look on the page. Agents never change these looks. Only the person clears it."
+        },
+        {
+          "name": "Last updated by",
+          "type": "singleLineText",
+          "description": "Audit attribution for the latest outfit write: exact agent name or ID for agent-created or agent-edited looks; Manual for a person-edited look. If Manual or User, agents must never change the look. Human override remains the hard protection flag."
         },
         {
           "name": "Look",
