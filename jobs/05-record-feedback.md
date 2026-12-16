@@ -20,6 +20,8 @@ that no agent ever has to ask again.
 
 Rules for writing:
 
+- Outfit write attribution: every agent-created or agent-updated look gets `Last updated by` = that agent's exact name/ID in the same write. Never use a shared generic label. `Manual` or `User` means a person edited it: treat it as protected exactly like `Human override`.
+
 - Quote them. Paraphrase only in Statement, never in Source quote or Reason.
 - One rule per record. Fill Strength, Scope, Occasions, Weather bands, and
   Parameters for numbers.
