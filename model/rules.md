@@ -43,11 +43,10 @@ numbers or preferences of any one person.
 - **R-L9 Stable number.** Each look keeps its No.; "#12" in chat means No. 12.
 - **R-L10 Don't force fit.** If no good look exists for an occasion and band,
   record a Gap instead of building a weak look.
-- **R-L11 Human override.** A look the person saved themselves has Human
-  override set; only the person clears it. Agents never change, retire or
-  rebuild it. Its pieces count first toward limits and rules, and machine
-  looks fit around them. If the person's look breaks a rule, keep it and tell
-  them.
+- **R-L11 Locked looks count first.** A Locked look's pieces count first
+  toward limits and rules, and machine looks fit around them. If a Locked look
+  breaks a rule, keep it and tell the person. Bases from before 3.3 may have a
+  `Human override` field: it no longer protects a look, so leave it as is.
 
 ## Weather
 
@@ -99,8 +98,7 @@ numbers or preferences of any one person.
 
 ## Agent behavior
 
-- **R-A1 Ask first** before deleting, retiring a Locked, Good or Human
-  override look, spending money or sending a message.
+- **R-A1 Ask first** before deleting, retiring a Locked look, spending money or sending a message.
 - **R-A2 Say where facts come from:** mail, product page, the person's words,
   or inferred.
 - **R-A3 Capture rules in the person's words** (job 5).

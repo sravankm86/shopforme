@@ -1005,7 +1005,7 @@ function Cut({p}: {p: Piece}) {
 }
 
 
-// Full-screen editor for one look. Saving sets Human override on the record.
+// Full-screen editor for one look. Saving sets Last updated by to Manual.
 function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}: any) {
     const [sel, setSel] = useState<any>(() => ({
         items: look.pieces.map((p: any) => p.id),

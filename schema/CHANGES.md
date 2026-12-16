@@ -9,6 +9,7 @@ existing bases must follow, raise the version here and in
 ## 3.3
 - Separate outfit feedback from audit attribution: `Reject` is the thumbs-down signal; `Locked` means loved and frozen. Remove `Good` from the schema; a lock is the positive signal and hard protection.
 - `Last updated by` is audit-only (`Manual` or exact agent name/ID), never a feedback or protection signal.
+- `Human override` is legacy: leave the field as is; it no longer protects a look. Only `Locked` does.
 - Keep the legacy Airtable `Good` field untouched until the person explicitly approves deleting it; agents and the interface must stop reading or writing it.
 
 ## 3.2

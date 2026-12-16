@@ -4,7 +4,7 @@
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
 Base: `Dressing Scenarios`, owned pieces, live looks for the occasion
-(including Human override and Rejected ones), `Gaps`, Config `home_location`.
+(including Locked and Rejected ones), `Gaps`, Config `home_location`.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
@@ -32,7 +32,7 @@ to X from 3 to 9 March", "a wedding on Saturday").
   occasion and these bands, those linked to the scenario or to pieces.
 - The scenario's Goals and Constraints text.
 - Live looks for the same occasion (to reuse and to count repeats).
-- Looks with Human override: never change them; count them first.
+- Locked looks: never change them; count them first.
 - Rejected looks and their reasons: never rebuild the same combination; avoid
   what the reasons point to.
 
@@ -40,16 +40,16 @@ to X from 3 to 9 March", "a wedding on Saturday").
 
 For each band, combine owned pieces into looks per `model/rules.md` (shape,
 layers by band, no mixing Hot and Cold pieces) and the person's Rules. Respect
-Limits (per piece, per occasion) after counting override looks. Trip and
+Limits (per piece, per occasion) after counting Locked looks. Trip and
 One-off looks count toward a piece's repeat limits but not toward the
 Standing occasion caps, unless the person's Rules say otherwise. If a slot
 can't be filled well, record or update a `Gaps` record instead of forcing it.
 
 ## 4. Save and show
 
-- Before changing an existing look, skip it if `Human override` is checked or
-  `Last updated by` is `Manual` or `User` (case-insensitive). Never clear those
-  protections. Existing `Locked` looks are also not changed.
+- Before changing an existing look, skip it if `Locked` is ticked, and never
+  untick it. `Last updated by` (even `Manual`) and the legacy `Human override`
+  field are a record only: they don't protect a look.
 - Save each new look in `Outfits`: name `<Occasion> <n>` (or the trip name),
   pieces in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
   Dressing Scenarios link. Set `Last updated by` to your exact agent name/ID
