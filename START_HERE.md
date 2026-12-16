@@ -13,6 +13,7 @@ give the person the same experience.
   the Airtable Web API with a personal access token the person set up).
 - For job 3 (deals): web search or the person's mail, if connected.
 - For jobs 1 and 4: the ability to open a link or look at a photo.
+- For job 6 (orders): read access to the person's mail.
 
 The person tells you which base to use, by name. Never copy a base id, record
 id or rule value into this repo.
@@ -39,6 +40,7 @@ holds the person's rules, and they add to or tighten the defaults.
 | "Any deals that fill my gaps?" | `jobs/03-find-deals-for-gaps.md` |
 | "I'm in a store, should I buy this?" + photo and details | `jobs/04-judge-in-store-find.md` |
 | "I don't like #12 because...", "keep this one", any rule in their words | `jobs/05-record-feedback.md` |
+| "Scan my email for what I bought", "build my wardrobe from my orders" | `jobs/06-build-wardrobe-from-orders.md` |
 | "Set up a new base" | `jobs/setup-base.md` |
 
 ## 4. The non-negotiables

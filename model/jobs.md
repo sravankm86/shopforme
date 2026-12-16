@@ -30,7 +30,7 @@ the agent in chat. Ids are for reference in chat and in the backlog.
 | Id | Job | Where | How |
 | --- | --- | --- | --- |
 | J12 | Add a piece by hand | Wardrobe page | form with photo, type, weather mode, scenarios |
-| J13 | Add recent purchases from mail | chat | agent reads order mail, adds Unconfirmed pieces |
+| J13 | Add recent purchases from mail | chat | agent reads order mail, leaves out returns and other people's orders, adds pieces ([job 6](../jobs/06-build-wardrobe-from-orders.md)) |
 | J14 | Mark a return or a piece I no longer wear | Wardrobe page or base | change Status; the piece leaves looks |
 | J15 | Say where a piece may be worn | Wardrobe page | Scenario preference |
 | J16 | Fix a piece's details | Wardrobe page | edit |

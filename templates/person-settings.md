@@ -13,6 +13,7 @@ Nothing here is filled in; copy the keys into the person's Config table.
 | managed_by | the parent's name | for a child's base |
 | order_email | the inbox that receives order mail | where the agent reads purchases (the address stays in the base, never in the repo) |
 | order_senders | retailer names or domains to read | narrows the mail search |
+| last_order_scan | a date | where the next order scan (job 6) starts |
 | home_location | city | weather lookups |
 | units | F or C | temperature units |
 | band_hot_min | 70 | Hot band starts above this feels-like |

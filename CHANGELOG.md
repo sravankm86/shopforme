@@ -12,7 +12,8 @@
   as data). Dressing Scenarios gain Occasion, Weather bands, Kind (Standing,
   Trip, One-off), Start, End, Location and Scenario status.
 - `jobs/`: one short file per job (session start, add from a link, outfits for
-  a scenario, deals for gaps, in-store find, record feedback, set up a base).
+  a scenario, deals for gaps, in-store find, record feedback, build the
+  wardrobe from order mail, set up a base).
 - `schema/wardrobe-base.schema.json` and `setup/build_base.py`: build a new
   base from the repo.
 - `interface/source.tsx` is now the live Outfits v2 code, and
