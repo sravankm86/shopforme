@@ -1,6 +1,7 @@
 # Job 3: find deals that fill gaps
 
-Goal: 2-3 shopping picks per open gap, each with the looks it would unlock.
+Goal: a few shopping picks per open gap (the person's picks-per-gap limit), each
+with the looks it would unlock.
 Never buy; the person decides.
 
 1. Read open `Gaps` (Status Open or Picks ready), highest Priority first;

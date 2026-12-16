@@ -213,18 +213,6 @@
           "type": "singleLineText"
         },
         {
-          "name": "Frequency",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Climate",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Formality",
-          "type": "singleLineText"
-        },
-        {
           "name": "Goals",
           "type": "multilineText"
         },
@@ -473,19 +461,6 @@
           "type": "multipleRecordLinks",
           "links_to": "Dressing Scenarios",
           "inverse_name": "Outfits"
-        },
-        {
-          "name": "Images",
-          "type": "multipleAttachments"
-        },
-        {
-          "name": "Rating",
-          "type": "singleSelect",
-          "choices": [
-            "Love",
-            "OK",
-            "No"
-          ]
         },
         {
           "name": "Notes",
@@ -938,7 +913,7 @@
     },
     {
       "name": "Config",
-      "description": "Simple settings (see templates/person-settings.md).",
+      "description": "Simple settings, one key per row (keys listed in jobs/setup-base.md).",
       "fields": [
         {
           "name": "Key",
@@ -957,94 +932,6 @@
           "type": "multilineText"
         }
       ]
-    },
-    {
-      "name": "Style DNA",
-      "description": "Inspiration looks: what the person likes and dislikes.",
-      "fields": [
-        {
-          "name": "Reference",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Images",
-          "type": "multipleAttachments"
-        },
-        {
-          "name": "Scenario",
-          "type": "multipleRecordLinks",
-          "links_to": "Dressing Scenarios",
-          "inverse_name": "Style DNA"
-        },
-        {
-          "name": "Rating",
-          "type": "singleSelect",
-          "choices": [
-            "Love",
-            "OK",
-            "No"
-          ]
-        },
-        {
-          "name": "What I Like",
-          "type": "multilineText"
-        },
-        {
-          "name": "What I Dislike",
-          "type": "multilineText"
-        },
-        {
-          "name": "Color Tags",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Source URL",
-          "type": "url"
-        }
-      ]
-    },
-    {
-      "name": "Discrepancy Log",
-      "description": "Each mismatch between mail and the base, flagged once.",
-      "fields": [
-        {
-          "name": "Issue",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Table",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Record",
-          "type": "singleLineText"
-        },
-        {
-          "name": "Email date",
-          "type": "date"
-        },
-        {
-          "name": "Airtable date",
-          "type": "date"
-        },
-        {
-          "name": "Status",
-          "type": "singleSelect",
-          "choices": [
-            "Flagged",
-            "Fixed from email",
-            "Resolved"
-          ]
-        },
-        {
-          "name": "Flagged on",
-          "type": "date"
-        },
-        {
-          "name": "Notes",
-          "type": "multilineText"
-        }
-      ]
     }
   ],
   "seed": {
@@ -1054,28 +941,28 @@
         "Facet": "Weather band",
         "Definition": "Dress for warm weather: base only, breathable.",
         "Order": 1,
-        "Range": "over 70 F feels-like"
+        "Range": ""
       },
       {
         "Term": "Pleasant",
         "Facet": "Weather band",
         "Definition": "Mild: base only.",
         "Order": 2,
-        "Range": "60-70 F"
+        "Range": ""
       },
       {
         "Term": "Cool",
         "Facet": "Weather band",
         "Definition": "Base plus a warm layer.",
         "Order": 3,
-        "Range": "45-60 F"
+        "Range": ""
       },
       {
         "Term": "Cold",
         "Facet": "Weather band",
         "Definition": "Base, warm layer and insulation.",
         "Order": 4,
-        "Range": "under 45 F"
+        "Range": ""
       },
       {
         "Term": "All",
@@ -1228,6 +1115,6 @@
         "Order": 2
       }
     ],
-    "Terms_note": "Occasion and Category terms come from the person during onboarding."
+    "Terms_note": "Occasion and Category terms, and each weather band's Range, come from the person during setup."
   }
 }

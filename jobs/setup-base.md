@@ -2,7 +2,7 @@
 
 Builds an empty base with every table and field the jobs need, from
 `schema/wardrobe-base.schema.json`. Adding a person's pieces, scenarios and
-rules (onboarding) is a separate step.
+rules is the next step (below).
 
 ## Option A: with an Airtable connector (no code)
 
@@ -30,6 +30,22 @@ python3 setup/build_base.py --workspace wspXXXXXXXXXXXXXX --name "Name - Wardrob
 
 The token needs `schema.bases:write` and `data.records:write`. Run with
 `--dry-run` first; it prints every call without making it.
+
+## Then ask the person
+
+Everything personal goes in the base, never in this repo:
+
+- **Occasions** they dress for, each indoor or outdoor: Terms, facet Occasion.
+- **Weather bands**: the feels-like range for Hot, Pleasant, Cool and Cold
+  (Terms, field Range).
+- **Limits**: how often a piece may repeat and how many looks per occasion
+  (Rules, Strength Limit). Other rules come up as they talk (job 5).
+- **Sizes**, favourite **Brands**, **Budget Rules**.
+- **Config** keys, one per row: `person_name`, `relationship` (self, child,
+  partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
+  `order_senders`, `last_order_scan`, `interface_url`.
+
+Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
 
 ## The interface
 

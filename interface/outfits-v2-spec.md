@@ -3,7 +3,7 @@
 The person's only screen. One Airtable custom element ([source.tsx](source.tsx))
 with three tabs: Outfits, Wardrobe, Shopping. This file says what it must do,
 so it can be rebuilt on a new base, or redone in another tool, and look the
-same. Where this file and [README.md](README.md) differ, this file wins.
+same.
 
 ## Install on a new base
 
@@ -37,10 +37,10 @@ so a half-migrated base still loads.
 second counts.
 
 1. **Weather** (first row). Chips:
-   - ☀️ **Hot**: over 70°F. Looks with no Cold piece.
-   - ❄️ **Cool**: 60-70°F (weather band Pleasant). Base-only looks with no Hot
-     piece and no shorts outside Home.
-   - 🧥 **+ warm layer**: 45-60°F (band Cool). Cool looks that have a Warm or
+   - ☀️ **Hot**: band Hot. Looks with no Cold piece.
+   - ❄️ **Cool**: band Pleasant. Base-only looks with no Hot piece and no
+     shorts outside Home and Workout.
+   - 🧥 **+ warm layer**: band Cool. Cool looks that have a Warm or
      Insulation layer. Never Home.
    Chip counts are totals across all occasions.
 2. **Occasion** (second row). One chip per occasion with live looks, each with
@@ -85,6 +85,14 @@ photos, price, reason, the tentative looks it unlocks (as collages) and
 **Like** / **Pass**. Pass asks for a reason (Pass reason). Both set Decided on
 to today.
 
+## Code notes
+
+- `source.tsx` is the code in compact form; `./build.sh` turns it into
+  `dist/element.tsx`, the file the element accepts.
+- Tables and fields are found by name (`tableIn`, `fieldIn`); never hard-code
+  ids.
+- Shorts are detected from Category ("Shorts") or the name.
+
 ## Visual rules
 
 Light and dark mode follow the device. System font, 44px tap targets, chips
@@ -92,8 +100,8 @@ pinned at the top while scrolling, tab bar at the bottom.
 
 ## Known limits (to fix in the code)
 
-- Occasion icons (🏠 Home, ⚽ Casual outing, 🎉 Event, ...) and the list of
-  retired occasions are in the code. They should come from the Terms table
+- Occasion icons (🏠 Home, ⚽ Casual outing, 🎉 Event, ...), the occasion
+  order and the list of retired occasions (empty here) are in the code. They should come from the Terms table
   (fields Icon and Retired, facet Occasion). Until then, a new person's own
   occasions show with no icon, and old choices that can't be removed from a
   select field may show as chips.

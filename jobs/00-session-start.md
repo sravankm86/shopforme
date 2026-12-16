@@ -9,7 +9,7 @@ Do this once per session, before any other job. Reads only.
 3. Load, and keep for the session:
    - `Terms`: every term not Retired, grouped by Facet. These are the only
      values you may write into select fields. Use Aliases to map the person's
-     words ("park play") to a term.
+     words ("gym") to a term.
    - `Rules`: every rule with Status Active or Proposed. Treat Proposed as
      Prefer (see `model/rule-framework.md`).
    - `Questions` with Status Open. Don't ask any of these again unless the job

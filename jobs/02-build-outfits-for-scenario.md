@@ -16,7 +16,7 @@ to X from 3 to 9 March", "a wedding on Saturday").
   dressy dinner) gets one scenario per occasion, same dates and place.
   If it's unclear which occasion a part belongs to, ask once.
 - If the place is where the person lives, it's not a trip: use the Standing
-  scenarios. Config key `Home location` holds where they live; if it's
+  scenarios. Config key `home_location` holds where they live; if it's
   missing, ask and save it.
   Put the person's own words for it in Goals or Constraints.
 

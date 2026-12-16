@@ -8,7 +8,7 @@ which limits) live in the person's base; this file is only the method.
 | Layer | Question it answers | Where it lives |
 | --- | --- | --- |
 | Taxonomy | Which words are allowed? (occasions, weather bands, layers, statuses) | `Terms` table; examples in `taxonomy.md` |
-| Ontology | Which things exist and how do they relate? (piece, look, scenario, gap, pick, rule, decision) | `ontology.md`, `data-model.md`, the schema |
+| Ontology | Which things exist and how do they relate? (piece, look, scenario, gap, pick, rule, decision) | `ontology.md`, `schema/wardrobe-base.schema.json` |
 | Rules | What must, may or should be true of those things? | `Rules` table; shared defaults in `rules.md` |
 
 Keeping them apart means a new word (say a new occasion) is one Terms record,
