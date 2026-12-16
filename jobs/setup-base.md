@@ -43,7 +43,8 @@ Everything personal goes in the base, never in this repo:
 - **Sizes**, favourite **Brands**, **Budget Rules**.
 - **Config** keys, one per row: `person_name`, `relationship` (self, child,
   partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
-  `order_senders`, `last_order_scan`, `interface_url`.
+  `order_senders`, `last_order_scan`, `interface_url`, `schema_version`
+  (set by the script; job 0 keeps it current).
 
 Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
 

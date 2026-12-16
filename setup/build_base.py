@@ -16,7 +16,9 @@ What it does:
      matched by name. It never renames, retypes or deletes anything.
   3. Adds link fields in a second pass, once every table exists.
   4. Seeds the Terms table with the framework's terms that aren't there yet.
-  5. Prints the fields marked "manual" (types the API can't create) and the
+  5. Sets Config schema_version to the schema's version, and lists tables and
+     fields the base has but the schema doesn't (to ask about, never deleted).
+  6. Prints the fields marked "manual" (types the API can't create) and the
      interface steps (interface/outfits-v2-spec.md), which are done by hand.
 Standard library only.
 """
@@ -174,7 +176,28 @@ def main():
             api.call("POST", f"/{base_id}/{existing['Terms']['id']}",
                      {"records": [{"fields": t} for t in new[i:i + 10]], "typecast": True})
 
-    # 5. what's left by hand
+    # 5. record the schema version; list what the schema no longer has
+    if "Config" in existing and token and not base_id.endswith("DRYRUN"):
+        cfg = existing["Config"]["id"]
+        rows = api.call("GET", f"/{base_id}/{cfg}?pageSize=100").get("records", [])
+        row = next((r for r in rows if r["fields"].get("Key") == "schema_version"), None)
+        fields = {"Key": "schema_version", "Value": schema["version"]}
+        if row:
+            api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})
+        else:
+            api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": fields}]})
+    print(f"Config schema_version = {schema['version']}")
+    names = {t["name"]: {f["name"] for f in t["fields"]} | {f.get("inverse_name") for f in t["fields"]} for t in tables}
+    inverse = {f.get("inverse_name") for t in tables for f in t["fields"]}
+    for tname, t in existing.items():
+        if tname not in names:
+            print(f"? table {tname} is not in the schema (ask before deleting)")
+            continue
+        for fname in t["fields"]:
+            if fname not in names[tname] and fname not in inverse:
+                print(f"? field {tname}.{fname} is not in the schema (ask before deleting)")
+
+    # 6. what's left by hand
     print("\nDone with the API part. By hand:")
     for tname, f in manual:
         print(f"  - {tname}: add field '{f['name']}' ({f['type']}). {f.get('description', '')}")
