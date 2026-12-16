@@ -356,6 +356,7 @@ function Deck(props: any) {
                 isLocked: locked ? !!r.getCellValue(locked) : false,
                 occ: pv,
                 note: reason ? r.getCellValueAsString(reason) : '',
+                updatedBy: updatedBy ? r.getCellValueAsString(updatedBy).trim() : '',
             };
         });
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
@@ -430,6 +431,7 @@ function Deck(props: any) {
     // Manual edits are attributed for audit; only Locked freezes an outfit.
     const canOverride = !!updatedBy && outfits.hasPermissionToUpdateRecords();
     const saveEdit = async (o: any, sel: any) => {
+        if (o.isLocked) return;
         const fields: any = {};
         if (items) fields[items.id] = sel.items.map((id: string) => ({id}));
         if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
@@ -730,6 +732,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: sub}}>
                     {o.sc.map((n: string) => `${SCENARIO_ICON[n] || ''} ${n}`).join('  ·  ')}
                 </div>
+                {o.updatedBy && <div style={{marginTop: 3, fontSize: 11, fontWeight: 500, lineHeight: '16px', color: sub, opacity: 0.85}}>Updated by {o.updatedBy}</div>}
             </div>
 
             {layers.warm && (
