@@ -560,7 +560,7 @@ function Deck(props: any) {
                 <EditSheet
                     look={editing}
                     pool={Object.values(byId)}
-                    occs={purpose ? choiceNames(purpose) : []}
+                    occs={purpose ? choiceNames(purpose).filter(n => !RETIRED_OCCASIONS.includes(n)) : []}
                     hasWarm={!!warm}
                     hasInsul={!!insul}
                     dark={dark}
