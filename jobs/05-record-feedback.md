@@ -9,9 +9,9 @@ that no agent ever has to ask again.
 
 | They say | Write |
 | --- | --- |
-| They like or keep a look | Decision (Accept look) with their reason; tick Good on the look |
-| They reject a look | Decision (Reject look) with their reason; tick Reject, fill Reject reason |
-| They edit a look themselves | Human override is set by the page; log Decision (Edit look) if they said why |
+| They love a look and want it frozen | Decision (Accept look) with their reason; tick Locked on the look |
+| They dislike a look | Decision (Reject look) with their reason; tick Reject, fill Reject reason |
+| They edit a look themselves | Set `Last updated by` to `Manual`; log Decision (Edit look) if they said why. This does not lock it unless they also choose Lock. |
 | A lasting rule or preference ("no white shoes in the rain") | Rule, Source `Person stated`, Source quote = their exact words, date; plus Decision (Rule set) |
 | A change to an existing rule | New Rule that Supersedes the old; old one Status `Superseded`; Decision (Rule set) |
 | Like or pass on a pick | Decision (Pick liked / Pick passed) with reason; set the pick's Decision and Pass reason |
@@ -20,7 +20,7 @@ that no agent ever has to ask again.
 
 Rules for writing:
 
-- Outfit write attribution: every agent-created or agent-updated look gets `Last updated by` = that agent's exact name/ID in the same write. Never use a shared generic label. `Manual` or `User` means a person edited it: treat it as protected exactly like `Human override`.
+- Outfit write attribution: every agent-created or agent-updated look gets `Last updated by` = that agent's exact name/ID in the same write. Never use a shared generic label. `Manual` means a person last edited it; this is attribution only, not a lock. Only `Locked` protects a look from agent changes.
 
 - Quote them. Paraphrase only in Statement, never in Source quote or Reason.
 - One rule per record. Fill Strength, Scope, Occasions, Weather bands, and
