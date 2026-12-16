@@ -1,0 +1,63 @@
+# Set up a new base
+
+**Reads:** `schema/wardrobe-base.schema.json`, `setup/build_base.py` if you
+run code, `interface/outfits-v2-spec.md` for the page.
+
+Builds an empty base with every table and field the jobs need, from
+`schema/wardrobe-base.schema.json`. Adding a person's pieces, scenarios and
+rules is the next step (below).
+
+## Option A: with an Airtable connector (no code)
+
+1. Ask the person for the workspace and the base name ("<Name> - Wardrobe").
+   Create the base, or use an empty one they made.
+2. For each table in the schema file, in order: create the table with its
+   primary field, then its non-link fields. Use the exact names, types,
+   descriptions and choices.
+3. Then create the link fields (they need both tables to exist).
+4. Add the framework Terms in the schema file's `seed.Terms` (Strength,
+   statuses, layers, weather bands and modes). Occasions and categories come
+   from the person later.
+5. Read the base schema back and compare it with the file. Report anything
+   missing.
+
+## Option B: with the script
+
+`setup/build_base.py` does the same through the Airtable Web API.
+
+```bash
+export AIRTABLE_TOKEN=...   # the person's personal access token, never in chat
+python3 setup/build_base.py --workspace wspXXXXXXXXXXXXXX --name "Name - Wardrobe" --dry-run
+python3 setup/build_base.py --workspace wspXXXXXXXXXXXXXX --name "Name - Wardrobe"
+```
+
+The token needs `schema.bases:write` and `data.records:write`. Run with
+`--dry-run` first; it prints every call without making it.
+
+## Then ask the person
+
+Everything personal goes in the base, never in this repo:
+
+- **Occasions** they dress for, each indoor or outdoor: Terms, facet Occasion.
+- **Weather bands**: the feels-like range for Hot, Pleasant, Cool and Cold
+  (Terms, field Range).
+- **Limits**: how often a piece may repeat and how many looks per occasion
+  (Rules, Strength Limit). Other rules come up as they talk (job 5).
+- **Sizes**, favourite **Brands**, **Budget Rules**.
+- **Config** keys, one per row: `person_name`, `relationship` (self, child,
+  partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
+  `order_senders`, `last_order_scan`, `interface_url`, `schema_version`
+  (set by the script; job 0 keeps it current).
+
+Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
+
+## The interface
+
+Airtable's API can't create interfaces, so this step is by hand or through an
+agent with interface tools: follow `interface/outfits-v2-spec.md`.
+
+## Existing base
+
+To bring an existing base up to the schema, use `--base appXXXXXXXXXXXXXX`
+instead of `--workspace`: the script only **adds** missing tables and fields.
+It never renames or deletes anything.

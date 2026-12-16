@@ -1,0 +1,81 @@
+# Rule framework
+
+How a person's rules are stored, read and applied. The values (which rules,
+which limits) live in the person's base; this file is only the method.
+
+## Three layers of knowledge, and why
+
+| Layer | Question it answers | Where it lives |
+| --- | --- | --- |
+| Taxonomy | Which words are allowed? (occasions, weather bands, layers, statuses) | `Terms` table; examples in `taxonomy.md` |
+| Ontology | Which things exist and how do they relate? (piece, look, scenario, gap, pick, rule, decision) | `ontology.md`, `schema/wardrobe-base.schema.json` |
+| Rules | What must, may or should be true of those things? | `Rules` table; shared defaults in `rules.md` |
+
+Keeping them apart means a new word (say a new occasion) is one Terms record,
+not a code change, and a rule can point at a term without restating it.
+
+## The Rule record
+
+One rule per record in `Rules`. Read every rule whose Status is Active or
+Proposed before a job.
+
+| Field | Meaning |
+| --- | --- |
+| Rule ID | Stable slug (`home-shorts`). Never reused. |
+| Statement | The rule in one plain sentence. |
+| Strength | `Must`, `Limit` or `Prefer` (below). |
+| Scope | What it is checked against: `Piece`, `Look`, `Look set` (all looks together), `Gap`, `Pick`, `Wardrobe sync`, `Interface`, `Agent`. |
+| Category | Grouping only: Weather, Layer, Repeat, Composition, Fabric, Occasion, Wardrobe data, Shopping, Interface, Process. |
+| Occasions, Weather bands | Where it applies. Empty means everywhere. |
+| Scenarios, Pieces | Links when the rule is about specific ones. |
+| Condition / Requirement | The IF and the THEN, in plain words. |
+| Parameters | JSON for numbers and lists a program can read. |
+| Source | `Person stated` or `Agent inferred`. |
+| Source quote, Source date | The person's exact words and when. |
+| Status | `Active`, `Proposed`, `Superseded`, `Retired`. |
+| Supersedes | The older rule this replaces. |
+
+## Strength and precedence
+
+1. **Human override.** A look the person saved themselves beats every rule.
+   Keep it as is; fit everything else around it.
+2. **Must.** Never break. A look that breaks a Must is not shown.
+3. **Limit.** A count cap (per piece, per occasion, per gap). Count Human
+   override looks first, then fill what is left.
+4. **Prefer.** Choose this when there is a real choice. Breaking it is allowed
+   but say why.
+
+Ties: a narrower rule (linked to a piece or scenario) beats a broader one; a
+newer rule beats an older one of the same strength. A person's rule beats a
+shared default in `rules.md` when it is stricter or more specific.
+
+`Proposed` rules (agent inferred) are followed as `Prefer` until the person
+confirms. Keep a matching open record in `Questions`.
+
+## Checking a look
+
+1. Find the look's occasion and weather band.
+2. Collect the rules whose Occasions and Weather bands are empty or include
+   them, plus rules linked to its scenario or its pieces.
+3. Check every Must. Any failure: drop or rebuild the look.
+4. Check Limits across all live looks, counting Human override looks first.
+5. Among looks that pass, rank by how many Prefer rules they meet.
+6. If nothing passes, don't force one: record a Gap (see `rules.md`, R-L10).
+
+## Changing rules
+
+- New rule from the person: add a record with their quote and date.
+- Changed rule: add a new record, link it in Supersedes, set the old one to
+  `Superseded`. Never edit away the old words.
+- Log the change in `Decisions` (Kind `Rule set`).
+- An answer to a Question that settles an inferred rule: set the rule to
+  `Active`, Source stays `Agent inferred`, add their words to Source quote,
+  and mark the Question `Answered`.
+
+## Decisions and Questions
+
+- `Decisions` is append-only. One row per thing the person decided (accepted,
+  rejected or edited a look; liked or passed a pick; added or removed a piece;
+  set a rule; answered a question), with their reason. A later row wins.
+- `Questions` holds what an agent asked and is still waiting for. Read it
+  before asking anything, so the person is never asked twice.

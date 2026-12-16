@@ -33,7 +33,7 @@ const SLOT: Record<string, number> = {
 const SCENARIO_ICON: Record<string, string> = {
     Home: '🏠',
     Office: '💼',
-    'Casual outing': '🍽️',
+    'Casual outing': '⚽',
     'Formal outing': '🎩',
     Event: '🎉',
     Workout: '🏋️',
@@ -124,11 +124,15 @@ function Icon({name, size = 20, filled = false}: {name: string; size?: number; f
     );
 }
 const WEATHERS = [
+    // Three chips. The keys are the stored bands; the labels are what the person sees.
     {key: 'Hot', icon: '☀️', label: 'Hot, over 70°F', short: 'Hot', group: 0},
-    {key: 'Pleasant', icon: '🌤️', label: 'Pleasant, 60–70°F', short: 'Pleasant', group: 1},
-    {key: 'Cool', icon: '🍂', label: 'Cool, 45–60°F', short: 'Cool', group: 1},
-    {key: 'Cold', icon: '❄️', label: 'Cold, under 45°F', short: 'Cold', group: 1},
+    {key: 'Pleasant', icon: '❄️', label: 'Cool, under 70°F', short: 'Cool', group: 1},
+    {key: 'Cool', icon: '🧥', plus: true, label: 'Cool with a warm layer', short: 'Warm layer', group: 1},
 ];
+// Occasions the person has retired: hidden from the chips. Old occasion names
+// that now mean another one.
+const RETIRED_OCCASIONS: string[] = [];
+const OCCASION_ALIASES: Record<string, string> = {Visit: 'Casual outing'};
 const BAND_KEYS = WEATHERS.map(w => w.key);
 
 // Shorts: a Shorts category, or a bottoms piece whose name says short(s) (not "short sleeve").
@@ -240,12 +244,26 @@ function Deck(props: any) {
     const outfitRecords = useRecords(outfits);
     const wardrobeRecords = useRecords(wardrobe);
     // Tapping the selected chip again clears it; no chip selected means no filter.
-    const [scenario, setScenarioRaw] = useState<string>('');
-    const setScenario = (v: string) => setScenarioRaw(cur => (cur === v ? '' : v));
+    // Both choices are remembered on the device.
+    const [scenario, setScenarioRaw] = useState<string>(() => {
+        try {
+            return window.localStorage.getItem('outfits.scen2') || '';
+        } catch {
+            return '';
+        }
+    });
+    const setScenario = (k: string) => {
+        const v = k === scenario ? '' : k;
+        setScenarioRaw(v);
+        try {
+            window.localStorage.setItem('outfits.scen2', v);
+        } catch {}
+    };
     const [temp, setTempRaw] = useState<string>(() => {
         try {
             const v = window.localStorage.getItem('outfits.weather2');
             if (v === null) return 'Pleasant';
+            if (v === 'Cold') return 'Cool';
             return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
         } catch {
             return 'Pleasant';
@@ -275,7 +293,7 @@ function Deck(props: any) {
             photo: url,
             w: th?.width || first?.width || 1000,
             h: th?.height || first?.height || 1000,
-            slot: SLOT[cat] ?? 9,
+            slot: wtype && r.getCellValueAsString(wtype) === 'Dress Jacket' ? 1 : SLOT[cat] ?? 9,
             ...c,
             cut: cutout ? r.getCellValueAsString(cutout).trim() || null : null,
             short: short ? r.getCellValueAsString(short).trim() || null : null,
@@ -313,7 +331,8 @@ function Deck(props: any) {
     const rows = outfitRecords
         .filter(r => !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length))
         .map(r => {
-            const pv = purpose ? r.getCellValueAsString(purpose) : '';
+            const raw = purpose ? r.getCellValueAsString(purpose) : '';
+            const pv = OCCASION_ALIASES[raw] || raw;
             const sc = purpose
                 ? pv
                     ? [pv]
@@ -344,24 +363,33 @@ function Deck(props: any) {
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
     const used = new Set<string>();
     rows.forEach(x => x.sc.forEach((n: string) => used.add(n)));
-    const scenarioOptions = purpose ? choiceNames(purpose).filter(n => used.has(n) || SCENARIO_ICON[n]) : Array.from(used).sort();
+    const scenarioOptions = purpose
+        ? choiceNames(purpose).filter(n => !RETIRED_OCCASIONS.includes(n) && (used.has(n) || SCENARIO_ICON[n]))
+        : Array.from(used).sort();
+    // Occasion order, then Hot before All before Cold, then No. Each look keeps its own No.
+    const MODE_ORDER: Record<string, number> = {Hot: 0, All: 1, Cold: 2};
+    const occIndex = (x: any) => {
+        const i = scenarioOptions.indexOf(x.sc[0]);
+        return i < 0 ? 99 : i;
+    };
+    rows.sort((a, b) => occIndex(a) - occIndex(b) || MODE_ORDER[a.lookMode] - MODE_ORDER[b.lookMode] || a.num - b.num);
     const isHome = (x: any) => x.sc.includes('Home');
-    // Hot: Hot base. Pleasant: Cool base. Cool: Cool base + Warm layer. Cold: + Insulated layer (never Home).
+    // Hot: Hot base. Cool (band Pleasant): Cool base. Warm layer (band Cool):
+    // Cool base + a warm or insulated layer, never Home.
     const isCoolBase = (x: any) => x.lookMode !== 'Hot' && (!x.shorts || x.sc.includes('Workout') || isHome(x));
     const fitsWeather = (x: any, t: string) => {
         if (!t) return true;
         if (t === 'Hot') return x.lookMode !== 'Cold';
-        if (t === 'Pleasant' || isHome(x)) return isCoolBase(x);
-        if (x.lookMode === 'Hot') return false;
+        if (t === 'Pleasant') return isCoolBase(x);
+        if (isHome(x) || x.lookMode === 'Hot') return false;
         if (x.shorts && !x.sc.includes('Workout')) return false;
-        if (t === 'Cool') return x.warmPieces.length > 0;
-        if (t === 'Cold') return x.insulPieces.length > 0;
+        if (t === 'Cool') return x.warmPieces.length > 0 || x.insulPieces.length > 0;
         return false;
     };
     const fitsScenario = (x: any, s: string) => !s || x.sc.includes(s);
     const occasion = scenarioOptions.includes(scenario) ? scenario : '';
     const weatherItems = WEATHERS;
-    const band = !temp ? '' : weatherItems.some(w => w.key === temp) ? temp : 'Pleasant';
+    const band = weatherItems.some(w => w.key === temp) ? temp : '';
     const shown = rows.filter(x => fitsScenario(x, occasion) && fitsWeather(x, band));
     // Filters apply top to bottom: Weather (top row) counts are totals,
     // Occasion counts are within the selected weather.
@@ -370,13 +398,12 @@ function Deck(props: any) {
     const scenarioItems = scenarioOptions.map(n => ({key: n, icon: SCENARIO_ICON[n] || n.slice(0, 2), label: n}));
     // Hot base: breathable pieces for 70°F+. Cool base: anything for under 70°F.
     const baseKind = (x: any) =>
-        band ? (band === 'Hot' ? 'Hot base' : 'Cool base') : x.lookMode === 'Hot' ? 'Hot base' : x.lookMode === 'Cold' ? 'Cool base' : 'Hot or cool base';
+        (band ? band === 'Hot' : x.lookMode === 'Hot') ? 'Hot base' : 'Cool base';
     // Which layers a look shows for the chosen weather.
     const layersFor = (x: any) => {
         if (isHome(x)) return {warm: false, insul: false};
         if (!band) return {warm: x.warmPieces.length > 0, insul: x.insulPieces.length > 0};
-        if (band === 'Cool') return {warm: true, insul: false};
-        if (band === 'Cold') return {warm: true, insul: true};
+        if (band === 'Cool') return {warm: true, insul: true};
         return {warm: false, insul: false};
     };
 
@@ -505,7 +532,7 @@ function Deck(props: any) {
                     <div className="mt-16 flex flex-col items-center text-center">
                         <div className="text-4xl">✨</div>
                         <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>
-                            {band === 'Cold' ? 'No insulated layer yet' : band === 'Cool' ? 'No warm layer yet' : 'No looks here yet'}
+                            {band === 'Cool' ? 'No warm layer yet' : 'No looks here yet'}
                         </p>
                     </div>
                 )}
@@ -533,7 +560,7 @@ function Deck(props: any) {
                 <EditSheet
                     look={editing}
                     pool={Object.values(byId)}
-                    occs={purpose ? choiceNames(purpose) : []}
+                    occs={purpose ? choiceNames(purpose).filter(n => !RETIRED_OCCASIONS.includes(n)) : []}
                     hasWarm={!!warm}
                     hasInsul={!!insul}
                     dark={dark}
@@ -1285,7 +1312,7 @@ function toPiece(r: any, f: {photos: any; category: any; crop: any; cutout: any;
     const cat = str(r, f.category).toLowerCase();
     const type = f.type ? str(r, f.type) : '';
     const short = str(r, f.short) || null;
-    let slot = SLOT[cat];
+    let slot = type === 'Dress Jacket' ? 1 : SLOT[cat];
     if (slot === undefined) {
         if (type === 'Insulation') slot = 0;
         else if (type === 'Warm') slot = 1;

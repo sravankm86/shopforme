@@ -13,16 +13,16 @@ classes, relationships and constraints so it can be implemented in any store
 | Look | A combination of pieces for one scenario (also called outfit) | combination |
 | Scenario | A reason to dress, with its own constraints | scenario per person |
 | WeatherBand | A feels-like temperature range | band (configuration, not data) |
-| StyleRule | A rule the person stated in their own words | rule |
-| StyleReference | An inspiration image with likes and dislikes | reference |
+| Rule | A rule or standing preference, stated or inferred (see rule-framework.md) | rule |
+| Decision | Something the person decided, with their reason (append-only log) | decision |
+| Question | Something an agent asked and is still waiting for | question |
+| Term | One allowed value of a facet (the taxonomy, stored as data) | term |
 | Gap | A missing piece that would unlock looks | gap |
 | ShoppingPick | A product that could fill a gap | product + color + size |
 | Brand | A brand the person buys from | brand |
 | BudgetRule | A spending limit | rule |
 | SizeProfile | The person's current size per category | category |
 | Setting | A key/value setting for this person (Config) | key |
-| Purchase, Return | Order and return events (optional) | event |
-| Discrepancy | A mismatch between mail and the base, flagged once | mismatch |
 
 ## Relationships
 
@@ -30,7 +30,7 @@ classes, relationships and constraints so it can be implemented in any store
 erDiagram
     PERSON ||--o{ PIECE : owns
     PERSON ||--o{ SCENARIO : dresses-for
-    PERSON ||--o{ STYLE_RULE : states
+    PERSON ||--o{ RULE : states
     PERSON ||--o{ SETTING : configures
     LOOK }o--|{ PIECE : "base pieces + shoes"
     LOOK }o--o{ PIECE : "warm layer"
@@ -40,8 +40,6 @@ erDiagram
     LOOK }o--o{ SHOPPING_PICK : "needs (tentative)"
     GAP }o--o{ SCENARIO : "for"
     GAP ||--o{ SHOPPING_PICK : "picks"
-    SCENARIO ||--o{ STYLE_REFERENCE : inspires
-    STYLE_RULE }o--o{ SCENARIO : "applies to"
     SHOPPING_PICK }o--o| BRAND : "from"
     PIECE }o--o| BRAND : "from"
 ```
@@ -62,7 +60,7 @@ As triples:
 | Gap | forScenario | Scenario | 1..n |
 | Gap | hasPick | ShoppingPick | 0..3 open picks |
 | ShoppingPick | unlocks | Look (tentative) | 0..n |
-| StyleRule | appliesTo | Scenario | 0..n (empty = all) |
+| Rule | appliesTo | Scenario | 0..n (empty = all) |
 | Scenario | hasConstraints | text | 0..1 |
 
 ## Constraints (what makes a valid look)
@@ -78,15 +76,15 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
    (R-S1).
 5. Every piece is Kept, unless the look is tentative and the missing piece is
    a shopping pick (R-L4).
-6. No piece goes past the repeat limits (R-R1 to R-R3).
-7. It follows every StyleRule and scenario constraint the person stated (R-P1).
+6. No piece goes past the person's limits (R-R1 to R-R3).
+7. It follows every Rule and scenario constraint the person stated (R-S2).
 
 ## Derived concepts
 
 | Concept | Rule |
 | --- | --- |
 | Look mode | Cold if any base or shoe is Cold, else Hot if any is Hot, else All |
-| Fits band | see [facets.md](facets.md#weather-band) |
+| Fits band | see [taxonomy.md](taxonomy.md#4-weather-band) |
 | Base kind | Hot base in the Hot band, Cool base in the other bands |
 | Live look | not retired, not rejected, no picks, all pieces Kept |
 | Tentative look | has one or more picks |
@@ -104,3 +102,38 @@ name, collage crop and cutout, Occasion of a new look, gap rows, picks.
 Must not infer as fact: Weather mode from a product photo, fit, size, whether a
 piece was kept or returned, or any style preference. Ask, or read it from mail
 or the product page and say where it came from.
+
+## Scenario = occasion x weather band(s), optionally a trip
+
+A Scenario is:
+
+- one **Occasion** (a Term: what the person is doing),
+- one or more **Weather bands** (Terms: the temperature they dress for),
+- a **Kind**: `Standing` (everyday, always live), `Trip` or `One-off` (a
+  custom request), and for the last two a **Start**, **End** and **Location**,
+- a **Scenario status**: `Active`, `Planned` or `Past`.
+
+So "our trip to the coast next week" becomes a Trip scenario with an occasion,
+the bands the forecast gives, the dates and the place. Its looks are built
+from the same pieces under the same rules as everyday looks.
+
+## Rule, Decision, Question, Term
+
+```mermaid
+erDiagram
+    RULE }o--o{ SCENARIO : "applies to"
+    RULE }o--o{ PIECE : "about"
+    RULE |o--o| RULE : supersedes
+    DECISION }o--o{ LOOK : about
+    DECISION }o--o{ PIECE : about
+    DECISION }o--o{ SHOPPING_PICK : about
+    DECISION }o--o{ RULE : "set or changed"
+    QUESTION }o--o{ PIECE : about
+    QUESTION }o--o{ LOOK : about
+    TERM ||--o{ PIECE : "tags (by value)"
+    TERM ||--o{ LOOK : "tags (by value)"
+```
+
+Terms tag records by value (select fields use the term's text), not by link,
+so the everyday tables stay simple. The Terms table is where an agent checks
+what a value means and whether it is still in use (`Retired`, `Maps to`).
