@@ -53,14 +53,12 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
 - Save each new look in `Outfits`: name `<Occasion> <n>` (or the trip name),
   pieces in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
   Dressing Scenarios link. Set `Last updated by` to your exact agent name/ID
-  (not a generic value such as "Agent"). Leave Reject, Good, Locked and Human
-  override unticked.
+  (not a generic value such as "Agent"). Leave Reject and Locked unticked.
 - Whenever an agent changes an existing, unprotected look, set `Last updated by`
   to that agent's exact name/ID in the same Airtable update.
-- A person edit is attributed as `Manual` by Outfits v2 and sets
-  `Human override`. If either protection signal is present, no agent may
-  modify, retire, rebuild or overwrite that look. Only the person may clear
-  `Human override`; agents must not change `Last updated by` from Manual/User.
+- A person edit is attributed as `Manual` by Outfits v2. `Manual` is audit-only.
+  If `Locked` is ticked, no agent may modify, retire, rebuild or overwrite that
+  look. Only the person may unlock it. `Reject` is feedback, not a lock.
 - For a trip, also give a packing list: each piece once, with how many looks
   it is in.
 - Show the looks by `#N` with one line each, and point the person to the
