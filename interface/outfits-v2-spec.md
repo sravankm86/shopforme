@@ -47,15 +47,16 @@ second counts.
    an icon. Counts are within the chosen weather.
 
 Tapping a selected chip clears it. No chip selected = no filter. The weather
-choice is remembered on the device.
+and occasion choices are remembered on the device. A remembered "Cold" from
+the older four-band page opens as the warm-layer chip.
 
 **Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
 with Shopping picks; those live on the Shopping tab). Occasions the person has
 retired are hidden from the chips.
 
 **Order and numbering.** Occasion order, then Hot before All before Cold, then
-No. Each shown look gets a serial **#1..N** computed on the page; the look's
-own name is not changed.
+No. Each card shows the look's own **No.** as "#N", which never changes, so
+"#12" in chat means No. 12 (rule R-L9).
 
 **Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
 names, the occasion chip. Pieces grouped by layer: base (Base and Dress
@@ -73,7 +74,8 @@ missing layer shows as "No warm layer yet" with no count.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status), filterable by layer. Tap to edit; + adds
+A grid of Kept pieces (or no status), filterable by Category (one chip per
+category, plural and case merged, plus "No category"). Tap to edit; + adds
 a piece. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
 Status. Any status but Kept takes the piece off the list.
@@ -87,8 +89,8 @@ to today.
 
 ## Code notes
 
-- `source.tsx` is the code in compact form; `./build.sh` turns it into
-  `dist/element.tsx`, the file the element accepts.
+- `source.tsx` is the readable code; `./build.sh` turns it into
+  `dist/element.tsx`, the minified file the element accepts.
 - Tables and fields are found by name (`tableIn`, `fieldIn`); never hard-code
   ids.
 - Shorts are detected from Category ("Shorts") or the name.
