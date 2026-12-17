@@ -320,9 +320,9 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
             const warmPieces = toPieces(r, warm), insulPieces = toPieces(r, insul);
             const signature = outfitSignature(pieces, warmPieces, insulPieces);
             const att = personImage ? (r.getCellValue(personImage) as any[]) || [] : [];
-            const expected = warmPieces.length ? 2 : 1;
+            const maxImages = warmPieces.length ? 2 : 1;
             const urls = att.map(a => a?.thumbnails?.large?.url || a?.url || '');
-            const aiImages = personSignature && r.getCellValueAsString(personSignature) === signature && att.length === expected && urls.every(Boolean) ? urls : [];
+            const aiImages = personSignature && r.getCellValueAsString(personSignature) === signature && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
             const modes = pieces.map(p => p.mode);
             const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
             return {
