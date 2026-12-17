@@ -22,6 +22,8 @@ that no agent ever has to ask again.
 
 Rules for writing:
 
+- Outfits and Rules are single-owner: Users must be exactly the current user. Never share, reassign or supersede another person's Rule. A rule that applies to several family members requires a separate row for each.
+
 - Outfit write attribution: every agent-created or agent-updated look gets `Last updated by` = that agent's exact name/ID in the same write. Never use a shared generic label. `Manual` means a person last edited it; this is attribution only, not a lock. Only `Locked` protects a look from agent changes.
 
 - Quote them. Paraphrase only in Statement, never in Source quote or Reason.
