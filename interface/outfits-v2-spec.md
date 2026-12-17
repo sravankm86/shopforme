@@ -36,7 +36,7 @@ so a half-migrated base still loads.
 
 ## Outfits tab
 
-**Filters, top to bottom.** Three rows; each filter narrows the counts of the next.
+**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, lock dropdown and Add outfit.
 
 1. **Weather** (first row). Chips:
    - ☀️ **Hot**: band Hot. Looks with no Cold piece.
@@ -53,8 +53,10 @@ so a half-migrated base still loads.
    no change. With no Terms table or no occasion terms, the chips fall back
    to the Occasion field's choices that have looks or a known icon.
 
-3. **Lock status** (third row). All (default), Locked or Unlocked, with counts
-   within the chosen weather and occasion. Only live looks are counted.
+3. **Lock status** (dropdown in the toolbar beside Add outfit). All locks
+   (default), Locked or Unlocked. No per-option counts; the look total reflects
+   the selected weather, occasion and lock status. Keep weather and occasion
+   chip counts and their existing filter logic unchanged.
 
 Tapping a selected weather or occasion chip clears it. No chip selected = no filter. The weather
 and occasion choices are remembered on the device. A remembered "Cold" from
@@ -68,8 +70,15 @@ Terms are never chips, even when the Occasion field still has them as choices.
 No. Each card shows the look's own **No.** as "#N", which never changes, so
 "#12" in chat means No. 12 (rule R-L9).
 
-**Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
-names, the occasion chip, plus a subtle `Updated by [agent or Manual]` line beneath the outfit name. Pieces grouped by layer: base (Base and Dress
+**Card.** Keep the flat-lay collage large and unobstructed. A compact title row
+below the image shows the subtle `#N` beside the short garment names and the
+occasion icon(s) with accessible labels. Do not overlay the serial number or lock
+badge over the image, or display a separate Hot/Cool base label. Under the title
+and any applicable layer sections, a single action row has a tappable attribution
+icon on the left (person for Manual; agent otherwise; name shown on demand) and
+note, reject, edit and lock icons on the right. Keep locked state visible through
+the lock action or a read-only indicator. Existing notes and attribution display
+only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
 missing layer shows as "No warm layer yet" with no count. If exactly one
 On-person image attachment exists and its signature matches the current three
@@ -82,7 +91,9 @@ images until regenerated. The wardrobe collage remains the first slide.
   the look, offers Undo.
 - 🔒 Love / freeze: toggles Locked. A locked look is loved and frozen; agents cannot edit, reject, replace, rebuild or retire it. Unlock before changing it.
 - 👎 Reject: negative feedback only; it is separate from Locked.
-- 💬 Note.
+- 💬 Note icon beside Reject. Tap to expand the existing note editor on the
+  next line; Save or Cancel closes it. Existing note uses the same stored field
+  and is indicated by the filled icon.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
   Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
@@ -122,8 +133,10 @@ to today.
 
 ## Visual rules
 
-Light and dark mode follow the device. System font, 44px tap targets, chips
-pinned at the top while scrolling, tab bar at the bottom.
+Light and dark mode follow the device. System font, 44px tap targets, compact
+sticky filter header, reduced inter-card spacing, tab bar at the bottom.
+This is a presentation-only revision: no schema change or change to the underlying
+filter, feedback, lock, edit, wardrobe-count or try-on semantics.
 
 ## Known limits (to fix in the code)
 
