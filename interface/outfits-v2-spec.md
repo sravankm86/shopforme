@@ -152,7 +152,7 @@ This is a presentation-only revision: no data-field changes and no change to exi
 
 ## Required v4 interface changes (cutover gate)
 
-This is a design checklist; the v3 element must **not** be installed on the
+The shared element is implemented in source.tsx; the v3 element must **not** be installed on the
 shared base unchanged. Use one fixed family-member picker in the existing header on all three tabs, populated
 from active Users; persist selection locally. Compact outlined selector with name and
 chevron, no extra filter row. The design direction and family-only display scope
@@ -175,5 +175,5 @@ photos remain exclusively in scoped Config, not interface access. Test both
 users' list counts, create/edit, shared wardrobe items/events, rejection, locks and try-on
 carousel; verify no cross-user data leakage through any detail or picker.
 Existing v3 interfaces stay untouched. Do not publish v4 until these changes
-and the migration validation pass. Family-only, not security isolation from
+and the migration validation pass. Outfits are numbered per owner using the current scoped history and a local reservation; Airtable cannot guarantee atomic uniqueness across simultaneous devices, so avoid concurrent creation for one user and reject duplicate numbers until reconciled. Family-only, not security isolation from
 other collaborators.
