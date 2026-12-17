@@ -3,8 +3,10 @@
 **Reads:** `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
-Base: `Dressing Scenarios`, owned pieces, live looks for the occasion
-(including Locked and Rejected ones), `Gaps`, Config `home_location`.
+Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
+all rejected looks (including retired/tentative history) and their reasons,
+`Gaps`, Config `home_location`. If AI try-on images are also requested, read
+and run `jobs/07-generate-on-person-images.md` after saving the looks.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
@@ -33,8 +35,11 @@ to X from 3 to 9 March", "a wedding on Saturday").
 - The scenario's Goals and Constraints text.
 - Live looks for the same occasion (to reuse and to count repeats).
 - Locked looks: never change them; count them first.
-- Rejected looks and their reasons: never rebuild the same combination; avoid
-  what the reasons point to.
+- Rejected looks and their reasons across all occasions and history: never
+  rebuild an exact combination, even under a different name or occasion. Compare
+  sorted linked record IDs per layer; inspect the same core pieces even if shoes
+  or outer layers differ. Reject cosmetic variants that do not address the reason.
+  An explicit person override must be recorded as a Decision, not inferred.
 
 ## 3. Build
 
@@ -44,6 +49,14 @@ Limits (per piece, per occasion) after counting Locked looks. Trip and
 One-off looks count toward a piece's repeat limits but not toward the
 Standing occasion caps, unless the person's Rules say otherwise. If a slot
 can't be filled well, record or update a `Gaps` record instead of forcing it.
+- For coverage runs, prioritize unused eligible pieces, then pairing them with
+  less-used eligible pieces (total and per occasion across all live looks,
+  counting each linked piece once per look across all three layers). Respect
+  the person's caps and hard rules; use aesthetic quality to break ties and
+  skip weak combinations rather than fill a quota. Recompute counts as you save.
+- Before every batch write, re-read rejection history and compare candidates both
+  with it and with current live looks. Exclude repeat rejected combinations and
+  duplicates in the same occasion; if no eligible candidates remain, report why.
 
 ## 4. Save and show
 
@@ -63,6 +76,9 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
   it is in.
 - Show the looks by `#N` with one line each, and point the person to the
   Outfits v2 page. Mention any gaps.
+- If requested as part of outfit generation, run job 7 on the saved live looks;
+  with fewer than 3 usable authentic reference photos, skip images without
+  blocking outfit creation. Otherwise job 7 can be run independently later.
 - Feedback that follows goes through job 5.
 
 ## When the trip is over
