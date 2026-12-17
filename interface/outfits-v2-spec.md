@@ -53,10 +53,12 @@ so a half-migrated base still loads.
    no change. With no Terms table or no occasion terms, the chips fall back
    to the Occasion field's choices that have looks or a known icon.
 
-3. **Lock status** (dropdown in the toolbar beside Add outfit). All locks
-   (default), Locked or Unlocked. No per-option counts; the look total reflects
-   the selected weather, occasion and lock status. Keep weather and occasion
-   chip counts and their existing filter logic unchanged.
+3. **Lock status** (two icon toggles in the toolbar beside Add outfit: lock
+   and unlock). Both unselected (default) means all looks. Tapping lock shows
+   Locked only, tapping unlock shows Unlocked only, and tapping the selected
+   icon clears it. No per-option counts; the look total reflects the selected
+   weather, occasion and lock status. Keep weather and occasion chip counts and
+   their existing filter logic unchanged.
 
 Tapping a selected weather or occasion chip clears it. No chip selected = no filter. The weather
 and occasion choices are remembered on the device. A remembered "Cold" from
@@ -74,17 +76,22 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 below the image shows the subtle `#N` beside the short garment names and the
 occasion icon(s) with accessible labels. Do not overlay the serial number or lock
 badge over the image, or display a separate Hot/Cool base label. Under the title
-and any applicable layer sections, a single action row has a tappable attribution
-icon on the left (person for Manual; agent otherwise; name shown on demand) and
-note, reject, edit and lock icons on the right. Keep locked state visible through
-the lock action or a read-only indicator. Existing notes and attribution display
-only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
+and any applicable layer sections, a single action row has the attribution
+on the left, always shown as an icon with the name beside it: a person icon with
+"Manual", or the standard AI sparkles icon with the agent's name (for example
+Claude duet), and note, reject, edit and lock icons on the right. Keep locked
+state visible through the lock action or a read-only indicator. Existing notes
+display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
 missing layer shows as "No warm layer yet" with no count. If exactly one
 On-person image attachment exists and its signature matches the current three
-layer ID lists (job 7), show a swipeable second slide, labeled **AI try-on · all
-layers**, with slide-selection controls. No placeholder or phantom person; hide stale
-images until regenerated. The wardrobe collage remains the first slide.
+layer ID lists (job 7), the image is a swipeable carousel: the AI try-on is the
+first slide (the default), marked with an "AI" badge and sparkles icon to show it
+is AI-generated, and the wardrobe collage is the second slide. No buttons; swipe
+only, with two small passive dots showing the current slide. Without a valid
+try-on (none, more than one, or stale), the card shows the wardrobe collage alone
+with no dots. No placeholder or phantom person; hide stale images until
+regenerated.
 
 **Actions on a card.**
 - 👎 Reject: asks what's off, saves it to Reject reason, sets Reject, hides
