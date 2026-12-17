@@ -153,20 +153,26 @@ This is a presentation-only revision: no data-field changes and no change to exi
 ## Required v4 interface changes (cutover gate)
 
 This is a design checklist; the v3 element must **not** be installed on the
-shared base unchanged. Use a fixed user picker above all three tabs, populated
-from active Users; persist selection locally. No default collaborator or
+shared base unchanged. Use one fixed family-member picker in the existing header on all three tabs, populated
+from active Users; persist selection locally. Compact outlined selector with name and
+chevron, no extra filter row. The design direction and family-only display scope
+are approved; final visual mock approval gates implementation. No default collaborator or
 implicit first person. Until selected, show no personal records. Scope every
 record query (including terms, scenarios, shopping, linked garment options,
-look counts and search) to Users contains selected ID OR blank. Recompute counts
+look counts and search) to Users contains selected ID OR blank for shareable tables.
+Outfits, Rules and Budget Rules must have Users exactly [selected ID]; hide and
+report any blank or multi-user row. Recompute counts
 and filters on switch; cancel open edits and clear cached data. Never render
 out-of-scope linked records. In forms show Users; new records default to selected
 user, existing rows show their full scope and changes require authorization.
-Shared/global and multi-user looks are read-only in normal single-user editing;
-provide explicit management workflow only after shared semantics approved.
+Outfit creation and edit use a single read-only owner, the current user. Never
+allow a blank owner, multiple owners, or sharing an outfit. Rules and Budget Rules
+have the same single-owner requirement. Form changes to shareable rows require
+explicit authorization; cancel pending forms when switching users.
 Use writable per-user No.; generate next unused number including history;
 validate concurrency. Write Scoped key on name or Users changes. Reference
 photos remain exclusively in scoped Config, not interface access. Test both
-users' list counts, create/edit, shared records, rejection, locks and try-on
+users' list counts, create/edit, shared wardrobe items/events, rejection, locks and try-on
 carousel; verify no cross-user data leakage through any detail or picker.
 Existing v3 interfaces stay untouched. Do not publish v4 until these changes
 and the migration validation pass. Family-only, not security isolation from
