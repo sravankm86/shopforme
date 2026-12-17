@@ -36,7 +36,7 @@ so a half-migrated base still loads.
 
 ## Outfits tab
 
-**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, lock/unlock icon toggles and a black + Outfit button.
+**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, a grouped lock/unlock control and a separate circular plus icon (white in dark mode, black in light mode), divided by a subtle vertical separator.
 
 1. **Weather** (first row). Chips:
    - ☀️ **Hot**: band Hot. Looks with no Cold piece.
@@ -53,7 +53,7 @@ so a half-migrated base still loads.
    no change. With no Terms table or no occasion terms, the chips fall back
    to the Occasion field's choices that have looks or a known icon.
 
-3. **Lock status** (two icon toggles in the toolbar beside + Outfit: lock
+3. **Lock status** (two icon toggles in a shared outlined control in the toolbar, separated from the plus action: lock
    and unlock). Both unselected (default) means all looks. Tapping lock shows
    Locked only, tapping unlock shows Unlocked only, and tapping the selected
    icon clears it. No per-option counts; the look total reflects the selected
@@ -83,14 +83,13 @@ Claude duet), and note, reject, edit and lock icons on the right. Keep locked
 state visible through the lock action or a read-only indicator. Existing notes
 display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
-missing layer shows as "No warm layer yet" with no count. If exactly one
-On-person image attachment exists and its signature matches the current three
-layer ID lists (job 7), the image is a swipeable carousel: the AI try-on is the
-first slide (the default), marked with an "AI" badge and sparkles icon to show it
-is AI-generated, and the wardrobe collage is the second slide. No buttons; swipe
-only, with two small passive dots showing the current slide. Without a valid
-try-on (none, more than one, or stale), the card shows the wardrobe collage alone
-with no dots. No placeholder or phantom person; hide stale images until
+missing layer shows as "No warm layer yet" with no count. If the On-person image attachment count is one for a look without a Warm
+layer or two for a look with a Warm layer, and its signature matches the current
+three layer ID lists (job 7), the image is a swipeable carousel: AI try-on(s)
+first (full ensemble, then base-only when applicable), each marked with an AI
+badge and sparkles icon, followed by the wardrobe collage. Swipe only; one
+passive dot per slide. Without a valid try-on (missing, unexpected count, or
+stale), the card shows the wardrobe collage alone with no dots. No placeholder or phantom person; hide stale images until
 regenerated.
 
 **Actions on a card.**
@@ -104,7 +103,7 @@ regenerated.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
   Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
-**Add outfit.** The header offers a black button labeled `+ Outfit` (white text, visible subtle border in dark mode) if creation is permitted. Choose one
+**Add outfit.** The header offers a high-contrast circular plus icon with the accessible label `Add outfit` if creation is permitted. Choose one
 active Occasion and a matching Active or Planned Dressing Scenario (auto-select
 when exactly one), optionally name it, select distinct kept/blank-status wardrobe
 pieces per appropriate layer, and save with Last updated by = Manual; Reject,
@@ -112,12 +111,12 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status). A search field (search by item name, short name, brand, category, color or layer) sits above the filters, beside a black `+ Piece` button when creation is permitted. Four compact native dropdowns in a two-column grid filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
+A grid of Kept pieces (or no status). The top toolbar shows the matching piece count, a search icon that expands a search field (item name, short name, brand, category, color or layer), and a separate high-contrast circular plus icon labeled `Add piece` when creation is permitted. Four lightweight dropdowns with custom chevrons sit in a single row (two columns on very narrow screens) and filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
 number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
 occasion counts/filter and the actual outfit cards with all layer sections and
-any valid AI try-on. Zero usage has an explicit empty state. + Piece opens the existing add form.
+any valid AI try-on. Zero usage has an explicit empty state. The plus icon opens the existing add form.
 The Edit tab preserves the existing form. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
 Status. Any status but Kept takes the piece off the list.
