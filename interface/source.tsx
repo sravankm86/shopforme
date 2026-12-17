@@ -1374,7 +1374,7 @@ function Shop({shop, outfits, wardrobe}: any) {
             piece,
             type: str(r, sf(F.type)) || 'Base',
             brand: str(r, sf(F.brand)),
-            price: money(str(r, sf(F.price)), str(r, sf(F.currency))),
+            price: money(str(r, sf(F.price)), str(r, sf(F.currency))) || str(r, sf('Legacy Price')),
             reason: str(r, sf(F.reason)),
             url: str(r, sf(F.url)),
             passWhy: str(r, sf(F.passReason)),
