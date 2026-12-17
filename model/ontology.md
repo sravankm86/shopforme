@@ -71,7 +71,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
    which need no shoes (R-L1).
 2. Every base piece and shoe is in the base list, every Warm piece in the warm
    list, every Insulation piece in the insulation list (R-L2).
-3. It does not mix Hot and Cold pieces (R-W3).
+3. Its base and shoes are compatible with the selected Hot or Cold mode (R-W3); optional removable layers are assessed independently.
 4. Every piece allows the look's Occasion through its Scenario preference
    (R-S1).
 5. Every piece is Kept, unless the look is tentative and the missing piece is
@@ -83,16 +83,16 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 
 | Concept | Rule |
 | --- | --- |
-| Look mode | Cold if any base or shoe is Cold, else Hot if any is Hot, else All |
+| Look mode | Eligible for Hot if no Cold base/shoe; eligible for Cold if no Hot base/shoe. All-season bases are eligible for both; mixed exclusive tags are invalid. |
 | Fits band | see [taxonomy.md](taxonomy.md#4-weather-band) |
-| Base kind | Hot base in the Hot band, Cool base in the other bands |
+| Base kind | Hot base in Hot mode, Cold base in Cold mode |
 | Live look | not retired, not rejected, no picks, all pieces Kept/blank or confirmed Ordered |
 | Tentative look | has one or more watchlist picks |
 | Broken look | a linked piece is no longer Kept |
 | Piece usage | number of live looks that use the piece, per scenario and overall |
-| Layer coverage | for each live Cool-base look: does it have a warm layer, and an insulation layer? A missing layer is a gap |
+| Layer coverage | For each Cold look, report linked Warm and Insulation individually; either may be absent without a gap. |
 | Pick value | distinct Locked, non-Rejected outfits a watchlist item enables; pending and rejected counted separately; multi-pick looks are conditional |
-| Gap | a scenario and band with too few live looks, a cool-base look without a matching layer, or a piece that is over-repeated |
+| Gap | a scenario and mode with too few viable base looks, or a piece that is over-repeated; not an absent optional layer |
 
 ## Inference the agent may make, and what it may not
 
@@ -103,7 +103,7 @@ Must not infer as fact: Weather mode from a product photo, fit, size, whether a
 piece was kept or returned, or any style preference. Ask, or read it from mail
 or the product page and say where it came from.
 
-## Scenario = occasion x weather band(s), optionally a trip
+## Scenario = occasion x Hot/Cold mode(s), optionally a trip
 
 A Scenario is:
 

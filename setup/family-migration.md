@@ -83,3 +83,5 @@ per-user migration_validation notes in Config.
   until explicitly reviewed.
 - Confirm whether identity table should duplicate settings; recommend no
   duplication (Config key+user is canonical).
+
+For a new deployment using 4.2 or later, finish the historical family migration first, then apply the binary weather normalization and verify the published interface as described in schema/CHANGES.md before advancing the global schema_version.

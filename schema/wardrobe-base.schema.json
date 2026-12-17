@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.1",
+  "version": "4.2",
   "tables": [
     {
       "name": "Users",
@@ -178,7 +178,7 @@
             "Hot",
             "Cold"
           ],
-          "description": "Hot = breathable, hot days only. Cold = cool weather only. All = both."
+          "description": "Garment compatibility: Hot = Hot only, Cold = Cold only, All = both. All is not a dress-for mode."
         },
         {
           "name": "Scenario preference",
@@ -322,10 +322,9 @@
           "type": "multipleSelects",
           "choices": [
             "Hot",
-            "Pleasant",
-            "Cool",
             "Cold"
-          ]
+          ],
+          "description": "Dress-for modes: Hot or Cold. Empty means unrestricted/unspecified as appropriate. Legacy Pleasant and Cool normalize to Cold."
         },
         {
           "name": "Kind",
@@ -556,7 +555,8 @@
             "All",
             "Hot",
             "Cold"
-          ]
+          ],
+          "description": "Garment compatibility: Hot = Hot only, Cold = Cold only, All = both. All is not a dress-for mode."
         },
         {
           "name": "Short name",
@@ -683,14 +683,14 @@
           "type": "multipleRecordLinks",
           "links_to": "My Wardrobe",
           "inverse_name": "Outfits 2",
-          "description": "Warm pieces worn over the base in the Cool band."
+          "description": "Optional removable Warm pieces for Cold weather; empty is valid."
         },
         {
           "name": "Insulation",
           "type": "multipleRecordLinks",
           "links_to": "My Wardrobe",
           "inverse_name": "Outfits 3",
-          "description": "Coat or jacket for the Cold band, rain or wind."
+          "description": "Optional outer protection for Cold weather; empty is valid."
         },
         {
           "name": "Shopping picks",
@@ -863,11 +863,9 @@
           "type": "multipleSelects",
           "choices": [
             "Hot",
-            "Pleasant",
-            "Cool",
             "Cold"
           ],
-          "description": "Empty = every band."
+          "description": "Dress-for modes: Hot or Cold. Empty means unrestricted/unspecified as appropriate. Legacy Pleasant and Cool normalize to Cold."
         },
         {
           "name": "Condition",
@@ -1325,30 +1323,16 @@
         "Range": ""
       },
       {
-        "Term": "Pleasant",
-        "Facet": "Weather band",
-        "Definition": "Mild: base only.",
-        "Order": 2,
-        "Range": ""
-      },
-      {
-        "Term": "Cool",
-        "Facet": "Weather band",
-        "Definition": "Base plus a warm layer.",
-        "Order": 3,
-        "Range": ""
-      },
-      {
         "Term": "Cold",
         "Facet": "Weather band",
-        "Definition": "Base, warm layer and insulation.",
-        "Order": 4,
+        "Definition": "Cold-compatible base, optional suitable Warm and/or Insulation.",
+        "Order": 2,
         "Range": ""
       },
       {
         "Term": "All",
         "Facet": "Weather mode",
-        "Definition": "Works in every band.",
+        "Definition": "Compatible with both Hot and Cold modes.",
         "Order": 1
       },
       {
@@ -1360,7 +1344,7 @@
       {
         "Term": "Cold",
         "Facet": "Weather mode",
-        "Definition": "Warm fabrics; only in Pleasant, Cool or Cold looks.",
+        "Definition": "Compatible with Cold looks only.",
         "Order": 3
       },
       {

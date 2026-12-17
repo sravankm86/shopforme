@@ -4,6 +4,49 @@ import {FieldType} from '@airtable/blocks/interface/models';
 
 // Short JSX factory for the compiled Airtable deployment payload (build.sh).
 const h = React.createElement, Fragment = React.Fragment;
+const CLASS_0 = 'flex items-center justify-between';
+const CLASS_1 = 'mx-auto flex flex-col';
+const CLASS_2 = 'flex items-center justify-center';
+const CLASS_3 = 'flex flex-1 items-center justify-center';
+const CLASS_4 = 'flex items-center';
+const CLASS_5 = 'mt-16 flex flex-col items-center text-center';
+const CLASS_6 = 'flex min-w-0 flex-col';
+const CLASS_7 = 'pointer-events-none absolute flex justify-center';
+const CLASS_8 = 'flex min-w-0 items-center';
+const CLASS_9 = 'flex items-center justify-center text-center';
+const CLASS_10 = 'flex min-h-0 w-full flex-1 items-center justify-center';
+const CLASS_11 = 'flex w-full items-center text-left';
+const CLASS_12 = 'mx-auto flex items-center justify-between px-4';
+const CLASS_13 = 'mx-auto flex flex-col px-4';
+const CLASS_14 = 'flex items-baseline justify-between';
+const CLASS_15 = 'grid grid-cols-2';
+const CLASS_16 = 'relative min-w-0';
+const COLOR_0 = '#F5F5F7';
+const COLOR_1 = '#1D1D1F';
+const COLOR_2 = '#EEEDEA';
+const COLOR_3 = '#111113';
+const COLOR_4 = '#FAFAF8';
+const COLOR_5 = '#A1A1A6';
+const COLOR_6 = '#6E6E73';
+const COLOR_7 = '#2C2C2E';
+const COLOR_8 = '#48484A';
+const COLOR_9 = '#FFFFFF';
+const COLOR_10 = 'rgba(17,17,19,0.86)';
+const COLOR_11 = 'rgba(250,250,248,0.86)';
+const COLOR_12 = '#0A84FF';
+const COLOR_13 = '#FF453A';
+const COLOR_14 = '#D70015';
+const COLOR_15 = '#0066CC';
+const COLOR_16 = 'rgba(255,255,255,0.92)';
+const COLOR_17 = '0 1px 4px rgba(0,0,0,0.12)';
+const COLOR_18 = '#1C1C1E';
+const COLOR_19 = '#3A3A3C';
+const COLOR_20 = '#E5E5EA';
+const COLOR_21 = 'rgba(255,255,255,0.22)';
+const COLOR_22 = '#16A34A';
+const COLOR_23 = '#DC2626';
+const COLOR_24 = '#404044';
+const COLOR_25 = '#DAD8D3';
 
 const SLOT: Record<string, number> = {
     outerwear: 0,
@@ -136,10 +179,8 @@ function Icon({name, size = 20, filled = false}: {name: string; size?: number; f
     );
 }
 const WEATHERS = [
-    // Three chips. The keys are the stored bands; the labels are what the person sees.
-    {key: 'Hot', icon: '☀️', label: 'Hot, over 70°F', short: 'Hot', group: 0},
-    {key: 'Pleasant', icon: '❄️', label: 'Cool, under 70°F', short: 'Cool', group: 1},
-    {key: 'Cool', icon: '🧥', plus: true, label: 'Cool with a warm layer', short: 'Warm layer', group: 1},
+    {key: 'Cold', icon: '❄️', label: 'Cold'},
+    {key: 'Hot', icon: '☀️', label: 'Hot'},
 ];
 // Occasions come from the base, not the code: Terms records with Facet
 // Occasion. Active terms (Retired unticked) are the chips, in Order; a retired
@@ -149,7 +190,7 @@ const WEATHERS = [
 type OccasionTerms = {active: string[]; aliases: Record<string, string>; icons: Record<string, string>};
 let termIcons: Record<string, string> = {};
 const occIcon = (n: string) => termIcons[n] || SCENARIO_ICON[n] || '';
-const BAND_KEYS = WEATHERS.map(w => w.key);
+
 
 // Shorts: a Shorts category, or a bottoms piece whose name says short(s) (not "short sleeve").
 function isShortsPiece(cat: string, name: string, short: string) {
@@ -174,82 +215,66 @@ function mix(hex: string, base: string, t: number) {
     return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-function FilterRow(props: {
-    label: string;
-    items: {key: string; icon: string; label: string; plus?: boolean; group?: number}[];
-    value: string;
-    onChange: (v: string) => void;
-    count: (k: string) => number;
-    hideZero?: boolean;
-    ink: string;
-    sub: string;
-    pill: string;
-    dark: boolean;
-}) {
-    const {label, items, value, onChange, count, hideZero, ink, sub, pill, dark} = props;
-    const stack = items.length > 5;
-    return (
-        <div className="flex items-center" style={{padding: '2px 6px 2px 10px', gap: 6}}>
-            <div style={{width: 58, flexShrink: 0, color: sub, fontSize: 12, fontWeight: 600, letterSpacing: '0.02em'}}>{label}</div>
-            <div role="radiogroup" aria-label={label} className="flex flex-1" style={{gap: 2, minWidth: 0}}>
-                {items.map((it, idx) => {
-                    const on = value === it.key;
-                    const sep = idx > 0 && it.group !== undefined && items[idx - 1].group !== it.group;
-                    const n = count(it.key);
-                    const empty = n === 0 && !on;
-                    const isText = it.icon === 'All';
-                    return (
-                        <React.Fragment key={it.key}>
-                        {sep && (
-                            <div
-                                aria-hidden="true"
-                                style={{width: 1, alignSelf: 'stretch', margin: '8px 4px', flexShrink: 0, background: dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}}
-                            />
-                        )}
-                        <button
-                            role="radio"
-                            aria-checked={on}
-                            aria-label={`${it.label}, ${n ? n : 'no'} ${n === 1 ? 'look' : 'looks'}`}
-                            title={it.label}
-                            onClick={() => onChange(it.key)}
-                            className={stack ? 'flex flex-1 flex-col items-center justify-center rounded-xl' : 'flex flex-1 items-center justify-center rounded-xl'}
-                            style={{
-                                height: stack ? 46 : 44,
-                                minWidth: 0,
-                                gap: stack ? 2 : 4,
-                                background: on ? pill : 'transparent',
-                                boxShadow: on ? (dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10), 0 1px 1px rgba(0,0,0,0.04)') : 'none',
-                                opacity: empty ? 0.35 : 1,
-                                transition: 'background 160ms ease, box-shadow 160ms ease',
-                                color: ink,
-                                border: 'none',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            {it.plus && <span style={{fontSize: 13, fontWeight: 700, color: on ? ink : sub, lineHeight: 1, marginRight: -2}}>+</span>}
-                            <span style={{fontSize: isText ? 13 : 17, fontWeight: isText ? 600 : 400, lineHeight: 1, filter: on || isText ? 'none' : 'saturate(0.85)'}}>
-                                {it.icon}
-                            </span>
-                            {!(hideZero && n === 0) && (
-                            <span
-                                style={{
-                                    fontSize: 12,
-                                    fontWeight: on ? 700 : 500,
-                                    color: on ? ink : sub,
-                                    fontVariantNumeric: 'tabular-nums',
-                                    lineHeight: 1,
-                                }}
-                            >
-                                {n}
-                            </span>
-                            )}
-                        </button>
-                        </React.Fragment>
-                    );
-                })}
-            </div>
+// Shared header controls. Accent ring is a shadow, never an outline border.
+function raised(dark: boolean, on = false): React.CSSProperties {
+    return {border: 0, borderRadius: 12, cursor: 'pointer',
+        background: dark ? '#37373B' : '#FFF', color: dark ? COLOR_0 : COLOR_1,
+        boxShadow: on ? (dark ? '0 0 0 2px #78B8FF,0 5px 9px #0009' : '0 0 0 2px #1971CE,0 5px 10px #0002') :
+            (dark ? '0 2px 5px #0008' : '0 2px 6px #0002'),
+        transform: on ? 'translateY(-1px)' : undefined};
+}
+function FilterHeader({dark, ink, sub, band, setTemp, weatherCount, occasion, setScenario, scenarioItems, scenarioCount, lockFilter, setLockFilter, lockCounts, canCreate, add}: any) {
+    const [menu,setMenu]=useState('');
+    const main=scenarioItems.filter((x:any)=>['Home','Casual outing','Event'].includes(x.key)).sort((a:any,b:any)=>['Home','Casual outing','Event'].indexOf(a.key)-['Home','Casual outing','Event'].indexOf(b.key));
+    const other=scenarioItems.filter((x:any)=>!main.some((m:any)=>m.key===x.key));
+    const extra=other.find((x:any)=>x.key===occasion);
+    const track=dark?'#242426':COLOR_2, surface=dark?'#303034':'#FFF', accent=dark?'#78B8FF':'#1971CE';
+    const label={fontSize:10,fontWeight:700,letterSpacing:'.08em',color:sub,marginBottom:8};
+    const badge=(n:number,on:boolean)=> <span style={{position:'absolute',top:-5,right:-5,minWidth:21,height:19,padding:'0 4px',borderRadius:999,display:'grid',placeItems:'center',fontSize:11,fontWeight:700,fontVariantNumeric:'tabular-nums',background:on?accent:(dark?'#525257':'#E2E1DE'),color:on?(dark?COLOR_3:'white'):ink,boxShadow:'0 1px 3px #0002'}}>{n}</span>;
+    const option=(it:any,count:number,active:boolean,choose:()=>void)=> <button key={it.key} role="option" aria-selected={active} onClick={choose} className={CLASS_0} style={{...raised(dark,active),width:'100%',minHeight:44,padding:'0 10px',gap:12,fontSize:14,whiteSpace:'nowrap'}}><span>{it.icon} {it.label}</span><span style={{fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{count}</span></button>;
+    const pop=(children:any,right=false)=> <div role="listbox" style={{position:'absolute',zIndex:32,top:'100%',marginTop:8,...(right?{right:0}:{left:0}),minWidth:158,display:'grid',gap:6,padding:8,borderRadius:14,background:surface,boxShadow:'0 8px 24px #0004'}}>{children}</div>;
+    return <div className={CLASS_1} style={{maxWidth:440,gap:9}} onKeyDown={e=>{if(e.key==='Escape')setMenu('');}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenu('');}}>
+      <div className="flex" style={{gap:9}}>
+        <div style={{background:track,borderRadius:16,padding:9,flex:'0 0 74px',position:'relative'}}>
+          <div style={label}>WEATHER</div>
+          <button aria-label={'Weather: '+band} aria-haspopup="listbox" aria-expanded={menu==='weather'} onClick={()=>setMenu(menu==='weather'?'':'weather')} className={CLASS_2} style={{...raised(dark),width:'100%',height:48,gap:3,fontSize:24}}><span aria-hidden="true">{WEATHERS.find(w=>w.key===band)?.icon}</span><Icon name="chevron" size={14}/></button>
+          {menu==='weather'&&pop(WEATHERS.map(w=>option(w,weatherCount(w.key),band===w.key,()=>{setTemp(w.key);setMenu('');})))}
         </div>
-    );
+        <div style={{background:track,borderRadius:16,padding:9,flex:1,minWidth:0,position:'relative'}}>
+          <div style={label}>OCCASION</div>
+          <div role="group" aria-label="Occasion" className="flex" style={{gap:7}}>
+            {main.map((it:any)=>{const on=occasion===it.key,n=scenarioCount(it.key);return <button key={it.key} title={it.label} aria-label={it.label+', '+n+' looks'} aria-pressed={on} onClick={()=>{setScenario(it.key);setMenu('');}} className={CLASS_3} style={{...raised(dark,on),height:48,minWidth:0,position:'relative',fontSize:25}}><span aria-hidden="true">{it.icon}</span>{badge(n,on)}</button>;})}
+            {!!other.length&&<button title="More occasions" aria-label={extra?extra.label+', '+scenarioCount(extra.key)+' looks':'More occasions'} aria-haspopup="listbox" aria-expanded={menu==='other'} aria-pressed={!!extra} onClick={()=>setMenu(menu==='other'?'':'other')} className={CLASS_2} style={{...raised(dark,!!extra),flex:main.length?'0 0 44px':1,height:48,position:'relative',fontSize:22}}>{extra?extra.icon:<span aria-hidden="true">…</span>}{extra&&badge(scenarioCount(extra.key),true)}</button>}
+          </div>
+          {menu==='other'&&pop(other.map((it:any)=>option(it,scenarioCount(it.key),occasion===it.key,()=>{setScenario(it.key);setMenu('');})),true)}
+        </div>
+      </div>
+      <div className={CLASS_4} style={{gap:10}}>
+        <div role="group" aria-label="Lock status" aria-live="polite" className="flex flex-1" style={{gap:6,background:track,borderRadius:16,padding:5,minWidth:0}}>
+          {['All','Locked','Unlocked'].map(k=>{const on=k===lockFilter,n=lockCounts[k];return <button key={k} aria-label={k+', '+n+' looks'} aria-pressed={on} title={k} onClick={()=>setLockFilter(k)} className={CLASS_3} style={{...raised(dark,on),height:44,minWidth:0,gap:5,fontSize:14,fontWeight:600}}>{k==='All'?k:<Icon name={k==='Locked'?'lock':'unlock'} size={18}/>}<span style={{fontSize:12,fontVariantNumeric:'tabular-nums',fontWeight:700}}>({n})</span></button>;})}
+        </div>
+        {canCreate&&<button aria-label="Add outfit" title="Add outfit" onClick={add} className={CLASS_2} style={{...raised(dark),width:44,height:44,flexShrink:0,borderRadius:999,background:dark?COLOR_0:COLOR_1,color:dark?COLOR_3:'#FFF'}}><Icon name="plus" size={24}/></button>}
+      </div>
+    </div>;
+}
+
+// Binary filter helpers: the same compatible all-season base can count once in each mode.
+function normalizeWeather(v: string | null) {
+    return v === 'Hot' ? 'Hot' : 'Cold';
+}
+function fitsWeather(x: any, band: string) {
+    const modes = x.pieces.map((p:any)=>p.mode);
+    return band === 'Hot' ? !modes.includes('Cold') : band === 'Cold' && !modes.includes('Hot');
+}
+function weatherLayers(x:any,band:string) {
+    return {warm:band==='Cold' && x.warmPieces.length>0,insul:band==='Cold' && x.insulPieces.length>0};
+}
+function filterCounts(rows:any[],band:string,occasion:string,lock:string) {
+    const weather=rows.filter(x=>fitsWeather(x,band));
+    const filtered=weather.filter(x=>!occasion||x.sc.includes(occasion));
+    const locked=filtered.filter(x=>x.isLocked);
+    const unlocked=filtered.filter(x=>!x.isLocked);
+    return {weather,filtered,shown:lock==='Locked'?locked:lock==='Unlocked'?unlocked:filtered,counts:{All:filtered.length,Locked:locked.length,Unlocked:unlocked.length}};
 }
 
 // Shared live-look and usage logic for both tabs.
@@ -384,21 +409,11 @@ function Deck(props: any) {
         } catch {}
     };
     const [temp, setTempRaw] = useState<string>(() => {
-        try {
-            const v = window.localStorage.getItem('outfits.weather2.'+family.user.id);
-            if (v === null) return 'Pleasant';
-            if (v === 'Cold') return 'Cool';
-            return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
-        } catch {
-            return 'Pleasant';
-        }
+        try {return normalizeWeather(window.localStorage.getItem('outfits.weather2.'+family.user.id));} catch {return 'Cold';}
     });
     const setTemp = (k: string) => {
-        const v = k === temp ? '' : k;
-        setTempRaw(v);
-        try {
-            window.localStorage.setItem('outfits.weather2.'+family.user.id, v);
-        } catch {}
+        const v=normalizeWeather(k);setTempRaw(v);
+        try {window.localStorage.setItem('outfits.weather2.'+family.user.id,v);}catch{}
     };
     const [editing, setEditing] = useState<any>(null);
     const [lockFilter, setLockFilter] = useState('All');
@@ -421,38 +436,13 @@ function Deck(props: any) {
         return i < 0 ? 99 : i;
     };
     rows.sort((a, b) => occIndex(a) - occIndex(b) || MODE_ORDER[a.lookMode] - MODE_ORDER[b.lookMode] || a.num - b.num);
-    const isHome = (x: any) => x.sc.includes('Home');
-    // Hot: Hot base. Cool (band Pleasant): Cool base. Warm layer (band Cool):
-    // Cool base + a warm or insulated layer, never Home.
-    const isCoolBase = (x: any) => x.lookMode !== 'Hot' && (!x.shorts || x.sc.includes('Workout') || isHome(x));
-    const fitsWeather = (x: any, t: string) => {
-        if (!t) return true;
-        if (t === 'Hot') return x.lookMode !== 'Cold';
-        if (t === 'Pleasant') return isCoolBase(x);
-        if (isHome(x) || x.lookMode === 'Hot') return false;
-        if (x.shorts && !x.sc.includes('Workout')) return false;
-        if (t === 'Cool') return x.warmPieces.length > 0 || x.insulPieces.length > 0;
-        return false;
-    };
-    const fitsScenario = (x: any, s: string) => !s || x.sc.includes(s);
     const occasion = scenarioOptions.includes(scenario) ? scenario : '';
-    const weatherItems = WEATHERS;
-    const band = weatherItems.some(w => w.key === temp) ? temp : '';
-    const filtered = rows.filter(x => fitsScenario(x, occasion) && fitsWeather(x, band));
-    const matchesLock = (x: any, k: string) => k === 'All' || (k === 'Locked' ? x.isLocked : !x.isLocked);
-    const shown = filtered.filter(x => matchesLock(x, lockFilter));
-    // Filters apply top to bottom: Weather (top row) counts are totals,
-    // Occasion counts are within the selected weather.
-    const weatherCount = (t: string) => rows.filter(x => fitsWeather(x, t)).length;
-    const scenarioCount = (s: string) => rows.filter(x => fitsScenario(x, s) && fitsWeather(x, band)).length;
-    const scenarioItems = scenarioOptions.map(n => ({key: n, icon: occIcon(n) || n.slice(0, 2), label: n}));
-    // Which layers a look shows for the chosen weather.
-    const layersFor = (x: any) => {
-        if (isHome(x)) return {warm: false, insul: false};
-        if (!band) return {warm: x.warmPieces.length > 0, insul: x.insulPieces.length > 0};
-        if (band === 'Cool') return {warm: true, insul: true};
-        return {warm: false, insul: false};
-    };
+    const band = normalizeWeather(temp);
+    const {weather,shown,counts:lockCounts}=filterCounts(rows,band,occasion,lockFilter);
+    const weatherCount=(t:string)=>rows.filter(x=>fitsWeather(x,t)).length;
+    const scenarioCount=(k:string)=>weather.filter(x=>x.sc.includes(k)).length;
+    const scenarioItems=scenarioOptions.map(n=>({key:n,icon:occIcon(n)||n.slice(0,2),label:n}));
+    const layersFor=(x:any)=>weatherLayers(x,band);
 
     const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
 
@@ -500,7 +490,8 @@ function Deck(props: any) {
         if (!outfits.hasPermissionToCreateRecords([{fields}])) throw new Error('No permission to create this outfit.');
         await scopedCreate(family, outfits, fields);
         setScenarioRaw('');
-        setTempRaw('');
+        const baseModes=sel.items.map((id:string)=>byId[id]?.mode);
+        setTemp(baseModes.includes('Hot')?'Hot':baseModes.includes('Cold')?'Cold':band);
         setLockFilter('All');
     };
     useEffect(() => {
@@ -509,11 +500,11 @@ function Deck(props: any) {
         return () => clearTimeout(t);
     }, [undo]);
 
-    const pageBg = dark ? '#111113' : '#FAFAF8';
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
-    const sub = dark ? '#A1A1A6' : '#6E6E73';
-    const track = dark ? '#2C2C2E' : '#EEEDEA';
-    const pill = dark ? '#48484A' : '#FFFFFF';
+    const pageBg = dark ? COLOR_3 : COLOR_4;
+    const ink = dark ? COLOR_0 : COLOR_1;
+    const sub = dark ? COLOR_5 : COLOR_6;
+    const track = dark ? COLOR_7 : COLOR_2;
+    const pill = dark ? COLOR_8 : COLOR_9;
 
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
@@ -521,60 +512,12 @@ function Deck(props: any) {
                 className="sticky top-0 px-4 pb-1 pt-2"
                 style={{
                     zIndex: 20,
-                    background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)',
+                    background: dark ? COLOR_10 : COLOR_11,
                     backdropFilter: 'blur(16px)',
                     WebkitBackdropFilter: 'blur(16px)',
                 }}
             >
-                <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
-                    <div className="overflow-hidden rounded-2xl" style={{background: track}}>
-                        <FilterRow
-                            label="Weather"
-                            items={weatherItems}
-                            value={band}
-                            onChange={setTemp}
-                            count={weatherCount}
-                            hideZero
-                            ink={ink}
-                            sub={sub}
-                            pill={pill}
-                            dark={dark}
-                        />
-                        <div style={{height: 1, margin: '0 12px', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}} />
-                        <FilterRow
-                            label="Occasion"
-                            items={scenarioItems}
-                            value={occasion}
-                            onChange={setScenario}
-                            count={scenarioCount}
-                            ink={ink}
-                            sub={sub}
-                            pill={pill}
-                            dark={dark}
-                        />
-                    </div>
-                    <div className="flex items-center justify-between" style={{marginTop: 2, gap: 6, color: sub, fontSize: 13, fontWeight: 500}}>
-                        <span aria-live="polite" style={{color: ink, fontWeight: 600, whiteSpace: 'nowrap'}}>
-                            {shown.length} {shown.length === 1 ? 'look' : 'looks'}
-                        </span>
-                        <div className="flex items-center" style={{gap: 12, minWidth: 0}}>
-                            {locked && (
-                                <div role="group" aria-label="Filter by lock" className="flex items-center" style={{flexShrink: 0, gap: 0, border: `1px solid ${dark ? '#404044' : '#DAD8D3'}`, borderRadius: 12, overflow: 'hidden'}}>
-                                    {(['Locked', 'Unlocked'] as const).map(k => {
-                                        const on = lockFilter === k;
-                                        return (
-                                            <button key={k} aria-label={k === 'Locked' ? 'Show locked looks only' : 'Show unlocked looks only'} title={k} aria-pressed={on} onClick={() => setLockFilter(on ? 'All' : k)} className="flex items-center justify-center" style={{width: 44, height: 44, borderRadius: 0, border: 0, borderLeft: k === 'Unlocked' ? `1px solid ${dark ? '#404044' : '#DAD8D3'}` : 'none', background: on ? track : 'transparent', color: on ? ink : sub, cursor: 'pointer'}}>
-                                                <Icon name={k === 'Locked' ? 'lock' : 'unlock'} size={18} filled={on && k === 'Locked'} />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                            {locked && canCreate && <span aria-hidden="true" style={{height: 26, width: 1, background: dark ? '#404044' : '#DAD8D3'}} />}
-                            {canCreate && <button aria-label="Add outfit" title="Add outfit" onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} className="flex items-center justify-center" style={{width: 44, height: 44, flexShrink: 0, background: dark ? '#F5F5F7' : '#000', color: dark ? '#111113' : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button>}
-                        </div>
-                    </div>
-                </div>
+                <FilterHeader {...{dark,ink,sub,band,setTemp,weatherCount,occasion,setScenario,scenarioItems,scenarioCount,lockFilter,setLockFilter,lockCounts,canCreate}} add={()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion})}/>
             </div>
 
             <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 24}}>
@@ -598,10 +541,10 @@ function Deck(props: any) {
                     />
                 ))}
                 {!shown.length && (
-                    <div className="mt-16 flex flex-col items-center text-center">
+                    <div className={CLASS_5}>
                         <div className="text-4xl">✨</div>
                         <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>
-                            {band === 'Cool' ? 'No warm layer yet' : 'No looks here yet'}
+                            No looks here yet
                         </p>
                     </div>
                 )}
@@ -613,14 +556,14 @@ function Deck(props: any) {
                         bottom: TAB_H + 16,
                         transform: 'translateX(-50%)',
                         height: 44,
-                        background: dark ? '#F5F5F7' : '#1D1D1F',
-                        color: dark ? '#1D1D1F' : '#FFFFFF',
+                        background: dark ? COLOR_0 : COLOR_1,
+                        color: dark ? COLOR_1 : COLOR_9,
                         boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
                         zIndex: 50,
                     }}
                 >
                     <span>Hid {undo.name}</span>
-                    <button onClick={doUndo} style={{fontWeight: 600, color: dark ? '#0A84FF' : '#64D2FF'}}>
+                    <button onClick={doUndo} style={{fontWeight: 600, color: dark ? COLOR_12 : '#64D2FF'}}>
                         Undo
                     </button>
                 </div>
@@ -675,8 +618,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
         transition: 'color 160ms ease',
     });
     const green = dark ? '#30D158' : '#248A3D';
-    const red = dark ? '#FF453A' : '#D70015';
-    const blue = dark ? '#0A84FF' : '#0066CC';
+    const red = dark ? COLOR_13 : COLOR_14;
+    const blue = dark ? COLOR_12 : COLOR_15;
 
     const open = (m: 'down' | 'note') => {
         setText(o.note || '');
@@ -703,7 +646,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             <div ref={mediaRef} aria-label={aiImages.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (aiImages.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(aiImages.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={aiImages.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
               {aiImages.map((url, i) => <div key={i} style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
                   <img src={url} alt={i === 1 ? "AI-generated try-on without the warm layer" : "AI-generated try-on of the complete outfit, all layers"} draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
-                  <span role="img" aria-label="AI-generated image" title="AI-generated image" className="flex items-center" style={{position: 'absolute', top: 12, left: 12, gap: 4, background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}><Icon name="sparkles" size={14} />AI</span>
+                  <span role="img" aria-label="AI-generated image" title="AI-generated image" className={CLASS_4} style={{position: 'absolute', top: 12, left: 12, gap: 4, background: COLOR_16, color: COLOR_1, borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: COLOR_17}}><Icon name="sparkles" size={14} />AI</span>
               </div>)}
               <div style={aiImages.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
@@ -720,7 +663,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 }}
             >
                 <div className="absolute inset-0 flex" style={{padding: 24, gap: 8}}>
-                    <div className="flex min-w-0 flex-col" style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
+                    <div className={CLASS_6} style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
                         {leftCol.map((p, i) => (
                             <div key={p.id} className="flex min-h-0" style={{flex: layerFlex(i, leftCol.length)}}>
                                 <Cut p={p} />
@@ -728,7 +671,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                         ))}
                     </div>
                     {(rightTop.length > 0 || shoes.length > 0 || extras.length > 0) && (
-                        <div className="flex min-w-0 flex-col" style={{gap: 8, flex: 1}}>
+                        <div className={CLASS_6} style={{gap: 8, flex: 1}}>
                             {rightTop.map(p => (
                                 <div key={p.id} className="flex min-h-0" style={{flex: 7}}>
                                     <Cut p={p} />
@@ -761,7 +704,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                             background: 'rgba(255,255,255,0.86)',
                             backdropFilter: 'blur(14px)',
                             WebkitBackdropFilter: 'blur(14px)',
-                            color: '#1D1D1F',
+                            color: COLOR_1,
                         }}
                     >
                         {pieces.map(p => (
@@ -774,7 +717,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             </div>
               </div>
             </div>
-            {aiImages.length > 0 && <div className="pointer-events-none absolute flex justify-center" aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
+            {aiImages.length > 0 && <div className={CLASS_7} aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
                 {Array.from({length: aiImages.length + 1}, (_, i) => i).map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
             </div>}
             </div>
@@ -784,7 +727,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', color: ink, overflowWrap: 'anywhere'}}>
                     {pieces.map(p => p.short || p.name).join('  ·  ')}
                 </div>
-                {o.sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n} className="flex items-center justify-center" style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
+                {o.sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n} className={CLASS_2} style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
             </div>
 
             {layers.warm && (
@@ -816,7 +759,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             {(o.updatedBy || canEdit || o.isLocked) && (
                 <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
                     {o.updatedBy ? (
-                        <span title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`} className="flex min-w-0 items-center" style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500}}>
+                        <span title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`} className={CLASS_8} style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500}}>
                             <span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase() === 'manual' ? <Icon name="person" size={17} /> : <Icon name="sparkles" size={17} />}</span>
                             <span className="truncate">{o.updatedBy}</span>
                         </span>
@@ -824,22 +767,22 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                     {canEdit ? (
                         <div className="flex shrink-0 items-center" style={{gap: 2}}>
                             {hasNote && (
-                                <button aria-label={o.note ? 'Edit note' : 'Add a note'} title={o.note ? 'Edit note' : 'Add a note'} aria-expanded={mode === 'note'} disabled={saving || mode === 'down'} onClick={() => mode === 'note' ? close() : open('note')} className="flex items-center justify-center" style={iconBtn(mode === 'note' || !!o.note, ink)}>
+                                <button aria-label={o.note ? 'Edit note' : 'Add a note'} title={o.note ? 'Edit note' : 'Add a note'} aria-expanded={mode === 'note'} disabled={saving || mode === 'down'} onClick={() => mode === 'note' ? close() : open('note')} className={CLASS_2} style={iconBtn(mode === 'note' || !!o.note, ink)}>
                                     <Icon name="note" size={19} filled={!!o.note} />
                                 </button>
                             )}
                             {rateable && (
-                                <button aria-label="Not for me" title="Not for me" aria-expanded={mode === 'down'} disabled={saving || mode === 'note'} onClick={() => mode === 'down' ? close() : open('down')} className="flex items-center justify-center" style={iconBtn(mode === 'down', red)}>
+                                <button aria-label="Not for me" title="Not for me" aria-expanded={mode === 'down'} disabled={saving || mode === 'note'} onClick={() => mode === 'down' ? close() : open('down')} className={CLASS_2} style={iconBtn(mode === 'down', red)}>
                                     <Icon name="down" />
                                 </button>
                             )}
                             {canOverride && !o.isLocked && (
-                                <button aria-label="Edit outfit" title="Edit outfit" disabled={!!mode || saving} onClick={onEdit} className="flex items-center justify-center" style={iconBtn(false, '#8E44AD')}>
+                                <button aria-label="Edit outfit" title="Edit outfit" disabled={!!mode || saving} onClick={onEdit} className={CLASS_2} style={iconBtn(false, '#8E44AD')}>
                                     <Icon name="edit" />
                                 </button>
                             )}
                             {hasLock && (
-                                <button aria-label={o.isLocked ? 'Unlock' : 'Lock as final'} title={o.isLocked ? 'Unlock' : 'Lock as final'} aria-pressed={o.isLocked} disabled={!!mode || saving} onClick={onLock} className="flex items-center justify-center" style={iconBtn(o.isLocked, blue)}>
+                                <button aria-label={o.isLocked ? 'Unlock' : 'Lock as final'} title={o.isLocked ? 'Unlock' : 'Lock as final'} aria-pressed={o.isLocked} disabled={!!mode || saving} onClick={onLock} className={CLASS_2} style={iconBtn(o.isLocked, blue)}>
                                     <Icon name={o.isLocked ? 'lock' : 'unlock'} filled={o.isLocked} />
                                 </button>
                             )}
@@ -859,9 +802,9 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                         className="rounded-2xl"
                         style={{
                             padding: 12,
-                            background: dark ? '#1C1C1E' : '#FFFFFF',
+                            background: dark ? COLOR_18 : COLOR_9,
                             color: ink,
-                            border: `1px solid ${dark ? '#3A3A3C' : '#E5E5EA'}`,
+                            border: `1px solid ${dark ? COLOR_19 : COLOR_20}`,
                             outline: 'none',
                             fontSize: 16,
                             fontFamily: UI_FONT,
@@ -875,7 +818,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                                 height: 44,
                                 fontSize: 15,
                                 fontWeight: 600,
-                                color: dark ? '#1D1D1F' : '#FFFFFF',
+                                color: dark ? COLOR_1 : COLOR_9,
                                 background: mode === 'down' ? red : ink,
                                 opacity: saving ? 0.6 : 1,
                             }}
@@ -885,7 +828,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                         </button>
                         <button
                             className="rounded-full"
-                            style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? '#2C2C2E' : '#EEEDEA', color: ink}}
+                            style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? COLOR_7 : COLOR_2, color: ink}}
                             onClick={close}
                         >
                             Cancel
@@ -940,12 +883,12 @@ function Layer({title, pieces, gap, folded, onToggle, dark, ink, sub}: any) {
                     </div>
                 ) : (
                     <div
-                        className="flex items-center justify-center text-center"
+                        className={CLASS_9}
                         style={{
                             borderRadius: 20,
                             aspectRatio: '3 / 1',
                             padding: 16,
-                            border: `1.5px dashed ${dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'}`,
+                            border: `1.5px dashed ${dark ? COLOR_21 : 'rgba(0,0,0,0.18)'}`,
                             color: sub,
                             fontSize: 14,
                             fontWeight: 500,
@@ -977,7 +920,7 @@ function Cut({p}: {p: Piece}) {
     const clipId = `c-${p.id}`;
     if (p.cut) {
         return (
-            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+            <div className={CLASS_10}>
                 <svg
                     viewBox={`${vx} ${vy} ${vw} ${vh}`}
                     preserveAspectRatio="xMidYMid meet"
@@ -1005,7 +948,7 @@ function Cut({p}: {p: Piece}) {
         );
     }
     return (
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+        <div className={CLASS_10}>
             <svg
                 viewBox={`${vx} ${vy} ${vw} ${vh}`}
                 preserveAspectRatio="xMidYMid meet"
@@ -1053,11 +996,11 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
     const [q, setQ] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
-    const sub = dark ? '#A1A1A6' : '#6E6E73';
-    const bg = dark ? '#111113' : '#FAFAF8';
-    const card = dark ? '#1C1C1E' : '#FFFFFF';
-    const line = dark ? '#3A3A3C' : '#E5E5EA';
+    const ink = dark ? COLOR_0 : COLOR_1;
+    const sub = dark ? COLOR_5 : COLOR_6;
+    const bg = dark ? COLOR_3 : COLOR_4;
+    const card = dark ? COLOR_18 : COLOR_9;
+    const line = dark ? COLOR_19 : COLOR_20;
     const accent = '#8E44AD';
     const byId: Record<string, any> = {};
     pool.forEach((p: any) => (byId[p.id] = p));
@@ -1113,7 +1056,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
             <button
                 key={p.id}
                 onClick={() => add(gr.key, p.id)}
-                className="flex w-full items-center text-left"
+                className={CLASS_11}
                 style={{gap: 12, padding: '8px 4px', minHeight: 56, borderBottom: `0.5px solid ${line}`, color: ink}}
             >
                 {thumb(p, 44)}
@@ -1130,7 +1073,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
         );
         return (
             <div className="rounded-2xl" style={{marginTop: 8, background: card, border: `1px solid ${line}`, padding: '8px 12px 12px'}}>
-                <div className="flex items-center" style={{gap: 8}}>
+                <div className={CLASS_4} style={{gap: 8}}>
                     <input
                         autoFocus
                         value={q}
@@ -1170,7 +1113,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                     borderBottom: `0.5px solid ${line}`,
                 }}
             >
-                <div className="mx-auto flex items-center justify-between px-4" style={{maxWidth: 440, height: 52}}>
+                <div className={CLASS_12} style={{maxWidth: 440, height: 52}}>
                     <button onClick={onClose} disabled={busy} style={{minHeight: 44, color: sub, fontSize: 16}}>
                         Cancel
                     </button>
@@ -1184,7 +1127,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                     </button>
                 </div>
             </div>
-            <div className="mx-auto flex flex-col px-4" style={{maxWidth: 440, gap: 28, paddingTop: 16, paddingBottom: 48}}>
+            <div className={CLASS_13} style={{maxWidth: 440, gap: 28, paddingTop: 16, paddingBottom: 48}}>
                 <OwnerLine />
                 {occs.length > 0 && (
                     <section>
@@ -1225,7 +1168,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                 </section>}
                 {groups.map(gr => (
                     <section key={gr.key}>
-                        <div className="flex items-baseline justify-between" style={{marginBottom: 8}}>
+                        <div className={CLASS_14} style={{marginBottom: 8}}>
                             <div style={{fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: sub}}>{gr.title}</div>
                             <div style={{fontSize: 12, color: sub}}>{gr.hint}</div>
                         </div>
@@ -1233,7 +1176,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                             {sel[gr.key].map((id: string) => {
                                 const p = byId[id];
                                 return (
-                                    <div key={id} className="flex items-center" style={{gap: 12, padding: '8px 0', borderBottom: `0.5px solid ${line}`}}>
+                                    <div key={id} className={CLASS_4} style={{gap: 12, padding: '8px 0', borderBottom: `0.5px solid ${line}`}}>
                                         {thumb(p, 52)}
                                         <div className="min-w-0 flex-1 truncate" style={{fontSize: 15, fontWeight: 500}}>
                                             {label(p)}
@@ -1268,7 +1211,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                         {adding === gr.key && picker(gr)}
                     </section>
                 ))}
-                {err && <div style={{color: dark ? '#FF453A' : '#D70015', fontSize: 14}}>{err}</div>}
+                {err && <div style={{color: dark ? COLOR_13 : COLOR_14, fontSize: 14}}>{err}</div>}
                 <p style={{fontSize: 13, color: sub, lineHeight: '18px'}}>
                     Saved as Manual. Lock the outfit if you want it frozen for future outfit runs.
                 </p>
@@ -1507,8 +1450,8 @@ async function moveWatchlistItem(ctx:any,shop:any,outfits:any,wardrobe:any,pickI
 function Shop({shop, outfits, wardrobe}: any) {
     const family=useContext(FamilyContext);
     const {colorScheme}=useColorScheme();
-    const dark=colorScheme==='dark', ink=dark?'#F5F5F7':'#1D1D1F', sub=dark?'#A1A1A6':'#6E6E73', track=dark?'#2C2C2E':'#EEEDEA', pageBg=dark?'#111113':'#FAFAF8';
-    const t={dark,ink,sub,track,pill:dark?'#48484A':'#FFFFFF',pageBg};
+    const dark=colorScheme==='dark', ink=dark?COLOR_0:COLOR_1, sub=dark?COLOR_5:COLOR_6, track=dark?COLOR_7:COLOR_2, pageBg=dark?COLOR_3:COLOR_4;
+    const t={dark,ink,sub,track,pill:dark?COLOR_8:COLOR_9,pageBg};
     const sf=(n:string)=>fieldIn(shop,n), of=(n:string)=>fieldIn(outfits,n), wf=(n:string)=>fieldIn(wardrobe,n);
     const pickRecords=useScopedRecords(shop), outfitRecords=useScopedRecords(outfits), wardrobeRecords=useScopedRecords(wardrobe);
     const [openId,setOpenId]=useState<string|null>(null), [adding,setAdding]=useState(false), [message,setMessage]=useState('');
@@ -1560,7 +1503,7 @@ function Shop({shop, outfits, wardrobe}: any) {
         if(file&&sf('Images')){if(!shop.hasPermissionToUploadAttachmentBlobs(id,sf('Images'))) {setMessage('Item saved; photo upload is not permitted.');return id;} try {await shop.uploadAttachmentBlobsToRecordAsync(id,sf('Images'),[{blob:file,filename:file.name}]);}catch{setMessage('Item saved, but photo upload failed. Add it to the existing item rather than creating a duplicate.');}}
         return id;
     };
-    return <div style={shell} className="pb-12"><div className="mx-auto flex flex-col px-4" style={{maxWidth:440,gap:14,paddingTop:10}}>
+    return <div style={shell} className="pb-12"><div className={CLASS_13} style={{maxWidth:440,gap:14,paddingTop:10}}>
         {message&&<div role="status" style={{background:track,padding:12,borderRadius:12}}>{message}<button style={{...btn,minHeight:30,marginLeft:8}} onClick={()=>setMessage('')}>Dismiss</button></div>}
         {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
         open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} onBack={back}
@@ -1568,9 +1511,9 @@ function Shop({shop, outfits, wardrobe}: any) {
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
             onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,open.record.id,received);setOpenId(null);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
             onSaveLook={saveLook} canJudge={outfits.hasPermissionToUpdateRecords()}/>:
-        <><div className="flex items-center justify-between"><span style={{fontSize:14,fontWeight:600}}>{active.length} watchlisted {active.length===1?'item':'items'}</span>{canAdd&&<button aria-label="Add watchlist item" style={{...btn,width:44,padding:0,borderRadius:999,background:ink,color:pageBg}} onClick={()=>setAdding(true)}><Icon name="plus" size={23}/></button>}</div>
-        {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className="flex w-full items-center text-left" style={{gap:12,padding:10,borderRadius:20,background:dark?'#1C1C1E':'#FFFFFF',color:ink,border:0}}>
-            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?'#16A34A':sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
+        <><div className={CLASS_0}><span style={{fontSize:14,fontWeight:600}}>{active.length} watchlisted {active.length===1?'item':'items'}</span>{canAdd&&<button aria-label="Add watchlist item" style={{...btn,width:44,padding:0,borderRadius:999,background:ink,color:pageBg}} onClick={()=>setAdding(true)}><Icon name="plus" size={23}/></button>}</div>
+        {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className={CLASS_11} style={{gap:12,padding:10,borderRadius:20,background:dark?COLOR_18:COLOR_9,color:ink,border:0}}>
+            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?COLOR_22:sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
         </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>Your watchlist is empty. Add a product or ask your stylist to find one.</div>}</>}
     </div></div>;
 }
@@ -1586,7 +1529,7 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
         <label style={{fontSize:13,color:t.sub}}>Weather<select style={input} value={v['Weather mode']} onChange={e=>set('Weather mode',e.target.value)}><option value="">Not sure yet</option>{['All','Hot','Cold'].map(x=><option key={x}>{x}</option>)}</select></label>
         <label style={{fontSize:13,color:t.sub}}>Your notes<textarea rows={3} style={input} value={v.Notes} onChange={e=>set('Notes',e.target.value)} placeholder="What you like or how you want to wear it"/></label>
         <label style={{fontSize:13,color:t.sub}}>Product photo<input type="file" accept="image/*" onChange={e=>setPhoto(e.target.files?.[0]||null)} style={input}/></label>
-        {error&&<div role="alert" style={{color:'#DC2626'}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
+        {error&&<div role="alert" style={{color:COLOR_23}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
     </form>;
 }
 function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
@@ -1597,13 +1540,13 @@ function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveL
     return <>
         <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
         <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
-        <div style={{background:t.track,borderRadius:16,padding:14}}><div className="flex items-center justify-between"><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}> {editing?'Cancel':'Edit'}</button>}</div>
+        <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}> {editing?'Cancel':'Edit'}</button>}</div>
         {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
-        <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:8}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:24,color:v.label==='Buy'?'#16A34A':t.ink}}>{v.label}</strong><p style={{fontSize:14,whiteSpace:'pre-wrap',color:t.sub}}>{v.explanation}</p>{p.reason&&v.explanation!==p.reason&&<p style={{fontSize:13,color:t.sub}}>Last agent assessment: {p.reason}</p>}
-        <div className="grid grid-cols-3" style={{gap:6,textAlign:'center'}}>{[['Locked',counts.Locked,'#16A34A'],['Rejected',counts.Rejected,'#DC2626'],['Pending',counts.Pending,t.sub]].map(([label,n,color])=><div key={String(label)} style={{background:t.track,padding:8,borderRadius:10}}><div style={{fontSize:22,fontWeight:700,color:String(color)}}>{n}</div><div style={{fontSize:12}}>{label}</div></div>)}</div>{counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional} locked look(s) still need other watchlist items.</div>}</div>
+        <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:8}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:24,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong><p style={{fontSize:14,whiteSpace:'pre-wrap',color:t.sub}}>{v.explanation}</p>{p.reason&&v.explanation!==p.reason&&<p style={{fontSize:13,color:t.sub}}>Last agent assessment: {p.reason}</p>}
+        <div className="grid grid-cols-3" style={{gap:6,textAlign:'center'}}>{[['Locked',counts.Locked,COLOR_22],['Rejected',counts.Rejected,COLOR_23],['Pending',counts.Pending,t.sub]].map(([label,n,color])=><div key={String(label)} style={{background:t.track,padding:8,borderRadius:10}}><div style={{fontSize:22,fontWeight:700,color:String(color)}}>{n}</div><div style={{fontSize:12}}>{label}</div></div>)}</div>{counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional} locked look(s) still need other watchlist items.</div>}</div>
         {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
-        {error&&<div role="alert" style={{padding:10,borderRadius:10,color:'#DC2626',background:t.track}}>{error}</div>}
-        <div className="flex items-center justify-between" style={{marginTop:12}}><h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3><select value={filter} onChange={e=>setFilter(e.target.value)} style={{...btn,minHeight:38}}>{['All','Locked','Rejected','Pending'].map(x=><option key={x}>{x}</option>)}</select></div>
+        {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
+        <div className={CLASS_0} style={{marginTop:12}}><h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3><select value={filter} onChange={e=>setFilter(e.target.value)} style={{...btn,minHeight:38}}>{['All','Locked','Rejected','Pending'].map(x=><option key={x}>{x}</option>)}</select></div>
         <div style={{display:'flex',flexDirection:'column',gap:18}}>{looks.filter((l:any)=>filter==='All'||l.judgment===filter).map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
         {!looks.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No outfit suggestions yet.</p>}
     </>;
@@ -1613,12 +1556,12 @@ function WatchLook({o,t,canJudge,onSave}:any) {
     const save=async(j:string,n:string)=>{setBusy(true);setError('');try{await onSave(o,j,n);setEdit(false);}catch(e:any){setError(e?.message||'Unable to save feedback.');}finally{setBusy(false);}};
     const groups=[['Base',o.pieces],['Warm layer',o.warmPieces],['Insulation',o.insulPieces],['Unclassified',o.otherPieces]];
     const btn={minHeight:44,padding:'8px 10px',borderRadius:10,border:0,color:t.ink,background:t.track,fontSize:13,fontWeight:600};
-    return <article style={{borderRadius:20,padding:12,background:t.dark?'#1C1C1E':'#FFFFFF',display:'flex',flexDirection:'column',gap:10}}>
-        <div className="flex items-center justify-between"><strong>#{o.num||'—'} · {o.sc.join(' · ')||'Outfit'}</strong><span style={{fontSize:12,fontWeight:700,color:o.judgment==='Locked'?'#16A34A':o.judgment==='Rejected'?'#DC2626':t.sub}}>{o.judgment}</span></div>
-        {groups.map(([name,ps]:any)=>ps.length>0&&<div key={name}><div style={{fontSize:12,fontWeight:600,color:t.sub,marginBottom:6}}>{name}</div><div className="grid grid-cols-2" style={{gap:8}}>{ps.map((p:Piece)=><div key={p.id} style={{minWidth:0}}><div style={{position:'relative',aspectRatio:'1/1',background:SURFACE,borderRadius:12,padding:12,display:'flex'}}><Cut p={p}/><span style={{position:'absolute',top:5,left:5,borderRadius:6,background:p.source==='Watchlist'?'#2563EB':'#FFFFFF',color:p.source==='Watchlist'?'white':'#1D1D1F',fontSize:10,fontWeight:700,padding:'3px 6px'}}>{p.source==='Watchlist'?'Watchlist':p.ordered?'Wardrobe · Ordered':'Wardrobe'}</span></div><div style={{fontSize:12,marginTop:4,overflowWrap:'anywhere'}}>{p.short||p.name}</div></div>)}</div></div>)}
+    return <article style={{borderRadius:20,padding:12,background:t.dark?COLOR_18:COLOR_9,display:'flex',flexDirection:'column',gap:10}}>
+        <div className={CLASS_0}><strong>#{o.num||'—'} · {o.sc.join(' · ')||'Outfit'}</strong><span style={{fontSize:12,fontWeight:700,color:o.judgment==='Locked'?COLOR_22:o.judgment==='Rejected'?COLOR_23:t.sub}}>{o.judgment}</span></div>
+        {groups.map(([name,ps]:any)=>ps.length>0&&<div key={name}><div style={{fontSize:12,fontWeight:600,color:t.sub,marginBottom:6}}>{name}</div><div className={CLASS_15} style={{gap:8}}>{ps.map((p:Piece)=><div key={p.id} style={{minWidth:0}}><div style={{position:'relative',aspectRatio:'1/1',background:SURFACE,borderRadius:12,padding:12,display:'flex'}}><Cut p={p}/><span style={{position:'absolute',top:5,left:5,borderRadius:6,background:p.source==='Watchlist'?'#2563EB':COLOR_9,color:p.source==='Watchlist'?'white':COLOR_1,fontSize:10,fontWeight:700,padding:'3px 6px'}}>{p.source==='Watchlist'?'Watchlist':p.ordered?'Wardrobe · Ordered':'Wardrobe'}</span></div><div style={{fontSize:12,marginTop:4,overflowWrap:'anywhere'}}>{p.short||p.name}</div></div>)}</div></div>)}
         {edit?<div><textarea style={{width:'100%',background:t.track,color:t.ink,borderRadius:10,padding:10}} rows={3} value={note} onChange={e=>setNote(e.target.value)}/><div className="flex" style={{gap:6}}><button disabled={busy} style={btn} onClick={()=>save(o.judgment,note)}>Save note</button><button style={btn} onClick={()=>setEdit(false)}>Cancel</button></div></div>:o.note?<p style={{whiteSpace:'pre-wrap',fontSize:13,color:t.sub}}>{o.note}</p>:null}
-        {canJudge&&<div className="flex flex-wrap" style={{gap:6}}><button disabled={busy} aria-pressed={o.judgment==='Locked'} style={{...btn,color:o.judgment==='Locked'?'#16A34A':t.ink}} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)}><Icon name={o.judgment==='Locked'?'unlock':'lock'} size={15}/> {o.judgment==='Locked'?'Unlock':'Lock'}</button><button disabled={busy||o.judgment==='Locked'} aria-pressed={o.judgment==='Rejected'} style={{...btn,color:o.judgment==='Rejected'?'#DC2626':t.ink}} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)}><Icon name="down" size={15}/> {o.judgment==='Rejected'?'Undo reject':'Reject'}</button><button disabled={busy} style={btn} onClick={()=>{setNote(o.note);setEdit(!edit);}}><Icon name="note" size={15}/> Note</button></div>}
-        {error&&<div role="alert" style={{color:'#DC2626',fontSize:13}}>{error}</div>}
+        {canJudge&&<div className="flex flex-wrap" style={{gap:6}}><button disabled={busy} aria-pressed={o.judgment==='Locked'} style={{...btn,color:o.judgment==='Locked'?COLOR_22:t.ink}} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)}><Icon name={o.judgment==='Locked'?'unlock':'lock'} size={15}/> {o.judgment==='Locked'?'Unlock':'Lock'}</button><button disabled={busy||o.judgment==='Locked'} aria-pressed={o.judgment==='Rejected'} style={{...btn,color:o.judgment==='Rejected'?COLOR_23:t.ink}} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)}><Icon name="down" size={15}/> {o.judgment==='Rejected'?'Undo reject':'Reject'}</button><button disabled={busy} style={btn} onClick={()=>{setNote(o.note);setEdit(!edit);}}><Icon name="note" size={15}/> Note</button></div>}
+        {error&&<div role="alert" style={{color:COLOR_23,fontSize:13}}>{error}</div>}
     </article>;
 }
 
@@ -1852,13 +1795,13 @@ function ItemForm({table, record, onClose, embedded}: any) {
         }
     };
 
-    const pageBg = dark ? '#111113' : '#FAFAF8';
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
-    const sub = dark ? '#A1A1A6' : '#6E6E73';
-    const track = dark ? '#2C2C2E' : '#EEEDEA';
-    const pill = dark ? '#48484A' : '#FFFFFF';
-    const card = dark ? '#1C1C1E' : '#FFFFFF';
-    const line = dark ? '#3A3A3C' : '#E5E5EA';
+    const pageBg = dark ? COLOR_3 : COLOR_4;
+    const ink = dark ? COLOR_0 : COLOR_1;
+    const sub = dark ? COLOR_5 : COLOR_6;
+    const track = dark ? COLOR_7 : COLOR_2;
+    const pill = dark ? COLOR_8 : COLOR_9;
+    const card = dark ? COLOR_18 : COLOR_9;
+    const line = dark ? COLOR_19 : COLOR_20;
     const t = {dark, ink, sub, track, pill, card, line};
 
     const input = {
@@ -1902,9 +1845,9 @@ function ItemForm({table, record, onClose, embedded}: any) {
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-48">
             {onClose && !embedded && (
-                <div className="sticky top-0 px-4 pb-2 pt-2" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+                <div className="sticky top-0 px-4 pb-2 pt-2" style={{zIndex: 20, background: dark ? COLOR_10 : COLOR_11, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
                     <div className="mx-auto flex items-center justify-between" style={{maxWidth: 440}}>
-                        <button onClick={() => onClose(null)} className="flex items-center" style={{height: 40, gap: 2, color: dark ? '#0A84FF' : '#0066CC', fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
+                        <button onClick={() => onClose(null)} className={CLASS_4} style={{height: 40, gap: 2, color: dark ? COLOR_12 : COLOR_15, fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
                             <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <path d="m15 18-6-6 6-6" />
                             </svg>
@@ -1932,11 +1875,11 @@ function ItemForm({table, record, onClose, embedded}: any) {
                         <div className="relative">
                             <Carousel slides={slides} radius={28} pad={20} bg={SURFACE} index={slide} onIndex={setSlide} t={t} />
                             <div className="absolute flex justify-center" style={{left: 0, right: 0, bottom: 28, gap: 8}}>
-                                <button onClick={() => fileRef.current && fileRef.current.click()} className="rounded-full" style={{padding: '8px 14px', background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}>
+                                <button onClick={() => fileRef.current && fileRef.current.click()} className="rounded-full" style={{padding: '8px 14px', background: COLOR_16, color: COLOR_1, fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: COLOR_17}}>
                                     {preview ? 'Change new photo' : 'Add photo'}
                                 </button>
                                 {slides[slide] && (
-                                    <button onClick={() => removeSlide(slides[slide].id)} className="rounded-full" style={{padding: '8px 14px', background: 'rgba(255,255,255,0.92)', color: '#D70015', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}>
+                                    <button onClick={() => removeSlide(slides[slide].id)} className="rounded-full" style={{padding: '8px 14px', background: COLOR_16, color: COLOR_14, fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: COLOR_17}}>
                                         Remove
                                     </button>
                                 )}
@@ -1953,7 +1896,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                         aspectRatio: '1 / 1',
                         borderRadius: 28,
                         background: preview ? '#F3F0EB' : track,
-                        border: preview ? 'none' : `1.5px dashed ${dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}`,
+                        border: preview ? 'none' : `1.5px dashed ${dark ? COLOR_21 : 'rgba(0,0,0,0.16)'}`,
                         cursor: 'pointer',
                         color: sub,
                     }}
@@ -1962,7 +1905,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                     {preview ? (
                         <>
                             <img src={preview} alt="" style={{width: '100%', height: '100%', objectFit: 'contain'}} />
-                            <span className="absolute rounded-full" style={{bottom: 16, padding: '8px 14px', background: 'rgba(255,255,255,0.9)', color: '#1D1D1F', fontSize: 14, fontWeight: 600}}>
+                            <span className="absolute rounded-full" style={{bottom: 16, padding: '8px 14px', background: 'rgba(255,255,255,0.9)', color: COLOR_1, fontSize: 14, fontWeight: 600}}>
                                 Change photo
                             </span>
                         </>
@@ -2058,7 +2001,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 <button
                     onClick={() => setMore(m => !m)}
                     aria-expanded={more}
-                    className="flex items-center justify-between"
+                    className={CLASS_0}
                     style={{minHeight: 44, color: ink, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0}}
                 >
                     <span style={{fontSize: 15, fontWeight: 600}}>More details</span>
@@ -2087,7 +2030,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                         )}
                     </div>
                 )}
-                {error && <div style={{color: dark ? '#FF453A' : '#D70015', fontSize: 14}}>{error}</div>}
+                {error && <div style={{color: dark ? COLOR_13 : COLOR_14, fontSize: 14}}>{error}</div>}
             </div>
 
             <div className="fixed left-0 right-0 px-4" style={{bottom: TAB_H, paddingTop: 12, paddingBottom: 12, zIndex: 30, background: dark ? 'rgba(17,17,19,0.9)' : 'rgba(250,250,248,0.9)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
@@ -2100,7 +2043,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                         height: 52,
                         borderRadius: 999,
                         background: ink,
-                        color: dark ? '#1D1D1F' : '#FFFFFF',
+                        color: dark ? COLOR_1 : COLOR_9,
                         fontSize: 17,
                         fontWeight: 600,
                         border: 'none',
@@ -2118,7 +2061,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
 function Row({label, hint, t, children}: any) {
     return (
         <div className="flex flex-col" style={{gap: 8}}>
-            <div className="flex items-baseline justify-between">
+            <div className={CLASS_14}>
                 <span style={{fontSize: 13, fontWeight: 600, color: t.sub, letterSpacing: '0.01em'}}>{label}</span>
                 {hint && <span style={{fontSize: 12, color: t.sub}}>{hint}</span>}
             </div>
@@ -2145,7 +2088,7 @@ function Chips({items, value, onChange, multi, even, t}: any) {
                             gap: 6,
                             fontSize: 14,
                             fontWeight: on ? 600 : 500,
-                            color: even ? t.ink : on ? (t.dark ? '#1D1D1F' : '#FFFFFF') : t.ink,
+                            color: even ? t.ink : on ? (t.dark ? COLOR_1 : COLOR_9) : t.ink,
                             background: even ? (on ? t.pill : 'transparent') : on ? t.ink : t.track,
                             boxShadow: even && on ? (t.dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10)') : 'none',
                             border: 'none',
@@ -2191,7 +2134,7 @@ function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
                 ))}
             </div>
             {slides.length > 1 && (
-                <div className="pointer-events-none absolute flex justify-center" style={{left: 0, right: 0, bottom: 8, gap: 5}}>
+                <div className={CLASS_7} style={{left: 0, right: 0, bottom: 8, gap: 5}}>
                     {slides.map((x: any, i: number) => (
                         <span key={x.id} style={{width: 6, height: 6, borderRadius: 999, background: i === index ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.2)'}} />
                     ))}
@@ -2211,7 +2154,7 @@ function PieceCard({p, onOpen, t}: any) {
                 {p.slides.length ? (
                     <Carousel slides={p.slides} radius={20} pad={12} bg={SURFACE} index={i} onIndex={setI} t={t} />
                 ) : (
-                    <div className="flex items-center justify-center text-center" style={{borderRadius: 20, aspectRatio: '1 / 1', border: `1.5px dashed ${t.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)'}`, color: t.sub, fontSize: 13, padding: 12}}>
+                    <div className={CLASS_9} style={{borderRadius: 20, aspectRatio: '1 / 1', border: `1.5px dashed ${t.dark ? COLOR_21 : 'rgba(0,0,0,0.16)'}`, color: t.sub, fontSize: 13, padding: 12}}>
                         No photo yet
                     </div>
                 )}
@@ -2237,11 +2180,11 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
     const order = [...(occTerms?.active || []), ...Object.keys(groups)].filter((k, i, a) => a.indexOf(k) === i && groups[k]?.length);
     const active = order.includes(filter) ? filter : 'All';
     const change = (k: string) => {setTab(k); try { window.scrollTo(0, 0); } catch {} };
-    return <div style={{background: dark ? '#111113' : '#FAFAF8', color: ink, minHeight: '100vh', fontFamily: UI_FONT}}>
-        <header className="sticky top-0 px-4 py-2" style={{zIndex: 22, background: dark ? '#111113' : '#FAFAF8', borderBottom: '1px solid ' + track}}>
+    return <div style={{background: dark ? COLOR_3 : COLOR_4, color: ink, minHeight: '100vh', fontFamily: UI_FONT}}>
+        <header className="sticky top-0 px-4 py-2" style={{zIndex: 22, background: dark ? COLOR_3 : COLOR_4, borderBottom: '1px solid ' + track}}>
             <div className="mx-auto" style={{maxWidth: 440}}>
-                <button onClick={() => onClose(null)} style={{minHeight: 40, color: dark ? '#0A84FF' : '#0066CC', fontSize: 15}}>‹ Wardrobe</button>
-                <div className="flex items-center" style={{gap: 12, paddingBottom: 12}}>
+                <button onClick={() => onClose(null)} style={{minHeight: 40, color: dark ? COLOR_12 : COLOR_15, fontSize: 15}}>‹ Wardrobe</button>
+                <div className={CLASS_4} style={{gap: 12, paddingBottom: 12}}>
                     {piece?.slides?.[0] && <img src={piece.slides[0].url} alt="" style={{width: 64, height: 64, borderRadius: 12, objectFit: 'contain', background: SURFACE}} />}
                     <div style={{minWidth: 0}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div><OwnerLine record={record} table={table}/></div>
                 </div>
@@ -2254,7 +2197,7 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
             <div className="mx-auto px-4 pt-4 pb-12" style={{maxWidth: 440}}>
                 {looks.length ? <>
                     <div className="flex flex-wrap" aria-label="Filter by occasion" style={{gap: 6, marginBottom: 20}}>
-                        {['All', ...order].map(k => <button key={k} aria-pressed={active === k} onClick={() => setFilter(k)} style={{padding: '0 12px', minHeight: 36, borderRadius: 18, background: active === k ? ink : track, color: active === k ? (dark ? '#111113' : '#fff') : ink, fontSize: 13}}>{k} · {k === 'All' ? looks.length : groups[k].length}</button>)}
+                        {['All', ...order].map(k => <button key={k} aria-pressed={active === k} onClick={() => setFilter(k)} style={{padding: '0 12px', minHeight: 36, borderRadius: 18, background: active === k ? ink : track, color: active === k ? (dark ? COLOR_3 : '#fff') : ink, fontSize: 13}}>{k} · {k === 'All' ? looks.length : groups[k].length}</button>)}
                     </div>
                     {(active === 'All' ? order : [active]).map(k => <section key={k} style={{marginBottom: 28}}>
                         <h2 style={{fontSize: 17, fontWeight: 700, marginBottom: 14}}>{k} ({groups[k].length})</h2>
@@ -2286,9 +2229,9 @@ function Wardrobe({table, deckProps, occTerms}: any) {
         return () => clearTimeout(id);
     }, [msg]);
 
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
-    const sub = dark ? '#A1A1A6' : '#6E6E73';
-    const t = {dark, ink, sub, track: dark ? '#2C2C2E' : '#EEEDEA', pill: dark ? '#48484A' : '#FFFFFF'};
+    const ink = dark ? COLOR_0 : COLOR_1;
+    const sub = dark ? COLOR_5 : COLOR_6;
+    const t = {dark, ink, sub, track: dark ? COLOR_7 : COLOR_2, pill: dark ? COLOR_8 : COLOR_9};
     const str = (r: any, id: string) => (fld(id) ? r.getCellValueAsString(fld(id)).trim() : '');
 
     const pieces = (records || [])
@@ -2368,35 +2311,35 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const filterChevron = <span aria-hidden="true" className="pointer-events-none absolute flex items-center" style={{right: 2, top: 0, bottom: 0, color: sub}}><Icon name="chevron" size={13} /></span>;
 
     return (
-        <div style={{minHeight: '100vh', background: dark ? '#111113' : '#FAFAF8', color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
+        <div style={{minHeight: '100vh', background: dark ? COLOR_3 : COLOR_4, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             <style>{'.wd-car::-webkit-scrollbar{display:none}.wd-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:340px){.wd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}'}</style>
-            <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
-                <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
-                    <div className="flex items-center justify-between" style={{gap: 8, minHeight: 44}}>
-                        <div className="flex items-center min-w-0" style={{gap: 8}}><span aria-live="polite" style={{fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap'}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>{filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : '#0066CC', fontSize: 12, fontWeight: 600}}>Clear filters</button>}</div>
-                        <div className="flex items-center" style={{gap: 12, flexShrink: 0}}>
-                            <button aria-label={searchOpen ? "Close wardrobe search" : "Search wardrobe"} title="Search wardrobe" aria-expanded={searchOpen} onClick={() => {if (searchOpen) setQuery(''); setSearchOpen(!searchOpen);}} className="flex items-center justify-center" style={{width: 44, height: 44, border: 0, borderRadius: 12, background: searchOpen ? t.track : 'transparent', color: ink, cursor: 'pointer'}}><Icon name="search" size={22} /></button>
-                            {canAdd && <><span aria-hidden="true" style={{height: 26, width: 1, background: dark ? '#404044' : '#DAD8D3'}} /><button aria-label="Add piece" title="Add piece" onClick={() => go('new')} className="flex items-center justify-center" style={{width: 44, height: 44, flexShrink: 0, background: dark ? '#F5F5F7' : '#000', color: dark ? '#111113' : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button></>}
+            <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? COLOR_10 : COLOR_11, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
+                <div className={CLASS_1} style={{maxWidth: 440}}>
+                    <div className={CLASS_0} style={{gap: 8, minHeight: 44}}>
+                        <div className="flex items-center min-w-0" style={{gap: 8}}><span aria-live="polite" style={{fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap'}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>{filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : COLOR_15, fontSize: 12, fontWeight: 600}}>Clear filters</button>}</div>
+                        <div className={CLASS_4} style={{gap: 12, flexShrink: 0}}>
+                            <button aria-label={searchOpen ? "Close wardrobe search" : "Search wardrobe"} title="Search wardrobe" aria-expanded={searchOpen} onClick={() => {if (searchOpen) setQuery(''); setSearchOpen(!searchOpen);}} className={CLASS_2} style={{width: 44, height: 44, border: 0, borderRadius: 12, background: searchOpen ? t.track : 'transparent', color: ink, cursor: 'pointer'}}><Icon name="search" size={22} /></button>
+                            {canAdd && <><span aria-hidden="true" style={{height: 26, width: 1, background: dark ? COLOR_24 : COLOR_25}} /><button aria-label="Add piece" title="Add piece" onClick={() => go('new')} className={CLASS_2} style={{width: 44, height: 44, flexShrink: 0, background: dark ? COLOR_0 : '#000', color: dark ? COLOR_3 : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button></>}
                         </div>
                     </div>
-                    {searchOpen && <label className="flex min-w-0 items-center" style={{gap: 8, minHeight: 44, marginTop: 6, borderRadius: 12, padding: '0 10px', background: t.track, color: sub}}>
+                    {searchOpen && <label className={CLASS_8} style={{gap: 8, minHeight: 44, marginTop: 6, borderRadius: 12, padding: '0 10px', background: t.track, color: sub}}>
                         <Icon name="search" size={19} />
                         <input autoFocus type="search" aria-label="Search wardrobe" placeholder="Search wardrobe" value={query} onChange={e => setQuery(e.target.value)} style={{minWidth: 0, width: '100%', fontSize: 16, background: 'transparent', color: ink, border: 'none', padding: '8px 0'}} />
                     </label>}
-                    <div className="wd-filters" role="group" aria-label="Wardrobe filters" style={{gap: 3, marginTop: 6, borderTop: '1px solid ' + (dark ? '#404044' : '#DAD8D3'), borderBottom: '1px solid ' + (dark ? '#404044' : '#DAD8D3')}}>
-                        <div className="relative min-w-0"><select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle(active !== 'All')}>
+                    <div className="wd-filters" role="group" aria-label="Wardrobe filters" style={{gap: 3, marginTop: 6, borderTop: '1px solid ' + (dark ? COLOR_24 : COLOR_25), borderBottom: '1px solid ' + (dark ? COLOR_24 : COLOR_25)}}>
+                        <div className={CLASS_16}><select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle(active !== 'All')}>
                             {cats.map(c => <option key={c.key} value={c.key}>{c.key === 'All' ? 'Category' : c.label}</option>)}
                         </select>{filterChevron}</div>
-                        <div className="relative min-w-0"><select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle(!!occ)}>
+                        <div className={CLASS_16}><select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle(!!occ)}>
                             <option value="">Occasion</option>
                             {occasionOptions.map((k: string) => <option key={k} value={k}>{k}</option>)}
                             <option value="~untagged">Untagged</option>
                         </select>{filterChevron}</div>
-                        <div className="relative min-w-0"><select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle(!!weather)}>
+                        <div className={CLASS_16}><select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle(!!weather)}>
                             <option value="">Weather</option>
                             {weatherOptions.map(k => <option key={k} value={k}>{k === 'All' ? 'All-season' : k}</option>)}
                         </select>{filterChevron}</div>
-                        <div className="relative min-w-0"><select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle(!!outfitCount)}>
+                        <div className={CLASS_16}><select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle(!!outfitCount)}>
                             <option value=""># Outfits</option>
                             {counts.map(n => <option key={n} value={String(n)}>{n} {n === 1 ? 'outfit' : 'outfits'}</option>)}
                         </select>{filterChevron}</div>
@@ -2412,13 +2355,13 @@ function Wardrobe({table, deckProps, occTerms}: any) {
                         </button>
                     </div>
                 )}
-                <div className="grid grid-cols-2" style={{columnGap: 12, rowGap: 24}}>
+                <div className={CLASS_15} style={{columnGap: 12, rowGap: 24}}>
                     {shown.map((p: any) => (
                         <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} />
                     ))}
                 </div>
                 {!shown.length && (
-                    <div className="mt-16 flex flex-col items-center text-center">
+                    <div className={CLASS_5}>
                         <div className="text-4xl">🧺</div>
                         <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>{filtering ? 'No matching pieces' : 'Nothing here yet'}</p>
                     </div>
@@ -2633,7 +2576,7 @@ function FamilyPicker({tables}:any) {
     const users=useRecords(tables.users);
     const {colorScheme}=useColorScheme();
     const dark=colorScheme==='dark';
-    const bg=dark?'#111113':'#FAFAF8',ink=dark?'#F5F5F7':'#1D1D1F',line=dark?'#404044':'#DAD8D3';
+    const bg=dark?COLOR_3:COLOR_4,ink=dark?COLOR_0:COLOR_1;
     const keyField=fieldIn(tables.users,'User key'), activeField=fieldIn(tables.users,'Active');
     const mapped=users.map(r=>({id:r.id,name:r.name,key:keyField?r.getCellValueAsString(keyField):'',active:!!activeField&&!!r.getCellValue(activeField)}));
     const members=mapped.filter(u=>u.active&&u.key);
@@ -2644,17 +2587,18 @@ function FamilyPicker({tables}:any) {
     const [tab,setTabRaw]=useState('outfits');
     const [open,setOpen]=useState(false);
     const member=members.find(u=>u.id===id);
+    const avatar=(u:any)=><span aria-hidden="true" className={CLASS_2} style={{width:30,height:30,borderRadius:999,background:dark?'#55555A':'#E7E3DE',color:ink,fontSize:12,fontWeight:700,flexShrink:0}}>{u?.name?u.name.slice(0,1).toUpperCase():<Icon name="person" size={17}/>}</span>;
     selected.current=member?.id||'';
     const choose=(v:string)=>{selected.current=v;setId(v);setOpen(false);try{window.localStorage.setItem(storage,v);window.scrollTo(0,0);}catch{}};
     const setTab=(k:string)=>{setTabRaw(k);setOpen(false);try{window.scrollTo(0,0);}catch{}};
     return <div style={{background:bg,color:ink,minHeight:'100vh',fontFamily:UI_FONT}}>
         <style>{'.family-main .sticky.top-0{top:56px}.family-main [role=dialog] .sticky.top-0{top:0}'}</style>
-        <header style={{position:'sticky',top:0,zIndex:80,background:bg,borderBottom:'1px solid '+line,height:56}}>
-            <div className="mx-auto flex items-center justify-between px-4" style={{maxWidth:440,height:56,gap:12}}>
+        <header style={{position:'sticky',top:0,zIndex:80,background:bg,height:56}}>
+            <div className={CLASS_12} style={{maxWidth:440,height:56,gap:12}}>
                 <span style={{fontSize:23,fontWeight:700,letterSpacing:'-.025em'}}>{tab==='wardrobe'?'Wardrobe':tab==='shop'?'Shopping':'Outfits'}</span>
-                <div className="relative"><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className="flex items-center justify-between" style={{minHeight:40,gap:10,border:'1px solid '+line,borderRadius:12,padding:'0 12px',fontSize:14,fontWeight:600,color:ink,background:bg}}>{member?.name||'Choose member'}<Icon name="chevron" size={17}/></button>
-                    {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,top:46,minWidth:160,background:dark?'#242426':'#FFF',border:'1px solid '+line,borderRadius:12,padding:4,boxShadow:'0 6px 20px rgba(0,0,0,.25)'}}>
-                    {members.length?members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className="flex items-center justify-between" style={{width:'100%',height:44,gap:12,borderRadius:8,padding:'0 10px',background:u.id===id?(dark?'#3A3A3C':'#EEEDEA'):'transparent',fontSize:14,color:ink}}>{u.name}{u.id===id&&<span>✓</span>}</button>):<div className="p-2 text-sm">No active members yet</div>}
+                <div className="relative"><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className={CLASS_0} style={{...raised(dark),minHeight:44,gap:8,borderRadius:999,padding:'0 10px 0 6px',fontSize:14,fontWeight:600,color:ink}}>{avatar(member)}{member?.name||'Choose member'}<Icon name="chevron" size={17}/></button>
+                    {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,top:46,minWidth:160,background:dark?'#242426':'#FFF',borderRadius:12,padding:6,boxShadow:'0 6px 20px rgba(0,0,0,.25)'}}>
+                    {members.length?members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className={CLASS_0} style={{width:'100%',height:44,gap:12,borderRadius:8,padding:'0 10px',...raised(dark,u.id===id),marginBottom:5,fontSize:14,color:ink}}>{avatar(u)}<span style={{flex:1,textAlign:'left'}}>{u.name}</span>{u.id===id&&<span>✓</span>}</button>):<div className="p-2 text-sm">No active members yet</div>}
                     </div>}
                 </div>
             </div>
@@ -2702,10 +2646,10 @@ function MemberApp({tables,tab,setTab}:any) {
         {key: 'wardrobe', label: 'Wardrobe'},
         {key: 'shop', label: 'Shopping'},
     ];
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
+    const ink = dark ? COLOR_0 : COLOR_1;
     const sub = dark ? '#8E8E93' : '#8A8A8E';
     return (
-        <div style={{background: dark ? '#111113' : '#FAFAF8', minHeight: '100vh'}}>
+        <div style={{background: dark ? COLOR_3 : COLOR_4, minHeight: '100vh'}}>
             <div style={{display: tab === 'outfits' ? 'block' : 'none', paddingBottom: TAB_H}}>
                 {deckProps.items && deckProps.photos && deckProps.category ? (
                     terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? (

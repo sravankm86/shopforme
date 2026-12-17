@@ -49,8 +49,8 @@ Load all solely owned locked and rejected looks (owned, tentative, transferred a
 
 ## 3. Build
 
-For each band, combine eligible wardrobe pieces into looks per `model/rules.md` (shape,
-layers by band, no mixing Hot and Cold pieces) and the person's practical constraints, ranking by model/taste.md. Job 4 may also use active watchlist pieces as tentative dependencies, with the source-aware link mapping in watchlist.md. Respect
+For each requested Hot/Cold mode, combine eligible wardrobe pieces into looks per `model/rules.md` (shape,
+base compatibility, no mixing Hot-only and Cold-only base pieces, optional suitable Warm and/or Insulation for Cold) and the person's practical constraints, ranking by model/taste.md. Job 4 may also use active watchlist pieces as tentative dependencies, with the source-aware link mapping in watchlist.md. Respect
 Limits (per piece, per occasion) after counting Locked looks. Trip and
 One-off looks count toward a piece's repeat limits but not toward the
 Standing occasion caps, unless the person's Rules say otherwise. If a slot
@@ -59,7 +59,7 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
   less-used eligible pieces (total and per occasion across all live looks,
   counting each linked piece once per look across all three layers). Respect
   the person's caps and hard rules; use user taste as the primary ranking and coverage only as a tie-breaker and
-  skip weak combinations rather than fill a quota. Recompute counts as you save.
+  skip weak combinations rather than fill a quota. Cold base-only looks are valid, even when no extra layer exists. Reuse an eligible all-season look across both modes; count it once toward limits. Recompute counts as you save.
 - Before every batch write, re-read rejection history and compare candidates both
   with it and with current live looks. Exclude repeat rejected combinations and
   duplicates in the same occasion; if no eligible candidates remain, report why.

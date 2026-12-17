@@ -1,11 +1,18 @@
 # Schema changes
 
-Current version: 4.1
+Current version: 4.2
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
 
+## 4.2
+- Binary dress-for modes Hot and Cold; legacy Pleasant and Cool map to Cold. Garment Weather mode stays Hot/Cold/All, with All compatible with both. Keep fields and links; no new outfit fields. Cold has optional suitable Warm and/or Insulation, independently; absence alone never invalidates a Cold base or creates a gap.
+- Existing shared v4 bases only: resolve Users before migration; map and deduplicate Weather bands on each owned/applicable Dressing Scenarios and Rules row, leave blanks untouched, preserve ownership and all other data. Retire each scoped Pleasant/Cool Weather band Term with Maps to Cold, preserve original ranges and definitions for history; expand the scoped Cold Range to the union of old non-Hot ranges (ask if ambiguous), update definition and Order. Preserve Hot Range and garment tags.
+- Supersede conflicting active per-user mandates for legacy band/layer requirements and old header controls with scoped replacements, preserving original statements and link history; log Decisions. Do not overwrite unrelated personal rules. Existing locked outfits and their links/notes/images remain untouched. Review any previous gaps for absence of optional layers on future planning runs, not automatically delete.
+- New schema has only Hot and Cold choices for Rules/Dressing Scenarios. Existing bases: after verifying no records use legacy choices, remove unused Pleasant/Cool options manually if connector cannot edit select options. Agents must not use those options even if still present. Do not add or expose private reference-photo fields. Verify the normalized records, Terms, rule history, and published interface before updating global schema_version; if old unused choices remain, record this compatibility exception and tell the person.
+- Outfits header: compact binary weather menu, occasion icon cards with counts, exclusive All/Locked/Unlocked counted segments, plus; keep all active scoped occasions available (extra occasions in a menu). No separate result count; no outline borders in header. Private reference photos stay in Config.
+ 
 ## 4.1
 - Shopping Shortlist becomes the user-facing Shopping Watchlist. Add Notes (user contextual text) and Recommendation (Buy/No buy); reuse Reason for agent explanation, Status for Watchlisted/Promoting/Purchased/Archived. Preserve all legacy data and item-level Decision; new taste comes exclusively from outfit feedback.
 - Add My Wardrobe.Acquisition status (Ordered/Received) and Watchlist source (link to Shopping Shortlist); add Outfits.Watchlist origins (link) for purchase provenance. Reuse existing Status Unconfirmed for confirmed incoming pieces only when Acquisition status is Ordered; never count ambiguous ownership as ordered.

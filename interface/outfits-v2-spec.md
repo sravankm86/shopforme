@@ -36,33 +36,11 @@ so a half-migrated base still loads.
 
 ## Outfits tab
 
-**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, a grouped lock/unlock control and a separate circular plus icon (white in dark mode, black in light mode), divided by a subtle vertical separator.
-
-1. **Weather** (first row). Chips:
-   - ☀️ **Hot**: band Hot. Looks with no Cold piece.
-   - ❄️ **Cool**: band Pleasant. Base-only looks with no Hot piece and no
-     shorts outside Home and Workout.
-   - 🧥 **+ warm layer**: band Cool. Cool looks that have a Warm or
-     Insulation layer. Never Home.
-   Chip counts are totals across all occasions.
-2. **Occasion** (second row). Counts are within the chosen weather. The
-   chips are the base's own occasions, not a list in the code: Terms records
-   with Facet "Occasion" and Retired unticked, in Order, each with its own
-   Icon. A look tagged with a retired term that has Maps to counts and shows
-   under that term. A new base sets its occasions in Terms; the page needs
-   no change. With no Terms table or no occasion terms, the chips fall back
-   to the Occasion field's choices that have looks or a known icon.
-
-3. **Lock status** (two icon toggles in a shared outlined control in the toolbar, separated from the plus action: lock
-   and unlock). Both unselected (default) means all looks. Tapping lock shows
-   Locked only, tapping unlock shows Unlocked only, and tapping the selected
-   icon clears it. No per-option counts; the look total reflects the selected
-   weather, occasion and lock status. Keep weather and occasion chip counts and
-   their existing filter logic unchanged.
-
-Tapping a selected weather or occasion chip clears it. No chip selected = no filter. The weather
-and occasion choices are remembered on the device. A remembered "Cold" from
-the older four-band page opens as the warm-layer chip.
+**Filters, top to bottom.** Person switcher is a raised borderless pill with circular member initial and name + chevron. Private reference photos remain in scoped Config; do not expose them or create a separate avatar field without explicit approval. Two rounded groups sit side by side with small uppercase labels: compact Weather menu and large Occasion icon cards.
+1. **Weather**: only ❄️ Cold and ☀️ Hot; menu shows totals across all occasions and locks. Hot = no Cold base/shoe; Cold = no Hot base/shoe, with optional available warm/insulation sections. All-season bases count in both. Remember selection; default Cold, and normalize legacy Cool/Pleasant or empty to Cold. No third mode.
+2. **Occasion**: Home, Casual outing, Event as large icon-only buttons if active, count badges on the top-right within current weather. Other active scoped Terms (e.g. Office/Workout) remain reachable in a compact menu with counts. Use scoped aliases; tap a selected occasion to clear it, remember selection. Never hide another active occasion. Counts all lock modes.
+3. **Lock status**: raised segmented All (n), lock (n), unlock (n), mutually exclusive, default All. Counts match current weather + occasion, selected segment count equals results; no separate total. Plus stays at right.
+All header controls have a raised surface, soft shadow, no outline border; selected gets accent shadow ring and slight lift, selected occasion count uses accent fill. Accessible names for icon-only buttons, 44px touch targets, light/dark colors. Do not change the outfit card or its feedback actions. 
 
 **Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
 with Shopping picks; those live on the Shopping tab). Occasions retired in
@@ -75,15 +53,14 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 **Card.** Keep the flat-lay collage large and unobstructed. A compact title row
 below the image shows the subtle `#N` beside the short garment names and the
 occasion icon(s) with accessible labels. Reserve the same 44px rightmost alignment column used by the card action row so the occasion icon aligns with the action icons below. Do not overlay the serial number or lock
-badge over the image, or display a separate Hot/Cool base label. Under the title
+badge over the image, or display a separate Hot/Cold base label. Under the title
 and any applicable layer sections, a single action row has the attribution
 on the left, always shown as an icon with the name beside it: a person icon with
 "Manual", or the standard AI sparkles icon with the agent's name (for example
 Claude duet), and note, reject, edit and lock icons on the right. Keep locked
 state visible through the lock action or a read-only indicator. Existing notes
 display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
-Jacket together), then Warm layer, then Insulated layer, each foldable. A
-missing layer shows as "No warm layer yet" with no count. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
+Jacket together), then Warm layer, then Insulated layer, each foldable. Hot shows only base; Cold displays each linked optional layer when present, with no missing-layer section. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
 three layer ID lists and live outfit's note (job 7; compatible with v1 only when components match and the note is empty), the image is a swipeable carousel: AI try-on(s)
 first (full ensemble, then base-only when applicable), each marked with an AI
 badge and sparkles icon, followed by the wardrobe collage. Swipe only; one
@@ -142,7 +119,7 @@ See model/taste.md and model/watchlist.md. The UI uses existing three wardrobe l
 
 Light and dark mode follow the device. System font, 44px tap targets, compact
 sticky filter header, reduced inter-card spacing, tab bar at the bottom.
-This is a presentation-only revision: no data-field changes and no change to existing outfit filters, feedback, lock, edit, wardrobe-count or try-on semantics. The wardrobe filter controls read existing fields and computed usage; they never modify records.
+4.2 changes weather filter and header controls only; no outfit-data changes or changes to feedback, edit, wardrobe-count or try-on semantics. The wardrobe filter controls read existing fields and computed usage; they never modify records.
 
 ## Known limits (to fix in the code)
 
@@ -157,8 +134,7 @@ This is a presentation-only revision: no data-field changes and no change to exi
 
 The shared element is implemented in source.tsx; the v3 element must **not** be installed on the
 shared base unchanged. Use one fixed family-member picker in the existing header on all three tabs, populated
-from active Users; persist selection locally. Compact outlined selector with name and
-chevron, no extra filter row. The design direction and family-only display scope
+from active Users; persist selection locally. Raised borderless pill with circular initial, name and chevron, no extra filter row. The design direction and family-only display scope
 are approved; final visual mock approval gates implementation. No default collaborator or
 implicit first person. Until selected, show no personal records. Scope every
 record query (including terms, scenarios, shopping, linked garment options,

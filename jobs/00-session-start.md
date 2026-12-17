@@ -19,7 +19,7 @@
    model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
    Proposed (never blank/shared). Outfits and Budget Rules also require exactly
    the current user.
-   Use active practical Must/Limit requirements; taste is learned dynamically per model/taste.md, never inferred from stored Prefer styling rules. All limits,
+   Use active practical Must/Limit requirements; normalize legacy Pleasant/Cool to Cold, never use them as additional modes; taste is learned dynamically per model/taste.md, never inferred from stored Prefer styling rules. All limits,
    repeat counts, look numbers, locked checks and rejection histories are
    current-user only.
 4. Before asking anything, check in-scope Questions (Status Open). Find fields

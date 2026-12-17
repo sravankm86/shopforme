@@ -25,7 +25,7 @@ One rule per record in `Rules`. Read applicable active practical Must/Limit requ
 | Strength | `Must`, `Limit` or `Prefer` (below). |
 | Scope | What it is checked against: `Piece`, `Look`, `Look set` (all looks together), `Gap`, `Pick`, `Wardrobe sync`, `Interface`, `Agent`. |
 | Category | Grouping only: Weather, Layer, Repeat, Composition, Fabric, Occasion, Wardrobe data, Shopping, Interface, Process. |
-| Occasions, Weather bands | Where it applies. Empty means everywhere. |
+| Occasions, Weather bands | Where it applies. Weather bands are Hot or Cold; normalize legacy Pleasant/Cool to Cold. Empty means everywhere. |
 | Scenarios, Pieces | Links when the rule is about specific ones. |
 | Condition / Requirement | The IF and the THEN, in plain words. |
 | Parameters | JSON for numbers and lists a program can read. |
@@ -51,7 +51,7 @@ Never create inferred taste Rules. Contextual preferences and feedback remain on
 
 ## Checking a look
 
-1. Find the look's occasion and weather band.
+1. Find the look's occasion and Hot/Cold mode. Treat absent optional layers as valid; superseded legacy layer mandates never override the binary model.
 2. Collect the rules whose Occasions and Weather bands are empty or include
    them, plus rules linked to its scenario or its pieces.
 3. Check every Must. Any failure: drop or rebuild the look.

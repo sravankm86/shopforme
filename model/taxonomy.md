@@ -11,7 +11,7 @@ How a piece is worn in a look. Every kept piece has exactly one layer.
 | --- | --- | --- |
 | Base | Worn next to the skin or as the bottom half. Every look has base pieces. | T-shirt, polo, shirt, henley, vest, pants, jeans, shorts, romper, set |
 | Dress Jacket | A second base layer worn over the shirt that stays on all day. Goes in Wardrobe Items, counts like Base in repeat limits, never makes a look a warm-layer look. | Dressy vest, waistcoat |
-| Warm | A removable layer added in the Cool band. | Sweater, cardigan, sweatshirt, hoodie, overshirt, light jacket worn indoors, long-sleeve layer worn open |
+| Warm | An optional removable layer added in Cold weather when suitable. | Sweater, cardigan, sweatshirt, hoodie, overshirt, light jacket worn indoors, long-sleeve layer worn open |
 | Insulation | The outer layer for cold, rain or wind. | Coat, puffer, parka, insulated jacket, rain coat, shell |
 | Shoes | Footwear. | Sneakers, loafers, derbies, boots, sandals, mules |
 
@@ -60,37 +60,36 @@ Which weather a piece can be worn in. One value per piece.
 
 Empty is read as All, but a person should set it on every kept piece.
 
-## 4. Weather band
+## 4. Weather band (binary dress-for mode)
 
-How warm it feels outside (feels-like, wind chill included). Each band's
-temperature range is the person's, stored in Terms (Range); setup asks for it.
+Only **Hot** and **Cold** are dress-for modes. The stored field name
+`Weather bands` is retained for compatibility (scenarios and rules).
+The person's feels-like threshold is stored in their scoped Weather band
+Terms (Range); use the forecast, including wind chill.
 
-| Band | Layers the look needs |
-| --- | --- |
-| Hot | Hot base only |
-| Pleasant | Cool base only |
-| Cool | Cool base + Warm layer |
-| Cold | Cool base + Warm layer + Insulation |
+| Mode | Compatible base and shoes | Additional layers |
+| --- | --- | --- |
+| Hot | Hot or All pieces | Base only |
+| Cold | Cold or All pieces | Warm and/or Insulation optional, where suitable and available |
 
-Rain and wind add an Insulation layer from the forecast, whatever the band.
+All-season pieces are compatible with both modes; **All is a garment tag,
+not a third dress-for mode**. The same all-season look may serve both modes;
+do not duplicate it just to cover both. Evaluate thermal compatibility on
+the base and shoes, not on optional removable layers. Never combine Hot-only
+and Cold-only base pieces. Existing practical personal rules still apply.
+For Cold, add compatible layers where useful and available, independently;
+neither is a prerequisite. No missing-layer gap merely because an optional
+layer is absent. For a particular outdoor trip, recommend weather-appropriate
+protection when needed; an incomplete cold-weather packing plan is distinct
+from whether an outfit is valid.
 
-On the Outfits v2 page the chips use plainer labels: band **Pleasant** shows as
-"❄️ Cool" and band **Cool** shows as "🧥 + warm layer". The stored value is
-always the band name in this table.
+Legacy stored Pleasant and Cool both normalize to Cold; preserve their
+original ranges on retired Terms with Maps to = Cold. Hot stays Hot.
+A migrated Cold Range combines all former non-Hot ranges. Do not guess an
+individual threshold when it is unknown or contradictory.
 
-No forecast yet (a trip more than about 10 days out): use the place's climate
-averages for those dates, say so to the person, and plan for the colder end.
-Re-check the forecast a few days before.
-
-Kinds of base (always name the kind, never just "base"):
-
-| Kind | Made of |
-| --- | --- |
-| Hot base | No Cold piece (every piece is Hot or All) |
-| Cool base | No Hot piece (every piece is Cold or All) |
-
-A look made only of All pieces can serve as either; the chosen band decides
-what it is called. A look never mixes Hot and Cold pieces.
+If no forecast yet, use climate averages and say so; re-check the forecast
+before travel. Name the base Hot or Cold in context.
 
 ## 5. Occasion (fields: Occasion on looks, Scenario preference on pieces)
 

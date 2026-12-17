@@ -55,17 +55,21 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 
 ## Weather
 
-- **R-W1 Bands by feels-like.** Use feels-like temperature, wind chill
-  included. Each band's range is in the base's Terms (facet Weather band).
-- **R-W2 Layers by band.** Hot and Pleasant: base only. Cool: base + warm
-  layer. Cold: base + warm layer + insulation. Rain or strong wind adds
-  insulation in any band.
-- **R-W3 No mixing.** A look never mixes Hot and Cold pieces.
-- **R-W4 Name the base.** Say "Hot base" or "Cool base", never just "base".
+- **R-W1 Binary modes by feels-like.** Hot or Cold; use scoped Terms ranges
+  and the forecast (including wind chill). Pleasant and Cool normalize to Cold.
+- **R-W2 Optional layers.** Hot shows the base only. Cold shows the compatible
+  base and any suitable linked Warm and/or Insulation layers. Add available,
+  appropriate removable layers when building Cold outfits; neither layer is
+  mandatory, and do not force an unsuitable layer.
+- **R-W3 Base compatibility.** Hot looks use Hot/All base pieces and shoes;
+  Cold looks use Cold/All base pieces and shoes. Never mix Hot and Cold base
+  pieces. All-season bases may serve both; do not duplicate the look.
+- **R-W4 Name the base.** Say "Hot base" or "Cold base" in the mode context.
 - **R-W5 Removable layers.** In indoor occasions, warm and insulation layers
   come off on arrival, so the base must work alone.
-- **R-W6 Matching layers.** Every live Cool-base look should have a warm layer
-  that goes with it, and in Cold an insulation layer. A missing one is a gap.
+- **R-W6 Matching optional layers.** Missing Warm or Insulation by itself is
+  not a gap and does not make a Cold outfit invalid. A specific outdoor
+  activity may still require adequate weather protection; flag that separately.
 
 ## Occasions
 
@@ -92,7 +96,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 Gaps remain optional planning context, not shopping prerequisites or value measures.
 
 - **R-G1 What a gap is.** A missing piece for an occasion and band: no look, a
-  Cool-base look without a matching layer, or a piece over its limit.
+  missing compatible base look, or a piece over its limit. Optional layers alone do not create gaps.
 - **R-G2 Priority.** High when an occasion the person dresses for often has no
   live look in a band they'll face soon.
 - **R-G3 Picks.** Save watchlisted items and actual linked suggestions; item value is distinct Locked outfits, not raw suggestions.

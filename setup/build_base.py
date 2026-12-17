@@ -204,6 +204,25 @@ def main():
         if len(versions)>1: sys.exit("Ambiguous global schema_version.")
         row = versions[0] if versions else None
         fields = {"Key": "schema_version", "Value": schema["version"], "Scoped key":json.dumps([[],"schema_version"],separators=(",",":"))}
+        if a.base and a.interface_published and schema["version"] == "4.2":
+            # Additive setup does not perform a person's scoped weather migration.
+            # Refuse version advancement while old active terms or tags remain.
+            for name in ("Terms", "Rules", "Dressing Scenarios"):
+                offset = None
+                while True:
+                    q = f"/{base_id}/{existing[name]['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
+                    page = api.call("GET", q)
+                    for record in page.get("records", []):
+                        f = record["fields"]
+                        if name == "Terms":
+                            invalid = f.get("Facet") == "Weather band" and f.get("Term") in ("Pleasant", "Cool") and (not f.get("Retired") or f.get("Maps to") != "Cold")
+                        else:
+                            invalid = bool(set(f.get("Weather bands", [])) & {"Pleasant", "Cool"})
+                        if invalid:
+                            sys.exit("4.2 weather migration incomplete; follow schema/CHANGES.md before advancing schema_version.")
+                    offset = page.get("offset")
+                    if not offset:
+                        break
         if not a.base or a.interface_published:
             if row:
                 api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})

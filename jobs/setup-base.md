@@ -41,7 +41,7 @@ The token needs `schema.bases:write` and `data.records:write`. Run with
 Everything personal goes in the base, never in this repo:
 
 - **Occasions** they dress for, each indoor or outdoor: Terms, facet Occasion.
-- **Weather bands**: the feels-like range for Hot, Pleasant, Cool and Cold
+- **Weather bands**: the feels-like range for Hot and Cold
   (Terms, field Range).
 - **Limits**: how often a piece may repeat and how many looks per occasion
   (Rules, Strength Limit). Other rules come up as they talk (job 5).
@@ -63,4 +63,4 @@ agent with interface tools: follow `interface/outfits-v2-spec.md`.
 
 Never top up a v3 per-person base to 4.0 in place. Make a fresh staging base,
 follow `setup/migrate_family.py`, validate each person and get cutover approval.
-For an already-initialized v4 base only, use --base for additive 4.1 schema setup. Preserve all existing data and choices; verify new fields and link targets, build/publish the interface and only then set global schema_version (script `--interface-published` on a verified existing base). Legacy blank watchlist status is interpreted without rewriting records.
+For an already-initialized v4 base only, use --base for additive schema setup. For 4.2, apply the scoped migration in schema/CHANGES.md before verifying and advancing the version. Preserve all existing data and choices; verify new fields and link targets, build/publish the interface and only then set global schema_version (script `--interface-published` on a verified existing base). Legacy blank watchlist status is interpreted without rewriting records.
