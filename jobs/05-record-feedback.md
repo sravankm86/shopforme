@@ -1,5 +1,7 @@
 # Job 5: record feedback, rules and answers
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/rule-framework.md` sections The Rule record, Changing rules,
 only when you write a Rule.
 Base: `Decisions`, `Rules`, `Questions`, and the look or pick it is about.
