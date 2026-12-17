@@ -1,6 +1,8 @@
 // @ts-nocheck
 import React,{useState,useRef} from 'react';
-import {initializeBlock,useBase,useRecords,useColorScheme} from '@airtable/blocks/interface/ui';
+import {useRecords} from '@airtable/blocks/interface/ui';
+import {CompactFilters,filtered,matchesSearch,option} from './filters';
+const h=React.createElement,Fragment=React.Fragment;
 
 const storage='family.wardrobe.currentUser';
 function val(r,t,n){const f=t.getFieldByNameIfExists(n);return f?r.getCellValue(f):null;}
@@ -13,30 +15,10 @@ function scopedKey(key,name){return JSON.stringify([[key],name]);}
 const priorities=['High','Medium','Low','Unprioritized'];
 const fresh=()=>({title:'',category:'',layer:'',occasions:[],weather:[],priority:'Medium',notes:'',evidence:''});
 function formFrom(r,t){return {title:str(r,t,'Gap'),category:str(r,t,'Category'),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes'),evidence:str(r,t,'Evidence')};}
-function App(){
- const base=useBase(),{colorScheme}=useColorScheme();
- const t={users:base.getTableByNameIfExists('Users'),gaps:base.getTableByNameIfExists('Gaps'),ward:base.getTableByNameIfExists('My Wardrobe'),decisions:base.getTableByNameIfExists('Decisions'),terms:base.getTableByNameIfExists('Terms')};
- if(Object.values(t).some(x=>!x)||!['Gap','Insight status','Source','Users','Evidence','Scoped key','Observation key','Resolver pieces'].every(n=>t.gaps.getFieldByNameIfExists(n)))return <div>Insights setup is incomplete.</div>;
- return <Picker t={t} dark={colorScheme==='dark'}/>;
-}
-function Picker({t,dark}){
- const users=useRecords(t.users).filter(r=>!!val(r,t.users,'Active')&&str(r,t.users,'User key'));
- const [id,setId]=useState(()=>{try{return localStorage.getItem(storage)||'';}catch{return '';}});
- const member=users.find(u=>u.id===id), selected=useRef('');
- selected.current=member?.id||'';
- const p={bg:dark?'#171719':'#F6F5F2',card:dark?'#29292D':'#FFF',ink:dark?'#F8F7F3':'#222222',muted:dark?'#B7B6B6':'#666666',accent:dark?'#A8C5A6':'#35654A',shadow:dark?'0 3px 9px #0006':'0 3px 12px #00000013'};
- const button={border:0,borderRadius:14,background:p.card,color:p.ink,boxShadow:p.shadow,padding:'10px 14px',minHeight:44,fontWeight:600,cursor:'pointer'};
- return <div style={{background:p.bg,color:p.ink,minHeight:'100vh',fontFamily:'system-ui,sans-serif'}}><main style={{maxWidth:480,margin:'auto',padding:'12px 14px 40px'}}>
- <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,position:'sticky',top:0,zIndex:5,background:p.bg,padding:'8px 0'}}>
- <h1 style={{fontSize:25,fontWeight:700,margin:0}}>Insights</h1>
- <select aria-label="Choose family member" style={{...button,borderRadius:999,maxWidth:180}} value={member?.id||''} onChange={e=>{const next=e.target.value;selected.current=next;setId(next);try{localStorage.setItem(storage,next);}catch{}}}><option value="">Choose member</option>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></header>
- {member?<Insights key={member.id} t={t} user={{id:member.id,key:str(member,t.users,'User key')}} selected={selected} p={p} button={button}/>:<p style={{color:p.muted}}>Choose a family member to see their wardrobe insights.</p>}
- </main></div>;
-}
-function Insights({t,user,selected,p,button}){
- const all=useRecords(t.gaps),ward=useRecords(t.ward),terms=useRecords(t.terms);
+export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRecords,scopedWard}){
+ const all=useRecords(t.gaps),ward=scopedWard,terms=scopedTermsRecords;
  const records=all.filter(r=>owns(r,t.gaps,user.id)), latest=useRef(records);latest.current=records;
- const [showHistory,setHistory]=useState(false),[editor,setEditor]=useState(null),[form,setForm]=useState(fresh),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [query,setQuery]=useState(''),[values,setValues]=useState({status:['Open','Accepted']}),[editor,setEditor]=useState(null),[form,setForm]=useState(fresh),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const status=r=>str(r,t.gaps,'Insight status');
  const scopedTerms=terms.filter(r=>applies(r,t.terms,user.id)&&!val(r,t.terms,'Retired')&&str(r,t.terms,'Facet')==='Occasion').map(r=>str(r,t.terms,'Term'));
  const occasionOptions=choices(t.gaps,'Occasions').filter(v=>scopedTerms.includes(v)||form.occasions.includes(v));
@@ -76,19 +58,24 @@ function Insights({t,user,selected,p,button}){
  const label=(title,k,type='text')=><label style={muted}>{title}{type==='textarea'?<textarea style={control} rows={3} value={form[k]} onChange={e=>change(k,e.target.value)}/>:<input style={control} value={form[k]} onChange={e=>change(k,e.target.value)}/>}</label>;
  const select=(title,k,opts)=><label style={muted}>{title}<select style={control} value={form[k]} onChange={e=>change(k,e.target.value)}><option value="">Not specified</option>{opts.map(x=><option key={x}>{x}</option>)}</select></label>;
  const multi=(title,k,opts)=><div style={{marginBottom:12}}><div style={muted}>{title}</div><div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:6}}>{opts.map(x=><button key={x} aria-pressed={form[k].includes(x)} style={{...button,background:form[k].includes(x)?p.accent:p.bg,color:form[k].includes(x)?p.bg:p.ink,boxShadow:'none'}} onClick={()=>change(k,form[k].includes(x)?form[k].filter(v=>v!==x):[...form[k],x])}>{x}</button>)}</div></div>;
- const visible=records.filter(r=>history(status(r))===showHistory);
+ const scopedIcons=Object.fromEntries(terms.filter(r=>str(r,t.terms,'Facet')==='Occasion').map(r=>[str(r,t.terms,'Term'),str(r,t.terms,'Icon')]));
+ const groups=[
+  {key:'status',label:'Status',multi:true,options:[option('Open','circle'),option('Accepted','check'),option('Rejected','close'),option('Closed','closed'),...(records.some(r=>!status(r))?[option('Unmigrated','help')]:[])],match:(r,k)=>(status(r)||'Unmigrated')===k},
+  {key:'priority',label:'Priority',options:[option('High','high'),option('Medium','medium'),option('Low','low'),option('Unprioritized','help')],match:(r,k)=>(str(r,t.gaps,'Priority')||'Unprioritized')===k},
+  {key:'occasion',label:'Occasion',options:Array.from(new Set([...scopedTerms,...records.flatMap(r=>(val(r,t.gaps,'Occasions')||[]).map(x=>x.name))])).map(n=>option(n,scopedIcons[n]||({Home:'🏠','Casual outing':'⚽',Event:'🎉'})[n]||'help')).concat([option('~unspecified','help','Unspecified occasion')]),match:(r,k)=>k==='~unspecified'?!(val(r,t.gaps,'Occasions')||[]).length:(val(r,t.gaps,'Occasions')||[]).some(x=>x.name===k)},
+  {key:'weather',label:'Weather',options:[option('Hot','sun'),option('Cold','snow'),option('~unspecified','help','Unspecified weather')],match:(r,k)=>k==='~unspecified'?!(val(r,t.gaps,'Weather bands')||[]).length:(val(r,t.gaps,'Weather bands')||[]).some(x=>x.name===k)}
+ ];
+ const searched=records.filter(r=>matchesSearch(['Gap','Evidence','Notes','Category','Layer','Missing piece'].map(n=>str(r,t.gaps,n)).join(' '),query));
+ const visible=filtered(searched,groups,values);
  return <>
- <div style={{display:'flex',gap:8,margin:'8px 0 16px'}}>
- <button aria-pressed={!showHistory} style={{...button,flex:1,background:!showHistory?p.accent:p.card,color:!showHistory?p.bg:p.ink}} onClick={()=>{setHistory(false);setEditor(null);}}>Active ({records.filter(r=>!history(status(r))).length})</button>
- <button aria-pressed={showHistory} style={{...button,flex:1,background:showHistory?p.accent:p.card,color:showHistory?p.bg:p.ink}} onClick={()=>{setHistory(true);setEditor(null);}}>History ({records.filter(r=>history(status(r))).length})</button>
- <button aria-label="Add insight" style={{...button,fontSize:20}} onClick={openNew}>+</button></div>
+ <CompactFilters {...{dark,groups,values,query,setQuery}} rows={searched} defaults={{status:['Open','Accepted']}} onChange={v=>{setValues(v);setEditor(null);}} unit="insights" active={activeTab} add={t.gaps.hasPermissionToCreateRecords()?openNew:undefined} addLabel="Add insight"/>
  {message&&<p role="status" style={card}>{message}</p>}
  {editor&&<section style={card} role="dialog" aria-label={editor.mode==='reject'?'Reject insight':editor.mode==='new'?'Add insight':'Edit insight'}>
  <h2 style={{fontSize:18,margin:'0 0 12px'}}>{editor.mode==='reject'?'Reject insight':editor.mode==='new'?'New insight':'Edit insight'}</h2>
  {editor.mode==='reject'?<>{label('Reason (optional)','notes','textarea')}<button disabled={busy} style={button} onClick={()=>{const r=latest.current.find(x=>x.id===editor.id);if(r)decide(r,'Rejected',form.notes);}}>Reject</button></>:<>
  {label('Title','title')}{label('Category','category')}{select('Layer','layer',choices(t.gaps,'Layer'))}{multi('Occasion','occasions',occasionOptions)}{multi('Weather','weather',choices(t.gaps,'Weather bands'))}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}{editor.mode==='new'&&label('Evidence (optional)','evidence','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
  <button disabled={busy} style={{...button,marginLeft:8}} onClick={()=>setEditor(null)}>Cancel</button></section>}
- {!visible.length&&<p style={{...muted,textAlign:'center',padding:25}}>{showHistory?'No past insights.':'No active insights.'}</p>}
+ {!visible.length&&<p style={{...muted,textAlign:'center',padding:25}}>No matching insights.</p>}
  {priorities.map(pr=>{const rows=visible.filter(r=>(str(r,t.gaps,'Priority')||'Unprioritized')===pr);return rows.length>0&&<section key={pr}><h2 style={{fontSize:12,textTransform:'uppercase',letterSpacing:1,color:p.muted,margin:'18px 4px 9px'}}>{pr}</h2>{rows.map(r=>{
  const st=status(r),e=str(r,t.gaps,'Evidence'),legacy=str(r,t.gaps,'Missing piece'),notes=str(r,t.gaps,'Notes'),scope=['Category','Layer','Occasions','Weather bands'].map(n=>str(r,t.gaps,n)).filter(Boolean).join(' · ');
  const resolvers=(val(r,t.gaps,'Resolver pieces')||[]).map(x=>ward.find(w=>w.id===x.id&&applies(w,t.ward,user.id))).filter(Boolean);
@@ -104,4 +91,4 @@ function Insights({t,user,selected,p,button}){
  })}</section>})}
  </>;
 }
-initializeBlock({interface:()=> <App/>});
+

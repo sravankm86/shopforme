@@ -1,10 +1,14 @@
 # Schema changes
 
-Current version: 4.3
+Current version: 4.4
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.4
+- Interface-only: four-tab shared shell with bottom member selector, no app title header; single compact counted search/filter/add toolbar; icon-only counted filter sheet, no redundant All controls, mandatory binary outfit weather. Counts reflect search and other facet groups. Existing detail lists use the same filter sheet. No wardrobe, outfit, watchlist or insight rows/fields change.
+- Grant main and legacy Insights entry elements the union of their existing scoped visible fields (Gaps and Decisions included, Config excluded). Rebuild from interface/source.tsx for both entry points (initial tab outfits / insights). Preserve page URLs, permissions, current member selection, and all user actions. Publish and verify both entries before advancing global schema_version; no data migration.
 
 ## 4.3
 - Job 8 scans favourite-brand arrivals/sales; Brands.Favourite already exists. Product discovery uses practical gates, evidence-based score and existing Reason/Decisions; no watchlist schema change.

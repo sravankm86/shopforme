@@ -1,6 +1,6 @@
 const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
 const s=fs.readFileSync(__dirname+'/insights.tsx','utf8');
-const defs=s.slice(s.indexOf('const storage'),s.indexOf('function App'));
+const defs=s.slice(s.indexOf('const storage'),s.indexOf('export function Insights'));
 const {owns,applies,history,scopedKey}=vm.runInNewContext(defs+';({owns,applies,history,scopedKey})');
 const t={getFieldByNameIfExists:n=>n};
 const record=ids=>({getCellValue:()=>ids.map(id=>({id}))});

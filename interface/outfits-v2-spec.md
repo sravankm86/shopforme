@@ -1,7 +1,7 @@
 # Outfits v2: interface spec
 
 The main family screen. One Airtable custom element ([source.tsx](source.tsx))
-with three tabs: Outfits, Wardrobe, Shopping. This file says what it must do,
+with four tabs: Outfits, Wardrobe, Shopping, Insights and the member selector in the bottom navigation. This file says what it must do,
 so it can be rebuilt on a new base, or redone in another tool, and look the
 same.
 
@@ -14,7 +14,7 @@ same.
    **Terms** (Term, Facet, Order, Icon, Maps to, Retired) and **Dressing Scenarios** (Scenario, Occasion, Scenario status), read only. Do not grant interface access to private reference photos in Config.
 3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
    readable source is over the element's size limit).
-4. Add the sibling Insights page per [insights-spec.md](insights-spec.md); keep the three existing main-screen tabs unchanged.
+4. Add Gaps and Decisions access per [insights-spec.md](insights-spec.md), keeping existing permissions. The main element includes Insights. For an existing sibling Insights page, rebuild the same element with Insights as its initial tab (`bash build.sh dist/insights-element.tsx insights`) and the same table configuration; preserve its URL. Do not expose private Config/photos.
 
 An agent with the Airtable connector can do steps 2 and 3 with its
 custom-element tools; the API alone can't make interfaces.
@@ -35,11 +35,9 @@ so a half-migrated base still loads.
 
 ## Outfits tab
 
-**Filters, top to bottom.** Person switcher is a raised borderless pill with circular member initial and name + chevron. Private reference photos remain in scoped Config; do not expose them or create a separate avatar field without explicit approval. Two rounded groups sit side by side with small uppercase labels: compact Weather menu and large Occasion icon cards.
-1. **Weather**: only ❄️ Cold and ☀️ Hot; menu shows totals across all occasions and locks. Hot = no Cold base/shoe; Cold = no Hot base/shoe, with optional available warm/insulation sections. All-season bases count in both. Remember selection; default Cold, and normalize legacy Cool/Pleasant or empty to Cold. No third mode.
-2. **Occasion**: Home, Casual outing, Event as large icon-only buttons if active, count badges on the top-right within current weather. Other active scoped Terms (e.g. Office/Workout) remain reachable in a compact menu with counts. Use scoped aliases; tap a selected occasion to clear it, remember selection. Never hide another active occasion. Counts all lock modes.
-3. **Lock status**: raised segmented All (n), lock (n), unlock (n), mutually exclusive, default All. Counts match current weather + occasion, selected segment count equals results; no separate total. Plus stays at right.
-All header controls have a raised surface, soft shadow, no outline border; selected gets accent shadow ring and slight lift, selected occasion count uses accent fill. Accessible names for icon-only buttons, 44px touch targets, light/dark colors. Do not change the outfit card or its feedback actions. 
+**Shared shell and filters (4.4).** No app-controlled title/member header. Four tabs and explicit person selector form one bottom navigation; selector retains the circle/initial, member name and chevron, and clears state on change. Leave Airtable/host title bars alone. Every list screen has one compact count/search/filter/add toolbar; search expands only on request, and plus appears only with creation permission. A bottom sheet contains the filter groups, icon or numeric tiles without captions, live facet count badges, soft shadows and an accent selected ring. Accessible names include meaning/count; long press reveals the tile's meaning. No redundant All option: tap an optional selected tile again to clear it. Across groups use AND; multi-status selections use OR within their group. Counts reflect current search and all other draft groups, not the selected value of the same group. Draft selections apply only on Apply (matching count on button); closing cancels, Clear restores defaults in the draft. Toolbar badge shows the number of non-default groups. The outfit cards, edit actions, notes, image carousel, purchase and insight behaviors stay intact.
+
+**Outfits filters.** Exactly one weather required: Hot / Cold, default Cold and persist per person; compatible All-season pieces count in both. Occasion options from active scoped Terms, all available including extra occasions; deselect for all. Lock status optional Locked/Unlocked (neither = all), mutually exclusive. Search No., outfit name, linked piece names, occasion or contextual note. Use the result count in the toolbar. Cold still includes optional Warm/Insulation; no third outfit weather mode.
 
 **Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
 with Shopping picks; those live on the Shopping tab). Occasions retired in
@@ -86,7 +84,7 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status) plus confirmed Ordered acquisitions, clearly labelled. The top toolbar shows the matching piece count, a search icon that expands a search field (item name, short name, brand, category, color or layer), and a separate high-contrast circular plus icon labeled `Add piece` when creation is permitted. Four lightweight dropdowns with custom chevrons sit in a single row (two columns on very narrow screens) and filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
+A grid of Kept pieces (or no status) plus confirmed Ordered acquisitions, clearly labelled. The shared compact toolbar and filter sheet replaces all dropdowns. Search item name, short name, brand, category, color or layer. Category merges case and simple plurals while preserving actual category options including No category; use appropriate garment icons (long press for exact category). Occasion uses scoped tags and aliases including Untagged. Weather includes actual Hot, Cold and All-season garment tags; no selection means no restriction. Outfit usage groups 0, 1–2 and 3+ distinct active looks (individual piece card still displays its precise count). Search and filters combine with AND, badges reflect other selected groups. Each item shows the
 number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
@@ -98,9 +96,9 @@ Status. Kept/blank and confirmed Ordered appear; ordinary Unconfirmed or other s
 
 ## Shopping tab — Watchlist
 
-Third tab remains Shopping; its default list shows active watchlisted items, sorted primarily by count of Locked outfits (not suggestion volume). Legacy blank/nonterminal Status rows remain visible unless legacy Passed. Purchased/Archived records persist as history. Each row shows image, name, price, Buy/No buy, and Locked/Rejected/Pending counts. Add via plus (product details/photo/link and exact user Notes); direct additions are queued for job 4, not a live agent invocation.
+Third tab remains Shopping; its default list shows active watchlisted items, sorted primarily by count of Locked outfits (not suggestion volume). Legacy blank/nonterminal Status rows remain visible unless legacy Passed. Purchased/Archived records persist as history. Each row shows image, name, price, Buy/No buy, and Locked/Rejected/Pending counts. Compact toolbar and sheet: default Watchlist status (includes Promoting), Purchased and Archived history reachable; optional Recommendation (effective Buy, No buy, Not assessed), actual Category, and at least one/no locked look. History is reviewable, not a purchase or note-edit action; search product name, brand, color, size, category and notes. Add via plus (product details/photo/link and exact user Notes); direct additions are queued for job 4, not a live agent invocation.
 
-Item detail: product image, name, brand, color, size, category, price, product URL, editable user Notes, Recommendation with explanation and distinct outfit counts, optional purchase confirmation action, then the saved outfits it enables. Display linked garments by role and explicitly label every one Wardrobe, Wardrobe · Ordered or Watchlist. Shopping picks are unpurchased dependencies and originate in Shopping Shortlist; wardrobe links are actual pieces. A look may mix several of each. Unknown role is shown as unclassified, not silently omitted. Include rejected history and pending suggestions; filter by judgment. Locked/Reject mutually exclusive, note independent and unchanged when judgment changes; the same existing Reject reason field is the one outfit note. Reject is optional note, no automatic rules. On a locked look Unlock before Reject or structural edit. No item-level Like/Pass taste buttons. Count exact physical compositions once, normalizing promoted wardrobe pieces by Watchlist source. Agent verdict is refreshed by job 4; without a locked outfit, display No buy yet, never pretend raw proposals are successes. Show multi-pick dependencies.
+Item detail: product image, name, brand, color, size, category, price, product URL, editable user Notes, Recommendation with explanation and distinct outfit counts, optional purchase confirmation action, then the saved outfits it enables. Display linked garments by role and explicitly label every one Wardrobe, Wardrobe · Ordered or Watchlist. Shopping picks are unpurchased dependencies and originate in Shopping Shortlist; wardrobe links are actual pieces. A look may mix several of each. Unknown role is shown as unclassified, not silently omitted. Include rejected history and pending suggestions; use the compact filter sheet for judgment and search. Likewise Wardrobe piece detail has counted occasion icons and search; keep detail back/subject and edit tabs. Locked/Reject mutually exclusive, note independent and unchanged when judgment changes; the same existing Reject reason field is the one outfit note. Reject is optional note, no automatic rules. On a locked look Unlock before Reject or structural edit. No item-level Like/Pass taste buttons. Count exact physical compositions once, normalizing promoted wardrobe pieces by Watchlist source. Agent verdict is refreshed by job 4; without a locked outfit, display No buy yet, never pretend raw proposals are successes. Show multi-pick dependencies.
 
 Move to wardrobe is an explicit manual confirmation (Ordered vs already own). It creates/reuses a same-owner wardrobe record linked via Watchlist source, preserves original item and history, and substitutes the exact pick in each eligible locked outfit using Watchlist origins. Multiple picks may move independently; only fully acquired looks appear in Outfits. A partially failed transfer remains Promoting and can resume. Pending/rejected suggestions do not move. Ordered uses Status Unconfirmed + Acquisition status Ordered, appears in Wardrobe and in promoted outfits labelled Ordered; uncertain ownership is not ordered. Never modify other family members, invent paid price, place an order, or remove history.
 
@@ -132,8 +130,8 @@ sticky filter header, reduced inter-card spacing, tab bar at the bottom.
 ## Required v4 interface changes (cutover gate)
 
 The shared element is implemented in source.tsx; the v3 element must **not** be installed on the
-shared base unchanged. Use one fixed family-member picker in the existing header on all three tabs, populated
-from active Users; persist selection locally. Raised borderless pill with circular initial, name and chevron, no extra filter row. The design direction and family-only display scope
+shared base unchanged. Use one fixed family-member picker in the bottom navigation on all four tabs, populated
+from active Users; persist selection locally. Compact bottom-nav member button with circular initial, name and chevron, no extra filter row. The design direction and family-only display scope
 are approved; final visual mock approval gates implementation. No default collaborator or
 implicit first person. Until selected, show no personal records. Scope every
 record query (including terms, scenarios, shopping, linked garment options,

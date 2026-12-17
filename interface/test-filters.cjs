@@ -1,0 +1,14 @@
+const fs=require('fs'),assert=require('assert/strict'),vm=require('vm');
+const source=fs.readFileSync(__dirname+'/filters.tsx','utf8');
+const src=source.slice(source.indexOf('export function filtered'),source.indexOf('const paths=')).replaceAll('export function','function');
+const {filtered,facetCount,toggleFacet,activeFacetCount,matchesSearch}=vm.runInNewContext(src+';({filtered,facetCount,toggleFacet,activeFacetCount,matchesSearch})');
+const rows=[{weather:'Hot',occ:'Home',locked:true},{weather:'Cold',occ:'Home',locked:false},{weather:'Cold',occ:'Event',locked:true},{weather:'Cold',occ:'Event',locked:false}];
+const groups=[{key:'weather',required:true,match:(r,k)=>r.weather===k},{key:'occ',match:(r,k)=>r.occ===k},{key:'lock',match:(r,k)=>r.locked===(k==='Locked')}];
+const defaults={weather:['Cold']};let v={...defaults,occ:['Event']};
+assert.equal(filtered(rows,groups,v).length,2);assert.equal(facetCount(rows,groups,v,groups[2],'Locked'),1);
+assert.equal(facetCount(rows,groups,v,groups[1],'Home'),1);assert.equal(facetCount(rows,groups,v,groups[0],'Hot'),0);
+assert.equal(activeFacetCount(groups,v,defaults),1);v=toggleFacet(v,groups[1],'Event');assert.equal(filtered(rows,groups,v).length,3);
+v=toggleFacet(v,groups[0],'Cold');assert.equal(filtered(rows,groups,v).length,3);
+const status={key:'status',multi:true,match:(r,k)=>r.occ===k};v=toggleFacet({status:['Home']},status,'Event');assert.equal(filtered(rows,[status],v).length,4);v=toggleFacet(v,status,'Home');assert.equal(filtered(rows,[status],v).length,2);
+assert(matchesSearch('Navy Oxford Shirt','OXFORD navy'));assert(!matchesSearch('Navy Oxford Shirt','green'));
+console.log('Facet counts, intersection, optional toggles, mandatory weather, multi-status and search tests passed.');

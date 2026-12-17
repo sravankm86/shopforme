@@ -1,6 +1,8 @@
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
 import {FieldType} from '@airtable/blocks/interface/models';
+import {CompactFilters,filtered,option,categoryGlyph,matchesSearch,Glyph} from './filters';
+import {Insights} from './insights';
 
 // Short JSX factory for the compiled Airtable deployment payload (build.sh).
 const h = React.createElement, Fragment = React.Fragment;
@@ -223,41 +225,6 @@ function raised(dark: boolean, on = false): React.CSSProperties {
             (dark ? '0 2px 5px #0008' : '0 2px 6px #0002'),
         transform: on ? 'translateY(-1px)' : undefined};
 }
-function FilterHeader({dark, ink, sub, band, setTemp, weatherCount, occasion, setScenario, scenarioItems, scenarioCount, lockFilter, setLockFilter, lockCounts, canCreate, add}: any) {
-    const [menu,setMenu]=useState('');
-    const main=scenarioItems.filter((x:any)=>['Home','Casual outing','Event'].includes(x.key)).sort((a:any,b:any)=>['Home','Casual outing','Event'].indexOf(a.key)-['Home','Casual outing','Event'].indexOf(b.key));
-    const other=scenarioItems.filter((x:any)=>!main.some((m:any)=>m.key===x.key));
-    const extra=other.find((x:any)=>x.key===occasion);
-    const track=dark?'#242426':COLOR_2, surface=dark?'#303034':'#FFF', accent=dark?'#78B8FF':'#1971CE';
-    const label={fontSize:10,fontWeight:700,letterSpacing:'.08em',color:sub,marginBottom:8};
-    const badge=(n:number,on:boolean)=> <span style={{position:'absolute',top:-5,right:-5,minWidth:21,height:19,padding:'0 4px',borderRadius:999,display:'grid',placeItems:'center',fontSize:11,fontWeight:700,fontVariantNumeric:'tabular-nums',background:on?accent:(dark?'#525257':'#E2E1DE'),color:on?(dark?COLOR_3:'white'):ink,boxShadow:'0 1px 3px #0002'}}>{n}</span>;
-    const option=(it:any,count:number,active:boolean,choose:()=>void)=> <button key={it.key} role="option" aria-selected={active} onClick={choose} className={CLASS_0} style={{...raised(dark,active),width:'100%',minHeight:44,padding:'0 10px',gap:12,fontSize:14,whiteSpace:'nowrap'}}><span>{it.icon} {it.label}</span><span style={{fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{count}</span></button>;
-    const pop=(children:any,right=false)=> <div role="listbox" style={{position:'absolute',zIndex:32,top:'100%',marginTop:8,...(right?{right:0}:{left:0}),minWidth:158,display:'grid',gap:6,padding:8,borderRadius:14,background:surface,boxShadow:'0 8px 24px #0004'}}>{children}</div>;
-    return <div className={CLASS_1} style={{maxWidth:440,gap:9}} onKeyDown={e=>{if(e.key==='Escape')setMenu('');}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenu('');}}>
-      <div className="flex" style={{gap:9}}>
-        <div style={{background:track,borderRadius:16,padding:9,flex:'0 0 74px',position:'relative'}}>
-          <div style={label}>WEATHER</div>
-          <button aria-label={'Weather: '+band} aria-haspopup="listbox" aria-expanded={menu==='weather'} onClick={()=>setMenu(menu==='weather'?'':'weather')} className={CLASS_2} style={{...raised(dark),width:'100%',height:48,gap:3,fontSize:24}}><span aria-hidden="true">{WEATHERS.find(w=>w.key===band)?.icon}</span><Icon name="chevron" size={14}/></button>
-          {menu==='weather'&&pop(WEATHERS.map(w=>option(w,weatherCount(w.key),band===w.key,()=>{setTemp(w.key);setMenu('');})))}
-        </div>
-        <div style={{background:track,borderRadius:16,padding:9,flex:1,minWidth:0,position:'relative'}}>
-          <div style={label}>OCCASION</div>
-          <div role="group" aria-label="Occasion" className="flex" style={{gap:7}}>
-            {main.map((it:any)=>{const on=occasion===it.key,n=scenarioCount(it.key);return <button key={it.key} title={it.label} aria-label={it.label+', '+n+' looks'} aria-pressed={on} onClick={()=>{setScenario(it.key);setMenu('');}} className={CLASS_3} style={{...raised(dark,on),height:48,minWidth:0,position:'relative',fontSize:25}}><span aria-hidden="true">{it.icon}</span>{badge(n,on)}</button>;})}
-            {!!other.length&&<button title="More occasions" aria-label={extra?extra.label+', '+scenarioCount(extra.key)+' looks':'More occasions'} aria-haspopup="listbox" aria-expanded={menu==='other'} aria-pressed={!!extra} onClick={()=>setMenu(menu==='other'?'':'other')} className={CLASS_2} style={{...raised(dark,!!extra),flex:main.length?'0 0 44px':1,height:48,position:'relative',fontSize:22}}>{extra?extra.icon:<span aria-hidden="true">…</span>}{extra&&badge(scenarioCount(extra.key),true)}</button>}
-          </div>
-          {menu==='other'&&pop(other.map((it:any)=>option(it,scenarioCount(it.key),occasion===it.key,()=>{setScenario(it.key);setMenu('');})),true)}
-        </div>
-      </div>
-      <div className={CLASS_4} style={{gap:10}}>
-        <div role="group" aria-label="Lock status" aria-live="polite" className="flex flex-1" style={{gap:6,background:track,borderRadius:16,padding:5,minWidth:0}}>
-          {['All','Locked','Unlocked'].map(k=>{const on=k===lockFilter,n=lockCounts[k];return <button key={k} aria-label={k+', '+n+' looks'} aria-pressed={on} title={k} onClick={()=>setLockFilter(k)} className={CLASS_3} style={{...raised(dark,on),height:44,minWidth:0,gap:5,fontSize:14,fontWeight:600}}>{k==='All'?k:<Icon name={k==='Locked'?'lock':'unlock'} size={18}/>}<span style={{fontSize:12,fontVariantNumeric:'tabular-nums',fontWeight:700}}>({n})</span></button>;})}
-        </div>
-        {canCreate&&<button aria-label="Add outfit" title="Add outfit" onClick={add} className={CLASS_2} style={{...raised(dark),width:44,height:44,flexShrink:0,borderRadius:999,background:dark?COLOR_0:COLOR_1,color:dark?COLOR_3:'#FFF'}}><Icon name="plus" size={24}/></button>}
-      </div>
-    </div>;
-}
-
 // Binary filter helpers: the same compatible all-season base can count once in each mode.
 function normalizeWeather(v: string | null) {
     return v === 'Hot' ? 'Hot' : 'Cold';
@@ -401,13 +368,6 @@ function Deck(props: any) {
             return '';
         }
     });
-    const setScenario = (k: string) => {
-        const v = k === scenario ? '' : k;
-        setScenarioRaw(v);
-        try {
-            window.localStorage.setItem('outfits.scen2.'+family.user.id, v);
-        } catch {}
-    };
     const [temp, setTempRaw] = useState<string>(() => {
         try {return normalizeWeather(window.localStorage.getItem('outfits.weather2.'+family.user.id));} catch {return 'Cold';}
     });
@@ -417,6 +377,7 @@ function Deck(props: any) {
     };
     const [editing, setEditing] = useState<any>(null);
     const [lockFilter, setLockFilter] = useState('All');
+    const [query,setQuery]=useState('');
     const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
 
     const {rows, byId} = liveLookRows(props, outfitRecords, wardrobeRecords, aliases);
@@ -438,10 +399,15 @@ function Deck(props: any) {
     rows.sort((a, b) => occIndex(a) - occIndex(b) || MODE_ORDER[a.lookMode] - MODE_ORDER[b.lookMode] || a.num - b.num);
     const occasion = scenarioOptions.includes(scenario) ? scenario : '';
     const band = normalizeWeather(temp);
-    const {weather,shown,counts:lockCounts}=filterCounts(rows,band,occasion,lockFilter);
-    const weatherCount=(t:string)=>rows.filter(x=>fitsWeather(x,t)).length;
-    const scenarioCount=(k:string)=>weather.filter(x=>x.sc.includes(k)).length;
-    const scenarioItems=scenarioOptions.map(n=>({key:n,icon:occIcon(n)||n.slice(0,2),label:n}));
+    const groups=[
+      {key:'weather',label:'Weather',required:true,options:[option('Hot','sun'),option('Cold','snow')],match:(x:any,k:string)=>fitsWeather(x,k)},
+      {key:'occasion',label:'Occasion',options:scenarioOptions.map(n=>option(n,occIcon(n)||'help')),match:(x:any,k:string)=>x.sc.includes(k)},
+      {key:'lock',label:'Lock status',options:[option('Locked','lock'),option('Unlocked','unlock')],match:(x:any,k:string)=>x.isLocked===(k==='Locked')}
+    ];
+    const defaults={weather:['Cold']},values={weather:[band],occasion:occasion?[occasion]:[],lock:lockFilter==='All'?[]:[lockFilter]};
+    const searched=rows.filter(x=>matchesSearch([x.name,'#'+x.num,x.num,x.note,x.sc.join(' '),...x.pieces.map(p=>p.short||p.name),...x.warmPieces.map(p=>p.short||p.name),...x.insulPieces.map(p=>p.short||p.name)].join(' '),query));
+    const shown=filtered(searched,groups,values);
+    const apply=(v:any)=>{setTemp(v.weather?.[0]||'Cold');const o=v.occasion?.[0]||'';setScenarioRaw(o);try{localStorage.setItem('outfits.scen2.'+family.user.id,o);}catch{}setLockFilter(v.lock?.[0]||'All');};
     const layersFor=(x:any)=>weatherLayers(x,band);
 
     const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
@@ -492,7 +458,7 @@ function Deck(props: any) {
         setScenarioRaw('');
         const baseModes=sel.items.map((id:string)=>byId[id]?.mode);
         setTemp(baseModes.includes('Hot')?'Hot':baseModes.includes('Cold')?'Cold':band);
-        setLockFilter('All');
+        setLockFilter('All');setQuery('');
     };
     useEffect(() => {
         if (!undo) return;
@@ -508,16 +474,8 @@ function Deck(props: any) {
 
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
-            <div
-                className="sticky top-0 px-4 pb-1 pt-2"
-                style={{
-                    zIndex: 20,
-                    background: dark ? COLOR_10 : COLOR_11,
-                    backdropFilter: 'blur(16px)',
-                    WebkitBackdropFilter: 'blur(16px)',
-                }}
-            >
-                <FilterHeader {...{dark,ink,sub,band,setTemp,weatherCount,occasion,setScenario,scenarioItems,scenarioCount,lockFilter,setLockFilter,lockCounts,canCreate}} add={()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion})}/>
+            <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:pageBg}}>
+                <CompactFilters {...{dark,groups,values,defaults,query,setQuery}} rows={searched} onChange={apply} unit="looks" active={props.active!==false} add={canCreate?()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion}):undefined} addLabel="Add outfit"/>
             </div>
 
             <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 24}}>
@@ -1447,7 +1405,7 @@ async function moveWatchlistItem(ctx:any,shop:any,outfits:any,wardrobe:any,pickI
     await scopedUpdate(ctx,shop,pick,{'Status':'Purchased'});
     return moved;
 }
-function Shop({shop, outfits, wardrobe}: any) {
+function Shop({shop, outfits, wardrobe, activeTab}: any) {
     const family=useContext(FamilyContext);
     const {colorScheme}=useColorScheme();
     const dark=colorScheme==='dark', ink=dark?COLOR_0:COLOR_1, sub=dark?COLOR_5:COLOR_6, track=dark?COLOR_7:COLOR_2, pageBg=dark?COLOR_3:COLOR_4;
@@ -1455,6 +1413,7 @@ function Shop({shop, outfits, wardrobe}: any) {
     const sf=(n:string)=>fieldIn(shop,n), of=(n:string)=>fieldIn(outfits,n), wf=(n:string)=>fieldIn(wardrobe,n);
     const pickRecords=useScopedRecords(shop), outfitRecords=useScopedRecords(outfits), wardrobeRecords=useScopedRecords(wardrobe);
     const [openId,setOpenId]=useState<string|null>(null), [adding,setAdding]=useState(false), [message,setMessage]=useState('');
+    const [query,setQuery]=useState(''),[values,setValues]=useState<any>({status:['Watchlist']});
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
     for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
@@ -1483,7 +1442,15 @@ function Shop({shop, outfits, wardrobe}: any) {
             for(const id of o.pickIds){const p=pById[id];if(p?.status==='Purchased'||p?.status==='Promoting'){const w=findAcquired(family,wardrobe,id);if(w) await substitutePurchased(family,outfits,wardrobe,shop,o.record.id,id,w.id);}}
         }
     };
-    const active=picks.filter(p=>p.active).map(p=>({p,ls:looksFor(p.record.id)})).sort((a,b)=>watchlistCounts(b.ls).Locked-watchlistCounts(a.ls).Locked || a.p.record.name.localeCompare(b.p.record.name));
+    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:!p.recommendation?'Not assessed':verdict.label,category:p.category||'No category'};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
+    const groups=[
+      {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
+      {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close'),option('Not assessed','clock')],match:(x:any,k:string)=>x.rec===k},
+      {key:'category',label:'Category',options:Array.from(new Set(all.map(x=>x.category))).sort().map(n=>option(n,categoryGlyph(n))),match:(x:any,k:string)=>x.category===k},
+      {key:'approval',label:'Outfit approval',options:[option('Locked','lock','At least one locked look'),option('None','unlock','No locked looks')],match:(x:any,k:string)=>k==='Locked'?x.counts.Locked>0:x.counts.Locked===0}
+    ];
+    const searched=all.filter(x=>matchesSearch([x.p.record.name,x.p.piece.short,x.p.brand,x.p.category,x.p.color,x.p.size,x.p.notes].join(' '),query));
+    const active=filtered(searched,groups,values);
     const open=openId?pById[openId]:null;
     const back=()=>{setOpenId(null);setAdding(false);};
     const shell={minHeight:'100vh',background:pageBg,color:ink,fontFamily:UI_FONT,fontSize:15} as any;
@@ -1508,14 +1475,14 @@ function Shop({shop, outfits, wardrobe}: any) {
         {message&&<div role="status" style={{background:track,padding:12,borderRadius:12}}>{message}<button style={{...btn,minHeight:30,marginLeft:8}} onClick={()=>setMessage('')}>Dismiss</button></div>}
         {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
         open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} onBack={back}
-            canEdit={shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
+            canEdit={open.active&&shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
             onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,open.record.id,received);setOpenId(null);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
-            onSaveLook={saveLook} canJudge={outfits.hasPermissionToUpdateRecords()}/>:
-        <><div className={CLASS_0}><span style={{fontSize:14,fontWeight:600}}>{active.length} watchlisted {active.length===1?'item':'items'}</span>{canAdd&&<button aria-label="Add watchlist item" style={{...btn,width:44,padding:0,borderRadius:999,background:ink,color:pageBg}} onClick={()=>setAdding(true)}><Icon name="plus" size={23}/></button>}</div>
+            onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
+        <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
         {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className={CLASS_11} style={{gap:12,padding:10,borderRadius:20,background:dark?COLOR_18:COLOR_9,color:ink,border:0}}>
-            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?COLOR_22:sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
-        </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>Your watchlist is empty. Add a product or ask your stylist to find one.</div>}</>}
+            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':!p.active?' · '+(p.status||'Archived'):''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?COLOR_22:sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
+        </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</>}
     </div></div>;
 }
 function WatchTile({p,size}:{p:Piece,size:number}) {return <div style={{width:size,height:size,borderRadius:18,overflow:'hidden',flexShrink:0,padding:size>150?20:8,background:SURFACE,display:'flex',alignItems:'stretch'}}><Cut p={p}/></div>;}
@@ -1535,7 +1502,10 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
 }
 function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filter,setFilter]=useState('All');
+    const [editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
+    const searched=looks.filter(o=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map(p=>p.short||p.name),...o.warmPieces.map(p=>p.short||p.name),...o.insulPieces.map(p=>p.short||p.name)].join(' '),query));
+    const shown=filtered(searched,groups,values);
     const btn={minHeight:44,borderRadius:12,padding:'8px 12px',background:t.track,color:t.ink,border:0,fontWeight:600};
     const run=async(fn:()=>Promise<any>)=>{setBusy(true);setError('');try{await fn();}catch(e:any){setError(e?.message||'Unable to save. Retry after checking the record.');}finally{setBusy(false);}};
     return <>
@@ -1547,9 +1517,10 @@ function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveL
         <div className="grid grid-cols-3" style={{gap:6,textAlign:'center'}}>{[['Locked',counts.Locked,COLOR_22],['Rejected',counts.Rejected,COLOR_23],['Pending',counts.Pending,t.sub]].map(([label,n,color])=><div key={String(label)} style={{background:t.track,padding:8,borderRadius:10}}><div style={{fontSize:22,fontWeight:700,color:String(color)}}>{n}</div><div style={{fontSize:12}}>{label}</div></div>)}</div>{counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional} locked look(s) still need other watchlist items.</div>}</div>
         {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
         {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
-        <div className={CLASS_0} style={{marginTop:12}}><h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3><select value={filter} onChange={e=>setFilter(e.target.value)} style={{...btn,minHeight:38}}>{['All','Locked','Rejected','Pending'].map(x=><option key={x}>{x}</option>)}</select></div>
-        <div style={{display:'flex',flexDirection:'column',gap:18}}>{looks.filter((l:any)=>filter==='All'||l.judgment===filter).map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
-        {!looks.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No outfit suggestions yet.</p>}
+        <h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3>
+        <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
+        <div style={{display:'flex',flexDirection:'column',gap:18}}>{shown.map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
+        {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
     </>;
 }
 function WatchLook({o,t,canJudge,onSave}:any) {
@@ -2174,12 +2145,16 @@ function PieceCard({p, onOpen, t}: any) {
 
 function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
     const [tab, setTab] = useState('Outfits');
-    const [filter, setFilter] = useState('All');
+    const [values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const {dark, ink, sub, track} = t;
     const groups: Record<string, any[]> = {};
     for (const look of looks) (groups[look.sc[0] || 'No occasion'] ||= []).push(look);
     const order = [...(occTerms?.active || []), ...Object.keys(groups)].filter((k, i, a) => a.indexOf(k) === i && groups[k]?.length);
-    const active = order.includes(filter) ? filter : 'All';
+    const facets=[{key:'occasion',label:'Occasion',options:order.map(k=>option(k,occTerms?.icons?.[k]||occIcon(k)||'help')),match:(o:any,k:string)=>(o.sc[0]||'No occasion')===k}];
+    const searched=looks.filter(o=>matchesSearch([o.name,o.num,'#'+o.num,o.note,...o.pieces.map(p=>p.short||p.name)].join(' '),query));
+    const shown=filtered(searched,facets,values);
+    const byOcc=Object.fromEntries(order.map(k=>[k,shown.filter(o=>(o.sc[0]||'No occasion')===k)]));
+
     const change = (k: string) => {setTab(k); try { window.scrollTo(0, 0); } catch {} };
     return <div style={{background: dark ? COLOR_3 : COLOR_4, color: ink, minHeight: '100vh', fontFamily: UI_FONT}}>
         <header className="sticky top-0 px-4 py-2" style={{zIndex: 22, background: dark ? COLOR_3 : COLOR_4, borderBottom: '1px solid ' + track}}>
@@ -2197,18 +2172,17 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
         {tab === 'Edit' ? <ItemForm table={table} record={record} onClose={onClose} embedded /> :
             <div className="mx-auto px-4 pt-4 pb-12" style={{maxWidth: 440}}>
                 {looks.length ? <>
-                    <div className="flex flex-wrap" aria-label="Filter by occasion" style={{gap: 6, marginBottom: 20}}>
-                        {['All', ...order].map(k => <button key={k} aria-pressed={active === k} onClick={() => setFilter(k)} style={{padding: '0 12px', minHeight: 36, borderRadius: 18, background: active === k ? ink : track, color: active === k ? (dark ? COLOR_3 : '#fff') : ink, fontSize: 13}}>{k} · {k === 'All' ? looks.length : groups[k].length}</button>)}
-                    </div>
-                    {(active === 'All' ? order : [active]).map(k => <section key={k} style={{marginBottom: 28}}>
-                        <h2 style={{fontSize: 17, fontWeight: 700, marginBottom: 14}}>{k} ({groups[k].length})</h2>
-                        <div className="flex flex-col" style={{gap: 28}}>{groups[k].slice().sort((a,b) => a.num-b.num).map(o => <OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm: o.warmPieces.length > 0, insul: o.insulPieces.length > 0}} />)}</div>
+                    <CompactFilters {...{dark,values,query,setQuery}} groups={facets} rows={searched} onChange={setValues} unit="looks"/>
+                    {order.filter(k=>byOcc[k].length).map(k=><section key={k} style={{marginBottom:28}}>
+                        <h2 style={{fontSize:17,fontWeight:700,marginBottom:14}}>{k} ({byOcc[k].length})</h2>
+                        <div className="flex flex-col" style={{gap:28}}>{byOcc[k].slice().sort((a,b)=>a.num-b.num).map(o=><OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm:o.warmPieces.length>0,insul:o.insulPieces.length>0}}/>)}</div>
                     </section>)}
+                    {!shown.length&&<div style={{textAlign:'center',padding:24,color:sub}}>No matching looks.</div>}
                 </> : <div style={{textAlign: 'center', padding: '36px 12px', color: sub}}>Not part of any active outfits yet.</div>}
             </div>}
     </div>;
 }
-function Wardrobe({table, deckProps, occTerms}: any) {
+function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
     const records = useScopedRecords(table);
     const outfitRecords = useScopedRecords(deckProps.outfits);
     const {rows} = liveLookRows(deckProps, outfitRecords, records, occTerms?.aliases || {});
@@ -2217,12 +2191,8 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const dark = colorScheme === 'dark';
     const fld = (id: string) => fieldIn(table, id);
     const [open, setOpen] = useState<string | null>(null);
-    const [cat, setCat] = useState('All');
-    const [occ, setOcc] = useState('');
-    const [weather, setWeather] = useState('');
-    const [outfitCount, setOutfitCount] = useState('');
-    const [query, setQuery] = useState('');
-    const [searchOpen, setSearchOpen] = useState(false);
+    const [values,setValues]=useState<any>({});
+    const [query,setQuery]=useState('');
     const [msg, setMsg] = useState<string | null>(null);
     useEffect(() => {
         if (!msg) return;
@@ -2291,61 +2261,24 @@ function Wardrobe({table, deckProps, occTerms}: any) {
         if (!catMap[k]) catMap[k] = {key: k, label: k === '~other' ? 'No category' : k.charAt(0).toUpperCase() + k.slice(1), n: 0};
         catMap[k].n++;
     });
-    const cats = [{key: 'All', label: 'All', n: pieces.length}].concat(Object.values(catMap).sort((a, b) => (a.key === '~other' ? 1 : b.key === '~other' ? -1 : b.n - a.n || a.label.localeCompare(b.label))));
-    const active = cat === 'All' || catMap[cat] ? cat : 'All';
-    const taggedOccasions: string[] = Array.from(new Set<string>(pieces.flatMap((p: any) => p.occasions)));
-    const occasionOptions = [...(occTerms?.active || taggedOccasions)].filter((v: string, i: number, a: string[]) => a.indexOf(v) === i);
-    const weatherOptions = Array.from(new Set<string>(['All', 'Hot', 'Cold', ...pieces.map((p: any) => p.weather)]));
-    const counts = Array.from(new Set<number>([0, ...pieces.map((p: any) => p.count)])).sort((a, b) => a - b);
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const shown = pieces.filter((p: any) =>
-        (active === 'All' || p.ckey === active) &&
-        (!occ || (occ === '~untagged' ? !p.occasions.length : p.occasions.includes(occ))) &&
-        (!weather || p.weather === weather) &&
-        (!outfitCount || p.count === Number(outfitCount)) &&
-        terms.every(term => p.search.includes(term))
-    );
-    const filtering = active !== 'All' || !!occ || !!weather || !!outfitCount || !!query;
-    const reset = () => {setCat('All'); setOcc(''); setWeather(''); setOutfitCount(''); setQuery('');};
-    const canAdd = table.hasPermissionToCreateRecords();
-    const filterStyle = (selected: boolean): React.CSSProperties => ({appearance: 'none', WebkitAppearance: 'none', minHeight: 44, minWidth: 0, width: '100%', borderRadius: 7, background: selected ? t.track : 'transparent', color: ink, border: 0, fontSize: 13, fontWeight: selected ? 600 : 500, padding: '0 17px 0 3px', cursor: 'pointer', textOverflow: 'ellipsis', colorScheme: dark ? 'dark' : 'light'});
-    const filterChevron = <span aria-hidden="true" className="pointer-events-none absolute flex items-center" style={{right: 2, top: 0, bottom: 0, color: sub}}><Icon name="chevron" size={13} /></span>;
+    const taggedOccasions=Array.from(new Set<string>(pieces.flatMap(p=>p.occasions)));
+    const occasionOptions=Array.from(new Set([...(occTerms?.active||taggedOccasions),...taggedOccasions.filter(n=>!occTerms?.aliases?.[n])]));
+    const groups=[
+      {key:'category',label:'Category',options:Object.values(catMap).sort((a,b)=>b.n-a.n).map(c=>option(c.key,categoryGlyph(c.label),c.label)),match:(p:any,k:string)=>p.ckey===k},
+      {key:'occasion',label:'Occasion',options:[...occasionOptions.map(n=>option(n,occTerms?.icons?.[n]||occIcon(n)||'help')),option('~untagged','help','Untagged')],match:(p:any,k:string)=>k==='~untagged'?!p.occasions.length:p.occasions.includes(k)},
+      {key:'weather',label:'Weather',options:[option('Hot','sun'),option('Cold','snow'),option('All','☀️❄️','All-season'),...Array.from(new Set(pieces.map(p=>p.weather))).filter(k=>!['Hot','Cold','All'].includes(k)).map(k=>option(k,'help'))],match:(p:any,k:string)=>p.weather===k},
+      {key:'usage',label:'Outfit usage',options:[option('0','0','0 outfits'),option('1–2','1–2','1–2 outfits'),option('3+','3+','3 or more outfits')],match:(p:any,k:string)=>k==='0'?p.count===0:k==='1–2'?p.count>=1&&p.count<=2:p.count>=3}
+    ];
+    const searched=pieces.filter(p=>matchesSearch(p.search,query));
+    const shown=filtered(searched,groups,values);
+    const filtering=Object.values(values).some((v:any)=>v.length)||!!query;
+    const canAdd=table.hasPermissionToCreateRecords();
 
     return (
         <div style={{minHeight: '100vh', background: dark ? COLOR_3 : COLOR_4, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
-            <style>{'.wd-car::-webkit-scrollbar{display:none}.wd-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:340px){.wd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}'}</style>
-            <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? COLOR_10 : COLOR_11, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
-                <div className={CLASS_1} style={{maxWidth: 440}}>
-                    <div className={CLASS_0} style={{gap: 8, minHeight: 44}}>
-                        <div className="flex items-center min-w-0" style={{gap: 8}}><span aria-live="polite" style={{fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap'}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>{filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : COLOR_15, fontSize: 12, fontWeight: 600}}>Clear filters</button>}</div>
-                        <div className={CLASS_4} style={{gap: 12, flexShrink: 0}}>
-                            <button aria-label={searchOpen ? "Close wardrobe search" : "Search wardrobe"} title="Search wardrobe" aria-expanded={searchOpen} onClick={() => {if (searchOpen) setQuery(''); setSearchOpen(!searchOpen);}} className={CLASS_2} style={{width: 44, height: 44, border: 0, borderRadius: 12, background: searchOpen ? t.track : 'transparent', color: ink, cursor: 'pointer'}}><Icon name="search" size={22} /></button>
-                            {canAdd && <><span aria-hidden="true" style={{height: 26, width: 1, background: dark ? COLOR_24 : COLOR_25}} /><button aria-label="Add piece" title="Add piece" onClick={() => go('new')} className={CLASS_2} style={{width: 44, height: 44, flexShrink: 0, background: dark ? COLOR_0 : '#000', color: dark ? COLOR_3 : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button></>}
-                        </div>
-                    </div>
-                    {searchOpen && <label className={CLASS_8} style={{gap: 8, minHeight: 44, marginTop: 6, borderRadius: 12, padding: '0 10px', background: t.track, color: sub}}>
-                        <Icon name="search" size={19} />
-                        <input autoFocus type="search" aria-label="Search wardrobe" placeholder="Search wardrobe" value={query} onChange={e => setQuery(e.target.value)} style={{minWidth: 0, width: '100%', fontSize: 16, background: 'transparent', color: ink, border: 'none', padding: '8px 0'}} />
-                    </label>}
-                    <div className="wd-filters" role="group" aria-label="Wardrobe filters" style={{gap: 3, marginTop: 6, borderTop: '1px solid ' + (dark ? COLOR_24 : COLOR_25), borderBottom: '1px solid ' + (dark ? COLOR_24 : COLOR_25)}}>
-                        <div className={CLASS_16}><select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle(active !== 'All')}>
-                            {cats.map(c => <option key={c.key} value={c.key}>{c.key === 'All' ? 'Category' : c.label}</option>)}
-                        </select>{filterChevron}</div>
-                        <div className={CLASS_16}><select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle(!!occ)}>
-                            <option value="">Occasion</option>
-                            {occasionOptions.map((k: string) => <option key={k} value={k}>{k}</option>)}
-                            <option value="~untagged">Untagged</option>
-                        </select>{filterChevron}</div>
-                        <div className={CLASS_16}><select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle(!!weather)}>
-                            <option value="">Weather</option>
-                            {weatherOptions.map(k => <option key={k} value={k}>{k === 'All' ? 'All-season' : k}</option>)}
-                        </select>{filterChevron}</div>
-                        <div className={CLASS_16}><select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle(!!outfitCount)}>
-                            <option value=""># Outfits</option>
-                            {counts.map(n => <option key={n} value={String(n)}>{n} {n === 1 ? 'outfit' : 'outfits'}</option>)}
-                        </select>{filterChevron}</div>
-                    </div>
-                </div>
+            <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
+            <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:dark?COLOR_3:COLOR_4}}>
+                <CompactFilters {...{dark,groups,values,query,setQuery}} rows={searched} onChange={setValues} unit="pieces" active={activeTab!==false} add={canAdd?()=>go('new'):undefined} addLabel="Add piece"/>
             </div>
             <div className="mx-auto px-4 pt-2" style={{maxWidth: 440}}>
                 {msg && (
@@ -2439,16 +2372,16 @@ function ScenarioReader(props: any) {
     const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw};});
     return <Deck {...props} scenarioRecords={scenarioRecords} />;
 }
-function WardrobeWithTerms({terms, deckProps, table}: any) {
+function WardrobeWithTerms({terms, deckProps, table, activeTab}: any) {
     const records = useScopedRecords(terms);
-    return <Wardrobe table={table} deckProps={deckProps} occTerms={readOccasionTerms(terms, records)} />;
+    return <Wardrobe table={table} deckProps={deckProps} activeTab={activeTab} occTerms={readOccasionTerms(terms, records)} />;
 }
 
 
 // v4: one current family member; scope at the data boundary, not at card rendering.
 // Family-only visibility, NOT authorization / collaborator row-level security.
 const FamilyContext = React.createContext<any>(null);
-const SINGLE_OWNER = new Set(['Outfits', 'Rules', 'Budget Rules']);
+const SINGLE_OWNER = new Set(['Outfits', 'Rules', 'Budget Rules','Gaps']);
 const ownerIds = (table: any, record: any): string[] | null => {
     const field = fieldIn(table, 'Users');
     if (!field) return null;
@@ -2569,7 +2502,7 @@ function FamilyData({tables, user, names, selected, tab, setTab}:any) {
 
 function App() {
     const base = useBase();
-    const tables={users:tableIn(base,'Users'),outfits:tableIn(base,OUTFITS),wardrobe:tableIn(base,WARDROBE),shop:tableIn(base,SHOP_TABLE),terms:tableIn(base,TERMS),scenarioTable:tableIn(base,'Dressing Scenarios')};
+    const tables={users:tableIn(base,'Users'),outfits:tableIn(base,OUTFITS),wardrobe:tableIn(base,WARDROBE),shop:tableIn(base,SHOP_TABLE),terms:tableIn(base,TERMS),scenarioTable:tableIn(base,'Dressing Scenarios'),gaps:tableIn(base,'Gaps'),decisions:tableIn(base,'Decisions')};
     if (Object.values(tables).some(t=>!t) || Object.values(tables).filter(t=>t!==tables.users).some(t=>!fieldIn(t,'Users'))) return <div className="p-4 text-sm">Family wardrobe setup is incomplete.</div>;
     return <FamilyPicker tables={tables}/>;
 }
@@ -2585,26 +2518,23 @@ function FamilyPicker({tables}:any) {
     const storage='family.wardrobe.currentUser';
     const [id,setId]=useState(()=>{try{return window.localStorage.getItem(storage)||'';}catch{return '';}});
     const selected=useRef(id);
-    const [tab,setTabRaw]=useState('outfits');
+    const [tab,setTabRaw]=useState(()=>typeof INITIAL_TAB!=='undefined'?INITIAL_TAB:'outfits');
     const [open,setOpen]=useState(false);
     const member=members.find(u=>u.id===id);
     const avatar=(u:any)=><span aria-hidden="true" className={CLASS_2} style={{width:30,height:30,borderRadius:999,background:dark?'#55555A':'#E7E3DE',color:ink,fontSize:12,fontWeight:700,flexShrink:0}}>{u?.name?u.name.slice(0,1).toUpperCase():<Icon name="person" size={17}/>}</span>;
     selected.current=member?.id||'';
     const choose=(v:string)=>{selected.current=v;setId(v);setOpen(false);try{window.localStorage.setItem(storage,v);window.scrollTo(0,0);}catch{}};
     const setTab=(k:string)=>{setTabRaw(k);setOpen(false);try{window.scrollTo(0,0);}catch{}};
+    const tabs=[['outfits','Outfits'],['wardrobe','Wardrobe'],['shop','Shopping'],['insights','Insights']];
     return <div style={{background:bg,color:ink,minHeight:'100vh',fontFamily:UI_FONT}}>
-        <style>{'.family-main .sticky.top-0{top:56px}.family-main [role=dialog] .sticky.top-0{top:0}'}</style>
-        <header style={{position:'sticky',top:0,zIndex:80,background:bg,height:56}}>
-            <div className={CLASS_12} style={{maxWidth:440,height:56,gap:12}}>
-                <span style={{fontSize:23,fontWeight:700,letterSpacing:'-.025em'}}>{tab==='wardrobe'?'Wardrobe':tab==='shop'?'Shopping':'Outfits'}</span>
-                <div className="relative"><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className={CLASS_0} style={{...raised(dark),minHeight:44,gap:8,borderRadius:999,padding:'0 10px 0 6px',fontSize:14,fontWeight:600,color:ink}}>{avatar(member)}{member?.name||'Choose member'}<Icon name="chevron" size={17}/></button>
-                    {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,top:46,minWidth:160,background:dark?'#242426':'#FFF',borderRadius:12,padding:6,boxShadow:'0 6px 20px rgba(0,0,0,.25)'}}>
-                    {members.length?members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className={CLASS_0} style={{width:'100%',height:44,gap:12,borderRadius:8,padding:'0 10px',...raised(dark,u.id===id),marginBottom:5,fontSize:14,color:ink}}>{avatar(u)}<span style={{flex:1,textAlign:'left'}}>{u.name}</span>{u.id===id&&<span>✓</span>}</button>):<div className="p-2 text-sm">No active members yet</div>}
-                    </div>}
-                </div>
-            </div>
-        </header>
-        <div className="family-main">{member?<FamilyData key={member.id} tables={tables} user={member} names={names} selected={selected} tab={tab} setTab={setTab}/>:<div className="mx-auto px-4 py-10 text-center" style={{maxWidth:440}}>{members.length?'Choose a family member to see their wardrobe.':'No family member has been activated yet.'}</div>}</div>
+      <div className="family-main">{member?<FamilyData key={member.id} tables={tables} user={member} names={names} selected={selected} tab={tab} setTab={setTab}/>:<div className="mx-auto px-4 py-10 text-center" style={{maxWidth:440}}>{members.length?'Choose a family member below to see their wardrobe.':'No family member has been activated yet.'}</div>}</div>
+      <nav aria-label="Pages" className="fixed left-0 right-0 flex justify-center" style={{bottom:0,height:TAB_H,zIndex:80,background:dark?'#1C1C1E':'#FFF',boxShadow:'0 -3px 10px #0002',paddingBottom:'env(safe-area-inset-bottom)'}}>
+      <div className="flex w-full" style={{maxWidth:440}}>
+       {tabs.map(([k,label])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>setTab(k)} className="flex flex-1 flex-col items-center justify-center" style={{gap:3,color:tab===k?ink:dark?COLOR_5:COLOR_6,border:0,background:'none',minWidth:0,minHeight:44}}>{k==='insights'?<Glyph name="bulb"/>:<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[k]}</svg>}<span style={{fontSize:10,fontWeight:tab===k?650:500}}>{label}</span></button>)}
+       <div style={{flex:1,minWidth:0,position:'relative',display:'flex',justifyContent:'center'}}><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className="flex flex-col items-center justify-center" style={{border:0,background:'none',color:ink,gap:3,width:'100%',minHeight:44,overflow:'hidden'}}><span style={{display:'flex',alignItems:'center',gap:2}}>{avatar(member)}<Icon name="chevron" size={13}/></span><span style={{fontSize:10,whiteSpace:'nowrap',maxWidth:'100%',overflow:'hidden',textOverflow:'ellipsis'}}>{member?.name||'Person'}</span></button>
+        {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,bottom:'100%',minWidth:170,borderRadius:14,padding:8,background:dark?'#242426':'#FFF',boxShadow:'0 5px 24px #0005'}}>{members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className={CLASS_0} style={{...raised(dark,u.id===id),width:'100%',minHeight:44,padding:'0 8px',gap:6,marginBottom:5}}>{avatar(u)}<span style={{flex:1,textAlign:'left'}}>{u.name}</span>{u.id===id&&'✓'}</button>)}</div>}
+       </div>
+      </div></nav>
     </div>;
 }
 function MemberApp({tables,tab,setTab}:any) {
@@ -2641,12 +2571,9 @@ function MemberApp({tables,tab,setTab}:any) {
         wtype: wf('Layer') || wf('Type'),
         wstatus: wf('Status'),
         acquisition: wf('Acquisition status'),
+        active:tab==='outfits',
     };
-    const tabs = [
-        {key: 'outfits', label: 'Outfits'},
-        {key: 'wardrobe', label: 'Wardrobe'},
-        {key: 'shop', label: 'Shopping'},
-    ];
+
     const ink = dark ? COLOR_0 : COLOR_1;
     const sub = dark ? '#8E8E93' : '#8A8A8E';
     return (
@@ -2663,49 +2590,24 @@ function MemberApp({tables,tab,setTab}:any) {
                 )}
             </div>
             <div style={{display: tab === 'shop' ? 'block' : 'none', paddingBottom: TAB_H}}>
-                <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} />
+                <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} activeTab={tab==='shop'} />
             </div>
             <div style={{display: tab === 'wardrobe' ? 'block' : 'none', paddingBottom: TAB_H}}>
-                {terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? <WardrobeWithTerms table={wardrobe} deckProps={deckProps} terms={terms} /> : <Wardrobe table={wardrobe} deckProps={deckProps} occTerms={null} />}
+                {terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? <WardrobeWithTerms table={wardrobe} deckProps={deckProps} terms={terms} activeTab={tab==='wardrobe'} /> : <Wardrobe table={wardrobe} deckProps={deckProps} occTerms={null} activeTab={tab==='wardrobe'} />}
             </div>
 
-            <nav
-                aria-label="Pages"
-                className="fixed left-0 right-0 flex justify-center"
-                style={{
-                    bottom: 0,
-                    height: TAB_H,
-                    zIndex: 60,
-                    background: dark ? 'rgba(28,28,30,0.88)' : 'rgba(255,255,255,0.88)',
-                    backdropFilter: 'blur(20px) saturate(180%)',
-                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-                    borderTop: `0.5px solid ${dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,
-                    paddingBottom: 'env(safe-area-inset-bottom)',
-                    fontFamily: UI_FONT,
-                }}
-            >
-                <div className="flex w-full" style={{maxWidth: 440}}>
-                    {tabs.map(x => {
-                        const on = x.key === tab;
-                        return (
-                            <button
-                                key={x.key}
-                                onClick={() => setTab(x.key)}
-                                aria-current={on ? 'page' : undefined}
-                                className="flex flex-1 flex-col items-center justify-center"
-                                style={{gap: 3, color: on ? ink : sub, background: 'transparent', border: 'none', cursor: 'pointer', minHeight: 44}}
-                            >
-                                <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 1.9 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                    {TAB_ICONS[x.key]}
-                                </svg>
-                                <span style={{fontSize: 11, fontWeight: on ? 600 : 500, letterSpacing: '0.01em'}}>{x.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </nav>
+            <div style={{display:tab==='insights'?'block':'none',paddingBottom:TAB_H}}>
+              <InsightsPanel tables={tables} active={tab==='insights'} dark={dark}/>
+            </div>
         </div>
     );
+}
+
+function InsightsPanel({tables,dark,active}:any){
+ const family=useContext(FamilyContext);
+ const p={bg:dark?COLOR_3:COLOR_4,card:dark?COLOR_18:COLOR_9,ink:dark?COLOR_0:COLOR_1,muted:dark?COLOR_5:COLOR_6,accent:dark?'#A8C5A6':'#35654A',shadow:'0 3px 9px #0003'};
+ const button={...raised(dark),padding:'10px 14px',minHeight:44,fontWeight:600};
+ return <div className="mx-auto px-4" style={{maxWidth:440}}><Insights t={{gaps:tables.gaps,ward:tables.wardrobe,terms:tables.terms,decisions:tables.decisions}} user={family.user} selected={family.selected} p={p} button={button} dark={dark} activeTab={active} scopedTermsRecords={family.records.Terms} scopedWard={family.records['My Wardrobe']}/></div>;
 }
 
 initializeBlock({interface: () => <App />});
