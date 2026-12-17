@@ -1,5 +1,7 @@
 # Job 2: build looks for a scenario (everyday or custom)
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
@@ -10,6 +12,8 @@ and run `jobs/07-generate-on-person-images.md` after saving the looks.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
+
+Allocate stable No. per current user (next unused integer across their full history, including rejected and retired looks). Recheck before writing; serialize creation per user. Never use base-wide autoNumber.
 
 ## 1. Pin down the scenario
 
