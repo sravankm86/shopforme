@@ -140,4 +140,4 @@ what a value means and whether it is still in use (`Retired`, `Maps to`).
 
 ## Multi-user scope
 
-A many-to-many Users link on every non-Users table determines applicability. Blank is global; multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
+A Users link on every non-Users table determines applicability. For Outfits, Rules and Budget Rules it is exactly one owner; blank and multiple are invalid. For other tables, blank is global and multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
