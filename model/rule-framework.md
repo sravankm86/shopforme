@@ -82,4 +82,4 @@ confirms. Keep a matching open record in `Questions`.
 
 ## Scope across the family
 
-Apply `user-scope.md` on every rule read and write: include blank Users and the current user, but not another user's records; use scoped IDs for superseding. Preserve the existing Strength, Scope and precedence semantics. Shared rules require explicit authorization to edit, not automatic promotion from personal preferences.
+Apply `user-scope.md` on every rule read and write: include exactly [current user ID], never blank, multi-user or another user's records; use same-owner IDs for superseding. Preserve the existing Strength, Scope and precedence semantics. Rules are never shared. If the same rule applies to multiple people, create independently attributable records for each, not one shared record.
