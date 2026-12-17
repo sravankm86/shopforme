@@ -36,7 +36,7 @@ so a half-migrated base still loads.
 
 ## Outfits tab
 
-**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, lock dropdown and Add outfit.
+**Filters, top to bottom.** Two compact chip rows for Weather and Occasion, then a single toolbar containing the filtered live-look total, lock/unlock icon toggles and a black + Outfit button.
 
 1. **Weather** (first row). Chips:
    - ☀️ **Hot**: band Hot. Looks with no Cold piece.
@@ -53,7 +53,7 @@ so a half-migrated base still loads.
    no change. With no Terms table or no occasion terms, the chips fall back
    to the Occasion field's choices that have looks or a known icon.
 
-3. **Lock status** (two icon toggles in the toolbar beside Add outfit: lock
+3. **Lock status** (two icon toggles in the toolbar beside + Outfit: lock
    and unlock). Both unselected (default) means all looks. Tapping lock shows
    Locked only, tapping unlock shows Unlocked only, and tapping the selected
    icon clears it. No per-option counts; the look total reflects the selected
@@ -74,7 +74,7 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 
 **Card.** Keep the flat-lay collage large and unobstructed. A compact title row
 below the image shows the subtle `#N` beside the short garment names and the
-occasion icon(s) with accessible labels. Do not overlay the serial number or lock
+occasion icon(s) with accessible labels. Reserve the same 44px rightmost alignment column used by the card action row so the occasion icon aligns with the action icons below. Do not overlay the serial number or lock
 badge over the image, or display a separate Hot/Cool base label. Under the title
 and any applicable layer sections, a single action row has the attribution
 on the left, always shown as an icon with the name beside it: a person icon with
@@ -104,7 +104,7 @@ regenerated.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
   Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
-**Add outfit.** The header offers + Add outfit if creation is permitted. Choose one
+**Add outfit.** The header offers a black button labeled `+ Outfit` (white text, visible subtle border in dark mode) if creation is permitted. Choose one
 active Occasion and a matching Active or Planned Dressing Scenario (auto-select
 when exactly one), optionally name it, select distinct kept/blank-status wardrobe
 pieces per appropriate layer, and save with Last updated by = Manual; Reject,
@@ -112,13 +112,12 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status), filterable by Category (one chip per
-category, plural and case merged, plus "No category"). Each item shows the
+A grid of Kept pieces (or no status). A search field (search by item name, short name, brand, category, color or layer) sits above the filters, beside a black `+ Piece` button when creation is permitted. Four compact native dropdowns in a two-column grid filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
 number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
 occasion counts/filter and the actual outfit cards with all layer sections and
-any valid AI try-on. Zero usage has an explicit empty state. + adds a piece.
+any valid AI try-on. Zero usage has an explicit empty state. + Piece opens the existing add form.
 The Edit tab preserves the existing form. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
 Status. Any status but Kept takes the piece off the list.
@@ -142,8 +141,7 @@ to today.
 
 Light and dark mode follow the device. System font, 44px tap targets, compact
 sticky filter header, reduced inter-card spacing, tab bar at the bottom.
-This is a presentation-only revision: no schema change or change to the underlying
-filter, feedback, lock, edit, wardrobe-count or try-on semantics.
+This is a presentation-only revision: no data-field changes and no change to existing outfit filters, feedback, lock, edit, wardrobe-count or try-on semantics. The wardrobe filter controls read existing fields and computed usage; they never modify records.
 
 ## Known limits (to fix in the code)
 
