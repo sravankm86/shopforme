@@ -1,0 +1,11 @@
+const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
+const s=fs.readFileSync(__dirname+'/insights.tsx','utf8');
+const defs=s.slice(s.indexOf('const storage'),s.indexOf('function App'));
+const {owns,applies,history,scopedKey}=vm.runInNewContext(defs+';({owns,applies,history,scopedKey})');
+const t={getFieldByNameIfExists:n=>n};
+const record=ids=>({getCellValue:()=>ids.map(id=>({id}))});
+assert(owns(record(['a']),t,'a'));assert(!owns(record(['a','b']),t,'a'));assert(!owns(record([]),t,'a'));assert(!owns(record(['b']),t,'a'));
+assert(applies(record(['a','b']),t,'a'));assert(applies(record([]),t,'a'));assert(!applies(record(['b']),t,'a'));
+assert(history('Closed'));assert(history('Rejected'));assert(!history('Open'));assert(!history('Accepted'));
+assert.equal(scopedKey('a','Some, title'),'[["a"],"Some, title"]');
+console.log('Insights owner, resolver applicability, lifecycle and scope key tests passed.');

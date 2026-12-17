@@ -39,7 +39,7 @@ One rule per record in `Rules`. Read applicable active practical Must/Limit requ
 1. **Locked.** A look the person Locked (loves and freezes) beats every rule.
    Keep it as is; fit everything else around it.
 2. **Must.** Never break. A look that breaks a Must is not shown.
-3. **Limit.** A count cap (per piece, per occasion, per gap). Count Locked
+3. **Limit.** A count cap (per piece or occasion); Insights never impose shopping quotas. Count Locked
    looks first, then fill what is left.
 4. **Prefer.** Existing records are preserved as history; don't rank aesthetic candidates by them. Use model/taste.md.
 

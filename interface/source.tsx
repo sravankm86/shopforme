@@ -1495,6 +1495,7 @@ function Shop({shop, outfits, wardrobe}: any) {
         const duplicate=(current.records[shop.name]||[]).find((r:any)=>owns(shop,r,family.user.id)&&watchlistActive(str(r,sf('Status')),str(r,sf('Decision')))&&((v['Product URL']&&str(r,sf('Product URL'))===v['Product URL'])||r.name.toLowerCase()===v.Product.trim().toLowerCase())&&str(r,sf('Size'))===v.Size&&str(r,sf('Color'))===v.Color);
         if(duplicate)throw new Error('This item is already on the watchlist.');
         const fields:any={Product:v.Product.trim(),Status:'Watchlisted'};
+        if(sf('Reason'))fields.Reason='Manual watchlist add; awaiting evaluation';
         for(const n of ['Brand','Category','Color','Size','Product URL','Notes']) if(v[n]&&sf(n))fields[n]=v[n];
         if(v.Price!==''&&sf('Price')){const n=Number(v.Price);if(!Number.isFinite(n)||n<0)throw new Error('Enter a valid price.');fields.Price=n;}
         if(v.Type&&sf('Type')) fields.Type={name:v.Type};

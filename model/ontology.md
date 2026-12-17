@@ -17,7 +17,7 @@ classes, relationships and constraints so it can be implemented in any store
 | Decision | Something the person decided, with their reason (append-only log) | decision |
 | Question | Something an agent asked and is still waiting for | question |
 | Term | One allowed value of a facet (the taxonomy, stored as data) | term |
-| Gap | A missing piece that would unlock looks | gap |
+| Gap | Wardrobe Insight: evidence-backed need or risk | gap |
 | ShoppingPick | A product on the watchlist; optional gap | product + color + size |
 | Brand | A brand the person buys from | brand |
 | BudgetRule | A spending limit | rule |
@@ -57,7 +57,8 @@ As triples:
 | Piece | hasLayer | Layer | exactly 1 |
 | Piece | hasWeatherMode | Hot, Cold or All | exactly 1 |
 | Piece | hasStatus | Status | exactly 1 |
-| Gap | forScenario | Scenario | 1..n |
+| Gap | forScenario | Scenario | 0..n (optional) |
+| Gap | resolver | WardrobePiece | 0..n |
 | Gap | hasPick | ShoppingPick | 0..n (optional) |
 | ShoppingPick | unlocks | Look (tentative) | 0..n |
 | Rule | appliesTo | Scenario | 0..n (empty = all) |
@@ -92,7 +93,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 | Piece usage | number of live looks that use the piece, per scenario and overall |
 | Layer coverage | For each Cold look, report linked Warm and Insulation individually; either may be absent without a gap. |
 | Pick value | distinct Locked, non-Rejected outfits a watchlist item enables; pending and rejected counted separately; multi-pick looks are conditional |
-| Gap | a scenario and mode with too few viable base looks, or a piece that is over-repeated; not an absent optional layer |
+| Gap | evidence-backed repeat/size/coverage/layer/condition need, not an absent optional layer; see model/gaps.md |
 
 ## Inference the agent may make, and what it may not
 

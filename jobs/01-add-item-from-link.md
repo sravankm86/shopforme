@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
+**Reads:** model/gaps.md, `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
 Also read `model/watchlist.md` for a purchase or manual move. Base: `Shopping Shortlist`, `Outfits`, `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
 
 The person shares a product link (or a photo and details) for something they
@@ -32,3 +32,5 @@ The person shares a product link (or a photo and details) for something they
 
 Size: compare with `Sizes` and the brand's notes in `Brands`. If it looks
 wrong (e.g. two sizes off), say so; don't change it.
+
+Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.

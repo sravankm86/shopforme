@@ -8,8 +8,7 @@ can read this repo and read and write that base should behave the same way.
 ## How to read this repo
 
 Read this page, then `jobs/00-session-start.md` (resolve the current user first), then the one job file that
-fits. Each job file starts with **Reads**: the only other sections and base
-tables it needs. Open nothing else. `model/ontology.md`, `schema/`, `setup/`
+fits. Each job file starts with **Reads**: the other sections and base tables it needs. Every wardrobe-reading job also follows the Insights checks in job 0/model/gaps.md. Open nothing unrelated. `model/ontology.md`, `schema/`, `setup/`
 and `interface/` are for setting up or syncing a base (job 0, setup) and for
 changing the repo.
 
@@ -20,6 +19,8 @@ changing the repo.
 | "Outfits for our trip to X", "looks for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
 | "Generate try-on images for my outfits" | `jobs/07-generate-on-person-images.md` |
 | "Find shopping opportunities that suit my taste" / "Check deals" | `jobs/03-find-deals-for-gaps.md` |
+| "Check my favourite brands" / "Find new pieces from brands I like" | `jobs/08-discover-from-favourite-brands.md` |
+| "Show my insights", "Accept/reject/edit/add an insight" | `jobs/05-record-feedback.md` (with model/gaps.md) |
 | "Add this to my watchlist", "Should I buy this?", "Evaluate my watchlist" | `jobs/04-judge-a-possible-buy.md` |
 | "I don't like #12 because...", any rule in their words | `jobs/05-record-feedback.md` |
 | "Set up a new base" | `jobs/setup-base.md` |
@@ -38,13 +39,14 @@ jobs/                one file per thing the person asks for
 model/
   taxonomy.md        the words: layers, weather bands, occasions, statuses
   rules.md           practical shared constraints
-  taste.md           sole taste and outfit-ranking method
+  taste.md           taste, outfit ranking and product discovery
   watchlist.md       shopping, recommendation and purchase lifecycle
+  gaps.md            wardrobe Insights, observation and resolution
   rule-framework.md  how the person's rules are stored and which one wins
   ontology.md        background: the things and how they relate
 schema/              every table and field a base needs; CHANGES.md = version
 setup/build_base.py  builds or tops up a base from the schema
-interface/           the Outfits page the person uses: spec and code
+interface/           family interface: specs and code
 ```
 
 ## What you need
@@ -55,7 +57,7 @@ interface/           the Outfits page the person uses: spec and code
   current User (Name or immutable User key). Never use a legacy per-person base
   for operational jobs. Always read the current default branch, not a cached
   copy, old branch, or earlier agent instructions.
-- For jobs 3 and 6: the person's mail, if connected. For jobs 1, 3 and 4:
+- For jobs 3 and 6: the person's mail, if connected. For jobs 1, 3, 4 and 8:
   web pages and photos.
 
 ## The non-negotiables

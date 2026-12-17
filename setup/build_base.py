@@ -204,7 +204,7 @@ def main():
         if len(versions)>1: sys.exit("Ambiguous global schema_version.")
         row = versions[0] if versions else None
         fields = {"Key": "schema_version", "Value": schema["version"], "Scoped key":json.dumps([[],"schema_version"],separators=(",",":"))}
-        if a.base and a.interface_published and schema["version"] == "4.2":
+        if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 2):
             # Additive setup does not perform a person's scoped weather migration.
             # Refuse version advancement while old active terms or tags remain.
             for name in ("Terms", "Rules", "Dressing Scenarios"):
@@ -223,6 +223,18 @@ def main():
                     offset = page.get("offset")
                     if not offset:
                         break
+        if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 3):
+            offset = None
+            while True:
+                q = f"/{base_id}/{existing['Gaps']['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
+                page = api.call("GET", q)
+                for record in page.get("records", []):
+                    f = record["fields"]
+                    if len(f.get("Users", [])) != 1 or f.get("Insight status") not in ("Open", "Accepted", "Rejected", "Closed"):
+                        sys.exit("4.3 Insights migration incomplete; follow schema/CHANGES.md.")
+                offset = page.get("offset")
+                if not offset:
+                    break
         if not a.base or a.interface_published:
             if row:
                 api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})

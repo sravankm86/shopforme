@@ -1,10 +1,17 @@
 # Schema changes
 
-Current version: 4.2
+Current version: 4.3
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.3
+- Job 8 scans favourite-brand arrivals/sales; Brands.Favourite already exists. Product discovery uses practical gates, evidence-based score and existing Reason/Decisions; no watchlist schema change.
+- Physical Gaps stays; user-facing Insights adds Evidence, Category, Layer, Occasions, Weather bands, Insight status (Open/Accepted/Rejected/Closed), Source (Agent-identified/Manual), Observation key and Resolver pieces (to My Wardrobe; inverse Resolved insights). Decisions.Insights links to Gaps (inverse Decisions). Gaps has one exact owner.
+- Existing shared bases: retain original Status, Missing piece, Size needed, Notes, links and all rows. One-owner legacy Open/Picks ready/blank map to Open; Filled/Dropped map to Closed historical (do not assert a user rejection or confirmed resolver). Leave unknown Source/Evidence blank until supported; never fabricate history. Stop on ambiguous owner. Preserve any already migrated Insight status. Use the new field exclusively for lifecycle.
+- Add Insights page to the existing family interface with scoped priority grouping, evidence, user actions, manual add, closed resolver links. Manual Watchlist adds record provenance in existing Reason until job 4 records a linked Decision. See interface/insights-spec.md.
+- Verify scope, fields, mapped statuses and published interface before advancing global schema_version. No unrelated records deleted or overwritten. Legacy Gap status Terms remain historical; the new Insight status field is canonical.
 
 ## 4.2
 - Binary dress-for modes Hot and Cold; legacy Pleasant and Cool map to Cold. Garment Weather mode stays Hot/Cold/All, with All compatible with both. Keep fields and links; no new outfit fields. Cold has optional suitable Warm and/or Insulation, independently; absence alone never invalidates a Cold base or creates a gap.

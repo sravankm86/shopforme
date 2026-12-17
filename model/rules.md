@@ -91,18 +91,12 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-R4 Over-repeated is a gap.** When a limit leaves an occasion short of
   looks, record a Gap instead of breaking the limit.
 
-## Gaps and shopping
+## Insights and shopping
 
-Gaps remain optional planning context, not shopping prerequisites or value measures.
-
-- **R-G1 What a gap is.** A missing piece for an occasion and band: no look, a
-  missing compatible base look, or a piece over its limit. Optional layers alone do not create gaps.
-- **R-G2 Priority.** High when an occasion the person dresses for often has no
-  live look in a band they'll face soon.
-- **R-G3 Picks.** Save watchlisted items and actual linked suggestions; item value is distinct Locked outfits, not raw suggestions.
-- **R-G4 Picks follow the rules.** Practical explicit constraints (budget, size, material, weather) apply. Learn taste only from outfit feedback and notes.
-- **R-G5 The person decides.** Archived and legacy passed products are not auto-offered again; judgments are on outfits. Never buy without the person's yes.
-- **R-G6 Fill.** On confirmed order/manual move, follow watchlist.md; optional gap can be Filled if actually resolved.
+- **R-G1 Insights.** Evidence-backed observations, not missing-piece shopping quotas; follow model/gaps.md on every wardrobe-reading job.
+- **R-G2 Lifecycle.** One owner; preserve evidence, user edits and history. Open/Accepted feed product discovery; rejected suppression and actual-resolution closure follow gaps.md.
+- **R-G3 Product discovery.** Jobs 3/8 use practical pass/fail gates and taste.md ranking, incorporating active insights as coverage. No forced weak picks.
+- **R-G4 Recommendation and transfer.** Follow model/watchlist.md; only Locked outfits are success. Never purchase without explicit authorization. Check insights after confirmed addition.
 
 ## Agent behavior
 

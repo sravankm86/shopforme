@@ -1,6 +1,6 @@
 # Job 0: start of every session
 
-**Reads:** `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs.
+**Reads:** `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs; `model/gaps.md` for all jobs reading My Wardrobe.
 
 1. Resolve the shared family base from the **exact base ID in this agent's
    deployment configuration** (the user supplies it once). Do not choose a
@@ -31,3 +31,5 @@
 
 When the person gives feedback, follow job 5 in the same turn. Use
 their in-scope terms; #N is person-local and an ambiguous lookup must stop.
+
+6. Whenever a job reads My Wardrobe, read model/gaps.md and relevant scoped Gaps, Sizes, Outfits, Terms, Dressing Scenarios, Rules, Decisions and Questions. Observe supported needs, deduplicate, preserve user edits and rejected/closed history, and write evidence and batch Decisions as specified. Recheck active insights after confirmed acquisitions, including manual UI additions discovered on the next run. Do not manufacture an insight or block otherwise valid work for unknown evidence.

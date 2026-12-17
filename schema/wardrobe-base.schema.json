@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.2",
+  "version": "4.3",
   "tables": [
     {
       "name": "Users",
@@ -398,7 +398,7 @@
     },
     {
       "name": "Gaps",
-      "description": "A missing piece for a scenario's looks. Each open gap gets shopping picks.",
+      "description": "Wardrobe Insights: evidence-backed needs, one exact owner; legacy fields preserved.",
       "fields": [
         {
           "name": "Gap",
@@ -435,7 +435,8 @@
             "Picks ready",
             "Filled",
             "Dropped"
-          ]
+          ],
+          "description": "Legacy gap lifecycle; read only for history. Use Insight status."
         },
         {
           "name": "Notes",
@@ -446,7 +447,7 @@
           "type": "multipleRecordLinks",
           "links_to": "Users",
           "inverse_name": "Scope - Gaps",
-          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+          "description": "Exactly one current User; no blank or multi-owner insight."
         },
         {
           "name": "Scoped key",
@@ -457,6 +458,78 @@
           "name": "Migration key",
           "type": "singleLineText",
           "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Evidence",
+          "type": "multilineText",
+          "description": "Dated observation facts, counts, source IDs, uncertainty and verified resolution."
+        },
+        {
+          "name": "Category",
+          "type": "singleLineText",
+          "description": "Applicable scoped category term; blank if unknown."
+        },
+        {
+          "name": "Layer",
+          "type": "singleSelect",
+          "choices": [
+            "Base",
+            "Dress Jacket",
+            "Warm",
+            "Insulation",
+            "Shoes",
+            "Belt",
+            "Socks"
+          ]
+        },
+        {
+          "name": "Occasions",
+          "type": "multipleSelects",
+          "choices": [
+            "Home",
+            "Casual outing",
+            "Event"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example.",
+          "description": "Empty = every occasion."
+        },
+        {
+          "name": "Weather bands",
+          "type": "multipleSelects",
+          "choices": [
+            "Hot",
+            "Cold"
+          ]
+        },
+        {
+          "name": "Insight status",
+          "type": "singleSelect",
+          "choices": [
+            "Open",
+            "Accepted",
+            "Rejected",
+            "Closed"
+          ]
+        },
+        {
+          "name": "Source",
+          "type": "singleSelect",
+          "choices": [
+            "Agent-identified",
+            "Manual"
+          ]
+        },
+        {
+          "name": "Observation key",
+          "type": "singleLineText",
+          "description": "Stable owner-local observation identity; not title, date or count."
+        },
+        {
+          "name": "Resolver pieces",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Resolved insights"
         }
       ]
     },
@@ -1036,6 +1109,12 @@
           "name": "Migration key",
           "type": "singleLineText",
           "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Insights",
+          "type": "multipleRecordLinks",
+          "links_to": "Gaps",
+          "inverse_name": "Decisions"
         }
       ]
     },

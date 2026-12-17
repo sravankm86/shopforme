@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
+**Reads:** model/gaps.md, `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
 step 3 (filling fields).
 Base: current user's `Shopping Shortlist`, `Outfits`, every applicable `My Wardrobe` record, `Decisions` (Item removed), Config,
 `Sizes`, `Brands`, `Questions`.
@@ -124,3 +124,5 @@ For a clear same-user confirmed order that matches a watchlist item, run the ide
 
 Orders that never reach this mailbox (bought in a store without an e-receipt,
 or by someone else) come in through job 1.
+
+Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.

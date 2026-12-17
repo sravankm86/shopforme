@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `START_HERE.md`, `jobs/00-session-start.md`, practical constraints applicable
+**Reads:** model/gaps.md, `START_HERE.md`, `jobs/00-session-start.md`, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Decisions`, `Questions`.
 Run standalone for selected existing looks or all live looks, or after job 2
@@ -182,3 +182,5 @@ One-time setup:
 Run offline tests with `python -m unittest discover -s setup -p test_upload_tryon.py`.
 They use a fake base, no credentials or private portraits. The API and
 interface still need a real approved look for end-to-end verification.
+
+Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.

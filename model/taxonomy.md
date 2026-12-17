@@ -128,7 +128,8 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 
 | Vocabulary | Values |
 | --- | --- |
-| Gap status | Open, Picks ready, Filled, Dropped |
+| Insight status (Gaps table) | Open, Accepted, Rejected, Closed; legacy Status retained for history |
+| Insight source | Agent-identified, Manual; blank only for unknown legacy source |
 | Gap priority | High, Medium, Low |
 | Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed |
 | Agent Recommendation | Buy, No buy (with Reason explanation) |

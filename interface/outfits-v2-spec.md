@@ -1,6 +1,6 @@
 # Outfits v2: interface spec
 
-The person's only screen. One Airtable custom element ([source.tsx](source.tsx))
+The main family screen. One Airtable custom element ([source.tsx](source.tsx))
 with three tabs: Outfits, Wardrobe, Shopping. This file says what it must do,
 so it can be rebuilt on a new base, or redone in another tool, and look the
 same.
@@ -14,8 +14,7 @@ same.
    **Terms** (Term, Facet, Order, Icon, Maps to, Retired) and **Dressing Scenarios** (Scenario, Occasion, Scenario status), read only. Do not grant interface access to private reference photos in Config.
 3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
    readable source is over the element's size limit).
-4. Keep only this page in the interface (rule: the person's screen is
-   Outfits v2 alone).
+4. Add the sibling Insights page per [insights-spec.md](insights-spec.md); keep the three existing main-screen tabs unchanged.
 
 An agent with the Airtable connector can do steps 2 and 3 with its
 custom-element tools; the API alone can't make interfaces.

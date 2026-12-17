@@ -17,7 +17,7 @@ personal legacy.schema_version / legacy.repo_version for audit.
 | Terms | Normally global framework; individually imported vocabulary | Preserve person-specific aliases, ranges, retirement; reconcile before sharing |
 | Decisions | Personal or explicitly shared | Preserve reasons/links |
 | Questions | Personal or explicitly shared | Preserve history |
-| Gaps | Personal or explicitly shared | Preserve link to scenario |
+| Gaps (Insights) | Personal only | Preserve legacy context and link to scenario; resolve ambiguous owner before 4.3 |
 | Config | Mixed; only versions global by default | Key + Users; private references on exact one-user row |
 | Shopping Shortlist | Personal or shared only on explicit request | Retain legacy raw price/date for lossless conversion |
 | Brands | Shared catalog possible; imported scope personal | Favourite and evidence differ between people |
@@ -85,3 +85,5 @@ per-user migration_validation notes in Config.
   duplication (Config key+user is canonical).
 
 For a new deployment using 4.2 or later, finish the historical family migration first, then apply the binary weather normalization and verify the published interface as described in schema/CHANGES.md before advancing the global schema_version.
+
+For 4.3, migrate legacy Gaps to the Insight status field and install the Insights page per schema/CHANGES.md before advancing the version.
