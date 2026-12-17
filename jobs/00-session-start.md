@@ -2,11 +2,15 @@
 
 **Reads:** `model/user-scope.md`, `schema/CHANGES.md`.
 
-1. Resolve the shared family base by name and the explicit current member in
-   Users (Name or immutable User key). Ask if missing or ambiguous; never infer
-   from the logged-in collaborator. Confirm the user's migration is validated
-   and authorized for cutover before any operational write. Legacy bases are
-   read-only sources; do not update them to v4.
+1. Resolve the shared family base from the **exact base ID in this agent's
+   deployment configuration** (the user supplies it once). Do not choose a
+   base by fuzzy name or reuse a legacy ID, table ID, record ID or cached
+   context. Confirm the base has a Users table and resolve the explicitly
+   requested member by exact Name or immutable User key. Ask if missing or
+   ambiguous; never infer from the logged-in collaborator. Require Active=true;
+   for migrated members confirm the scoped Config migration_validation record
+   documents cutover approval. Legacy per-person bases are read-only migration
+   sources; never write to them, including if access to the shared base fails.
 2. Read the single **global** Config row `schema_version` (Users blank) and
    compare with Current version in schema/CHANGES.md. If missing or unequal,
    stop; follow setup-base on staging, never in-place upgrade a legacy base.
