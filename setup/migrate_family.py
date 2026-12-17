@@ -139,7 +139,7 @@ def validate(source_rows, plan, actual, mapping):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",required=True);p.add_argument("--target",required=True);p.add_argument("--user",required=True)
-    p.add_argument("--apply",action="store_true");p.add_argument("--confirm-target");a=p.parse_args()
+    p.add_argument("--apply",action="store_true");p.add_argument("--confirm-target");p.add_argument("--allow-preserved-legacy",action="store_true",help="After reviewing conversion issues, allow original strings preserved in Legacy fields; typed cells stay blank");a=p.parse_args()
     if a.source==a.target: p.error("source and target must differ")
     if a.apply and a.confirm_target!=a.target: p.error("explicit target confirmation required")
     token=os.environ.get("AIRTABLE_TOKEN")
@@ -152,7 +152,7 @@ def main():
     plan,issues=prepare(schema,source,dest,rows,a.source,a.user,u[0]["fields"]["User key"])
     print(json.dumps({"mode":"apply" if a.apply else "preflight","source_counts":{t:len(r) for t,r in rows.items()},"looks":counts(rows["Outfits"]),"issues":issues},indent=2))
     if not a.apply:return
-    if issues:raise ValueError("Resolve conversion issues before apply")
+    if issues and not a.allow_preserved_legacy:raise ValueError("Review conversion issues before apply; if original strings are to be preserved without conversion, explicitly pass --allow-preserved-legacy")
     for table in plan:
         old=api.rows(a.target,dest[table]["id"])
         if any(a.user in r["fields"].get("Users",[]) for r in old):raise ValueError("Target user has existing rows; audit first")
