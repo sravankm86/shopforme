@@ -1,10 +1,14 @@
 # Schema changes
 
-Current version: 3.5
+Current version: 3.6
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 3.6
+- Interface-only revision: black `+ Outfit` and `+ Piece` buttons, aligned occasion and action icons, wardrobe search and Category / Occasion / Weather / # Outfits dropdowns. Filters combine and use existing piece tags and active unique outfit counts; data fields and outfit behavior are unchanged.
+- Rebuild and publish the existing custom element from `interface/source.tsx`, retaining all table and field permissions. No new tables, fields, or Terms; record this version after successful interface deployment.
 
 ## 3.5
 - Add Config attachment field `Reference photos` and seed the `person_reference_photos` row (Value `ai`, no attachments). Keep references private in the person's base. Do not infer or copy photos from chat or another base.
