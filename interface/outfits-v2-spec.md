@@ -11,7 +11,7 @@ same.
 2. In Airtable: Interfaces > new interface > a blank page. Add a **custom
    element** bound to the **Outfits** table. Give it access to **Outfits**,
    **My Wardrobe** and **Shopping Shortlist**, with editing on, and to
-   **Terms** (Term, Facet, Order, Icon, Maps to, Retired), read only.
+   **Terms** (Term, Facet, Order, Icon, Maps to, Retired) and **Dressing Scenarios** (Scenario, Occasion, Scenario status), read only. Do not grant interface access to private reference photos in Config.
 3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
    readable source is over the element's size limit).
 4. Keep only this page in the interface (rule: the person's screen is
@@ -28,15 +28,15 @@ so a half-migrated base still loads.
 
 | Table | Fields it reads or writes |
 | --- | --- |
-| Outfits | Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by. |
+| Outfits | Outfit, Dressing Scenarios, On-person image, On-person image signature, Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by. |
 | My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes |
 | Shopping Shortlist | Product, Short name, Brand, Price, Images, Reason, Decision, Pass reason, Decided on, Type, Weather mode, Collage crop, Collage cutout |
+| Dressing Scenarios (read only) | Scenario, Occasion, Scenario status |
 | Terms (read only, optional) | Term, Facet, Order, Icon, Maps to, Retired |
 
 ## Outfits tab
 
-**Filters, top to bottom.** Two chip rows. The first filter narrows what the
-second counts.
+**Filters, top to bottom.** Three rows; each filter narrows the counts of the next.
 
 1. **Weather** (first row). Chips:
    - ☀️ **Hot**: band Hot. Looks with no Cold piece.
@@ -53,7 +53,10 @@ second counts.
    no change. With no Terms table or no occasion terms, the chips fall back
    to the Occasion field's choices that have looks or a known icon.
 
-Tapping a selected chip clears it. No chip selected = no filter. The weather
+3. **Lock status** (third row). All (default), Locked or Unlocked, with counts
+   within the chosen weather and occasion. Only live looks are counted.
+
+Tapping a selected weather or occasion chip clears it. No chip selected = no filter. The weather
 and occasion choices are remembered on the device. A remembered "Cold" from
 the older four-band page opens as the warm-layer chip.
 
@@ -68,7 +71,11 @@ No. Each card shows the look's own **No.** as "#N", which never changes, so
 **Card.** Serial number, a flat-lay collage of the pieces' cut-outs, short
 names, the occasion chip, plus a subtle `Updated by [agent or Manual]` line beneath the outfit name. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
-missing layer shows as "No warm layer yet" with no count.
+missing layer shows as "No warm layer yet" with no count. If exactly one
+On-person image attachment exists and its signature matches the current three
+layer ID lists (job 7), show a swipeable second slide, labeled **AI try-on · all
+layers**, with slide-selection controls. No placeholder or phantom person; hide stale
+images until regenerated. The wardrobe collage remains the first slide.
 
 **Actions on a card.**
 - 👎 Reject: asks what's off, saves it to Reject reason, sets Reject, hides
@@ -79,11 +86,22 @@ missing layer shows as "No warm layer yet" with no count.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
   Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
+**Add outfit.** The header offers + Add outfit if creation is permitted. Choose one
+active Occasion and a matching Active or Planned Dressing Scenario (auto-select
+when exactly one), optionally name it, select distinct kept/blank-status wardrobe
+pieces per appropriate layer, and save with Last updated by = Manual; Reject,
+Retired, Locked unset. No shopping picks. Lock separately if desired.
+
 ## Wardrobe tab
 
 A grid of Kept pieces (or no status), filterable by Category (one chip per
-category, plural and case merged, plus "No category"). Tap to edit; + adds
-a piece. The form covers photo, item, brand, category, color, size, purchase
+category, plural and case merged, plus "No category"). Each item shows the
+number of unique active looks in which it occurs, across all three garment link
+fields (count each outfit once; exclude rejected, retired and tentative). Tap
+opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
+occasion counts/filter and the actual outfit cards with all layer sections and
+any valid AI try-on. Zero usage has an explicit empty state. + adds a piece.
+The Edit tab preserves the existing form. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
 Status. Any status but Kept takes the piece off the list.
 
