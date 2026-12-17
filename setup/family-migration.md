@@ -29,7 +29,11 @@ No source fields removed. Auto-created reverse links are storage projections;
 transfer canonical forward links and verify inverses. The optional Look lookup
 must be rebuilt against the new link (not copied as source IDs). Legacy fields
 are retained but not business policy. Incompatible text dates/prices require
-explicit review before activation. Stable record IDs are remapped; valid
+explicit review before activation. Preserve the exact original string in its
+Legacy field; leave the typed field empty when precision, currency or meaning
+is ambiguous. Do not invent a day or convert currency. The Shopping page falls
+back to Legacy Price if typed Price is empty. Agents must treat unconverted raw
+values as evidence, not as numeric budget inputs. Stable record IDs are remapped; valid
 try-on signatures are recomputed from the remapped garment IDs; stale signatures
 stay stale. Attachments are private signed Airtable URL transfers with readback,
 not public hosting. Do not migrate credentials.
@@ -51,8 +55,24 @@ Also spot-check actual images and link targets in the signed-in UI. Validate
 the new interface as specified before activating a user. Take a source snapshot
 again immediately before cutover; if changed, reconcile separately and verify.
 Keep old bases unchanged; communicate read-only freeze, do not change permission
-settings without authorization. Do not merge this PR or change active jobs
-until pilot passes.
+settings without authorization. Merge the reviewed v4 release only after pilot
+passes and the source is rechecked. Set the authorized users Active and retain
+per-user migration_validation notes in Config.
+
+## Agent cutover checklist
+1. Pause schedules and stop ongoing legacy jobs; do not change legacy data.
+2. Grant each existing integration access to the shared base, preferably scoped
+   to that base only. Update any configured base ID, cached table/record IDs,
+   local exports and hardcoded prompts. Recreate IDs by resolving schema names.
+3. Every agent reads the current default branch START_HERE and job 0 at each
+   session, then the requested job. Configure the exact shared base ID and
+   explicit user separately from repo (deployment-specific; no personal
+   identifiers in source control). For schedules, choose one exact user per run.
+4. Each agent does a read-only smoke test (schema 4.0, Users row, Active,
+   scoped live / Locked / rejected counts) before re-enabling writes.
+5. After all agents pass, remove old-base access from their dedicated tokens /
+   integrations where supported. Keep historical bases intact; don't sever
+   unrelated integrations. Never fall back to an old base if the new one fails.
 
 ## Confirmed decisions and remaining questions
 - Outfits, Rules and Budget Rules are single-owner only; any identical content
