@@ -83,13 +83,12 @@ Claude duet), and note, reject, edit and lock icons on the right. Keep locked
 state visible through the lock action or a read-only indicator. Existing notes
 display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
-missing layer shows as "No warm layer yet" with no count. If the On-person image attachment count is one for a look without a Warm
-layer or two for a look with a Warm layer, and its signature matches the current
+missing layer shows as "No warm layer yet" with no count. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
 three layer ID lists (job 7), the image is a swipeable carousel: AI try-on(s)
 first (full ensemble, then base-only when applicable), each marked with an AI
 badge and sparkles icon, followed by the wardrobe collage. Swipe only; one
-passive dot per slide. Without a valid try-on (missing, unexpected count, or
-stale), the card shows the wardrobe collage alone with no dots. No placeholder or phantom person; hide stale images until
+passive dot per slide. A single valid attachment is displayed even when a Warm layer exists.
+Without a valid try-on (missing, invalid count, or stale), the card shows the wardrobe collage alone with no dots. No placeholder or phantom person; hide stale images until
 regenerated.
 
 **Actions on a card.**
