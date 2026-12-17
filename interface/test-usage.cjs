@@ -22,3 +22,13 @@ assert.equal(rows[0].isLocked,true);
 assert.equal(usageOf(rows).c.length,2);
 assert.equal(usageOf([{pieces:[a,b],warmPieces:[a],insulPieces:[c]}]).a.length,1);
 console.log('Active filters, signature validation, locks and deduplicated usage tests pass.');
+
+// Image gate regression tests for both lock states and invalid/stale media.
+const check = (v) => liveLookRows(props,[rec(v)],[],{}).rows[0]?.aiImage;
+assert.equal(check({...valid,lock:false}),'image');
+assert.equal(check({...valid,image:[]}),null);
+assert.equal(check({...valid,image:[{url:'one'},{url:'two'}]}),null);
+assert.equal(check({...valid,warm:[],insul:[c]}),null);
+assert.equal(check({...valid,image:[{url:'full',thumbnails:{large:{url:'thumb'}}}]}),'thumb');
+assert.equal(check({...valid,image:[{}]}),null);
+console.log('Additional image gate tests pass.');

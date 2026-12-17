@@ -71,3 +71,35 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   are missing. Record batch outcome and skipped reasons in Decisions (Note),
   and report counts with a link to the interface. Do not store private images in
   the decision itself.
+
+## 4. Supported private attachment routes
+
+Check upload capability before generating a batch. These routes all use the
+same gates, quality review, signature, attribution and read-back in steps 1–3.
+They are transport alternatives, not alternative image generation methods.
+
+- Prefer an authenticated direct Airtable attachment upload from a private
+  execution environment (see https://airtable.com/developers/web/api/upload-attachment).
+  Use a narrowly scoped credential supplied by that environment's secret
+  manager, never in chat, repo, Config or a client-side custom element. Send
+  the bytes directly to Airtable; respect the endpoint's current file limits.
+  Verify the returned attachment ID and final singleton attachment. If the
+  endpoint appends on refresh, preserve the previous attachment until the new
+  upload succeeds and is verified, then retain only the verified replacement
+  in this derived field. Never change other attachment fields.
+- Alternatively use the signed-in Airtable attachment picker (local file
+  upload) in a private session, or an authenticated custom element's
+  `uploadAttachmentBlobsToRecordAsync` with native file objects and
+  permission checks. The latter requires an implemented upload control;
+  the existing carousel is display-only. If a person must upload files,
+  the agent must match each file to its verified outfit and signature and
+  complete the same validation and attribution; never infer that an arbitrary
+  uploaded image is a faithful try-on.
+- If neither route is available, stop before batch generation, explain the
+  access limitation, and record it in Decisions. Never publish or relay
+  portraits through publicly accessible links to work around the connector.
+
+The interface needs no changes when switching routes: it reads the same
+derived fields. Test the first eligible look end-to-end before the rest of
+a batch, including the collage/try-on switch, and report whether live UI
+verification was possible. No placeholder or dummy portrait in live records.
