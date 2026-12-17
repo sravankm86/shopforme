@@ -1,6 +1,6 @@
 # Job 0: start of every session
 
-**Reads:** `model/user-scope.md`, `schema/CHANGES.md`.
+**Reads:** `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs.
 
 1. Resolve the shared family base from the **exact base ID in this agent's
    deployment configuration** (the user supplies it once). Do not choose a
@@ -19,7 +19,7 @@
    model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
    Proposed (never blank/shared). Outfits and Budget Rules also require exactly
    the current user.
-   Proposed counts as Prefer. Apply the existing rule hierarchy; all limits,
+   Use active practical Must/Limit requirements; taste is learned dynamically per model/taste.md, never inferred from stored Prefer styling rules. All limits,
    repeat counts, look numbers, locked checks and rejection histories are
    current-user only.
 4. Before asking anything, check in-scope Questions (Status Open). Find fields
@@ -29,5 +29,5 @@
    authorized. Re-read ownership and Locked before writes. Never alter a
    global or multi-user row incidentally. See model/user-scope.md.
 
-When the person gives lasting feedback, follow job 5 in the same turn. Use
+When the person gives feedback, follow job 5 in the same turn. Use
 their in-scope terms; #N is person-local and an ambiguous lookup must stop.

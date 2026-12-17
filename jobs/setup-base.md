@@ -63,4 +63,4 @@ agent with interface tools: follow `interface/outfits-v2-spec.md`.
 
 Never top up a v3 per-person base to 4.0 in place. Make a fresh staging base,
 follow `setup/migrate_family.py`, validate each person and get cutover approval.
-For an already-initialized v4 base only, use --base for additive schema setup.
+For an already-initialized v4 base only, use --base for additive 4.1 schema setup. Preserve all existing data and choices; verify new fields and link targets, build/publish the interface and only then set global schema_version (script `--interface-published` on a verified existing base). Legacy blank watchlist status is interpreted without rewriting records.

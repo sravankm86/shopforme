@@ -18,7 +18,7 @@ classes, relationships and constraints so it can be implemented in any store
 | Question | Something an agent asked and is still waiting for | question |
 | Term | One allowed value of a facet (the taxonomy, stored as data) | term |
 | Gap | A missing piece that would unlock looks | gap |
-| ShoppingPick | A product that could fill a gap | product + color + size |
+| ShoppingPick | A product on the watchlist; optional gap | product + color + size |
 | Brand | A brand the person buys from | brand |
 | BudgetRule | A spending limit | rule |
 | SizeProfile | The person's current size per category | category |
@@ -39,7 +39,7 @@ erDiagram
     PIECE }o--o{ SCENARIO : "scenario preference"
     LOOK }o--o{ SHOPPING_PICK : "needs (tentative)"
     GAP }o--o{ SCENARIO : "for"
-    GAP ||--o{ SHOPPING_PICK : "picks"
+    GAP }o--o{ SHOPPING_PICK : "optional context"
     SHOPPING_PICK }o--o| BRAND : "from"
     PIECE }o--o| BRAND : "from"
 ```
@@ -58,7 +58,7 @@ As triples:
 | Piece | hasWeatherMode | Hot, Cold or All | exactly 1 |
 | Piece | hasStatus | Status | exactly 1 |
 | Gap | forScenario | Scenario | 1..n |
-| Gap | hasPick | ShoppingPick | 0..3 open picks |
+| Gap | hasPick | ShoppingPick | 0..n (optional) |
 | ShoppingPick | unlocks | Look (tentative) | 0..n |
 | Rule | appliesTo | Scenario | 0..n (empty = all) |
 | Scenario | hasConstraints | text | 0..1 |
@@ -86,12 +86,12 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 | Look mode | Cold if any base or shoe is Cold, else Hot if any is Hot, else All |
 | Fits band | see [taxonomy.md](taxonomy.md#4-weather-band) |
 | Base kind | Hot base in the Hot band, Cool base in the other bands |
-| Live look | not retired, not rejected, no picks, all pieces Kept |
-| Tentative look | has one or more picks |
+| Live look | not retired, not rejected, no picks, all pieces Kept/blank or confirmed Ordered |
+| Tentative look | has one or more watchlist picks |
 | Broken look | a linked piece is no longer Kept |
 | Piece usage | number of live looks that use the piece, per scenario and overall |
 | Layer coverage | for each live Cool-base look: does it have a warm layer, and an insulation layer? A missing layer is a gap |
-| Pick value | number of tentative looks a pick unlocks, and which scenarios and bands they fill |
+| Pick value | distinct Locked, non-Rejected outfits a watchlist item enables; pending and rejected counted separately; multi-pick looks are conditional |
 | Gap | a scenario and band with too few live looks, a cool-base look without a matching layer, or a piece that is over-repeated |
 
 ## Inference the agent may make, and what it may not
@@ -141,3 +141,8 @@ what a value means and whether it is still in use (`Retired`, `Maps to`).
 ## Multi-user scope
 
 A Users link on every non-Users table determines applicability. For Outfits, Rules and Budget Rules it is exactly one owner; blank and multiple are invalid. For other tables, blank is global and multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
+
+
+## Watchlist provenance
+
+Wardrobe.Watchlist source identifies the original product. Outfits.Watchlist origins retains dependency history after purchase transfer. Shopping picks identifies currently unpurchased dependencies; Wardrobe Items, Warm layer and Insulation identify wardrobe pieces. One contextual outfit note and optional exclusive Locked/Reject judgment form the taste signals (model/taste.md). See model/watchlist.md for recommendation and promotion.

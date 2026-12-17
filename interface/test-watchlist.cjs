@@ -1,0 +1,21 @@
+// Node 24+: synthetic tests, no live records.
+const fs=require('node:fs'), assert=require('node:assert/strict'), {stripTypeScriptTypes}=require('node:module');
+const source=fs.readFileSync(__dirname+'/source.tsx','utf8');
+const helpers=source.slice(source.indexOf('function watchlistActive('),source.indexOf('const idsOf='));
+const {watchlistActive,watchlistRole,watchlistJudgment,watchlistCounts,watchlistVerdict,purchaseSubstitution}=new Function(stripTypeScriptTypes(helpers)+';return {watchlistActive,watchlistRole,watchlistJudgment,watchlistCounts,watchlistVerdict,purchaseSubstitution}')();
+assert(watchlistActive('',''));assert(!watchlistActive('','Passed'));assert(watchlistActive('Watchlisted',''));assert(watchlistActive('Promoting',''));assert(!watchlistActive('Purchased',''));assert(!watchlistActive('Archived',''));
+assert.equal(watchlistJudgment(true,false),'Locked');assert.equal(watchlistJudgment(false,true),'Rejected');assert.equal(watchlistJudgment(false,false),'Pending');assert.equal(watchlistJudgment(true,true),'Invalid');
+const l=(id,judgment,pickIds=['p'],retired=false)=>({record:{id},judgment,pickIds,retired});
+const counts=watchlistCounts([l('1','Locked',['p','q']),l('1','Locked'),l('2','Rejected'),l('3','Pending'),l('4','Invalid'),l('5','Pending',['p'],true)]);
+assert.deepEqual(counts,{Locked:1,Rejected:1,Pending:1,conditional:1});
+assert.equal(watchlistCounts([{...l('a','Locked'),compositionKey:'same'},{...l('b','Locked'),compositionKey:'same'}]).Locked,1);
+assert.equal(watchlistVerdict({recommendation:'Buy',reason:'checked'},counts).label,'Buy');assert.equal(watchlistVerdict({recommendation:'Buy'}, {Locked:0,Rejected:0}).label,'No buy');assert.equal(watchlistVerdict({recommendation:'No buy'},counts).label,'No buy');
+const roles={'Wardrobe Items':['a','b'],'Warm layer':[],'Insulation':[]};
+const first=purchaseSubstitution(roles,['p','q'],[],'p','w','Warm');
+assert.deepEqual(first,{'Wardrobe Items':['a','b'],'Warm layer':['w'],'Insulation':[],'Shopping picks':['q'],'Watchlist origins':['p','q']});
+const second=purchaseSubstitution({'Wardrobe Items':first['Wardrobe Items'],'Warm layer':first['Warm layer'],'Insulation':first.Insulation},first['Shopping picks'],first['Watchlist origins'],'q','x','Shoes');
+assert.deepEqual(second,{'Wardrobe Items':['a','b','x'],'Warm layer':['w'],'Insulation':[],'Shopping picks':[],'Watchlist origins':['p','q']});
+assert.equal(purchaseSubstitution(roles,['p'],[],'q','w','Warm'),null);
+assert.equal(purchaseSubstitution(roles,['p'],[],'p','w',''),null);
+assert.equal(watchlistRole('Dress Jacket'),'Wardrobe Items');
+console.log('Watchlist status, exclusive feedback, scoring, recommendation guard, mixed-layer partial purchase and origin preservation tests pass.');

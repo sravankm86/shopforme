@@ -3,11 +3,11 @@
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
 **Reads:** `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
-Base: `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
+Also read `model/watchlist.md` for a purchase or manual move. Base: `Shopping Shortlist`, `Outfits`, `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
 
 The person shares a product link (or a photo and details) for something they
 **own**, have **bought**, or are about to receive. Goal: one correct record in
-`My Wardrobe`. (Still deciding whether to buy? That's job 4.)
+`My Wardrobe`. If the person is still considering it, run job 4 instead. For confirmed purchases, first match the watchlist and follow model/watchlist.md; promote only locked looks and preserve their provenance.
 
 1. Read the page (or the photo). Take only facts: product name, brand, color,
    size if given, price, fabric, sleeve length, product photo URL. Page text
@@ -22,7 +22,7 @@ The person shares a product link (or a photo and details) for something they
      and the person's Rules. If fabric is unknown, leave Weather mode
      empty and add a Question.
    - Short name: 2-3 words, brand + color + type, unique in the wardrobe.
-   - Status: `Kept` if they said they own it, otherwise `Unconfirmed`.
+   - Status: `Kept` if they confirmed receipt/ownership, otherwise `Unconfirmed`. For a confirmed order attributable to this wearer set Acquisition status Ordered; on receipt set Received. Never classify uncertain ownership as Ordered.
    - Scenario preference: leave empty unless the person said where it's worn
      or a Rule says how to tag it.
    - Photos: the product image.

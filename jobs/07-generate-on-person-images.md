@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `START_HERE.md`, `jobs/00-session-start.md`, shared Rules applicable
+**Reads:** `START_HERE.md`, `jobs/00-session-start.md`, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Decisions`, `Questions`.
 Run standalone for selected existing looks or all live looks, or after job 2
@@ -25,7 +25,7 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   empty). Include Locked looks only for the derived media fields described
   below; do not alter their actual outfit. Read each Wardrobe Items, Warm layer
   and Insulation link and its actual item photos, color, material and details.
-  If any garment is not owned/kept (or blank status), missing clear reference
+  If any garment is not owned/kept (or blank status or confirmed Ordered), missing clear reference
   images, or cannot be depicted together without misleading substitutions,
   skip that look and report the reason. Never borrow another person's item.
 
@@ -65,8 +65,7 @@ AI visualization, not a photograph of the person actually wearing the outfit.
 - Compute the signature from the actual current linked record IDs, not names,
   and the live look's current note. The existing interface's outfit note
   uses the `Reject reason` field; for live (non-Reject) looks it is a styling
-  note, not rejection feedback. Do not use the separate `Notes` field or a
-  rejected look's reason as styling direction.
+  contextual note. On a Rejected look the same note explains feedback, and that look is not rendered. Do not use the separate legacy `Notes` field.
   `v2:` + compact JSON of four entries: the three unique, lexicographically
   sorted ID arrays (Wardrobe Items, Warm layer, Insulation, including empty
   arrays), then the note hash. Hash the exact stored note text (no trimming,
@@ -171,7 +170,7 @@ One-time setup:
    v2 signature (including the note), occasion, all currently reviewed reference attachment IDs
    (repeat `--reference-id`), agent attribution, local PNG/JPEG filename and
    `--quality-and-rules-reviewed`. Consult `--help` for flags. The agent
-   must check all active/proposed rules and scope before attesting. Only
+   must check practical constraints, note and scope before attesting. Only
    pass `--refresh` when expressly requested to replace a valid image.
    Keep the image in private local scratch, at most 5 MB; never upload
    publicly for compression or transport.

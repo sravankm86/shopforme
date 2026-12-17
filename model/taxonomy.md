@@ -106,7 +106,8 @@ arrival. Reuse a common name when it means the same thing, so icons carry over
 | --- | --- | --- |
 | Kept | Yes | Yes |
 | (empty) | Read as Kept | Yes |
-| Unconfirmed | Bought, no return found yet | No, until confirmed |
+| Unconfirmed + Acquisition status Ordered | Confirmed order for this wearer, not yet received | Yes, planned/promoted outfit, labelled Ordered |
+| Other Unconfirmed | Ownership, receipt or retention uncertain | No, until confirmed |
 | Return started | Being returned | No |
 | Returned | Gone | No |
 | Worn out / Outgrown | Gone | No |
@@ -118,11 +119,11 @@ arrival. Reuse a common name when it means the same thing, so icons carry over
 | State | Meaning | Who sets it |
 | --- | --- | --- |
 | New | No opinion yet | default |
-| Rejected | Strongly disliked, with a written reason | person |
+| Rejected | Disliked; optional contextual note | person |
 | Locked | Loved and frozen: never changed by an agent | person |
-| Retired | Kept for the record, hidden from every page | agent on the person's word, or person |
+| Retired | Kept for history, not an active suggestion | agent on the person's word, or person |
 
-Locked wins over Rejected. A legacy `Good` field, if a base still has it, is not read. Rejected and Retired looks are never shown.
+Locked and Rejected are mutually exclusive; both true is invalid and requires user review. Both false means pending. One contextual note (stored in Reject reason) is independent of the label. A legacy `Good` field, if a base still has it, is not read. Rejected and Retired looks are hidden from ordinary Outfits; rejected watchlist history remains visible in Shopping for feedback.
 
 ## 8. Shopping
 
@@ -130,12 +131,14 @@ Locked wins over Rejected. A legacy `Good` field, if a base still has it, is not
 | --- | --- |
 | Gap status | Open, Picks ready, Filled, Dropped |
 | Gap priority | High, Medium, Low |
-| Pick decision | (empty) = To decide, Liked, Passed |
+| Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed |
+| Agent Recommendation | Buy, No buy (with Reason explanation) |
+| Legacy Pick decision | Preserve Liked/Passed history; not a taste signal |
 
 ## 9. Look kinds (derived, never stored)
 
 | Kind | Definition |
 | --- | --- |
-| Live look | Every piece is in the wardrobe (Kept), not retired, not rejected, no shopping pick |
-| Tentative look | Needs one or more shopping picks; shown only on the Shopping page |
+| Live look | Every piece is in the wardrobe (Kept/blank or confirmed Ordered), not retired, not rejected, no shopping pick |
+| Tentative look | Needs one or more watchlist picks; shown only on Shopping; may mix wardrobe and watchlist pieces |
 | Broken look | Uses a piece that left the wardrobe; must be redone or retired |

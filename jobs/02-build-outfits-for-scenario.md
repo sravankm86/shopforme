@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `model/rules.md` sections Looks, Weather, Occasions, Limits;
+**Reads:** `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
 Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
@@ -34,6 +34,8 @@ Allocate stable No. per current user (next unused integer across their full hist
 
 ## 2. Gather what binds the looks
 
+Load all solely owned locked and rejected looks (owned, tentative, transferred and retired history), their precise pieces and single contextual notes. Apply taste.md for ranking; never count pending as negative.
+
 - Rules that apply (see Checking a look): those for this
   occasion and these bands, those linked to the scenario or to pieces.
 - The scenario's Goals and Constraints text.
@@ -47,8 +49,8 @@ Allocate stable No. per current user (next unused integer across their full hist
 
 ## 3. Build
 
-For each band, combine owned pieces into looks per `model/rules.md` (shape,
-layers by band, no mixing Hot and Cold pieces) and the person's Rules. Respect
+For each band, combine eligible wardrobe pieces into looks per `model/rules.md` (shape,
+layers by band, no mixing Hot and Cold pieces) and the person's practical constraints, ranking by model/taste.md. Job 4 may also use active watchlist pieces as tentative dependencies, with the source-aware link mapping in watchlist.md. Respect
 Limits (per piece, per occasion) after counting Locked looks. Trip and
 One-off looks count toward a piece's repeat limits but not toward the
 Standing occasion caps, unless the person's Rules say otherwise. If a slot
@@ -56,7 +58,7 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
 - For coverage runs, prioritize unused eligible pieces, then pairing them with
   less-used eligible pieces (total and per occasion across all live looks,
   counting each linked piece once per look across all three layers). Respect
-  the person's caps and hard rules; use aesthetic quality to break ties and
+  the person's caps and hard rules; use user taste as the primary ranking and coverage only as a tie-breaker and
   skip weak combinations rather than fill a quota. Recompute counts as you save.
 - Before every batch write, re-read rejection history and compare candidates both
   with it and with current live looks. Exclude repeat rejected combinations and
@@ -69,7 +71,7 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
   field are a record only: they don't protect a look.
 - Save each new look in `Outfits`: name `<Occasion> <n>` (or the trip name),
   pieces in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
-  Dressing Scenarios link. Set `Last updated by` to your exact agent name/ID
+  Dressing Scenarios link. For watchlist looks set Shopping picks and Watchlist origins for each candidate piece. Set `Last updated by` to your exact agent name/ID
   (not a generic value such as "Agent"). Leave Reject and Locked unticked.
 - Whenever an agent changes an existing, unprotected look, set `Last updated by`
   to that agent's exact name/ID in the same Airtable update.

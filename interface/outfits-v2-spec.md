@@ -28,9 +28,9 @@ so a half-migrated base still loads.
 
 | Table | Fields it reads or writes |
 | --- | --- |
-| Outfits | Outfit, Dressing Scenarios, On-person image, On-person image signature, Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by. |
-| My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes |
-| Shopping Shortlist | Product, Short name, Brand, Price, Images, Reason, Decision, Pass reason, Decided on, Type, Weather mode, Collage crop, Collage cutout |
+| Outfits | Outfit, Dressing Scenarios, On-person image, On-person image signature, Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Locked, Retired, No., Last updated by, Watchlist origins. |
+| My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes, Acquisition status, Status evidence, Watchlist source |
+| Shopping Shortlist | Product, Short name, Brand, Category, Color, Size, Price, Product URL, Images, Notes, Recommendation, Reason, Status, legacy Decision/Pass reason/Decided on, Type, Weather mode, Scenario preference, Collage crop, Collage cutout |
 | Dressing Scenarios (read only) | Scenario, Occasion, Scenario status |
 | Terms (read only, optional) | Term, Facet, Order, Icon, Maps to, Retired |
 
@@ -94,7 +94,7 @@ regenerated.
 **Actions on a card.**
 - 👎 Reject: asks what's off, saves it to Reject reason, sets Reject, hides
   the look, offers Undo.
-- 🔒 Love / freeze: toggles Locked. A locked look is loved and frozen; agents cannot edit, reject, replace, rebuild or retire it. Unlock before changing it.
+- 🔒 Love / freeze: toggles Locked. A locked look is loved and frozen; agents cannot edit, reject, replace, rebuild or retire it except exact confirmed purchase substitution and derived media. Unlock before changing it.
 - 👎 Reject: negative feedback only; it is separate from Locked.
 - 💬 Note icon beside Reject. Tap to expand the existing note editor on the
   next line; Save or Cancel closes it. Existing note uses the same stored field
@@ -110,7 +110,7 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status). The top toolbar shows the matching piece count, a search icon that expands a search field (item name, short name, brand, category, color or layer), and a separate high-contrast circular plus icon labeled `Add piece` when creation is permitted. Four lightweight dropdowns with custom chevrons sit in a single row (two columns on very narrow screens) and filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
+A grid of Kept pieces (or no status) plus confirmed Ordered acquisitions, clearly labelled. The top toolbar shows the matching piece count, a search icon that expands a search field (item name, short name, brand, category, color or layer), and a separate high-contrast circular plus icon labeled `Add piece` when creation is permitted. Four lightweight dropdowns with custom chevrons sit in a single row (two columns on very narrow screens) and filter by Category (case and simple plurals merged; includes No category), Occasion (the piece's Scenario preference tags, normalized by Terms aliases; includes Untagged), Weather (the stored Weather mode, with All shown as All-season), and # Outfits (exact unique active-look usage counts, including zero). Each dropdown defaults to no filter; search and all four filters combine with AND. Show the matching piece total and Clear filters when active. Each item shows the
 number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
@@ -118,14 +118,17 @@ occasion counts/filter and the actual outfit cards with all layer sections and
 any valid AI try-on. Zero usage has an explicit empty state. The plus icon opens the existing add form.
 The Edit tab preserves the existing form. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
-Status. Any status but Kept takes the piece off the list.
+Status. Kept/blank and confirmed Ordered appear; ordinary Unconfirmed or other statuses are hidden.
 
-## Shopping tab
+## Shopping tab — Watchlist
 
-Picks grouped by Decision: To decide (empty), Liked, Passed. A pick opens its
-photos, price, reason, the tentative looks it unlocks (as collages) and
-**Like** / **Pass**. Pass asks for a reason (Pass reason). Both set Decided on
-to today.
+Third tab remains Shopping; its default list shows active watchlisted items, sorted primarily by count of Locked outfits (not suggestion volume). Legacy blank/nonterminal Status rows remain visible unless legacy Passed. Purchased/Archived records persist as history. Each row shows image, name, price, Buy/No buy, and Locked/Rejected/Pending counts. Add via plus (product details/photo/link and exact user Notes); direct additions are queued for job 4, not a live agent invocation.
+
+Item detail: product image, name, brand, color, size, category, price, product URL, editable user Notes, Recommendation with explanation and distinct outfit counts, optional purchase confirmation action, then the saved outfits it enables. Display linked garments by role and explicitly label every one Wardrobe, Wardrobe · Ordered or Watchlist. Shopping picks are unpurchased dependencies and originate in Shopping Shortlist; wardrobe links are actual pieces. A look may mix several of each. Unknown role is shown as unclassified, not silently omitted. Include rejected history and pending suggestions; filter by judgment. Locked/Reject mutually exclusive, note independent and unchanged when judgment changes; the same existing Reject reason field is the one outfit note. Reject is optional note, no automatic rules. On a locked look Unlock before Reject or structural edit. No item-level Like/Pass taste buttons. Count exact physical compositions once, normalizing promoted wardrobe pieces by Watchlist source. Agent verdict is refreshed by job 4; without a locked outfit, display No buy yet, never pretend raw proposals are successes. Show multi-pick dependencies.
+
+Move to wardrobe is an explicit manual confirmation (Ordered vs already own). It creates/reuses a same-owner wardrobe record linked via Watchlist source, preserves original item and history, and substitutes the exact pick in each eligible locked outfit using Watchlist origins. Multiple picks may move independently; only fully acquired looks appear in Outfits. A partially failed transfer remains Promoting and can resume. Pending/rejected suggestions do not move. Ordered uses Status Unconfirmed + Acquisition status Ordered, appears in Wardrobe and in promoted outfits labelled Ordered; uncertain ownership is not ordered. Never modify other family members, invent paid price, place an order, or remove history.
+
+See model/taste.md and model/watchlist.md. The UI uses existing three wardrobe layer fields and Shopping picks, with added provenance and user context.
 
 ## Code notes
 

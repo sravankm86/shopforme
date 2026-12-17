@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.0",
+  "version": "4.1",
   "tables": [
     {
       "name": "Users",
@@ -150,7 +150,7 @@
             "Outgrown",
             "Passed on"
           ],
-          "description": "Only Kept pieces go in live looks."
+          "description": "Kept/blank owned; Unconfirmed + Acquisition status Ordered is confirmed incoming planned wardrobe. Other Unconfirmed excluded."
         },
         {
           "name": "Photos",
@@ -270,6 +270,22 @@
           "name": "Legacy Purchase Date",
           "type": "singleLineText",
           "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Acquisition status",
+          "type": "singleSelect",
+          "choices": [
+            "Ordered",
+            "Received"
+          ],
+          "description": "Confirmed order for this wearer, or received. Ordered with Status Unconfirmed is planned wardrobe, not uncertain ownership."
+        },
+        {
+          "name": "Watchlist source",
+          "type": "multipleRecordLinks",
+          "links_to": "Shopping Shortlist",
+          "inverse_name": "Purchased wardrobe items",
+          "description": "Original watchlist item for exact same purchased physical garment; one source per promoted piece."
         }
       ]
     },
@@ -487,11 +503,13 @@
         },
         {
           "name": "Reason",
-          "type": "multilineText"
+          "type": "multilineText",
+          "description": "Agent recommendation explanation, including feedback and practical checks; never user Notes."
         },
         {
           "name": "Status",
-          "type": "singleLineText"
+          "type": "singleLineText",
+          "description": "Watchlisted, Promoting, Purchased, Archived; blank/nonterminal legacy is Watchlisted unless Passed."
         },
         {
           "name": "Last Checked",
@@ -503,7 +521,8 @@
           "choices": [
             "Liked",
             "Passed"
-          ]
+          ],
+          "description": "Legacy item-level Liked/Passed; do not write new taste judgments here."
         },
         {
           "name": "Pass reason",
@@ -588,6 +607,20 @@
           "name": "Legacy Last Checked",
           "type": "singleLineText",
           "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText",
+          "description": "Exact user preferences and context for this watchlisted piece; not agent rationale."
+        },
+        {
+          "name": "Recommendation",
+          "type": "singleSelect",
+          "choices": [
+            "Buy",
+            "No buy"
+          ],
+          "description": "Agent recommendation; Buy requires a distinct locked enabled outfit and practical checks."
         }
       ]
     },
@@ -614,21 +647,23 @@
         },
         {
           "name": "Notes",
-          "type": "multilineText"
+          "type": "multilineText",
+          "description": "Legacy separate notes, preserved; not the current editable outfit note."
         },
         {
           "name": "Reject",
           "type": "checkbox",
-          "description": "Thumbs down: the person dislikes this outfit. Hidden from the active outfits view; record the reason and avoid repeating the rejected combination."
+          "description": "Explicit negative outfit judgment. Mutually exclusive with Locked."
         },
         {
           "name": "Reject reason",
-          "type": "multilineText"
+          "type": "multilineText",
+          "description": "The single current user's contextual outfit note, independent of judgment; retained on Locked, Rejected and Pending looks. Legacy field name preserved."
         },
         {
           "name": "Locked",
           "type": "checkbox",
-          "description": "Thumbs up plus freeze: the person loves this outfit. Keep it exactly as saved; agents must not edit, replace, rebuild or retire it. Only the person can unlock it."
+          "description": "Explicit positive outfit judgment and freeze. Mutually exclusive with Reject. Only same-piece purchase transfer or approved derived media is an agent exception."
         },
         {
           "name": "No.",
@@ -699,7 +734,7 @@
         {
           "name": "On-person image signature",
           "type": "singleLineText",
-          "description": "v1: followed by compact JSON array of the three sorted, unique linked record ID lists: Wardrobe Items, Warm layer, Insulation. A mismatch hides stale media."
+          "description": "v2: compact JSON of three sorted wardrobe ID arrays and exact contextual note FNV-1a hash; matching legacy v1 accepted only for empty note."
         },
         {
           "name": "On-person image generated by",
@@ -749,6 +784,13 @@
           "name": "Insulation (old text)",
           "type": "singleLineText",
           "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Watchlist origins",
+          "type": "multipleRecordLinks",
+          "links_to": "Shopping Shortlist",
+          "inverse_name": "Origin outfits",
+          "description": "All original watchlist dependencies retained after promotion; Shopping picks are remaining dependencies."
         }
       ]
     },

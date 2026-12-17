@@ -84,7 +84,7 @@ class Base:
             "Users": ("Name", "User key", "Active"),
             "Config": ("Key", "Value", "Reference photos", "Users", "Scoped key"),
             "Outfits": ("Users", *ROLES, "Reject", "Retired", "Shopping picks", "Occasion", NOTE, IMAGE, SIG, AGENT),
-            "My Wardrobe": ("Users", "Status", "Photos"),
+            "My Wardrobe": ("Users", "Status", "Acquisition status", "Photos"),
             "Rules": ("Status", "Users"),
         }
         for name, fields in required.items():
@@ -138,7 +138,7 @@ class Base:
             piece = self.record("My Wardrobe", rec)
             if piece.get("Users") and self.user not in piece["Users"]:
                 raise Stop("Linked garment outside current User scope.")
-            if piece.get("Status") not in (None, "", "Kept") or not piece.get("Photos"):
+            if (piece.get("Status") not in (None, "", "Kept") and not (piece.get("Status") == "Unconfirmed" and piece.get("Acquisition status") == "Ordered")) or not piece.get("Photos"):
                 raise Stop("A linked piece is not owned or lacks photos.")
         return fields
 

@@ -26,7 +26,7 @@ row. Outfits, Rules and Budget Rules always have one exact owner; do not create,
 share, or reassign these records as a normal edit. If identical content is needed
 for another person, create a distinct row for that person. Shared garments or
 scenarios can still be linked if applicable. Do not generate a try-on for a row
-without one exact owner. Keep existing rule precedence unchanged.
+without one exact owner. Keep practical constraint scope; taste.md governs taste ranking. For watchlist promotion, require solely owned candidate, purchased wardrobe record and outfits; never promote shared/global items implicitly. The exact same-piece purchase substitution is allowed only under watchlist.md.
 
 ## Identity and ambiguity
 Scoped key is compact JSON `[sorted User keys, primary value]`, Terms use

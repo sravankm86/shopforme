@@ -6,12 +6,13 @@ scoped Rules and Terms tables ([rule-framework.md](rule-framework.md)); they
 add to these and win where stricter or more specific. This file holds no
 numbers or preferences of any one person.
 
+Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively `model/watchlist.md`. These practical constraints do not supply taste.
+
 ## Pieces
 
 - **R-P1 The base is the record.** The person's base says what they own. Mail
   and product pages are read to add or update pieces.
-- **R-P2 Status gates looks.** Only Kept pieces (or pieces with no status) go
-  in live looks.
+- **R-P2 Status gates looks.** Kept/blank pieces and confirmed Ordered acquisitions are eligible; Ordered is planned wardrobe, clearly labelled. Other Unconfirmed pieces are not eligible.
 - **R-P3 Never delete history.** Don't delete a piece, look or field unless
   the person asks for that one thing. Change the status, or retire, instead.
 - **R-P4 One layer per piece.** Each piece has exactly one Layer.
@@ -29,18 +30,17 @@ numbers or preferences of any one person.
   pieces in Warm layer, Insulation pieces in Insulation.
 - **R-L3 One occasion.** A look has exactly one Occasion.
 - **R-L4 Live vs tentative.** A look with shopping picks is tentative: hidden
-  from the Outfits tab, shown on the Shopping tab. When the pick is bought and
-  Kept, move it into the look and clear the pick.
+  from the Outfits tab, shown on the Shopping tab. When a watchlisted piece is purchased, follow watchlist.md: transfer only Locked looks, substituting the exact garment; multi-pick looks stay tentative until all dependencies are acquired.
 - **R-L5 Locked.** A Locked look means the person loves it and wants it frozen.
   Agents never edit, replace, rebuild or retire it. Only the person unlocks it.
   Job 7 may attach/update only its three independently attributed derived-image
   fields on a locked look; never alter composition, feedback, lock, status or
-  original `Last updated by`.
+  original `Last updated by`. The only other exception is the exact purchased-source substitution in watchlist.md.
 - **R-L6 Reject.** Reject is the thumbs-down feedback signal: the person does
   not like the look. Keep the reason, hide it from active looks, and avoid
   repeating the rejected combination, irrespective of occasion, name or retirement.
   Compare exact linked piece IDs and near-identical core combinations against
-  the recorded reason before proposing a variant. Reject is independent of Locked.
+  the recorded reason before proposing a variant. Reject and Locked are mutually exclusive, both false means pending. Keep one contextual note regardless of judgment.
 - **R-L7 Last updated by.** Audit attribution only: exact agent name/ID or
   `Manual`. It never expresses feedback and never substitutes for Locked.
   `Manual` records who last edited the look; it is not itself a lock.
@@ -81,28 +81,24 @@ numbers or preferences of any one person.
   many looks an occasion holds, come from the person's Limit rules. With none,
   ask before a large build.
 - **R-R2 Shoes and insulation repeat freely** unless a rule says otherwise.
-- **R-R3 Picks are alternatives.** Tentative looks for different picks of one
-  gap count once toward a piece's limit (the most-used pick).
-- **R-R5 Balanced coverage.** Prefer underused eligible pieces in coverage runs,
-  without sacrificing aesthetic quality or breaking caps. Count distinct live
+- **R-R3 Picks are alternatives.** Tentative watchlist suggestions do not consume live outfit caps; check practical feasibility of their eventual combined transfer. Count physical compositions once.
+- **R-R5 Balanced coverage.** Rank by taste.md first; underused eligible pieces are a tie-breaker in coverage runs. Count distinct live
   looks across all three garment link fields; not rejected, retired or tentative.
 - **R-R4 Over-repeated is a gap.** When a limit leaves an occasion short of
   looks, record a Gap instead of breaking the limit.
 
 ## Gaps and shopping
 
+Gaps remain optional planning context, not shopping prerequisites or value measures.
+
 - **R-G1 What a gap is.** A missing piece for an occasion and band: no look, a
   Cool-base look without a matching layer, or a piece over its limit.
 - **R-G2 Priority.** High when an occasion the person dresses for often has no
   live look in a band they'll face soon.
-- **R-G3 Picks.** A few open picks per gap, each linked to the tentative looks
-  it unlocks. Prefer picks that unlock the most looks.
-- **R-G4 Picks follow the rules.** Brand, budget, size, fabric and style rules
-  apply before a pick is shown.
-- **R-G5 The person decides.** Passed picks need a reason and aren't offered
-  again. Never buy without the person's yes.
-- **R-G6 Fill.** When a bought piece is Kept, mark the gap Filled and move the
-  pick into its looks.
+- **R-G3 Picks.** Save watchlisted items and actual linked suggestions; item value is distinct Locked outfits, not raw suggestions.
+- **R-G4 Picks follow the rules.** Practical explicit constraints (budget, size, material, weather) apply. Learn taste only from outfit feedback and notes.
+- **R-G5 The person decides.** Archived and legacy passed products are not auto-offered again; judgments are on outfits. Never buy without the person's yes.
+- **R-G6 Fill.** On confirmed order/manual move, follow watchlist.md; optional gap can be Filled if actually resolved.
 
 ## Agent behavior
 
@@ -115,4 +111,4 @@ numbers or preferences of any one person.
 
 ## User boundaries
 
-Follow `user-scope.md`: all caps, repeat limits, locked checks and rejection histories are evaluated within the current user's applicable rows. Outfits, Rules and Budget Rules require exactly one owner, the current User. No sharing or global records in these tables; generic method belongs in this document. Shared items do not pool the users' counts. No change to rule precedence or rule semantics.
+Follow `user-scope.md`: all caps, repeat limits, locked checks and rejection histories are evaluated within the current user's applicable rows. Outfits, Rules and Budget Rules require exactly one owner, the current User. No sharing or global records in these tables; generic method belongs in this document. Shared items do not pool the users' counts. Taste ranking follows taste.md rather than existing inferred styling rules.

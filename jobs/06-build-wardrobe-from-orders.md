@@ -2,9 +2,9 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
+**Reads:** `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
 step 3 (filling fields).
-Base: every `My Wardrobe` record, `Decisions` (Item removed), Config,
+Base: current user's `Shopping Shortlist`, `Outfits`, every applicable `My Wardrobe` record, `Decisions` (Item removed), Config,
 `Sizes`, `Brands`, `Questions`.
 
 The person says something like "scan my email for what I bought" or "build the
@@ -57,7 +57,7 @@ order number first, then by item, color and size.
 | Return started (label, drop-off), no refund yet | Add with Status `Return started`, so the next scan can close it. |
 | Exchanged | Leave out the item sent back; the replacement is its own line. |
 | Partly refunded | Leave out the refunded units; keep the rest. |
-| Ordered, not yet delivered | Add as `Unconfirmed`. |
+| Ordered, not yet delivered | Add as `Unconfirmed`; for clearly matched wearer, set Acquisition status Ordered, and promote matching watchlist item and locked looks. |
 
 A piece already in the current user's scope as `Kept` that now shows a return: don't change it.
 List it in your report and ask; set `Return started` or `Returned` only on the
@@ -86,6 +86,8 @@ Sort each line into one of three:
 
 ## 6. Add the pieces
 
+For a clear same-user confirmed order that matches a watchlist item, run the idempotent purchase promotion in model/watchlist.md first: create/reuse one wardrobe record with Watchlist source, move only locked outfits, preserve history, clear purchased dependencies and save purchase evidence. If ownership or product match is ambiguous, ask and do not promote. Do not wait for delivery to move confirmed orders; show Ordered until received, then update Acquisition status. Uncertain wearer never gets Ordered.
+
 1. Check it isn't there already, against all statuses: same Order Number and
    item, then same Product URL, then same brand, name, color and size. Never
    add back a piece the base marks Returned, Passed on or Outgrown, one in a
@@ -98,10 +100,11 @@ Sort each line into one of three:
    - Status: `Kept` only when the piece is clearly the wearer's, was
      delivered, has no cancel, return or refund, and is past the return window
      the mail states (if it states one). Otherwise `Unconfirmed`.
+   - Acquisition status: Ordered for a confirmed order clearly for this wearer; Received on delivery. Leave blank if ownership/order is ambiguous. Preserve any existing exact user Notes rather than replacing them.
    - Status evidence: where it came from, in a few words, like "Order mail
      from the retailer, delivered, no return found". No links, codes,
      addresses or payment details.
-   - Notes: "Added by order scan", plus the quantity when more than one of the
+   - Notes: preserve existing person context; for a new unmatched piece, "Added by order scan", plus the quantity when more than one of the
      same item and size was bought (one record per item and size).
 3. If a size suggests the wearer has moved up a size, don't change `Sizes`;
    add a Question instead.

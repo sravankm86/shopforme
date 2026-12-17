@@ -16,8 +16,7 @@ not a code change, and a rule can point at a term without restating it.
 
 ## The Rule record
 
-One rule per record in `Rules`. Read every rule whose Status is Active or
-Proposed before a job.
+One rule per record in `Rules`. Read applicable active practical Must/Limit requirements. Proposed or Prefer styling rules remain historical and are not taste-ranking inputs; model/taste.md is authoritative.
 
 | Field | Meaning |
 | --- | --- |
@@ -42,15 +41,13 @@ Proposed before a job.
 2. **Must.** Never break. A look that breaks a Must is not shown.
 3. **Limit.** A count cap (per piece, per occasion, per gap). Count Locked
    looks first, then fill what is left.
-4. **Prefer.** Choose this when there is a real choice. Breaking it is allowed
-   but say why.
+4. **Prefer.** Existing records are preserved as history; don't rank aesthetic candidates by them. Use model/taste.md.
 
 Ties: a narrower rule (linked to a piece or scenario) beats a broader one; a
 newer rule beats an older one of the same strength. A person's rule beats a
 shared default in `rules.md` when it is stricter or more specific.
 
-`Proposed` rules (agent inferred) are followed as `Prefer` until the person
-confirms. Keep a matching open record in `Questions`.
+Never create inferred taste Rules. Contextual preferences and feedback remain on the outfit or piece. Preserve existing Proposed rules without applying them as style preferences.
 
 ## Checking a look
 
@@ -59,7 +56,7 @@ confirms. Keep a matching open record in `Questions`.
    them, plus rules linked to its scenario or its pieces.
 3. Check every Must. Any failure: drop or rebuild the look.
 4. Check Limits across all live looks, counting Locked looks first.
-5. Among looks that pass, rank by how many Prefer rules they meet.
+5. Among looks that pass, rank by model/taste.md (Locked and Rejected outfits and their notes, piece notes).
 6. If nothing passes, don't force one: record a Gap (see `rules.md`, R-L10).
 
 ## Changing rules
@@ -76,10 +73,10 @@ confirms. Keep a matching open record in `Questions`.
 
 - `Decisions` is append-only. One row per thing the person decided (accepted,
   rejected or edited a look; liked or passed a pick; added or removed a piece;
-  set a rule; answered a question), with their reason. A later row wins.
+  set a rule; answered a question), with their reason. A later explicit judgment wins; outfit flags and single note are authoritative current state.
 - `Questions` holds what an agent asked and is still waiting for. Read it
   before asking anything, so the person is never asked twice.
 
 ## Scope across the family
 
-Apply `user-scope.md` on every rule read and write: include exactly [current user ID], never blank, multi-user or another user's records; use same-owner IDs for superseding. Preserve the existing Strength, Scope and precedence semantics. Rules are never shared. If the same rule applies to multiple people, create independently attributable records for each, not one shared record.
+Apply `user-scope.md` on every rule read and write: include exactly [current user ID], never blank, multi-user or another user's records; use same-owner IDs for superseding. Preserve explicit practical Must/Limit requirements; taste.md supersedes Prefer styling scores. Rules are never shared. If the same rule applies to multiple people, create independently attributable records for each, not one shared record.

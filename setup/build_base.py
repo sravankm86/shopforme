@@ -85,6 +85,7 @@ def main():
     ap.add_argument("--base", help="existing base id (app...): add what's missing only")
     ap.add_argument("--dry-run", action="store_true", help="print the plan; change nothing")
     ap.add_argument("--no-seed", action="store_true", help="skip seeding the Terms table")
+    ap.add_argument("--interface-published", action="store_true", help="existing shared base only: advance schema_version after verifying the updated interface is published")
     a = ap.parse_args()
     if not a.base and not (a.workspace and a.name):
         ap.error("give --base, or --workspace and --name")
@@ -203,11 +204,15 @@ def main():
         if len(versions)>1: sys.exit("Ambiguous global schema_version.")
         row = versions[0] if versions else None
         fields = {"Key": "schema_version", "Value": schema["version"], "Scoped key":json.dumps([[],"schema_version"],separators=(",",":"))}
-        if row:
-            api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})
-        else:
-            api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": fields}]})
-    print(f"Config schema_version = {schema['version']}")
+        if not a.base or a.interface_published:
+            if row:
+                api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})
+            else:
+                api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": fields}]})
+    if a.base and not a.interface_published:
+        print("Existing base: schema_version unchanged until interface is verified; rerun with --interface-published.")
+    else:
+        print(f"Config schema_version = {schema['version']}")
     names = {t["name"]: {f["name"] for f in t["fields"]} | {f.get("inverse_name") for f in t["fields"]} for t in tables}
     inverse = {f.get("inverse_name") for t in tables for f in t["fields"]}
     for tname, t in existing.items():

@@ -2,6 +2,9 @@ import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
 import {FieldType} from '@airtable/blocks/interface/models';
 
+// Short JSX factory for the compiled Airtable deployment payload (build.sh).
+const h = React.createElement, Fragment = React.Fragment;
+
 const SLOT: Record<string, number> = {
     outerwear: 0,
     overshirt: 0,
@@ -65,6 +68,8 @@ type Piece = {
     short: string | null;
     mode: string;
     isShorts: boolean;
+    source?: 'Wardrobe' | 'Watchlist';
+    ordered?: boolean;
 };
 
 const SURFACE = '#F3F0EB';
@@ -267,7 +272,7 @@ function signatureMatches(stored: string, note: string, ...groups: {id: string}[
     return stored === outfitSignature(note, ...groups) || (!note && stored === 'v1:' + JSON.stringify(outfitComponents(groups)));
 }
 function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
-    const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, personImage, personSignature} = props;
+    const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, acquisition, personImage, personSignature} = props;
     const byId: Record<string, Piece> = {};
     for (const r of wardrobeRecords) {
         const att = r.getCellValue(photos) as any[] | null;
@@ -290,6 +295,8 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
             isShorts: isShortsPiece(cat, r.name, short ? r.getCellValueAsString(short) : ''),
             type: wtype ? r.getCellValueAsString(wtype) : '',
             kept: !wstatus || !r.getCellValueAsString(wstatus) || r.getCellValueAsString(wstatus) === 'Kept',
+            ordered: !!acquisition && r.getCellValueAsString(acquisition) === 'Ordered' && r.getCellValueAsString(wstatus) === 'Unconfirmed',
+            source: 'Wardrobe',
         } as any;
     }
     const toPieces = (r: any, f: any): Piece[] =>
@@ -451,7 +458,7 @@ function Deck(props: any) {
 
     const doReject = async (o: any, why: string) => {
         const fields: any = {[reject.id]: true};
-        if (reason) fields[reason.id] = why;
+        if (reason && why !== o.note) fields[reason.id] = why;
         await scopedUpdate(family, outfits, o.record, fields);
         setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
     };
@@ -682,8 +689,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const submit = async () => {
         setSaving(true);
         try {
-            if (mode === 'down') await onReject(text.trim());
-            else await onSaveNote(text.trim());
+            if (mode === 'down') await onReject(text);
+            else await onSaveNote(text);
         } finally {
             setSaving(false);
             close();
@@ -805,6 +812,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 />
             )}
 
+            {[...o.pieces,...o.warmPieces,...o.insulPieces].some((p: Piece)=>p.ordered) && <div style={{fontSize:12,color:'#D97706',padding:'4px'}}>Includes ordered garment(s)</div>}
             {(o.updatedBy || canEdit || o.isLocked) && (
                 <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
                     {o.updatedBy ? (
@@ -1363,406 +1371,256 @@ function money(price: string, cur: string) {
 }
 
 
+
+function watchlistActive(status: string, legacy: string) {
+    return status === 'Promoting' || status === 'Watchlisted' || (!['purchased','archived','passed','removed','bought','owned','moved','kept'].includes(status.toLowerCase()) && legacy !== 'Passed');
+}
+function watchlistRole(type: string) {
+    return type === 'Warm' ? 'Warm layer' : type === 'Insulation' ? 'Insulation' :
+        ['Base','Dress Jacket','Shoes'].includes(type) ? 'Wardrobe Items' : '';
+}
+function watchlistJudgment(locked: boolean, reject: boolean) {
+    return locked && reject ? 'Invalid' : locked ? 'Locked' : reject ? 'Rejected' : 'Pending';
+}
+function watchlistCounts(looks: any[]) {
+    const distinct = new Map<string,any>(); const counts = {Locked:0, Rejected:0, Pending:0, conditional:0}, rank:Record<string,number>={Locked:3,Rejected:2,Pending:1};
+    for (const look of looks) {
+        if (!rank[look.judgment] || (look.retired && look.judgment === 'Pending')) continue;
+        const key=look.compositionKey||look.record.id, prev=distinct.get(key);
+        if (!prev || rank[look.judgment]>rank[prev.judgment]) distinct.set(key,look);
+    }
+    for (const look of distinct.values()){
+        counts[look.judgment as 'Locked'|'Rejected'|'Pending']++;
+        if (look.judgment === 'Locked' && look.pickIds.length > 1) counts.conditional++;
+    }
+    return counts;
+}
+function watchlistVerdict(p: any, counts: any) {
+    if (!counts.Locked) return {label:'No buy', explanation: counts.Rejected ? 'No approved outfits yet. Review or improve the rejected combinations before buying.' : 'No approved outfits yet. Lock a look you would actually wear before buying.'};
+    if (p.recommendation === 'Buy') return {label:'Buy', explanation:p.reason || 'Agent assessment supports the purchase.'};
+    return {label:'No buy', explanation:p.recommendation === 'No buy' ? (p.reason || 'Agent assessment does not yet support buying.') : 'Approved outfits exist; ask the agent to check size, price and other purchase constraints.'};
+}
+function purchaseSubstitution(groups: Record<string,string[]>, picks: string[], origins: string[], pickId: string, wardId: string, type: string) {
+    const role = watchlistRole(type);
+    if (!role || !picks.includes(pickId)) return null;
+    return {...groups, [role]: Array.from(new Set([...(groups[role] || []), wardId])),
+        'Shopping picks': picks.filter(id=>id!==pickId),
+        'Watchlist origins': Array.from(new Set([...origins,...picks]))};
+}
+const idsOf=(r:any,f:any):string[] => f ? ((r.getCellValue(f)||[]) as any[]).map(l=>l.id || l) : [];
+const purchaseSource=(r:any,wardrobe:any) => idsOf(r,fieldIn(wardrobe,'Watchlist source'));
+const isAcquired=(r:any,wardrobe:any) => {
+    const status=str(r,fieldIn(wardrobe,'Status'));
+    return !status || status==='Kept' || (status==='Unconfirmed' && str(r,fieldIn(wardrobe,'Acquisition status'))==='Ordered');
+};
+async function waitForScoped(ctx:any,table:any,id:string,test:(r:any)=>boolean=()=>true) {
+    for(let i=0;i<30;i++) {
+        const current=latestFamily(ctx);
+        const row=(current.records[table.name]||[]).find((r:any)=>r.id===id && owns(table,r,ctx.user.id));
+        if(row && test(row)) return row;
+        await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    throw new Error('The latest saved record has not synced yet. Retry the move after refreshing.');
+}
+function findAcquired(ctx:any,wardrobe:any,pickId:string) {
+    const rows=(latestFamily(ctx).records[wardrobe.name]||[]).filter((r:any)=>owns(wardrobe,r,ctx.user.id) && purchaseSource(r,wardrobe).includes(pickId));
+    if(rows.length>1) throw new Error('Multiple wardrobe records match this watchlist item. Review them before moving.');
+    if(rows[0] && !isAcquired(rows[0],wardrobe)) throw new Error('The linked wardrobe item is not eligible for transfer.');
+    return rows[0] || null;
+}
+async function substitutePurchased(ctx:any,outfits:any,wardrobe:any,shop:any,lookId:string,pickId:string,wardId:string) {
+    const current=latestFamily(ctx);
+    const look=(current.records.Outfits||[]).find((r:any)=>r.id===lookId && owns(outfits,r,ctx.user.id));
+    const pick=(current.records[shop.name]||[]).find((r:any)=>r.id===pickId && owns(shop,r,ctx.user.id));
+    const ward=(current.records[wardrobe.name]||[]).find((r:any)=>r.id===wardId && owns(wardrobe,r,ctx.user.id));
+    if(!look || !pick || !ward || !isAcquired(ward,wardrobe) || !purchaseSource(ward,wardrobe).includes(pickId)) throw new Error('Purchase links or ownership changed. Review before retrying.');
+    if(!look.getCellValue(fieldIn(outfits,'Locked')) || look.getCellValue(fieldIn(outfits,'Reject')) || look.getCellValue(fieldIn(outfits,'Retired'))) return false;
+    const groups=Object.fromEntries(['Wardrobe Items','Warm layer','Insulation'].map(n=>[n,idsOf(look,fieldIn(outfits,n))]));
+    const plan=purchaseSubstitution(groups,idsOf(look,fieldIn(outfits,'Shopping picks')),idsOf(look,fieldIn(outfits,'Watchlist origins')),pickId,wardId,str(pick,fieldIn(shop,'Type')));
+    if(!plan) return false;
+    if(!fieldIn(outfits,'Watchlist origins')) throw new Error('Watchlist provenance field is missing.');
+    const changes=Object.fromEntries(Object.entries(plan).map(([n,ids])=>[n,(ids as string[]).map(id=>({id}))]));
+    const payload=scopedFields(current,outfits,changes,false); // narrow verified purchase exception, not a general locked edit
+    if(!outfits.hasPermissionToUpdateRecords([{id:look.id,fields:payload}])) throw new Error('No permission to transfer this locked outfit.');
+    await outfits.updateRecordAsync(look,payload);
+    await waitForScoped(ctx,outfits,look.id,r=>!idsOf(r,fieldIn(outfits,'Shopping picks')).includes(pickId) && idsOf(r,fieldIn(outfits,'Watchlist origins')).includes(pickId) && idsOf(r,fieldIn(outfits,watchlistRole(str(pick,fieldIn(shop,'Type'))))).includes(wardId));
+    return true;
+}
+async function moveWatchlistItem(ctx:any,shop:any,outfits:any,wardrobe:any,pickId:string,received:boolean) {
+    let current=latestFamily(ctx);
+    const pick=(current.records[shop.name]||[]).find((r:any)=>r.id===pickId && owns(shop,r,ctx.user.id));
+    if(!pick || !watchlistActive(str(pick,fieldIn(shop,'Status')),str(pick,fieldIn(shop,'Decision')))) throw new Error('This item is no longer on your watchlist.');
+    const sf=(n:string)=>fieldIn(shop,n), wf=(n:string)=>fieldIn(wardrobe,n);
+    const type=str(pick,sf('Type'));
+    if(!watchlistRole(type)) throw new Error('Set this item’s layer before moving it to your wardrobe.');
+    if(!wf('Watchlist source') || !wf('Acquisition status') || !fieldIn(outfits,'Watchlist origins')) throw new Error('Watchlist purchase fields are not available.');
+    let existing=findAcquired(ctx,wardrobe,pickId);
+    if(!existing) {
+        const exact=str(pick,sf('Product URL')), size=str(pick,sf('Size')), color=str(pick,sf('Color')), brand=str(pick,sf('Brand'));
+        const candidates=(current.records[wardrobe.name]||[]).filter((r:any)=> owns(wardrobe,r,ctx.user.id) && (
+            (exact && str(r,wf('Product URL'))===exact) || (r.name===pick.name && brand && str(r,wf('Brand'))===brand)
+        ) && (!size || str(r,wf('Size'))===size) && (!color || str(r,wf('Color'))===color));
+        if(candidates.length>1) throw new Error('More than one wardrobe item matches. Review the exact color and size first.');
+        if(candidates.length===1) {
+            const r=candidates[0];
+            if(!isAcquired(r,wardrobe) || purchaseSource(r,wardrobe).length) throw new Error('A matching record is not eligible or is already linked to another purchase. Ask the agent to reconcile it.');
+            existing=r;
+        }
+    }
+    await scopedUpdate(ctx,shop,pick,{'Status':'Promoting'});
+    let wardId:string;
+    if(existing) {
+        wardId=existing.id;
+        const patch:any={};if(!purchaseSource(existing,wardrobe).includes(pickId)) patch['Watchlist source']=[{id:pickId}];
+        if(received && str(existing,wf('Acquisition status'))==='Ordered'){patch['Acquisition status']={name:'Received'};patch.Status={name:'Kept'};patch['Status evidence']='Person confirmed receipt from watchlist';}
+        if(!str(existing,wf('Notes')) && sf('Notes') && pick.getCellValueAsString(sf('Notes'))) patch.Notes=pick.getCellValueAsString(sf('Notes'));
+        if(Object.keys(patch).length) await scopedUpdate(ctx,wardrobe,existing,patch);
+    } else {
+        const fields: any = {'Item':pick.name,'Watchlist source':[{id:pickId}],'Status':{name:received?'Kept':'Unconfirmed'},'Acquisition status':{name:received?'Received':'Ordered'},'Status evidence':received?'Person confirmed receipt from watchlist':'Person confirmed order from watchlist'};
+        for(const name of ['Brand','Color','Size','Product URL','Short name','Collage crop','Collage cutout','Notes']) {const field=sf(name),v=field?(name==='Notes'?pick.getCellValueAsString(field):str(pick,field)):'';if(v && wf(name)) fields[name]=v;}
+        for(const [from,to] of [['Type','Layer'],['Weather mode','Weather mode'],['Category','Category']]) {
+            const value=str(pick,sf(from)), dest=wf(to);
+            if(value && dest) {
+                const choice=(dest.options?.choices || dest.config?.options?.choices || []).find((x:any)=>x.name.toLowerCase()===value.toLowerCase());
+                if(choice) fields[to]={name:choice.name};
+                else if(to==='Layer') fields[to]={name:value};
+            }
+        }
+        const tagField=wf('Scenario preference'), tags=sf('Scenario preference');
+        const allowed=(tagField?.options?.choices||tagField?.config?.options?.choices||[]).map((x:any)=>x.name);
+        if(tags && allowed.length) fields['Scenario preference']=((pick.getCellValue(tags)||[]) as any[]).filter(x=>allowed.includes(x.name)).map(x=>({name:x.name}));
+        const images=sf('Images')?pick.getCellValue(sf('Images'))||[]:[];
+        if(images.length && wf('Photos')) fields.Photos=images.filter((a:any)=>a.url).map((a:any)=>({url:a.url,filename:a.filename}));
+        // Listed price is not proof of actual amount paid; order email/agent or person can fill Price Paid.
+        wardId=await scopedCreate(ctx,wardrobe,fields);
+    }
+    await waitForScoped(ctx,wardrobe,wardId,r=>purchaseSource(r,wardrobe).includes(pickId));
+    current=latestFamily(ctx);
+    const eligible=(current.records.Outfits||[]).filter((r:any)=>owns(outfits,r,ctx.user.id) && r.getCellValue(fieldIn(outfits,'Locked')) && !r.getCellValue(fieldIn(outfits,'Reject')) && !r.getCellValue(fieldIn(outfits,'Retired')) && idsOf(r,fieldIn(outfits,'Shopping picks')).includes(pickId)).map((r:any)=>r.id);
+    let moved=0;
+    for(const id of eligible) if(await substitutePurchased(ctx,outfits,wardrobe,shop,id,pickId,wardId)) moved++;
+    current=latestFamily(ctx);
+    if((current.records.Outfits||[]).some((r:any)=>r.getCellValue(fieldIn(outfits,'Locked'))&&!r.getCellValue(fieldIn(outfits,'Reject'))&&!r.getCellValue(fieldIn(outfits,'Retired'))&&idsOf(r,fieldIn(outfits,'Shopping picks')).includes(pickId))) throw new Error('A locked outfit still needs transfer. Retry the move.');
+    await scopedUpdate(ctx,shop,pick,{'Status':'Purchased'});
+    return moved;
+}
 function Shop({shop, outfits, wardrobe}: any) {
     const family=useContext(FamilyContext);
-    const {colorScheme} = useColorScheme();
-    const dark = colorScheme === 'dark';
-    const sf = (id: string) => fieldIn(shop, id);
-    const of = (id: string) => fieldIn(outfits, id);
-    const wf = (id: string) => fieldIn(wardrobe, id);
-    const pickRecords = useScopedRecords(shop);
-    const outfitRecords = useScopedRecords(outfits);
-    const wardrobeRecords = useScopedRecords(wardrobe);
-    const [filter, setFilter] = useState('To decide');
-    const [openId, setOpenId] = useState<string | null>(null);
-
-    const wById: Record<string, Piece> = {};
-    for (const r of wardrobeRecords) {
-        wById[r.id] = toPiece(r, {photos: wf(F.wPhotos), category: wf(F.wCategory), crop: wf(F.wCrop), cutout: wf(F.wCutout), short: wf(F.wShort), mode: wf(F.wMode)});
-    }
-    const picks = pickRecords.map(r => {
-        const piece = toPiece(r, {photos: sf(F.images), category: sf(F.category), crop: sf(F.crop), cutout: sf(F.cutout), short: sf(F.short), mode: sf(F.wmode), type: sf(F.type)});
-        const d = str(r, sf(F.decision));
-        return {
-            record: r,
-            piece,
-            type: str(r, sf(F.type)) || 'Base',
-            brand: str(r, sf(F.brand)),
-            price: money(str(r, sf(F.price)), str(r, sf(F.currency))) || str(r, sf('Legacy Price')),
-            reason: str(r, sf(F.reason)),
-            url: str(r, sf(F.url)),
-            passWhy: str(r, sf(F.passReason)),
-            state: d === 'Liked' ? 'Liked' : d === 'Passed' ? 'Passed' : 'To decide',
-        };
-    });
-    const pById: Record<string, any> = {};
-    picks.forEach(p => (pById[p.record.id] = p));
-
-    const links = (r: any, id: string) => ((of(id) ? (r.getCellValue(of(id)) as any[]) : null) || []).map(l => l.id as string);
-    const looks = outfitRecords
-        .filter(r => links(r, F.picks).length > 0)
-        .filter(r => !(of(F.retired) && r.getCellValue(of(F.retired))) && !(of(F.reject) && r.getCellValue(of(F.reject))))
-        .map(r => {
-            const pickIds = links(r, F.picks).filter(id => pById[id]);
-            const pp = pickIds.map(id => pById[id]);
-            const fromW = (id: string) => links(r, id).map(x => wById[x]).filter(Boolean);
-            const pieces = [...fromW(F.items), ...pp.filter(p => p.type === 'Base' || p.type === 'Shoes').map(p => p.piece)].sort((a, b) => a.slot - b.slot);
-            const warmPieces = [...fromW(F.warm), ...pp.filter(p => p.type === 'Warm').map(p => p.piece)];
-            const insulPieces = [...fromW(F.insul), ...pp.filter(p => p.type === 'Insulation').map(p => p.piece)];
-            const sc = str(r, of(F.occasion));
-            const modes = [...pieces, ...warmPieces, ...insulPieces].map(p => p.mode);
-            const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
-            const baseKind = insulPieces.length || warmPieces.length || lookMode === 'Cold' ? 'Cool base' : lookMode === 'Hot' ? 'Hot base' : 'Hot or cool base';
-            return {record: r, num: Number(of(F.num) ? r.getCellValue(of(F.num)) : 0) || 0, sc: sc ? [sc] : [], pickIds, pieces, warmPieces, insulPieces, baseKind};
-        })
-        .sort((a, b) => a.num - b.num);
-    const looksFor = (id: string) => looks.filter(l => l.pickIds.includes(id));
-
-    const canEdit = shop.hasPermissionToUpdateRecords();
-    const decide = async (p: any, value: string | null, note: string) => {
-        const fields: any = {};
-        if (sf(F.decision)) fields[F.decision] = value ? {name: value} : null;
-        if (sf(F.passReason)) fields[F.passReason] = value === 'Passed' ? note : '';
-        if (sf(F.decidedOn)) fields[F.decidedOn] = value ? today() : null;
-        await scopedUpdate(family, shop, p.record, fields);
-    };
-
-    const pageBg = dark ? '#111113' : '#FAFAF8';
-    const ink = dark ? '#F5F5F7' : '#1D1D1F';
-    const sub = dark ? '#A1A1A6' : '#6E6E73';
-    const track = dark ? '#2C2C2E' : '#EEEDEA';
-    const pill = dark ? '#48484A' : '#FFFFFF';
-    const theme = {dark, ink, sub, track, pill, pageBg};
-    const shell = {minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'} as any;
-
-    const open = openId ? pById[openId] : null;
-    if (open) {
-        return (
-            <div style={shell} className="pb-12">
-                <Detail p={open} looks={looksFor(open.record.id)} onBack={() => setOpenId(null)} canEdit={canEdit && owns(shop,open.record,family.user.id)} onDecide={decide} t={theme} />
-            </div>
-        );
-    }
-
-    const counts: Record<string, number> = {'To decide': 0, Liked: 0, Passed: 0};
-    picks.forEach(p => counts[p.state]++);
-    const shown = picks
-        .filter(p => p.state === filter)
-        .map(p => ({p, ls: looksFor(p.record.id)}))
-        .sort((a, b) => b.ls.length - a.ls.length || a.p.record.name.localeCompare(b.p.record.name));
-
-    return (
-        <div style={shell} className="pb-12">
-            <div
-                className="sticky top-0 px-4 pb-3 pt-3"
-                style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}
-            >
-                <div className="mx-auto" style={{maxWidth: 440}}>
-                    <Segmented items={STATES} value={filter} onChange={setFilter} count={(k: string) => counts[k]} t={theme} />
-                </div>
-            </div>
-            <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 12}}>
-                {shown.map(({p, ls}) => (
-                    <PickRow key={p.record.id} p={p} ls={ls} onOpen={() => setOpenId(p.record.id)} t={theme} />
-                ))}
-                {!shown.length && (
-                    <div className="mt-16 flex flex-col items-center text-center">
-                        <div className="text-4xl">🛍️</div>
-                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>
-                            {filter === 'To decide' ? 'Nothing left to decide' : `Nothing ${filter.toLowerCase()} yet`}
-                        </p>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function Segmented({items, value, onChange, count, t}: any) {
-    return (
-        <div role="radiogroup" aria-label="Decision" className="flex rounded-2xl" style={{background: t.track, padding: 4, gap: 2}}>
-            {items.map((k: string) => {
-                const on = value === k;
-                return (
-                    <button
-                        key={k}
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => onChange(k)}
-                        className="flex flex-1 items-center justify-center rounded-xl"
-                        style={{
-                            height: 40,
-                            gap: 6,
-                            background: on ? t.pill : 'transparent',
-                            boxShadow: on ? (t.dark ? '0 1px 2px rgba(0,0,0,0.5)' : '0 1px 3px rgba(0,0,0,0.10)') : 'none',
-                            color: t.ink,
-                            fontSize: 14,
-                            fontWeight: on ? 600 : 500,
-                            border: 'none',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        {k}
-                        <span style={{fontSize: 12, color: on ? t.ink : t.sub, fontVariantNumeric: 'tabular-nums'}}>{count(k)}</span>
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-
-function scenarioCounts(ls: any[]) {
-    const c: Record<string, number> = {};
-    ls.forEach(l => l.sc.forEach((s: string) => (c[s] = (c[s] || 0) + 1)));
-    // Canonical scenarios first, then any person-specific ones (kids: Play date, School) in the order seen.
-    const extra = Object.keys(c).filter(s => !SC_ORDER.includes(s));
-    return [...SC_ORDER.filter(s => c[s]), ...extra].map(s => ({s, n: c[s]}));
-}
-
-function Tile({p, size}: {p: Piece; size: number}) {
-    return (
-        <div
-            className="flex shrink-0 overflow-hidden"
-            style={{width: size, height: size, borderRadius: size > 120 ? 28 : 18, background: mix(p.accent || '#B8B0A4', SURFACE, 0.12), padding: size > 120 ? 28 : 10}}
-        >
-            <Cut p={p} />
-        </div>
-    );
-}
-
-function PickRow({p, ls, onOpen, t}: any) {
-    const sc = scenarioCounts(ls);
-    return (
-        <button
-            onClick={onOpen}
-            className="flex w-full items-center text-left"
-            style={{gap: 14, padding: 10, borderRadius: 24, background: t.dark ? '#1C1C1E' : '#FFFFFF', border: 'none', cursor: 'pointer', color: t.ink,
-                boxShadow: t.dark ? 'none' : '0 1px 2px rgba(0,0,0,0.04), 0 8px 20px -12px rgba(60,40,20,0.18)'}}
-        >
-            <Tile p={p.piece} size={88} />
-            <div className="flex min-w-0 flex-1 flex-col" style={{gap: 2}}>
-                <div className="truncate" style={{fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em'}}>{p.piece.short || p.record.name}</div>
-                <div className="truncate" style={{fontSize: 13, color: t.sub}}>{p.price}</div>
-                <div className="truncate" style={{fontSize: 13, fontWeight: 600, marginTop: 4, color: ls.length ? t.ink : t.sub}}>
-                    {ls.length ? (
-                        <>
-                            {ls.length} {ls.length === 1 ? 'look' : 'looks'}
-                            <span style={{fontWeight: 500, color: t.sub}}>{'  ·  ' + sc.map(x => `${occIcon(x.s)} ${x.n}`).join('   ')}</span>
-                        </>
-                    ) : (
-                        'No looks yet'
-                    )}
-                </div>
-            </div>
-            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={t.sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink: 0}}>
-                <path d="m9 6 6 6-6 6" />
-            </svg>
-        </button>
-    );
-}
-
-function Detail({p, looks, onBack, canEdit, onDecide, t}: any) {
-    const [scenario, setScenario] = useState('All');
-    const [passing, setPassing] = useState(false);
-    const [text, setText] = useState('');
-    const [saving, setSaving] = useState(false);
-    const sc = scenarioCounts(looks);
-    const items = [{key: 'All', icon: 'All', label: 'All occasions'}].concat(sc.map(x => ({key: x.s, icon: occIcon(x.s) || x.s.slice(0, 2), label: x.s})));
-    const shown = looks.filter((l: any) => scenario === 'All' || l.sc.includes(scenario));
-    const green = t.dark ? '#30D158' : '#248A3D';
-    const red = t.dark ? '#FF453A' : '#D70015';
-    const run = async (v: string | null, note: string) => {
-        setSaving(true);
-        try {
-            await onDecide(p, v, note);
-        } finally {
-            setSaving(false);
-            setPassing(false);
-            setText('');
+    const {colorScheme}=useColorScheme();
+    const dark=colorScheme==='dark', ink=dark?'#F5F5F7':'#1D1D1F', sub=dark?'#A1A1A6':'#6E6E73', track=dark?'#2C2C2E':'#EEEDEA', pageBg=dark?'#111113':'#FAFAF8';
+    const t={dark,ink,sub,track,pill:dark?'#48484A':'#FFFFFF',pageBg};
+    const sf=(n:string)=>fieldIn(shop,n), of=(n:string)=>fieldIn(outfits,n), wf=(n:string)=>fieldIn(wardrobe,n);
+    const pickRecords=useScopedRecords(shop), outfitRecords=useScopedRecords(outfits), wardrobeRecords=useScopedRecords(wardrobe);
+    const [openId,setOpenId]=useState<string|null>(null), [adding,setAdding]=useState(false), [message,setMessage]=useState('');
+    const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
+    for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
+    for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
+    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
+    const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
+    const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
+        const pickIds=idsOf(r,of(F.picks)), origins=Array.from(new Set([...pickIds,...idsOf(r,of('Watchlist origins'))]));
+        const pp=pickIds.map(id=>pById[id]).filter(Boolean);
+        const fromW=(name:string)=>idsOf(r,of(name)).map(id=>wById[id]).filter(Boolean);
+        const role=(name:string)=>pp.filter(p=>watchlistRole(p.type)===name).map(p=>p.piece);
+        const pieces=[...fromW(F.items),...role(F.items)].sort((a,b)=>a.slot-b.slot);
+        const warmPieces=[...fromW(F.warm),...role(F.warm)], insulPieces=[...fromW(F.insul),...role(F.insul)];
+        const otherPieces=pp.filter(p=>!watchlistRole(p.type)).map(p=>p.piece);
+        const occ=str(r,of(F.occasion));
+        const compositionKey=JSON.stringify([pieces,warmPieces,insulPieces,otherPieces].map(group=>Array.from(new Set(group.map((p:Piece)=>p.source==='Watchlist'?'p:'+p.id:physicalById[p.id]||'w:'+p.id))).sort()));
+        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:[],pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note:of('Reject reason')?r.getCellValueAsString(of('Reject reason')):'',retired:!!r.getCellValue(of(F.retired))};
+    }).sort((a,b)=>a.num-b.num);
+    const looksFor=(id:string)=>looks.filter(l=>l.origins.includes(id) && (!l.retired || l.judgment==='Rejected'||l.judgment==='Locked'));
+    const saveLook=async(o:any,judgment:string,note:string)=>{
+        const fields:any={};
+        if(judgment!==o.judgment){fields.Locked=judgment==='Locked';if(o.judgment!=='Locked') fields.Reject=judgment==='Rejected';}
+        if(note!==o.note) fields['Reject reason']=note;
+        if(Object.keys(fields).length) await scopedUpdate(family,outfits,o.record,fields);
+        if(judgment==='Locked' && judgment!==o.judgment){
+            await waitForScoped(family,outfits,o.record.id,r=>!!r.getCellValue(of('Locked'))&&!r.getCellValue(of('Reject')));
+            for(const id of o.pickIds){const p=pById[id];if(p?.status==='Purchased'||p?.status==='Promoting'){const w=findAcquired(family,wardrobe,id);if(w) await substitutePurchased(family,outfits,wardrobe,shop,o.record.id,id,w.id);}}
         }
     };
-    const btn = (bg: string, fg: string) => ({height: 48, borderRadius: 999, fontSize: 16, fontWeight: 600, background: bg, color: fg, border: 'none', cursor: 'pointer', opacity: saving ? 0.6 : 1});
-
-    return (
-        <>
-            <div
-                className="sticky top-0 px-4 pb-3 pt-2"
-                style={{zIndex: 20, background: t.dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}
-            >
-                <div className="mx-auto flex flex-col" style={{maxWidth: 440, gap: 6}}>
-                    <button onClick={onBack} className="flex items-center self-start" style={{height: 40, gap: 2, color: t.dark ? '#0A84FF' : '#0066CC', fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
-                        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="m15 18-6-6 6-6" />
-                        </svg>
-                        Shopping list
-                    </button>
-                    {looks.length > 1 && sc.length > 1 && (
-                        <div className="overflow-hidden rounded-2xl" style={{background: t.track}}>
-                            <FilterRow label="Occasion" items={items} value={scenario} onChange={setScenario}
-                                count={(k: string) => (k === 'All' ? looks.length : looks.filter((l: any) => l.sc.includes(k)).length)}
-                                ink={t.ink} sub={t.sub} pill={t.pill} dark={t.dark} />
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <div className="mx-auto flex flex-col px-4" style={{maxWidth: 440}}>
-                <div className="flex flex-col items-center text-center" style={{paddingTop: 8}}>
-                    <Tile p={p.piece} size={240} />
-                    <div style={{marginTop: 18, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: t.sub}}>{p.brand}</div>
-                    <h1 style={{margin: '4px 0 0', fontFamily: TITLE_FONT, fontSize: 28, lineHeight: '34px', fontWeight: 600, letterSpacing: '-0.01em'}}>{p.piece.short || p.record.name}</h1>
-                    <div style={{marginTop: 6, fontSize: 15, color: t.sub}}>
-                        {p.price}
-                        {p.url && (
-                            <>
-                                {'  ·  '}
-                                <a href={p.url} target="_blank" rel="noopener noreferrer" style={{color: t.dark ? '#0A84FF' : '#0066CC', fontWeight: 500}}>
-                                    View item
-                                </a>
-                            </>
-                        )}
-                    </div>
-                    {p.reason && <p style={{marginTop: 12, fontSize: 15, lineHeight: '22px', color: t.sub, maxWidth: 380}}>{p.reason}</p>}
-                </div>
-
-                {canEdit && (
-                    <div style={{marginTop: 20}}>
-                        {p.state !== 'To decide' && !passing ? (
-                            <div className="flex items-center justify-between rounded-2xl" style={{padding: '10px 16px', background: t.track, gap: 12}}>
-                                <div className="min-w-0">
-                                    <div style={{fontWeight: 600, color: p.state === 'Liked' ? green : red}}>{p.state}</div>
-                                    {p.state === 'Passed' && p.passWhy && <div style={{fontSize: 14, color: t.sub}}>{p.passWhy}</div>}
-                                </div>
-                                <button onClick={() => run(null, '')} style={{color: t.dark ? '#0A84FF' : '#0066CC', fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', minHeight: 44}}>
-                                    Undo
-                                </button>
-                            </div>
-                        ) : passing ? (
-                            <div className="flex flex-col" style={{gap: 8}}>
-                                <textarea autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Why pass on this one?" rows={3} className="rounded-2xl"
-                                    style={{padding: 12, background: t.dark ? '#1C1C1E' : '#FFFFFF', color: t.ink, border: `1px solid ${t.dark ? '#3A3A3C' : '#E5E5EA'}`, outline: 'none', fontSize: 16, fontFamily: UI_FONT}} />
-                                <div className="flex" style={{gap: 8}}>
-                                    <button disabled={saving} className="flex-1" style={btn(red, '#FFFFFF')} onClick={() => run('Passed', text.trim())}>Pass</button>
-                                    <button style={{...btn(t.track, t.ink), padding: '0 20px'}} onClick={() => { setPassing(false); setText(''); }}>Cancel</button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="flex" style={{gap: 8}}>
-                                <button disabled={saving} className="flex flex-1 items-center justify-center" style={{...btn(t.track, t.ink), gap: 8}} onClick={() => setPassing(true)}>
-                                    <Icon name="down" size={18} /> Pass
-                                </button>
-                                <button disabled={saving} className="flex flex-1 items-center justify-center" style={{...btn(t.ink, t.dark ? '#1D1D1F' : '#FFFFFF'), gap: 8}} onClick={() => run('Liked', '')}>
-                                    <Icon name="up" size={18} /> Like
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                <div style={{marginTop: 32, marginBottom: 12, fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: t.sub}}>
-                    {looks.length ? `${looks.length} ${looks.length === 1 ? 'look' : 'looks'} it unlocks` : 'No looks yet'}
-                </div>
-                <div className="flex flex-col" style={{gap: 40}}>
-                    {shown.map((l: any) => (
-                        <LookCard key={l.record.id} o={l} pickId={p.record.id} t={t} />
-                    ))}
-                </div>
-            </div>
-        </>
-    );
+    const active=picks.filter(p=>p.active).map(p=>({p,ls:looksFor(p.record.id)})).sort((a,b)=>watchlistCounts(b.ls).Locked-watchlistCounts(a.ls).Locked || a.p.record.name.localeCompare(b.p.record.name));
+    const open=openId?pById[openId]:null;
+    const back=()=>{setOpenId(null);setAdding(false);};
+    const shell={minHeight:'100vh',background:pageBg,color:ink,fontFamily:UI_FONT,fontSize:15} as any;
+    const btn={minHeight:44,borderRadius:14,fontSize:14,fontWeight:600,padding:'8px 14px',background:track,color:ink,border:0};
+    const canAdd=shop.hasPermissionToCreateRecords() && !!sf('Notes') && !!sf('Status');
+    const saveNew=async(v:any,file:File|null)=>{
+        if(!v.Product.trim())throw new Error('Enter the product name.');
+        const current=latestFamily(family);
+        const duplicate=(current.records[shop.name]||[]).find((r:any)=>owns(shop,r,family.user.id)&&watchlistActive(str(r,sf('Status')),str(r,sf('Decision')))&&((v['Product URL']&&str(r,sf('Product URL'))===v['Product URL'])||r.name.toLowerCase()===v.Product.trim().toLowerCase())&&str(r,sf('Size'))===v.Size&&str(r,sf('Color'))===v.Color);
+        if(duplicate)throw new Error('This item is already on the watchlist.');
+        const fields:any={Product:v.Product.trim(),Status:'Watchlisted'};
+        for(const n of ['Brand','Category','Color','Size','Product URL','Notes']) if(v[n]&&sf(n))fields[n]=v[n];
+        if(v.Price!==''&&sf('Price')){const n=Number(v.Price);if(!Number.isFinite(n)||n<0)throw new Error('Enter a valid price.');fields.Price=n;}
+        if(v.Type&&sf('Type')) fields.Type={name:v.Type};
+        if(v['Weather mode']&&sf('Weather mode')) fields['Weather mode']={name:v['Weather mode']};
+        const id=await scopedCreate(family,shop,fields);
+        if(file&&sf('Images')){if(!shop.hasPermissionToUploadAttachmentBlobs(id,sf('Images'))) {setMessage('Item saved; photo upload is not permitted.');return id;} try {await shop.uploadAttachmentBlobsToRecordAsync(id,sf('Images'),[{blob:file,filename:file.name}]);}catch{setMessage('Item saved, but photo upload failed. Add it to the existing item rather than creating a duplicate.');}}
+        return id;
+    };
+    return <div style={shell} className="pb-12"><div className="mx-auto flex flex-col px-4" style={{maxWidth:440,gap:14,paddingTop:10}}>
+        {message&&<div role="status" style={{background:track,padding:12,borderRadius:12}}>{message}<button style={{...btn,minHeight:30,marginLeft:8}} onClick={()=>setMessage('')}>Dismiss</button></div>}
+        {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
+        open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} onBack={back}
+            canEdit={shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
+            onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
+            onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,open.record.id,received);setOpenId(null);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
+            onSaveLook={saveLook} canJudge={outfits.hasPermissionToUpdateRecords()}/>:
+        <><div className="flex items-center justify-between"><span style={{fontSize:14,fontWeight:600}}>{active.length} watchlisted {active.length===1?'item':'items'}</span>{canAdd&&<button aria-label="Add watchlist item" style={{...btn,width:44,padding:0,borderRadius:999,background:ink,color:pageBg}} onClick={()=>setAdding(true)}><Icon name="plus" size={23}/></button>}</div>
+        {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className="flex w-full items-center text-left" style={{gap:12,padding:10,borderRadius:20,background:dark?'#1C1C1E':'#FFFFFF',color:ink,border:0}}>
+            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?'#16A34A':sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
+        </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>Your watchlist is empty. Add a product or ask your stylist to find one.</div>}</>}
+    </div></div>;
 }
-
-function LookCard({o, pickId, t}: any) {
-    const [names, setNames] = useState(false);
-    const [fold, setFold] = useState({warm: false, insul: false});
-    const pieces: Piece[] = o.pieces;
-    const uppers = pieces.filter(p => p.slot < 3);
-    const lowers = pieces.filter(p => p.slot === 3);
-    const shoes = pieces.filter(p => p.slot === 4);
-    const extras = pieces.filter(p => p.slot > 4);
-    const main = uppers[0] || pieces[0];
-    const surface = mix(main?.accent || '#B8B0A4', SURFACE, 0.1);
-    const leftCol = uppers.length ? uppers : lowers;
-    const rightTop = uppers.length ? lowers : [];
-    const layerFlex = (i: number, n: number) => (n > 1 ? (i === 0 ? 3 : 1.7) : 1);
-    const accentText = t.dark ? '#0A84FF' : '#0066CC';
-    const nameOf = (p: Piece) => (
-        <span key={p.id} style={{color: p.id === pickId ? accentText : t.ink}}>
-            {p.short || p.name}
-        </span>
-    );
-    const all = [...pieces];
-    return (
-        <article>
-            <div
-                onClick={() => setNames(n => !n)}
-                className="relative select-none overflow-hidden"
-                style={{borderRadius: 24, background: surface, aspectRatio: '1 / 1', cursor: 'pointer',
-                    boxShadow: t.dark ? '0 16px 32px rgba(0,0,0,0.5)' : '0 1px 2px rgba(0,0,0,0.04), 0 16px 32px -16px rgba(60,40,20,0.24)'}}
-            >
-                <div className="absolute inset-0 flex" style={{padding: 24, gap: 8}}>
-                    <div className="flex min-w-0 flex-col" style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
-                        {leftCol.map((p, i) => (
-                            <div key={p.id} className="flex min-h-0" style={{flex: layerFlex(i, leftCol.length)}}>
-                                <Cut p={p} />
-                            </div>
-                        ))}
-                    </div>
-                    {(rightTop.length > 0 || shoes.length > 0 || extras.length > 0) && (
-                        <div className="flex min-w-0 flex-col" style={{gap: 8, flex: 1}}>
-                            {rightTop.map(p => (
-                                <div key={p.id} className="flex min-h-0" style={{flex: 7}}><Cut p={p} /></div>
-                            ))}
-                            {shoes.map(p => (
-                                <div key={p.id} className="flex min-h-0" style={{flex: 3}}><Cut p={p} /></div>
-                            ))}
-                            {extras.map(p => (
-                                <div key={p.id} className="flex min-h-0" style={{flex: 2}}><Cut p={p} /></div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-                {o.num > 0 && (
-                    <div className="pointer-events-none absolute flex items-center rounded-full"
-                        style={{top: 16, left: 16, height: 32, padding: '0 12px', background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', boxShadow: '0 1px 4px rgba(0,0,0,0.12)', fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums'}}
-                        aria-label={`Outfit ${o.num}`}>
-                        <span style={{opacity: 0.45, marginRight: 1}}>#</span>
-                        {o.num}
-                    </div>
-                )}
-                {names && (
-                    <div className="absolute rounded-2xl"
-                        style={{left: 16, right: 16, bottom: 16, padding: '12px 16px', fontSize: 13, fontWeight: 500, lineHeight: '20px', background: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', color: '#1D1D1F'}}>
-                        {[...all, ...o.warmPieces, ...o.insulPieces].map((p: Piece) => (
-                            <div key={p.id} className="truncate">{p.name}</div>
-                        ))}
-                    </div>
-                )}
-            </div>
-            <div style={{padding: '12px 4px 0'}}>
-                <div style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: t.sub, marginBottom: 2}}>{o.baseKind}</div>
-                <div style={{fontSize: 16, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em'}}>
-                    {pieces.map((p, i) => (
-                        <React.Fragment key={p.id}>
-                            {i > 0 && <span style={{color: t.sub}}>{'  ·  '}</span>}
-                            {nameOf(p)}
-                        </React.Fragment>
-                    ))}
-                </div>
-                <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: t.sub}}>
-                    {o.sc.map((n: string) => `${occIcon(n)} ${n}`).join('  ·  ')}
-                </div>
-            </div>
-            {o.warmPieces.length > 0 && (
-                <Layer title="Warm layer" pieces={o.warmPieces} gap="" folded={fold.warm} onToggle={() => setFold(f => ({...f, warm: !f.warm}))} dark={t.dark} ink={t.ink} sub={t.sub} />
-            )}
-            {o.insulPieces.length > 0 && (
-                <Layer title="Insulated layer" pieces={o.insulPieces} gap="" folded={fold.insul} onToggle={() => setFold(f => ({...f, insul: !f.insul}))} dark={t.dark} ink={t.ink} sub={t.sub} />
-            )}
-        </article>
-    );
+function WatchTile({p,size}:{p:Piece,size:number}) {return <div style={{width:size,height:size,borderRadius:18,overflow:'hidden',flexShrink:0,padding:size>150?20:8,background:SURFACE,display:'flex',alignItems:'stretch'}}><Cut p={p}/></div>;}
+function WatchAdd({t,onBack,onSave,typeChoices}:any) {
+    const [v,setV]=useState<any>({Product:'','Product URL':'',Brand:'',Category:'',Color:'',Size:'',Price:'',Type:'','Weather mode':'',Notes:''}),[photo,setPhoto]=useState<File|null>(null),[saving,setSaving]=useState(false),[error,setError]=useState('');
+    const input={minHeight:44,borderRadius:12,padding:'10px 12px',background:t.track,color:t.ink,border:0,width:'100%'} as any;
+    const set=(n:string,value:string)=>setV((prev:any)=>({...prev,[n]:value}));
+    return <form className="flex flex-col" style={{gap:12}} onSubmit={async e=>{e.preventDefault();setSaving(true);setError('');try{await onSave(v,photo);}catch(e:any){setError(e.message||'Unable to save');}finally{setSaving(false);}}}>
+        <button type="button" style={{textAlign:'left',minHeight:44,color:t.ink}} onClick={onBack}>‹ Watchlist</button><h2 style={{fontSize:24,fontWeight:700}}>Add to watchlist</h2>
+        {['Product','Product URL','Brand','Category','Color','Size','Price'].map(n=><label key={n} style={{fontSize:13,color:t.sub}}>{n}<input style={input} required={n==='Product'} type={n==='Product URL'?'url':n==='Price'?'number':'text'} min={n==='Price'?0:undefined} step={n==='Price'?'0.01':undefined} value={v[n]} onChange={e=>set(n,e.target.value)}/></label>)}
+        <label style={{fontSize:13,color:t.sub}}>Layer<select style={input} value={v.Type} onChange={e=>set('Type',e.target.value)}><option value="">Not sure yet</option>{typeChoices.map((x:any)=><option key={x.name}>{x.name}</option>)}</select></label>
+        <label style={{fontSize:13,color:t.sub}}>Weather<select style={input} value={v['Weather mode']} onChange={e=>set('Weather mode',e.target.value)}><option value="">Not sure yet</option>{['All','Hot','Cold'].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label style={{fontSize:13,color:t.sub}}>Your notes<textarea rows={3} style={input} value={v.Notes} onChange={e=>set('Notes',e.target.value)} placeholder="What you like or how you want to wear it"/></label>
+        <label style={{fontSize:13,color:t.sub}}>Product photo<input type="file" accept="image/*" onChange={e=>setPhoto(e.target.files?.[0]||null)} style={input}/></label>
+        {error&&<div role="alert" style={{color:'#DC2626'}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
+    </form>;
 }
-
+function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
+    const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
+    const [editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filter,setFilter]=useState('All');
+    const btn={minHeight:44,borderRadius:12,padding:'8px 12px',background:t.track,color:t.ink,border:0,fontWeight:600};
+    const run=async(fn:()=>Promise<any>)=>{setBusy(true);setError('');try{await fn();}catch(e:any){setError(e?.message||'Unable to save. Retry after checking the record.');}finally{setBusy(false);}};
+    return <>
+        <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
+        <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
+        <div style={{background:t.track,borderRadius:16,padding:14}}><div className="flex items-center justify-between"><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}> {editing?'Cancel':'Edit'}</button>}</div>
+        {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
+        <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:8}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:24,color:v.label==='Buy'?'#16A34A':t.ink}}>{v.label}</strong><p style={{fontSize:14,whiteSpace:'pre-wrap',color:t.sub}}>{v.explanation}</p>{p.reason&&v.explanation!==p.reason&&<p style={{fontSize:13,color:t.sub}}>Last agent assessment: {p.reason}</p>}
+        <div className="grid grid-cols-3" style={{gap:6,textAlign:'center'}}>{[['Locked',counts.Locked,'#16A34A'],['Rejected',counts.Rejected,'#DC2626'],['Pending',counts.Pending,t.sub]].map(([label,n,color])=><div key={String(label)} style={{background:t.track,padding:8,borderRadius:10}}><div style={{fontSize:22,fontWeight:700,color:String(color)}}>{n}</div><div style={{fontSize:12}}>{label}</div></div>)}</div>{counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional} locked look(s) still need other watchlist items.</div>}</div>
+        {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
+        {error&&<div role="alert" style={{padding:10,borderRadius:10,color:'#DC2626',background:t.track}}>{error}</div>}
+        <div className="flex items-center justify-between" style={{marginTop:12}}><h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3><select value={filter} onChange={e=>setFilter(e.target.value)} style={{...btn,minHeight:38}}>{['All','Locked','Rejected','Pending'].map(x=><option key={x}>{x}</option>)}</select></div>
+        <div style={{display:'flex',flexDirection:'column',gap:18}}>{looks.filter((l:any)=>filter==='All'||l.judgment===filter).map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
+        {!looks.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No outfit suggestions yet.</p>}
+    </>;
+}
+function WatchLook({o,t,canJudge,onSave}:any) {
+    const [edit,setEdit]=useState(false),[note,setNote]=useState(o.note),[busy,setBusy]=useState(false),[error,setError]=useState('');
+    const save=async(j:string,n:string)=>{setBusy(true);setError('');try{await onSave(o,j,n);setEdit(false);}catch(e:any){setError(e?.message||'Unable to save feedback.');}finally{setBusy(false);}};
+    const groups=[['Base',o.pieces],['Warm layer',o.warmPieces],['Insulation',o.insulPieces],['Unclassified',o.otherPieces]];
+    const btn={minHeight:44,padding:'8px 10px',borderRadius:10,border:0,color:t.ink,background:t.track,fontSize:13,fontWeight:600};
+    return <article style={{borderRadius:20,padding:12,background:t.dark?'#1C1C1E':'#FFFFFF',display:'flex',flexDirection:'column',gap:10}}>
+        <div className="flex items-center justify-between"><strong>#{o.num||'—'} · {o.sc.join(' · ')||'Outfit'}</strong><span style={{fontSize:12,fontWeight:700,color:o.judgment==='Locked'?'#16A34A':o.judgment==='Rejected'?'#DC2626':t.sub}}>{o.judgment}</span></div>
+        {groups.map(([name,ps]:any)=>ps.length>0&&<div key={name}><div style={{fontSize:12,fontWeight:600,color:t.sub,marginBottom:6}}>{name}</div><div className="grid grid-cols-2" style={{gap:8}}>{ps.map((p:Piece)=><div key={p.id} style={{minWidth:0}}><div style={{position:'relative',aspectRatio:'1/1',background:SURFACE,borderRadius:12,padding:12,display:'flex'}}><Cut p={p}/><span style={{position:'absolute',top:5,left:5,borderRadius:6,background:p.source==='Watchlist'?'#2563EB':'#FFFFFF',color:p.source==='Watchlist'?'white':'#1D1D1F',fontSize:10,fontWeight:700,padding:'3px 6px'}}>{p.source==='Watchlist'?'Watchlist':p.ordered?'Wardrobe · Ordered':'Wardrobe'}</span></div><div style={{fontSize:12,marginTop:4,overflowWrap:'anywhere'}}>{p.short||p.name}</div></div>)}</div></div>)}
+        {edit?<div><textarea style={{width:'100%',background:t.track,color:t.ink,borderRadius:10,padding:10}} rows={3} value={note} onChange={e=>setNote(e.target.value)}/><div className="flex" style={{gap:6}}><button disabled={busy} style={btn} onClick={()=>save(o.judgment,note)}>Save note</button><button style={btn} onClick={()=>setEdit(false)}>Cancel</button></div></div>:o.note?<p style={{whiteSpace:'pre-wrap',fontSize:13,color:t.sub}}>{o.note}</p>:null}
+        {canJudge&&<div className="flex flex-wrap" style={{gap:6}}><button disabled={busy} aria-pressed={o.judgment==='Locked'} style={{...btn,color:o.judgment==='Locked'?'#16A34A':t.ink}} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)}><Icon name={o.judgment==='Locked'?'unlock':'lock'} size={15}/> {o.judgment==='Locked'?'Unlock':'Lock'}</button><button disabled={busy||o.judgment==='Locked'} aria-pressed={o.judgment==='Rejected'} style={{...btn,color:o.judgment==='Rejected'?'#DC2626':t.ink}} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)}><Icon name="down" size={15}/> {o.judgment==='Rejected'?'Undo reject':'Reject'}</button><button disabled={busy} style={btn} onClick={()=>{setNote(o.note);setEdit(!edit);}}><Icon name="note" size={15}/> Note</button></div>}
+        {error&&<div role="alert" style={{color:'#DC2626',fontSize:13}}>{error}</div>}
+    </article>;
+}
 
 // ---------- Add to wardrobe ----------
 
@@ -2192,7 +2050,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 )}
 
                 {record && choices(fld(AF.status)).length > 0 && (
-                    <Row label="Status" hint="Anything but Kept leaves this list" t={t}>
+                    <Row label="Status" hint="Kept and confirmed Ordered items appear in the wardrobe" t={t}>
                         <Chips items={choices(fld(AF.status)).map(c => ({key: c, label: c}))} value={v.status} onChange={(x: string) => set('status', x)} t={t} />
                     </Row>
                 )}
@@ -2361,7 +2219,7 @@ function PieceCard({p, onOpen, t}: any) {
             <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
                 <span style={{fontSize: 14, fontWeight: 600, lineHeight: '19px', letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'} as any}>{p.title}</span>
                 <span className="truncate" style={{fontSize: 12, color: t.sub}}>
-                    {[p.type, p.kind].filter(Boolean).join('  ·  ')}
+                    {[p.type, p.kind,p.ordered?'Ordered':''].filter(Boolean).join('  ·  ')}
                     {p.slides.length > 1 ? `  ·  ${p.slides.length} photos` : ''}
                 </span>
                 <span style={{color: t.ink, fontSize: 12, fontWeight: 600}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
@@ -2436,7 +2294,7 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const pieces = (records || [])
         .filter((r: any) => {
             const st = str(r, AF.status);
-            return !st || st === 'Kept';
+            return !st || st === 'Kept' || (st === 'Unconfirmed' && str(r, 'Acquisition status') === 'Ordered');
         })
         .map((r: any) => {
             const atts: any[] = fld(AF.photos) ? r.getCellValue(fld(AF.photos)) || [] : [];
@@ -2444,6 +2302,7 @@ function Wardrobe({table, deckProps, occTerms}: any) {
                 r,
                 id: r.id,
                 count: (usage[r.id] || []).length,
+                ordered: str(r, AF.status) === 'Unconfirmed' && str(r, 'Acquisition status') === 'Ordered',
                 title: str(r, AF.short) || r.name,
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
@@ -2670,8 +2529,8 @@ function latestFamily(ctx: any) {
     return current;
 }
 function verifyLinks(ctx: any, table: any, fields: any) {
-    if (table.name !== 'Outfits') return;
-    for (const [name, target] of [['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist']]) {
+    const specs=table.name==='Outfits'?[['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist'],['Watchlist origins','Shopping Shortlist']]:table.name==='My Wardrobe'?[['Watchlist source','Shopping Shortlist']]:[];
+    for (const [name, target] of specs) {
         const f = fieldIn(table, name);
         if (!f) continue;
         const links = fields[f.id] ?? fields[name];
@@ -2750,7 +2609,7 @@ function FamilyData({tables, user, names, selected, tab, setTab}:any) {
     const visible=(t:any, rs:any[])=>rs.filter(r=>belongs(t,r,user.id));
     const records:Record<string,any[]> = {'My Wardrobe':visible(tables.wardrobe,wardrobe),'Shopping Shortlist':visible(tables.shop,picks),'Dressing Scenarios':visible(tables.scenarioTable,scenarios),'Terms':selectTerms(tables.terms,visible(tables.terms,terms),user.id)};
     const ownedOutfits=visible(tables.outfits,rawLooks);
-    const linkSpecs=[['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist']];
+    const linkSpecs=[['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist'],['Watchlist origins','Shopping Shortlist']].filter(([name])=>!!fieldIn(tables.outfits,name));
     const idsByTable:Record<string,Set<string>>={};
     for (const [name, rows] of Object.entries(records)) idsByTable[name]=new Set(rows.map(r=>r.id));
     records.Outfits=ownedOutfits.filter(r=>linkSpecs.every(([field,target])=>{
@@ -2836,6 +2695,7 @@ function MemberApp({tables,tab,setTab}:any) {
         // The schema names this field Layer; older bases called it Type.
         wtype: wf('Layer') || wf('Type'),
         wstatus: wf('Status'),
+        acquisition: wf('Acquisition status'),
     };
     const tabs = [
         {key: 'outfits', label: 'Outfits'},

@@ -1,10 +1,16 @@
 # Schema changes
 
-Current version: 4.0
+Current version: 4.1
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.1
+- Shopping Shortlist becomes the user-facing Shopping Watchlist. Add Notes (user contextual text) and Recommendation (Buy/No buy); reuse Reason for agent explanation, Status for Watchlisted/Promoting/Purchased/Archived. Preserve all legacy data and item-level Decision; new taste comes exclusively from outfit feedback.
+- Add My Wardrobe.Acquisition status (Ordered/Received) and Watchlist source (link to Shopping Shortlist); add Outfits.Watchlist origins (link) for purchase provenance. Reuse existing Status Unconfirmed for confirmed incoming pieces only when Acquisition status is Ordered; never count ambiguous ownership as ordered.
+- One existing outfit note (Reject reason) plus optional mutually exclusive Locked/Reject. Preserve legacy Notes field. Watchlist and wardrobe links remain distinct; multiple watchlist dependencies supported. Only locked suggestions transfer on confirmed purchase; substitute exactly the purchased piece and retain notes/judgment/number/history.
+- Update jobs, taste/watchlist model and interface; preserve old records/choices without mass edits. Verify deployed existing shared-family interface and additive fields before updating global schema_version.
 
 ## 4.0
 - Fresh shared family base only. Users identity table; multi-link Users, Scoped key and Migration key on all 13 existing tables. No legacy base upgrade.
