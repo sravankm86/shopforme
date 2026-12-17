@@ -2647,6 +2647,10 @@ function App() {
     const [tab, setTabRaw] = useState<string>(shop && primary === shop.id ? 'shop' : wardrobe && primary === wardrobe.id ? 'wardrobe' : 'outfits');
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
+    // Fail closed: v3 UI must never show combined family records before the v4 picker and scoping are implemented.
+    if (tableIn(base, 'Users') || (outfits && fieldIn(outfits, 'Users'))) {
+        return <div className="p-4 text-sm">Family wardrobe is in staging. The user-scoped interface is not ready for cutover.</div>;
+    }
     if (!outfits || !wardrobe || !shop) {
         return <div className="p-4 text-sm">This page needs the Outfits, My Wardrobe and Shopping Shortlist tables.</div>;
     }
