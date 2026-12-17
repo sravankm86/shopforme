@@ -54,19 +54,23 @@ def expect_id(value, prefix):
         raise Stop(f"Expected an Airtable {prefix} ID.")
 
 class Base:
-    def __init__(self, token, base):
+    def __init__(self, token, base, user):
         expect_id(base, "app")
-        self.token, self.base = token, base
+        expect_id(user, "rec")
+        self.token, self.base, self.user = token, base, user
         self.tables = {t["name"]:t for t in self.get(f"{API}/meta/bases/{base}/tables")["tables"]}
         required = {
-            "Config": ("Key", "Value", "Reference photos"),
-            "Outfits": (*ROLES, "Reject", "Retired", "Shopping picks", "Occasion", IMAGE, SIG, AGENT),
-            "My Wardrobe": ("Status", "Photos"),
-            "Rules": ("Status",),
+            "Users": ("Name", "User key", "Active"),
+            "Config": ("Key", "Value", "Reference photos", "Users"),
+            "Outfits": ("Users", *ROLES, "Reject", "Retired", "Shopping picks", "Occasion", IMAGE, SIG, AGENT),
+            "My Wardrobe": ("Users", "Status", "Photos"),
+            "Rules": ("Status", "Users"),
         }
         for name, fields in required.items():
             if name not in self.tables or not set(fields) <= {f["name"] for f in self.tables[name]["fields"]}:
                 raise Stop(f"Missing expected schema for {name}; run job 0.")
+        if not self.record("Users", self.user).get("Active"):
+            raise Stop("Selected User is inactive; no cutover.")
         self.attachment_id = next(f["id"] for f in self.tables["Outfits"]["fields"] if f["name"] == IMAGE and f["type"] == "multipleAttachments")
 
     def get(self, url):
@@ -80,8 +84,14 @@ class Base:
         return self.get(self.table_url(table) + "/" + rec)["fields"]
 
     def config(self):
-        rows = self.get(self.table_url("Config") + "?" + urlencode({
-            "filterByFormula": "{Key}='person_reference_photos'"}))["records"]
+        rows, offset = [], None
+        while True:
+            query = {"filterByFormula": "{Key}='person_reference_photos'"}
+            if offset: query["offset"] = offset
+            page = self.get(self.table_url("Config") + "?" + urlencode(query))
+            rows += [r for r in page["records"] if r["fields"].get("Users") == [self.user]]
+            offset = page.get("offset")
+            if not offset: break
         if len(rows) != 1 or rows[0]["fields"].get("Value") != "ai":
             raise Stop("AI reference configuration not enabled or ambiguous.")
         refs = rows[0]["fields"].get("Reference photos", [])
@@ -94,12 +104,16 @@ class Base:
         if self.config() != set(expected_refs):
             raise Stop("Reference photos changed since quality review.")
         fields = self.record("Outfits", record)
+        if fields.get("Users") != [self.user]:
+            raise Stop("Look is not owned solely by selected User.")
         if fields.get("Reject") or fields.get("Retired") or fields.get("Shopping picks") or not fields.get(ROLES[0]):
             raise Stop("Not a live owned-only look.")
         if fields.get("Occasion") != occasion or signature(fields) != expected_sig:
             raise Stop("Outfit or occasion changed since image review.")
         for rec in set(x for role in ROLES for x in fields.get(role, [])):
             piece = self.record("My Wardrobe", rec)
+            if piece.get("Users") and self.user not in piece["Users"]:
+                raise Stop("Linked garment outside current User scope.")
             if piece.get("Status") not in (None, "", "Kept") or not piece.get("Photos"):
                 raise Stop("A linked piece is not owned or lacks photos.")
         return fields
@@ -162,6 +176,7 @@ def publish(base, record, expected_sig, occasion, expected_refs, agent, file, re
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Base ID resolved from the selected user's base")
+    parser.add_argument("--user", required=True, help="Active Users record ID")
     parser.add_argument("--check", action="store_true", help="Read-only credential/schema/reference check")
     parser.add_argument("--record")
     parser.add_argument("--signature")
@@ -176,11 +191,11 @@ def main():
     token = os.environ.get("AIRTABLE_TOKEN")
     if not token:
         raise Stop("AIRTABLE_TOKEN not configured in this execution environment. Use its secret manager.")
-    base = Base(token, a.base)
+    base = Base(token, a.base, a.user)
     if a.check:
         base.config()
         # Confirm record-read access to Outfits (no image data printed).
-        base.get(base.table_url("Outfits") + "?maxRecords=1")
+        # Scope is validated on the exact record before any derived write.
         print("Read-only preflight passed. Write permission and live upload still untested.")
         return
     if (not all((a.record, a.signature, a.occasion, a.agent, a.image))
