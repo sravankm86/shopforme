@@ -18,6 +18,7 @@ changing the repo.
 | "Scan my email for what I bought" | `jobs/06-build-wardrobe-from-orders.md` |
 | "Add this" + a link or photo of something they own | `jobs/01-add-item-from-link.md` |
 | "Outfits for our trip to X", "looks for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
+| "Generate try-on images for my outfits" | `jobs/07-generate-on-person-images.md` |
 | "Any deals that fill my gaps?" | `jobs/03-find-deals-for-gaps.md` |
 | "Should I buy this?" + a product link, or a photo and details from a store | `jobs/04-judge-a-possible-buy.md` |
 | "I don't like #12 because...", any rule in their words | `jobs/05-record-feedback.md` |
@@ -54,12 +55,14 @@ interface/           the Outfits page the person uses: spec and code
 
 ## The non-negotiables
 
-- **Nothing important lives only in your chat.** Every decision, reason, rule
-  and open question goes into the base (Decisions, Rules, Questions) before
-  you finish. The next agent starts with only this repo and the base.
+- **Nothing important lives only in your chat.** Generic method, schema,
+  guardrails and interface design go here in the repo. Person-specific decisions,
+  reasons, rules, reference photos and open questions go into the person's base
+  (Decisions, Rules, Questions, Config) before you finish. The next agent starts
+  with only this repo and the base. Never put a person's photos in GitHub.
 - **The person's words win.** Quote them. Anything you inferred is marked
   `Agent inferred` and stays `Proposed` until they confirm.
-- **A look the person Locked (loves and freezes) is never changed by an agent. `Last updated by` is audit-only; `Reject` is negative feedback.**
+- **A look the person Locked (loves and freezes) is never changed by an agent.** The only exception is job 7's independently attributed derived image metadata; the saved outfit, its links, feedback, lock and attribution stay exactly as they were. `Last updated by` is audit-only; `Reject` is negative feedback.
 - **Ask before** you buy, pay, return, message anyone, delete records or
   remove anything from the base. Adding what the schema needs (job 0) is fine.
 - **When you change this repo** in a way bases must follow, raise the
