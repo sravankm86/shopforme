@@ -103,3 +103,40 @@ The interface needs no changes when switching routes: it reads the same
 derived fields. Test the first eligible look end-to-end before the rest of
 a batch, including the collage/try-on switch, and report whether live UI
 verification was possible. No placeholder or dummy portrait in live records.
+
+### Direct API helper (private execution environment)
+
+`setup/upload_tryon.py` provides the direct, single-look upload and verifies
+the resulting attachment and metadata. Use Python 3.10+ (standard library).
+Before any batch, resolve the base, read session rules, visually confirm
+reference photos and garment images, and check the actual rendering. Never
+attest quality if likeness is inadequate or the person has rejected it.
+
+One-time setup:
+1. Create a personal access token at https://airtable.com/create/tokens, with
+   scopes `data.records:read`, `data.records:write`, `schema.bases:read`,
+   and access only to the intended wardrobe base(s).
+2. Set `AIRTABLE_TOKEN` using the private execution environment's secret
+   manager. Do not store the token or photos in this repo or supply it in
+   chat. A connector login is not an API token; if the runtime cannot securely
+   receive the credential, report that blocker and use a private runtime that can.
+3. Run read-only preflight:
+   `python setup/upload_tryon.py --base BASE_ID --check`.
+   A success proves read access, schema and reference attachment count, not
+   write permission; verify the photo content independently.
+4. Run a single **quality-approved** look. Pass its exact record ID, reviewed
+   signature, occasion, all currently reviewed reference attachment IDs
+   (repeat `--reference-id`), agent attribution, local PNG/JPEG filename and
+   `--quality-and-rules-reviewed`. Consult `--help` for flags. The agent
+   must check all active/proposed rules and scope before attesting. Only
+   pass `--refresh` when expressly requested to replace a valid image.
+   Keep the image in private local scratch, at most 5 MB; never upload
+   publicly for compression or transport.
+5. Verify the first look's carousel in the signed-in interface before
+   repeating. If the helper reports a failed/uncertain write or concurrency
+   issue, re-read the record and resolve it before attempting another upload;
+   never blindly retry the POST or set an unverified signature.
+
+Run offline tests with `python -m unittest discover -s setup -p test_upload_tryon.py`.
+They use a fake base, no credentials or private portraits. The API and
+interface still need a real approved look for end-to-end verification.
