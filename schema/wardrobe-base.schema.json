@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
+  "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
   "version": "4.0",
   "tables": [
     {
@@ -711,7 +711,9 @@
           "type": "multipleRecordLinks",
           "links_to": "Users",
           "inverse_name": "Scope - Outfits",
-          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
         },
         {
           "name": "Scoped key",
@@ -891,7 +893,9 @@
           "type": "multipleRecordLinks",
           "links_to": "Users",
           "inverse_name": "Scope - Rules",
-          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
         },
         {
           "name": "Scoped key",
@@ -1156,7 +1160,9 @@
           "type": "multipleRecordLinks",
           "links_to": "Users",
           "inverse_name": "Scope - Budget Rules",
-          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
         },
         {
           "name": "Scoped key",
