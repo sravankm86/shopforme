@@ -1,36 +1,27 @@
 # Job 0: start of every session
 
-Do this once per session, before any other job. It is short on purpose:
-each job lists the rest it needs.
+**Reads:** `model/user-scope.md`, `schema/CHANGES.md`.
 
-1. **Base.** Ask which base to use if the person hasn't said. Find it by name.
-   Find tables and fields by name too, never by an id from another base.
-2. **Sync check.** Read Config `schema_version` and the first lines of
-   `schema/CHANGES.md` (`Current version`). If they match, go on and read
-   nothing else here. If not, before any job:
-   - Read the sections of `schema/CHANGES.md` newer than the base's version
-     and apply each line: add what's missing (tables, fields, choices, Terms,
-     Config keys). Open `schema/wardrobe-base.schema.json` only for the tables
-     a change names. With code, `setup/build_base.py --base <id>` adds every
-     missing table, field and Term.
-   - Never delete, rename or overwrite what the person filled in. Ask before
-     deleting anything the schema no longer uses.
-   - Set Config `schema_version` to the current version and tell the person
-     in a line or two what changed.
-3. **Load for the session:**
-   - `Terms` not Retired, grouped by Facet. Only these values go into select
-     fields. Use Aliases to map the person's words ("gym") to a term.
-   - `Rules` with Status Active or Proposed. Proposed counts as Prefer.
-4. If a table the job needs is missing, stop, name it, and offer
-   `jobs/setup-base.md`. Don't invent a substitute.
+1. Resolve the shared family base by name and the explicit current member in
+   Users (Name or immutable User key). Ask if missing or ambiguous; never infer
+   from the logged-in collaborator. Confirm the user's migration is validated
+   and authorized for cutover before any operational write. Legacy bases are
+   read-only sources; do not update them to v4.
+2. Read the single **global** Config row `schema_version` (Users blank) and
+   compare with Current version in schema/CHANGES.md. If missing or unequal,
+   stop; follow setup-base on staging, never in-place upgrade a legacy base.
+3. Load Terms in scope (Users contains the current user OR blank, not Retired),
+   grouped by Facet, resolving scoped overrides and conflicts as specified in
+   model/user-scope.md. Load only Rules in scope with Status Active or Proposed.
+   Proposed counts as Prefer. Apply the existing rule hierarchy; all limits,
+   repeat counts, look numbers, locked checks and rejection histories are
+   current-user only.
+4. Before asking anything, check in-scope Questions (Status Open). Find fields
+   and tables by name. If a required table or scope field is missing, stop.
+5. For each job, scope every read, traversal, lookup and aggregate; all creates
+   set Users explicitly and Scoped key; updates preserve Users unless expressly
+   authorized. Re-read ownership and Locked before writes. Never alter a
+   global or multi-user row incidentally. See model/user-scope.md.
 
-## While you work
-
-- Before asking anything, look in `Questions` (Status Open) for the same
-  question. Ask it only if the job needs the answer now, in the same words.
-- Speak in the person's terms: occasion and weather-band names from Terms,
-  looks as `#N`.
-- Rule precedence: a look the person Locked beats every rule,
-  then Must, then Limit, then Prefer.
-- When the person tells you something lasting (a like, a dislike, a rule, a
-  correction), follow `jobs/05-record-feedback.md` in the same turn.
+When the person gives lasting feedback, follow job 5 in the same turn. Use
+their in-scope terms; #N is person-local and an ambiguous lookup must stop.
