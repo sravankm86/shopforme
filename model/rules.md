@@ -115,4 +115,4 @@ numbers or preferences of any one person.
 
 ## User boundaries
 
-Follow `user-scope.md`: all caps, repeat limits, locked checks and rejection histories are evaluated within the current user's applicable rows. Shared items do not pool the users' counts. No change to rule precedence or rule semantics.
+Follow `user-scope.md`: all caps, repeat limits, locked checks and rejection histories are evaluated within the current user's applicable rows. Outfits, Rules and Budget Rules require exactly one owner, the current User. No sharing or global records in these tables; generic method belongs in this document. Shared items do not pool the users' counts. No change to rule precedence or rule semantics.
