@@ -8,7 +8,8 @@ existing bases must follow, raise the version here and in
 
 ## 4.0
 - Fresh shared family base only. Users identity table; multi-link Users, Scoped key and Migration key on all 13 existing tables. No legacy base upgrade.
-- Config key + scope, global versions only; personal photos remain in single-user Config. Terms, Brands and Rules may be shared explicitly; imports preserve individual records until approved for consolidation.
+- Config key + scope, global versions only; personal photos remain in single-user Config. Terms and Brands may be shared explicitly; imports preserve individual records until approved for consolidation.
+- Outfits, Rules and Budget Rules each require exactly one Users link. Blank or multiple Users is invalid; no sharing, no cross-owner rule supersession. Generic rules remain in repo.
 - Outfit No. changes from autoNumber to writable per-user stable number. Preserve exact legacy number; never re-number. Legacy fields retained in staging. Look lookup is derived.
 - Jobs and interfaces use explicit user scope; see model/user-scope.md and interface/outfits-v2-spec.md. Migration is two-pass, validates link IDs and attachment sets; cutover after verified approval.
 
