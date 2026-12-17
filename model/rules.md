@@ -33,9 +33,14 @@ numbers or preferences of any one person.
   Kept, move it into the look and clear the pick.
 - **R-L5 Locked.** A Locked look means the person loves it and wants it frozen.
   Agents never edit, replace, rebuild or retire it. Only the person unlocks it.
+  Job 7 may attach/update only its three independently attributed derived-image
+  fields on a locked look; never alter composition, feedback, lock, status or
+  original `Last updated by`.
 - **R-L6 Reject.** Reject is the thumbs-down feedback signal: the person does
   not like the look. Keep the reason, hide it from active looks, and avoid
-  repeating the rejected combination. Reject is independent of Locked.
+  repeating the rejected combination, irrespective of occasion, name or retirement.
+  Compare exact linked piece IDs and near-identical core combinations against
+  the recorded reason before proposing a variant. Reject is independent of Locked.
 - **R-L7 Last updated by.** Audit attribution only: exact agent name/ID or
   `Manual`. It never expresses feedback and never substitutes for Locked.
   `Manual` records who last edited the look; it is not itself a lock.
@@ -78,6 +83,9 @@ numbers or preferences of any one person.
 - **R-R2 Shoes and insulation repeat freely** unless a rule says otherwise.
 - **R-R3 Picks are alternatives.** Tentative looks for different picks of one
   gap count once toward a piece's limit (the most-used pick).
+- **R-R5 Balanced coverage.** Prefer underused eligible pieces in coverage runs,
+  without sacrificing aesthetic quality or breaking caps. Count distinct live
+  looks across all three garment link fields; not rejected, retired or tentative.
 - **R-R4 Over-repeated is a gap.** When a limit leaves an occasion short of
   looks, record a Gap instead of breaking the limit.
 
