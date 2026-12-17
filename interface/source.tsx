@@ -102,6 +102,7 @@ const ICONS: Record<string, React.ReactNode> = {
     person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,
     filter: <><path d="M4 7h16M7 12h10m-7 5h4" /></>,
+    plus: <path d="M12 5v14M5 12h14" />,
     search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></>,
     edit: (
         <>
@@ -319,7 +320,9 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
             const warmPieces = toPieces(r, warm), insulPieces = toPieces(r, insul);
             const signature = outfitSignature(pieces, warmPieces, insulPieces);
             const att = personImage ? (r.getCellValue(personImage) as any[]) || [] : [];
-            const aiImage = personSignature && r.getCellValueAsString(personSignature) === signature && att.length === 1 ? att[0]?.thumbnails?.large?.url || att[0]?.url || null : null;
+            const expected = warmPieces.length ? 2 : 1;
+            const urls = att.map(a => a?.thumbnails?.large?.url || a?.url || '');
+            const aiImages = personSignature && r.getCellValueAsString(personSignature) === signature && att.length === expected && urls.every(Boolean) ? urls : [];
             const modes = pieces.map(p => p.mode);
             const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
             return {
@@ -332,7 +335,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
                 pieces,
                 warmPieces,
                 insulPieces,
-                aiImage,
+                aiImages,
                 isLocked: locked ? !!r.getCellValue(locked) : false,
                 occ: pv,
                 note: reason ? r.getCellValueAsString(reason) : '',
@@ -549,20 +552,21 @@ function Deck(props: any) {
                         <span aria-live="polite" style={{color: ink, fontWeight: 600, whiteSpace: 'nowrap'}}>
                             {shown.length} {shown.length === 1 ? 'look' : 'looks'}
                         </span>
-                        <div className="flex items-center" style={{gap: 6, minWidth: 0}}>
+                        <div className="flex items-center" style={{gap: 12, minWidth: 0}}>
                             {locked && (
-                                <div role="group" aria-label="Filter by lock" className="flex items-center" style={{flexShrink: 0, gap: 2}}>
+                                <div role="group" aria-label="Filter by lock" className="flex items-center" style={{flexShrink: 0, gap: 0, border: `1px solid ${dark ? '#404044' : '#DAD8D3'}`, borderRadius: 12, overflow: 'hidden'}}>
                                     {(['Locked', 'Unlocked'] as const).map(k => {
                                         const on = lockFilter === k;
                                         return (
-                                            <button key={k} aria-label={k === 'Locked' ? 'Show locked looks only' : 'Show unlocked looks only'} title={k} aria-pressed={on} onClick={() => setLockFilter(on ? 'All' : k)} className="flex items-center justify-center" style={{width: 44, height: 44, borderRadius: 999, border: '1px solid ' + (on ? (dark ? '#3A3A3C' : '#E1DFDA') : 'transparent'), background: on ? track : 'transparent', color: on ? ink : sub, cursor: 'pointer'}}>
+                                            <button key={k} aria-label={k === 'Locked' ? 'Show locked looks only' : 'Show unlocked looks only'} title={k} aria-pressed={on} onClick={() => setLockFilter(on ? 'All' : k)} className="flex items-center justify-center" style={{width: 44, height: 44, borderRadius: 0, border: 0, borderLeft: k === 'Unlocked' ? `1px solid ${dark ? '#404044' : '#DAD8D3'}` : 'none', background: on ? track : 'transparent', color: on ? ink : sub, cursor: 'pointer'}}>
                                                 <Icon name={k === 'Locked' ? 'lock' : 'unlock'} size={18} filled={on && k === 'Locked'} />
                                             </button>
                                         );
                                     })}
                                 </div>
                             )}
-                            {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: '#000', color: '#FFF', border: '1px solid ' + (dark ? '#555558' : '#000'), borderRadius: 20, minHeight: 44, padding: '0 14px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Outfit</button>}
+                            {locked && canCreate && <span aria-hidden="true" style={{height: 26, width: 1, background: dark ? '#404044' : '#DAD8D3'}} />}
+                            {canCreate && <button aria-label="Add outfit" title="Add outfit" onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} className="flex items-center justify-center" style={{width: 44, height: 44, flexShrink: 0, background: dark ? '#F5F5F7' : '#000', color: dark ? '#111113' : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button>}
                         </div>
                     </div>
                 </div>
@@ -638,6 +642,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const [names, setNames] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
+    const aiImages: string[] = o.aiImages || [];
+    useEffect(() => {setMediaIndex(0); if (mediaRef.current) mediaRef.current.scrollLeft = 0;}, [o.record.id, aiImages.join('|')]);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
@@ -689,12 +695,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     return (
         <article>
             <div className="relative">
-            <div ref={mediaRef} aria-label={o.aiImage ? 'Outfit images, swipe for the wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (o.aiImage && el.clientWidth) setMediaIndex(Math.round(el.scrollLeft / el.clientWidth));}} style={o.aiImage ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
-              {o.aiImage && <div style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
-                  <img src={o.aiImage} alt="AI-generated try-on of the complete outfit, all layers" draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+            <div ref={mediaRef} aria-label={aiImages.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (aiImages.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(aiImages.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={aiImages.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
+              {aiImages.map((url, i) => <div key={i} style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
+                  <img src={url} alt={i === 1 ? "AI-generated try-on without the warm layer" : "AI-generated try-on of the complete outfit, all layers"} draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
                   <span role="img" aria-label="AI-generated image" title="AI-generated image" className="flex items-center" style={{position: 'absolute', top: 12, left: 12, gap: 4, background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}><Icon name="sparkles" size={14} />AI</span>
-              </div>}
-              <div style={o.aiImage ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
+              </div>)}
+              <div style={aiImages.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
                 onClick={() => setNames(n => !n)}
                 className="relative select-none overflow-hidden"
@@ -763,8 +769,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             </div>
               </div>
             </div>
-            {o.aiImage && <div className="pointer-events-none absolute flex justify-center" aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
-                {[0, 1].map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
+            {aiImages.length > 0 && <div className="pointer-events-none absolute flex justify-center" aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
+                {Array.from({length: aiImages.length + 1}, (_, i) => i).map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
             </div>}
             </div>
 
@@ -2409,6 +2415,7 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const [weather, setWeather] = useState('');
     const [outfitCount, setOutfitCount] = useState('');
     const [query, setQuery] = useState('');
+    const [searchOpen, setSearchOpen] = useState(false);
     const [msg, setMsg] = useState<string | null>(null);
     useEffect(() => {
         if (!msg) return;
@@ -2493,41 +2500,42 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const filtering = active !== 'All' || !!occ || !!weather || !!outfitCount || !!query;
     const reset = () => {setCat('All'); setOcc(''); setWeather(''); setOutfitCount(''); setQuery('');};
     const canAdd = table.hasPermissionToCreateRecords();
-    const filterStyle: React.CSSProperties = {minHeight: 44, minWidth: 0, width: '100%', borderRadius: 12, background: t.track, color: ink, border: '1px solid ' + (dark ? '#404044' : '#DAD8D3'), fontSize: 16, padding: '0 8px', cursor: 'pointer'};
+    const filterStyle = (selected: boolean): React.CSSProperties => ({appearance: 'none', WebkitAppearance: 'none', minHeight: 44, minWidth: 0, width: '100%', borderRadius: 7, background: selected ? t.track : 'transparent', color: ink, border: 0, fontSize: 13, fontWeight: selected ? 600 : 500, padding: '0 17px 0 3px', cursor: 'pointer', textOverflow: 'ellipsis', colorScheme: dark ? 'dark' : 'light'});
+    const filterChevron = <span aria-hidden="true" className="pointer-events-none absolute flex items-center" style={{right: 2, top: 0, bottom: 0, color: sub}}><Icon name="chevron" size={13} /></span>;
 
     return (
         <div style={{minHeight: '100vh', background: dark ? '#111113' : '#FAFAF8', color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
-            <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
+            <style>{'.wd-car::-webkit-scrollbar{display:none}.wd-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:340px){.wd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}'}</style>
             <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
                 <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
-                    <div className="flex items-center" style={{gap: 8}}>
-                        <label className="flex min-w-0 flex-1 items-center" style={{gap: 8, minHeight: 44, borderRadius: 12, padding: '0 10px', background: t.track, color: sub, border: '1px solid ' + (dark ? '#404044' : '#DAD8D3')}}>
-                            <Icon name="search" size={19} />
-                            <input type="search" aria-label="Search wardrobe" placeholder="Search wardrobe" value={query} onChange={e => setQuery(e.target.value)} style={{minWidth: 0, width: '100%', fontSize: 16, background: 'transparent', color: ink, border: 'none', padding: '8px 0'}} />
-                        </label>
-                        {canAdd && <button onClick={() => go('new')} style={{minHeight: 44, flexShrink: 0, background: '#000', color: '#FFF', border: '1px solid ' + (dark ? '#555558' : '#000'), borderRadius: 20, padding: '0 14px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Piece</button>}
+                    <div className="flex items-center justify-between" style={{gap: 8, minHeight: 44}}>
+                        <div className="flex items-center min-w-0" style={{gap: 8}}><span aria-live="polite" style={{fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap'}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>{filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : '#0066CC', fontSize: 12, fontWeight: 600}}>Clear filters</button>}</div>
+                        <div className="flex items-center" style={{gap: 12, flexShrink: 0}}>
+                            <button aria-label={searchOpen ? "Close wardrobe search" : "Search wardrobe"} title="Search wardrobe" aria-expanded={searchOpen} onClick={() => {if (searchOpen) setQuery(''); setSearchOpen(!searchOpen);}} className="flex items-center justify-center" style={{width: 44, height: 44, border: 0, borderRadius: 12, background: searchOpen ? t.track : 'transparent', color: ink, cursor: 'pointer'}}><Icon name="search" size={22} /></button>
+                            {canAdd && <><span aria-hidden="true" style={{height: 26, width: 1, background: dark ? '#404044' : '#DAD8D3'}} /><button aria-label="Add piece" title="Add piece" onClick={() => go('new')} className="flex items-center justify-center" style={{width: 44, height: 44, flexShrink: 0, background: dark ? '#F5F5F7' : '#000', color: dark ? '#111113' : '#FFF', border: 0, borderRadius: '50%', cursor: 'pointer'}}><Icon name="plus" size={24} /></button></>}
+                        </div>
                     </div>
-                    <div className="grid grid-cols-2" role="group" aria-label="Wardrobe filters" style={{gap: 8, marginTop: 8}}>
-                        <select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle}>
+                    {searchOpen && <label className="flex min-w-0 items-center" style={{gap: 8, minHeight: 44, marginTop: 6, borderRadius: 12, padding: '0 10px', background: t.track, color: sub}}>
+                        <Icon name="search" size={19} />
+                        <input autoFocus type="search" aria-label="Search wardrobe" placeholder="Search wardrobe" value={query} onChange={e => setQuery(e.target.value)} style={{minWidth: 0, width: '100%', fontSize: 16, background: 'transparent', color: ink, border: 'none', padding: '8px 0'}} />
+                    </label>}
+                    <div className="wd-filters" role="group" aria-label="Wardrobe filters" style={{gap: 3, marginTop: 6, borderTop: '1px solid ' + (dark ? '#404044' : '#DAD8D3'), borderBottom: '1px solid ' + (dark ? '#404044' : '#DAD8D3')}}>
+                        <div className="relative min-w-0"><select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle(active !== 'All')}>
                             {cats.map(c => <option key={c.key} value={c.key}>{c.key === 'All' ? 'Category' : c.label}</option>)}
-                        </select>
-                        <select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle}>
+                        </select>{filterChevron}</div>
+                        <div className="relative min-w-0"><select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle(!!occ)}>
                             <option value="">Occasion</option>
                             {occasionOptions.map((k: string) => <option key={k} value={k}>{k}</option>)}
                             <option value="~untagged">Untagged</option>
-                        </select>
-                        <select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle}>
+                        </select>{filterChevron}</div>
+                        <div className="relative min-w-0"><select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle(!!weather)}>
                             <option value="">Weather</option>
                             {weatherOptions.map(k => <option key={k} value={k}>{k === 'All' ? 'All-season' : k}</option>)}
-                        </select>
-                        <select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle}>
+                        </select>{filterChevron}</div>
+                        <div className="relative min-w-0"><select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle(!!outfitCount)}>
                             <option value=""># Outfits</option>
                             {counts.map(n => <option key={n} value={String(n)}>{n} {n === 1 ? 'outfit' : 'outfits'}</option>)}
-                        </select>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between" style={{minHeight: 28}}>
-                        <span aria-live="polite" style={{fontSize: 13, fontWeight: 600}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>
-                        {filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : '#0066CC', fontSize: 13, fontWeight: 600}}>Clear filters</button>}
+                        </select>{filterChevron}</div>
                     </div>
                 </div>
             </div>
