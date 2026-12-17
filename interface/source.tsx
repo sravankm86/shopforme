@@ -251,8 +251,20 @@ function FilterRow(props: {
 function isActiveLook(r: any, {retired, reject, picks}: any) {
     return !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length);
 }
-function outfitSignature(...groups: Piece[][]) {
-    return 'v1:' + JSON.stringify(groups.map(group => Array.from(new Set(group.map(p => p.id))).sort()));
+function noteHash(note: string) {
+    if (!note) return '';
+    let h = 14695981039346656037n;
+    for (const b of new TextEncoder().encode(note)) h = ((h ^ BigInt(b)) * 1099511628211n) & 0xffffffffffffffffn;
+    return h.toString(16).padStart(16, '0');
+}
+function outfitComponents(groups: {id: string}[][]) {
+    return groups.map(group => Array.from(new Set(group.map(p => p.id))).sort());
+}
+function outfitSignature(note: string, ...groups: {id: string}[][]) {
+    return 'v2:' + JSON.stringify([...outfitComponents(groups), noteHash(note)]);
+}
+function signatureMatches(stored: string, note: string, ...groups: {id: string}[][]) {
+    return stored === outfitSignature(note, ...groups) || (!note && stored === 'v1:' + JSON.stringify(outfitComponents(groups)));
 }
 function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
     const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, personImage, personSignature} = props;
@@ -301,11 +313,13 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
                   : [];
             const pieces = toPieces(r, items);
             const warmPieces = toPieces(r, warm), insulPieces = toPieces(r, insul);
-            const signature = outfitSignature(pieces, warmPieces, insulPieces);
+            // Use the actual links, not the subset resolved to visible wardrobe cards.
+            const ids = [items, warm, insul].map(f => f ? ((r.getCellValue(f) as any[]) || []) : []);
+            const note = reason ? (r.getCellValue(reason) as string) || '' : '';
             const att = personImage ? (r.getCellValue(personImage) as any[]) || [] : [];
-            const maxImages = warmPieces.length ? 2 : 1;
+            const maxImages = ids[1].length ? 2 : 1;
             const urls = att.map(a => a?.thumbnails?.large?.url || a?.url || '');
-            const aiImages = personSignature && r.getCellValueAsString(personSignature) === signature && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
+            const aiImages = personSignature && signatureMatches(r.getCellValueAsString(personSignature), note, ...ids) && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
             const modes = pieces.map(p => p.mode);
             const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
             return {
@@ -321,7 +335,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
                 aiImages,
                 isLocked: locked ? !!r.getCellValue(locked) : false,
                 occ: pv,
-                note: reason ? r.getCellValueAsString(reason) : '',
+                note,
                 updatedBy: updatedBy ? r.getCellValueAsString(updatedBy).trim() : '',
             };
         });

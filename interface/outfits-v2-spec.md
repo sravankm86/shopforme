@@ -84,7 +84,7 @@ state visible through the lock action or a read-only indicator. Existing notes
 display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
 Jacket together), then Warm layer, then Insulated layer, each foldable. A
 missing layer shows as "No warm layer yet" with no count. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
-three layer ID lists (job 7), the image is a swipeable carousel: AI try-on(s)
+three layer ID lists and live outfit's note (job 7; compatible with v1 only when components match and the note is empty), the image is a swipeable carousel: AI try-on(s)
 first (full ensemble, then base-only when applicable), each marked with an AI
 badge and sparkles icon, followed by the wardrobe collage. Swipe only; one
 passive dot per slide. A single valid attachment is displayed even when a Warm layer exists.
@@ -98,7 +98,7 @@ regenerated.
 - 👎 Reject: negative feedback only; it is separate from Locked.
 - 💬 Note icon beside Reject. Tap to expand the existing note editor on the
   next line; Save or Cancel closes it. Existing note uses the same stored field
-  and is indicated by the filled icon.
+  (`Reject reason`, on a live look) and is indicated by the filled icon. Editing or clearing a note makes its previous try-on stale under job 7's signature check; the note is styling direction for that look only.
 - ✏️ **Edit outfit**: pick pieces per layer from the person's Kept pieces and
   Save. Save sets **Last updated by** to `Manual` for audit attribution. Manual attribution does not lock the look; only Locked protects it. The Edit action is unavailable while a look is locked.
 
