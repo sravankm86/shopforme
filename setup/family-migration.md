@@ -11,9 +11,9 @@ personal legacy.schema_version / legacy.repo_version for audit.
 | --- | --- | --- |
 | Users | Identity | Name, immutable User key, Active (cutover flag); Config remains canonical for settings |
 | My Wardrobe | Usually personal, share physical pieces explicitly | Legacy fabric/care/date retained |
-| Outfits | One owner for new looks; shared-look edits deferred | No. writable, preserve old numbers; retain legacy rating, good, text layers, photos; recompute derived Look |
+| Outfits | Exactly one owner; never shared | No. writable, preserve old numbers; retain legacy rating, good, text layers, photos; recompute derived Look |
 | Dressing Scenarios | Personal or family-wide explicitly | Retain legacy frequency/climate/formality/style |
-| Rules | Mixed, blank global, scoped rules preserve strength | Do not merge differing preferences |
+| Rules | Exactly one owner; never shared | Do not merge differing preferences |
 | Terms | Normally global framework; individually imported vocabulary | Preserve person-specific aliases, ranges, retirement; reconcile before sharing |
 | Decisions | Personal or explicitly shared | Preserve reasons/links |
 | Questions | Personal or explicitly shared | Preserve history |
@@ -21,7 +21,7 @@ personal legacy.schema_version / legacy.repo_version for audit.
 | Config | Mixed; only versions global by default | Key + Users; private references on exact one-user row |
 | Shopping Shortlist | Personal or shared only on explicit request | Retain legacy raw price/date for lossless conversion |
 | Brands | Shared catalog possible; imported scope personal | Favourite and evidence differ between people |
-| Budget Rules | Personal by default; family-wide only on approval | Do not pool budgets automatically |
+| Budget Rules | Exactly one owner; never shared | Do not pool budgets automatically |
 | Sizes | Personal | Never infer one person's size from another |
 
 All thirteen non-Users tables gain Users, Scoped key, Migration key.
@@ -54,12 +54,12 @@ Keep old bases unchanged; communicate read-only freeze, do not change permission
 settings without authorization. Do not merge this PR or change active jobs
 until pilot passes.
 
-## Open design decisions
-- How should a multi-member outfit represent independent reject/lock/notes and
-  try-ons? Until decided, new looks single-owner; shared garments/events okay.
-- Which Terms, Brands, Rules, and budget rows should become family-wide?
-  Preserve all source scopes one-to-one until reviewed.
-- Which family members are allowed to edit shared/global records? Picker is not
-  security isolation; this base is family-only.
+## Confirmed decisions and remaining questions
+- Outfits, Rules and Budget Rules are single-owner only; any identical content
+  for multiple people is represented by separate records.
+- One family-member picker across Outfits, Wardrobe and Shopping is approved;
+  it is display scope, not security isolation. Family-only access is approved.
+- Which Terms and Brands should become family-wide? Preserve personal imports
+  until explicitly reviewed.
 - Confirm whether identity table should duplicate settings; recommend no
   duplication (Config key+user is canonical).
