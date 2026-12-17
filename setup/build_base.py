@@ -15,7 +15,7 @@ What it does:
   2. Creates every table and field in the schema that the base doesn't have,
      matched by name. It never renames, retypes or deletes anything.
   3. Adds link fields in a second pass, once every table exists.
-  4. Seeds the Terms table with the framework's terms that aren't there yet.
+  4. Seeds missing framework Terms and Config keys; never overwrites user settings.
   5. Sets Config schema_version to the schema's version, and lists tables and
      fields the base has but the schema doesn't (to ask about, never deleted).
   6. Prints the fields marked "manual" (types the API can't create) and the
@@ -182,7 +182,19 @@ def main():
     # 5. record the schema version; list what the schema no longer has
     if "Config" in existing and token and not base_id.endswith("DRYRUN"):
         cfg = existing["Config"]["id"]
-        rows = api.call("GET", f"/{base_id}/{cfg}?pageSize=100").get("records", [])
+        rows = []
+        offset = None
+        while True:
+            q = f"/{base_id}/{cfg}?pageSize=100" + (f"&offset={offset}" if offset else "")
+            page = api.call("GET", q)
+            rows.extend(page.get("records", []))
+            offset = page.get("offset")
+            if not offset:
+                break
+        have_keys = {r["fields"].get("Key") for r in rows}
+        missing_config = [r for r in schema["seed"].get("Config", []) if r["Key"] not in have_keys]
+        if missing_config:
+            api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": r} for r in missing_config]})
         row = next((r for r in rows if r["fields"].get("Key") == "schema_version"), None)
         fields = {"Key": "schema_version", "Value": schema["version"]}
         if row:

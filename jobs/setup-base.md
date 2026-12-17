@@ -18,7 +18,9 @@ rules is the next step (below).
 4. Add the framework Terms in the schema file's `seed.Terms` (Strength,
    statuses, layers, weather bands and modes). Occasions and categories come
    from the person later.
-5. Read the base schema back and compare it with the file. Report anything
+5. Seed the Config rows in `seed.Config` only if their keys do not already exist;
+   keep any existing values, attachments and notes intact. Never seed personal photos.
+6. Read the base schema back and compare it with the file. Report anything
    missing.
 
 ## Option B: with the script
@@ -47,7 +49,8 @@ Everything personal goes in the base, never in this repo:
 - **Config** keys, one per row: `person_name`, `relationship` (self, child,
   partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
   `order_senders`, `last_order_scan`, `interface_url`, `schema_version`
-  (set by the script; job 0 keeps it current).
+  (set by the script; job 0 keeps it current), `person_reference_photos` (private
+  attachments on the Config row; at least 3 authentic pictures needed for job 7).
 
 Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
 
