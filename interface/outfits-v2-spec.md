@@ -56,8 +56,8 @@ on the left, always shown as an icon with the name beside it: a person icon with
 "Manual", or the standard AI sparkles icon with the agent's name (for example
 Claude duet), and note, reject, edit and lock icons on the right. Keep locked
 state visible through the lock action or a read-only indicator. Existing notes
-display only when requested, not as extra persistent lines. Pieces grouped by layer: base (Base and Dress
-Jacket together), then Warm layer, then Insulated layer, each foldable. Hot shows only base; Cold displays each linked optional layer when present, with no missing-layer section. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
+display only when requested, not as extra persistent lines. The flat-lay collage combines base (Base and Dress
+Jacket together) and, in Cold mode, every linked Warm layer piece in the same square collage (share upper-column space; names include the visible warm pieces). No separate Warm layer image or foldout. Insulation stays a separate foldable section when linked and appropriate. Hot shows only base; no missing-layer section. The stored layer links and try-on signatures are unchanged. If the On-person image attachment count is one for any look, or two for a look with a Warm layer, and its signature matches the current
 three layer ID lists and live outfit's note (job 7; compatible with v1 only when components match and the note is empty), the image is a swipeable carousel: AI try-on(s)
 first (full ensemble, then base-only when applicable), each marked with an AI
 badge and sparkles icon, followed by the wardrobe collage. Swipe only; one

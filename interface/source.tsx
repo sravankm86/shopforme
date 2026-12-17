@@ -543,8 +543,19 @@ function Deck(props: any) {
     );
 }
 
+// Presentation only: keep the stored links/signature grouped by role, but show
+// the warm layer alongside the base in the same collage when the mode permits.
+function collagePieces(base: Piece[], warm: Piece[], showWarm: boolean): Piece[] {
+    if (!showWarm || !warm.length) return base;
+    const seen = new Set(base.map(p => p.id));
+    return [...base, ...warm.filter(p => {
+        if (seen.has(p.id)) return false;
+        seen.add(p.id);
+        return true;
+    }).map(p => ({...p, slot: Math.min(p.slot, 2.5)}))];
+}
 function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
-    const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
+    const [insulFold, setInsulFold] = useState(false);
     const [names, setNames] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
@@ -555,7 +566,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const [saving, setSaving] = useState(false);
     const rateable = canEdit && !o.isLocked;
 
-    const pieces: Piece[] = o.pieces;
+    const pieces: Piece[] = collagePieces(o.pieces, o.warmPieces || [], !!layers.warm);
+    const mergedWarm = pieces.length > o.pieces.length;
     const uppers = pieces.filter(p => p.slot < 3);
     const lowers = pieces.filter(p => p.slot === 3);
     const shoes = pieces.filter(p => p.slot === 4);
@@ -565,7 +577,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const surface = mix(accent, SURFACE, 0.1);
     const leftCol = uppers.length ? uppers : lowers;
     const rightTop = uppers.length ? lowers : [];
-    const layerFlex = (i: number, n: number) => (n > 1 ? (i === 0 ? 3 : 1.7) : 1);
+    const layerFlex = (i: number, n: number) => (mergedWarm || n === 1 ? 1 : i === 0 ? 3 : 1.7);
 
     const iconBtn = (on: boolean, tint: string) => ({
         width: 44,
@@ -609,6 +621,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
               <div style={aiImages.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
                 onClick={() => setNames(n => !n)}
+                aria-label={mergedWarm ? "Wardrobe collage including warm layer" : "Wardrobe collage"}
                 className="relative select-none overflow-hidden"
                 style={{
                     borderRadius: 24,
@@ -688,25 +701,13 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 {o.sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n} className={CLASS_2} style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
             </div>
 
-            {layers.warm && (
-                <Layer
-                    title="Warm layer"
-                    pieces={o.warmPieces}
-                    gap="No warm layer yet"
-                    folded={fold.warm}
-                    onToggle={() => setFold(f => ({...f, warm: !f.warm}))}
-                    dark={dark}
-                    ink={ink}
-                    sub={sub}
-                />
-            )}
             {layers.insul && (
                 <Layer
                     title="Insulated layer"
                     pieces={o.insulPieces}
                     gap="No insulated layer yet"
-                    folded={fold.insul}
-                    onToggle={() => setFold(f => ({...f, insul: !f.insul}))}
+                    folded={insulFold}
+                    onToggle={() => setInsulFold(f => !f)}
                     dark={dark}
                     ink={ink}
                     sub={sub}

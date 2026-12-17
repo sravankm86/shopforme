@@ -1,10 +1,13 @@
 # Schema changes
 
-Current version: 4.4
+Current version: 4.5
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.5
+- Interface-only: the Cold-mode wardrobe flat-lay collage now includes every linked Warm layer garment alongside the base pieces in one square image, with no separate Warm layer section. Piece detail collages follow the same rule. Hot mode remains base only; Insulation remains its separate foldable section. No changes to component links, locked outfits, signatures, existing AI images, or schema fields. Rebuild and publish both interface entry points; verify before advancing global schema_version.
 
 ## 4.4
 - Interface-only: four-tab shared shell with bottom member selector, no app title header; single compact counted search/filter/add toolbar; icon-only counted filter sheet, no redundant All controls, mandatory binary outfit weather. Counts reflect search and other facet groups. Existing detail lists use the same filter sheet. No wardrobe, outfit, watchlist or insight rows/fields change.
