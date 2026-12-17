@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.5",
+  "version": "4.6",
   "tables": [
     {
       "name": "Users",
@@ -403,6 +403,11 @@
         {
           "name": "Gap",
           "type": "singleLineText"
+        },
+        {
+          "name": "Suggested solution",
+          "type": "singleLineText",
+          "description": "Concise actionable next step for the insight, separate from the issue, evidence and person notes."
         },
         {
           "name": "Scenario",

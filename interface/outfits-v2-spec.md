@@ -1,7 +1,7 @@
 # Outfits v2: interface spec
 
 The main family screen. One Airtable custom element ([source.tsx](source.tsx))
-with four tabs: Outfits, Wardrobe, Shopping, Insights and the member selector in the bottom navigation. This file says what it must do,
+with four tabs: Outfits, Wardrobe, Shopping, Insights and the member selector in the bottom navigation. Center the member name and avatar within its own navigation cell, aligning icon and label heights with the other tabs; position the chevron independently. This file says what it must do,
 so it can be rebuilt on a new base, or redone in another tool, and look the
 same.
 

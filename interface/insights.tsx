@@ -1,7 +1,7 @@
 // @ts-nocheck
 import React,{useState,useRef} from 'react';
 import {useRecords} from '@airtable/blocks/interface/ui';
-import {CompactFilters,filtered,matchesSearch,option} from './filters';
+import {CompactFilters,filtered,matchesSearch,option,Glyph} from './filters';
 const h=React.createElement,Fragment=React.Fragment;
 
 const storage='family.wardrobe.currentUser';
@@ -13,8 +13,8 @@ function choices(t,n){return (t.getFieldByNameIfExists(n)?.options?.choices||[])
 function history(status){return status==='Rejected'||status==='Closed';}
 function scopedKey(key,name){return JSON.stringify([[key],name]);}
 const priorities=['High','Medium','Low','Unprioritized'];
-const fresh=()=>({title:'',category:'',layer:'',occasions:[],weather:[],priority:'Medium',notes:'',evidence:''});
-function formFrom(r,t){return {title:str(r,t,'Gap'),category:str(r,t,'Category'),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes'),evidence:str(r,t,'Evidence')};}
+const fresh=()=>({title:'',solution:'',category:'',layer:'',occasions:[],weather:[],priority:'Medium',notes:'',evidence:''});
+function formFrom(r,t){return {title:str(r,t,'Gap'),solution:str(r,t,'Suggested solution'),category:str(r,t,'Category'),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes'),evidence:str(r,t,'Evidence')};}
 export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRecords,scopedWard}){
  const all=useRecords(t.gaps),ward=scopedWard,terms=scopedTermsRecords;
  const records=all.filter(r=>owns(r,t.gaps,user.id)), latest=useRef(records);latest.current=records;
@@ -25,6 +25,7 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  const card={background:p.card,borderRadius:20,padding:16,boxShadow:p.shadow,marginBottom:12};
  const control={...button,display:'block',width:'100%',fontWeight:400,margin:'6px 0 12px',boxSizing:'border-box',boxShadow:'none',background:p.bg};
  const muted={fontSize:12,color:p.muted};
+ const actionIcon={...button,display:'flex',alignItems:'center',justifyContent:'center',width:44,height:44,minWidth:44,minHeight:44,padding:0,border:0,borderRadius:14};
  const change=(k,v)=>setForm(x=>({...x,[k]:v}));
  const current=()=>{if(selected.current!==user.id)throw Error('Family member changed. Reopen the editor.');};
  const owned=id=>{current();const r=latest.current.find(x=>x.id===id);if(!r||!owns(r,t.gaps,user.id))throw Error('Insight no longer belongs to this member.');return r;};
@@ -40,13 +41,13 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  const openEdit=r=>{setForm(formFrom(r,t.gaps));setEditor({id:r.id,mode:'edit'});setMessage('');};
  const openNew=()=>{setForm(fresh());setEditor({mode:'new'});setMessage('');};
  const save=()=>action(async()=>{
-  current();if(!form.title.trim())throw Error('Enter a title.');
-  const payload={Gap:form.title.trim(),Category:form.category.trim(),Layer:form.layer?{name:form.layer}:null,Occasions:form.occasions.map(name=>({name})),'Weather bands':form.weather.map(name=>({name})),Priority:form.priority?{name:form.priority}:null,Notes:form.notes,'Scoped key':scopedKey(user.key,form.title.trim())};
+  current();if(!form.title.trim())throw Error('Enter the insight.');
+  const payload={Gap:form.title.trim(),'Suggested solution':form.solution.trim(),Category:form.category.trim(),Layer:form.layer?{name:form.layer}:null,Occasions:form.occasions.map(name=>({name})),'Weather bands':form.weather.map(name=>({name})),Priority:form.priority?{name:form.priority}:null,Notes:form.notes,'Scoped key':scopedKey(user.key,form.title.trim())};
   if(editor.mode==='new'){
-   const fields={...payload,Users:[{id:user.id}],'Insight status':{name:'Open'},Source:{name:'Manual'},'Observation key':'manual:'+Date.now()+':'+Math.random().toString(36).slice(2),Evidence:form.evidence?'User reported: '+form.evidence:''};
+   const fields={...payload,Users:[{id:user.id}],'Insight status':{name:'Open'},Source:{name:'Manual'},'Observation key':'manual:'+Date.now()+':'+Math.random().toString(36).slice(2),Evidence:'User reported: '+form.title.trim()};
    if(!t.gaps.hasPermissionToCreateRecords([{fields}]))throw Error('No permission to add an insight.');
-   const id=await t.gaps.createRecordAsync(fields);await audit(id,'Manual insight added',form.title+'\n'+form.notes);
-  }else await update(editor.id,payload,'Insight edited',form.title+'\n'+form.notes);
+   const id=await t.gaps.createRecordAsync(fields);await audit(id,'Manual insight added',form.title+'\n'+form.solution+'\n'+form.notes);
+  }else await update(editor.id,payload,'Insight edited',form.title+'\n'+form.solution+'\n'+form.notes);
  });
  const decide=(r,next,reason='')=>action(async()=>{
   const row=owned(r.id);
@@ -65,7 +66,7 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
   {key:'occasion',label:'Occasion',options:Array.from(new Set([...scopedTerms,...records.flatMap(r=>(val(r,t.gaps,'Occasions')||[]).map(x=>x.name))])).map(n=>option(n,scopedIcons[n]||({Home:'🏠','Casual outing':'⚽',Event:'🎉'})[n]||'help')).concat([option('~unspecified','help','Unspecified occasion')]),match:(r,k)=>k==='~unspecified'?!(val(r,t.gaps,'Occasions')||[]).length:(val(r,t.gaps,'Occasions')||[]).some(x=>x.name===k)},
   {key:'weather',label:'Weather',options:[option('Hot','sun'),option('Cold','snow'),option('~unspecified','help','Unspecified weather')],match:(r,k)=>k==='~unspecified'?!(val(r,t.gaps,'Weather bands')||[]).length:(val(r,t.gaps,'Weather bands')||[]).some(x=>x.name===k)}
  ];
- const searched=records.filter(r=>matchesSearch(['Gap','Evidence','Notes','Category','Layer','Missing piece'].map(n=>str(r,t.gaps,n)).join(' '),query));
+ const searched=records.filter(r=>matchesSearch(['Gap','Suggested solution','Evidence','Notes','Category','Layer','Missing piece'].map(n=>str(r,t.gaps,n)).join(' '),query));
  const visible=filtered(searched,groups,values);
  return <>
  <CompactFilters {...{dark,groups,values,query,setQuery}} rows={searched} defaults={{status:['Open','Accepted']}} onChange={v=>{setValues(v);setEditor(null);}} unit="insights" active={activeTab} add={t.gaps.hasPermissionToCreateRecords()?openNew:undefined} addLabel="Add insight"/>
@@ -73,21 +74,19 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  {editor&&<section style={card} role="dialog" aria-label={editor.mode==='reject'?'Reject insight':editor.mode==='new'?'Add insight':'Edit insight'}>
  <h2 style={{fontSize:18,margin:'0 0 12px'}}>{editor.mode==='reject'?'Reject insight':editor.mode==='new'?'New insight':'Edit insight'}</h2>
  {editor.mode==='reject'?<>{label('Reason (optional)','notes','textarea')}<button disabled={busy} style={button} onClick={()=>{const r=latest.current.find(x=>x.id===editor.id);if(r)decide(r,'Rejected',form.notes);}}>Reject</button></>:<>
- {label('Title','title')}{label('Category','category')}{select('Layer','layer',choices(t.gaps,'Layer'))}{multi('Occasion','occasions',occasionOptions)}{multi('Weather','weather',choices(t.gaps,'Weather bands'))}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}{editor.mode==='new'&&label('Evidence (optional)','evidence','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
+ {label('Insight','title','textarea')}{label('Suggested solution','solution')}{label('Category','category')}{select('Layer','layer',choices(t.gaps,'Layer'))}{multi('Occasion','occasions',occasionOptions)}{multi('Weather','weather',choices(t.gaps,'Weather bands'))}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
  <button disabled={busy} style={{...button,marginLeft:8}} onClick={()=>setEditor(null)}>Cancel</button></section>}
  {!visible.length&&<p style={{...muted,textAlign:'center',padding:25}}>No matching insights.</p>}
  {priorities.map(pr=>{const rows=visible.filter(r=>(str(r,t.gaps,'Priority')||'Unprioritized')===pr);return rows.length>0&&<section key={pr}><h2 style={{fontSize:12,textTransform:'uppercase',letterSpacing:1,color:p.muted,margin:'18px 4px 9px'}}>{pr}</h2>{rows.map(r=>{
- const st=status(r),e=str(r,t.gaps,'Evidence'),legacy=str(r,t.gaps,'Missing piece'),notes=str(r,t.gaps,'Notes'),scope=['Category','Layer','Occasions','Weather bands'].map(n=>str(r,t.gaps,n)).filter(Boolean).join(' · ');
+ const st=status(r),solution=str(r,t.gaps,'Suggested solution');
  const resolvers=(val(r,t.gaps,'Resolver pieces')||[]).map(x=>ward.find(w=>w.id===x.id&&applies(w,t.ward,user.id))).filter(Boolean);
- return <article key={r.id} style={card}><div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'start'}}><h3 style={{fontSize:17,margin:0}}>{str(r,t.gaps,'Gap')}</h3><span style={{...muted,whiteSpace:'nowrap',fontWeight:600,color:p.accent}}>{st||'Unmigrated'}</span></div>
- <p style={{...muted,margin:'5px 0'}}>{[str(r,t.gaps,'Source')||'Legacy',scope].filter(Boolean).join(' · ')}</p>
- <p style={{whiteSpace:'pre-wrap',fontSize:14,lineHeight:1.5}}>{e||'Verified evidence has not been recorded yet.'}</p>
- {!e&&legacy&&<p style={muted}>Legacy context: {legacy}</p>}{notes&&<p style={{fontSize:14,whiteSpace:'pre-wrap'}}><strong>Notes:</strong> {notes}</p>}
- {st==='Closed'&&<p style={{fontSize:13,color:p.accent}}>{resolvers.length?'Resolved by: '+resolvers.map(w=>str(w,t.ward,'Item')+(str(w,t.ward,'Acquisition status')==='Ordered'?' (Ordered)':'')).join(', '):'No resolver recorded.'}</p>}
- <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:10}}>
- {st==='Open'&&<button disabled={busy} style={{...button,color:p.accent}} onClick={()=>decide(r,'Accepted')}>Accept</button>}
- {!history(st)&&<button disabled={busy} style={button} onClick={()=>{setForm({...fresh(),notes:''});setEditor({id:r.id,mode:'reject'});}}>Reject</button>}
- <button disabled={busy} style={button} onClick={()=>openEdit(r)}>Edit</button></div></article>;
+ return <article key={r.id} style={card}><h3 style={{fontSize:16,lineHeight:1.35,margin:0,fontWeight:600,overflowWrap:'anywhere'}}>{str(r,t.gaps,'Gap')}</h3>
+ {solution&&<p style={{fontSize:14,lineHeight:1.4,margin:'8px 0 0',color:p.muted,overflowWrap:'anywhere'}}><strong style={{color:p.ink}}>Solution:</strong> {solution}</p>}
+ {st==='Closed'&&resolvers.length>0&&<p style={{fontSize:13,color:p.accent}}>Resolved by: {resolvers.map(w=>str(w,t.ward,'Item')+(str(w,t.ward,'Acquisition status')==='Ordered'?' (Ordered)':'')).join(', ')}</p>}
+ <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',gap:8,marginTop:12}}><span style={{...muted,marginRight:'auto',fontWeight:600,color:p.accent}}>{st||'Unmigrated'}</span>
+ {st==='Open'&&<button type="button" title="Accept" aria-label="Accept insight" disabled={busy} style={{...actionIcon,color:p.accent}} onClick={()=>decide(r,'Accepted')}><Glyph name="check" size={22}/></button>}
+ {!history(st)&&<button type="button" title="Reject" aria-label="Reject insight" disabled={busy} style={actionIcon} onClick={()=>{setForm({...fresh(),notes:''});setEditor({id:r.id,mode:'reject'});}}><Glyph name="close" size={22}/></button>}
+ <button type="button" title="Edit" aria-label="Edit insight" disabled={busy} style={actionIcon} onClick={()=>openEdit(r)}><Glyph name="edit" size={22}/></button></div></article>;
  })}</section>})}
  </>;
 }

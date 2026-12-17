@@ -9,3 +9,18 @@ assert(applies(record(['a','b']),t,'a'));assert(applies(record([]),t,'a'));asser
 assert(history('Closed'));assert(history('Rejected'));assert(!history('Open'));assert(!history('Accepted'));
 assert.equal(scopedKey('a','Some, title'),'[["a"],"Some, title"]');
 console.log('Insights owner, resolver applicability, lifecycle and scope key tests passed.');
+
+const {fresh,formFrom}=vm.runInNewContext(defs+';({fresh,formFrom})');
+assert.equal(fresh().solution,'');
+const populated={getCellValue:()=>[],getCellValueAsString:n=>n==='Suggested solution'?'Example next step':''};
+assert.equal(formFrom(populated,t).solution,'Example next step');
+assert(s.includes("'Suggested solution':form.solution.trim()"));
+const card=s.slice(s.indexOf('return <article key={r.id}'),s.indexOf('})}</section>})}'));
+assert(card.includes('{solution}'));
+assert(!card.includes("'Evidence'")&&!card.includes("Legacy context")&&!card.includes("notes}"));
+for(const [label,glyph] of [['Accept','check'],['Reject','close'],['Edit','edit']]){
+ assert(card.includes('aria-label="'+label+' insight"'));assert(card.includes('<Glyph name="'+glyph+'"'));
+}
+const shell=fs.readFileSync(__dirname+'/source.tsx','utf8');
+assert(shell.includes('avatar(member,24)'));assert(shell.includes("width:'100%',textAlign:'center',fontSize:10,lineHeight:'12px'"));
+console.log('Concise solution, icon-only actions, hidden evidence and consistent navigation alignment tests passed.');

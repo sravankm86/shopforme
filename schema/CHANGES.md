@@ -1,10 +1,15 @@
 # Schema changes
 
-Current version: 4.5
+Current version: 4.6
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.6
+- Add Gaps.Suggested solution (single-line text). Gap is the concise issue (about two short lines); suggested solution is one brief actionable next step. Evidence and legacy fields remain internal; preserve person Notes. Existing legacy/closed rows may leave the solution blank. No change to canonical lifecycle, ownership or discovery gates.
+- Insights cards display issue, solution, status and icon-only Accept/Reject/Edit actions, with scoped closed resolvers when applicable. Center the bottom member name and align its avatar/label with the other tabs. Expose the new field to both existing custom elements, rebuild, publish and verify; keep other visible fields and permissions unchanged.
+- Review explicitly requested active insights against current wardrobe evidence; close obsolete or duplicate observations without claiming purchase or user rejection, preserving notes/history and recording a linked Decision. Advance schema_version only after verification.
 
 ## 4.5
 - Interface-only: the Cold-mode wardrobe flat-lay collage now includes every linked Warm layer garment alongside the base pieces in one square image, with no separate Warm layer section. Piece detail collages follow the same rule. Hot mode remains base only; Insulation remains its separate foldable section. No changes to component links, locked outfits, signatures, existing AI images, or schema fields. Rebuild and publish both interface entry points; verify before advancing global schema_version.
