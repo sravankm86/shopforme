@@ -1,13 +1,16 @@
 # User scope (v4 contract)
 One family-only Airtable base. Users is the identity table: immutable unique
 User key, display Name, Active. Settings are canonical in Config, not duplicated
-on Users. Each other table has Users (multiple links). Empty = global; one =
-personal; several = shared by the listed members. This is application filtering,
+on Users. Each other table has Users (link field). For shareable tables, empty = global; one =
+personal; several = shared by listed members. **Outfits, Rules and Budget Rules must
+have exactly one User**; neither blank nor multiple is valid. This is application filtering,
 not row-level authorization. Never share the base with outsiders.
 
 ## Reads and writes
-Resolve one active user before any job. Include only rows with blank Users or
-the current user's record ID. Resolve links against that same scope before use;
+Resolve one active user before any job. For Outfits, Rules and Budget Rules,
+include only rows with Users exactly [current user ID]; exclude and report any
+invalid owner count, never silently repair. For other tables include only rows
+with blank Users or the current user's record ID. Resolve links against that same scope before use;
 a link to an out-of-scope record is an error, not an excuse to read its contents.
 Apply to *all* tables including Brands, Terms, Config, decisions and rejected/
 retired history. Count unique applicable looks by ID, not across users. A shared
@@ -19,10 +22,11 @@ writes (explicit [] means everyone). Updates preserve existing scope, including
 derived media updates. Before modifying multi-user/global data, ask for explicit
 authorization for that scope; do not silently convert it to personal. Read
 Locked again immediately before modifying a look. Never modify another user's
-row. For new outfits use a single owner, even when some garments or scenarios
-are shared; multi-user looks are not generated or edited until family decides
-how independent lock/rejection/try-on state should work. Do not generate a
-try-on for a row without one exact owner. Keep existing rule precedence unchanged.
+row. Outfits, Rules and Budget Rules always have one exact owner; do not create,
+share, or reassign these records as a normal edit. If identical content is needed
+for another person, create a distinct row for that person. Shared garments or
+scenarios can still be linked if applicable. Do not generate a try-on for a row
+without one exact owner. Keep existing rule precedence unchanged.
 
 ## Identity and ambiguity
 Scoped key is compact JSON `[sorted User keys, primary value]`, Terms use
@@ -39,8 +43,9 @@ person's reference photos to any global/shared row.
 
 For Terms: group by Facet + Term, personal overrides global, shared conflicts
 stop; never apply another user's retired alias. Choices in Airtable are union
-of allowed user vocabularies, not the policy. For Rules: evaluate all applicable
-active/proposed rules using original strengths, never silently override a Must.
+of allowed user vocabularies, not the policy. For Rules: evaluate only explicitly owned active/proposed rows using original
+strengths, never silently override a Must. Generic method lives in the repo,
+not blank-Users Rule records. Supersedes links must stay within one owner.
 
 Outfit No. is a writable person-local stable integer; migration preserves it.
 Allocate next unused number over all of that person's looks, including rejected
