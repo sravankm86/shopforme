@@ -1,5 +1,7 @@
 # Job 7: generate on-person outfits (optional AI try-on)
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `START_HERE.md`, `jobs/00-session-start.md`, shared Rules applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Decisions`, `Questions`.
@@ -9,9 +11,9 @@ AI visualization, not a photograph of the person actually wearing the outfit.
 
 ## 1. Gate on references and exact pieces
 
-- Resolve the requested base by name; never use another base's photos.
-- Locate the single Config row Key `person_reference_photos`, Value `ai`.
-  Require at least **three distinct authentic photos** of this base's person
+- Resolve the current User; only generate for an outfit owned solely by that User. Never use another user's photos.
+- Locate the single Config row Key `person_reference_photos`, Value `ai`, linked solely to the current User. Never fall back to global or shared reference photos.
+  Require at least **three distinct authentic photos** of the current User
   in its Reference photos attachment field. Check that all are accessible,
   clear, recent, and show the same person; collectively include face and
   full-body/proportion information. A generated portrait, stock photo,
@@ -50,7 +52,7 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   retry or skip. Never use a hypothetical person or indicative collage.
 - Keep image private in this base, label as AI in the UI, not proof of actual fit
   or a real photo. No personal references or generated portraits in GitHub, chat
-  memory, public storage or another base.
+  memory, public storage or another user’s scope.
 
 ## 3. Save derived media, not the outfit
 
@@ -138,10 +140,10 @@ One-time setup:
    chat. A connector login is not an API token; if the runtime cannot securely
    receive the credential, report that blocker and use a private runtime that can.
 3. Run read-only preflight:
-   `python setup/upload_tryon.py --base BASE_ID --check`.
+   `python setup/upload_tryon.py --base BASE_ID --user USER_RECORD_ID --check`.
    A success proves read access, schema and reference attachment count, not
    write permission; verify the photo content independently.
-4. Run a single **quality-approved** look. Pass its exact record ID, reviewed
+4. Run a single **quality-approved** look. Pass the current `--user USER_RECORD_ID`, exact look record ID, reviewed
    signature, occasion, all currently reviewed reference attachment IDs
    (repeat `--reference-id`), agent attribution, local PNG/JPEG filename and
    `--quality-and-rules-reviewed`. Consult `--help` for flags. The agent

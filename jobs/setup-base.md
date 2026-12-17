@@ -9,7 +9,7 @@ rules is the next step (below).
 
 ## Option A: with an Airtable connector (no code)
 
-1. Ask the person for the workspace and the base name ("<Name> - Wardrobe").
+1. Ask the person for the workspace and the base name ("Family - Wardrobe", or a clearly named staging base).
    Create the base, or use an empty one they made.
 2. For each table in the schema file, in order: create the table with its
    primary field, then its non-link fields. Use the exact names, types,
@@ -52,7 +52,7 @@ Everything personal goes in the base, never in this repo:
   (set by the script; job 0 keeps it current), `person_reference_photos` (private
   attachments on the Config row; at least 3 authentic pictures needed for job 7).
 
-Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
+Create Users records with distinct immutable User keys. Link each personal Config row and all new records to the selected user. Only shared framework Terms and system versions may be seeded blank. Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
 
 ## The interface
 
@@ -61,6 +61,6 @@ agent with interface tools: follow `interface/outfits-v2-spec.md`.
 
 ## Existing base
 
-To bring an existing base up to the schema, use `--base appXXXXXXXXXXXXXX`
-instead of `--workspace`: the script only **adds** missing tables and fields.
-It never renames or deletes anything.
+Never top up a v3 per-person base to 4.0 in place. Make a fresh staging base,
+follow `setup/migrate_family.py`, validate each person and get cutover approval.
+For an already-initialized v4 base only, use --base for additive schema setup.

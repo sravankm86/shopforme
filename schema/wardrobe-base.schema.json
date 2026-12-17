@@ -1,7 +1,27 @@
 {
-  "$comment": "Wardrobe base schema. Table and field names are the contract: agents and the interface find everything by name. Choices marked person_defined come from the person's Terms; the lists are examples. Fields marked manual can't be created through the Airtable API. Keep version equal to the one at the top of schema/CHANGES.md.",
-  "version": "3.6",
+  "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
+  "version": "4.0",
   "tables": [
+    {
+      "name": "Users",
+      "description": "One row per family member. User key is immutable and unique. Per-user settings and private reference photos are canonical in scoped Config rows.",
+      "fields": [
+        {
+          "name": "Name",
+          "type": "singleLineText"
+        },
+        {
+          "name": "User key",
+          "type": "singleLineText",
+          "description": "Immutable unique portable identifier; not a name or collaborator ID."
+        },
+        {
+          "name": "Active",
+          "type": "checkbox",
+          "description": "Available in the family picker."
+        }
+      ]
+    },
     {
       "name": "Terms",
       "description": "Controlled vocabulary (taxonomy). One record per allowed value of a facet. Select fields elsewhere use only these terms. Retired terms stay for history.",
@@ -62,6 +82,23 @@
         {
           "name": "Source quote",
           "type": "multilineText"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Terms",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -201,6 +238,38 @@
           "name": "Collage cutout",
           "type": "multilineText",
           "description": "Written by the agent for outfit collages."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - My Wardrobe",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Fabric Composition",
+          "type": "multilineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Care Instructions",
+          "type": "multilineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Legacy Purchase Date",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
         }
       ]
     },
@@ -272,6 +341,43 @@
             "Planned",
             "Past"
           ]
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Dressing Scenarios",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Frequency",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Climate",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Formality",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Style DNA",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
         }
       ]
     },
@@ -319,6 +425,23 @@
         {
           "name": "Notes",
           "type": "multilineText"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Gaps",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -438,6 +561,33 @@
           ],
           "person_defined": true,
           "note": "Choices are the person's own terms (Terms table). The list is an example."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Shopping Shortlist",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Legacy Price",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Legacy Last Checked",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
         }
       ]
     },
@@ -482,9 +632,11 @@
         },
         {
           "name": "No.",
-          "type": "autoNumber",
-          "manual": true,
-          "description": "Stable look number, shown as #N. The API can't create this type: add it by hand."
+          "type": "number",
+          "description": "Stable person-local look number; preserve legacy number; allocate next unused number per owner in application code.",
+          "options": {
+            "precision": 0
+          }
         },
         {
           "name": "Retired",
@@ -553,6 +705,50 @@
           "name": "On-person image generated by",
           "type": "singleLineText",
           "description": "Exact agent name/ID that generated the derived image. Separate from the outfit's Last updated by."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Outfits",
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Images",
+          "type": "multipleAttachments",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Rating",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Good",
+          "type": "checkbox",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Warm layer (old text)",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
+        },
+        {
+          "name": "Insulation (old text)",
+          "type": "singleLineText",
+          "description": "Preserved legacy value; not a new business rule."
         }
       ]
     },
@@ -691,6 +887,25 @@
           "type": "multipleRecordLinks",
           "links_to": "Rules",
           "inverse_name": "From field: Supersedes"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Rules",
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -764,6 +979,23 @@
           "name": "Recorded by",
           "type": "singleLineText",
           "description": "Which agent or app wrote this row."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Decisions",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -811,6 +1043,23 @@
         {
           "name": "Answered on",
           "type": "date"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Questions",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -853,6 +1102,23 @@
         {
           "name": "Notes",
           "type": "multilineText"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Brands",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -888,6 +1154,25 @@
         {
           "name": "Notes",
           "type": "multilineText"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Budget Rules",
+          "description": "Required exactly one owner. Neither blank nor multiple is valid; enforce on each write and read. No sharing.",
+          "min_links": 1,
+          "max_links": 1
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -923,6 +1208,23 @@
         {
           "name": "Notes",
           "type": "multilineText"
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Sizes",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -950,6 +1252,23 @@
           "name": "Reference photos",
           "type": "multipleAttachments",
           "description": "Private, authentic reference photos of this base's person; upload at least 3 distinct photos to the person_reference_photos Config row. Never use generated images as references."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Config",
+          "description": "One or more applicable family members; empty applies to all. Never leave new personal writes blank."
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     }
@@ -1136,12 +1455,6 @@
       }
     ],
     "Terms_note": "Occasion and Category terms, and each weather band's Range, come from the person during setup.",
-    "Config": [
-      {
-        "Key": "person_reference_photos",
-        "Value": "ai",
-        "Notes": "Upload at least 3 distinct, authentic, recent photos of the person for this base. Include a clear face and full-body view; no AI-generated references. Only generate try-ons on request."
-      }
-    ]
+    "Config": []
   }
 }

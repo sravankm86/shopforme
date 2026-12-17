@@ -23,6 +23,7 @@ What it does:
 Standard library only.
 """
 import argparse, json, os, sys, time, urllib.request, urllib.error
+from urllib.parse import urlencode
 
 API = "https://api.airtable.com/v0"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +106,8 @@ def main():
         if token:
             for t in api.call("GET", f"/meta/bases/{base_id}/tables")["tables"]:
                 existing[t["name"]] = {"id": t["id"], "fields": {f["name"]: f for f in t["fields"]}}
+        if token and "Users" not in existing:
+            sys.exit("Refusing in-place upgrade: create a fresh v4 staging base and migrate.")
         print(f"Base {base_id}: {len(existing)} tables found.")
     else:
         first = tables[0]
@@ -156,7 +159,7 @@ def main():
             have[f["name"]] = b
             inv = f.get("inverse_name")
             inv_id = res.get("options", {}).get("inverseLinkFieldId")
-            if inv and inv_id and f["links_to"] != t["name"]:
+            if inv and inv_id:
                 api.call("PATCH", f"/meta/bases/{base_id}/tables/{target}/fields/{inv_id}", {"name": inv})
                 existing[f["links_to"]]["fields"][inv] = {"type": "multipleRecordLinks"}
 
@@ -169,11 +172,12 @@ def main():
                 q = f"/{base_id}/{existing['Terms']['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
                 page = api.call("GET", q)
                 for r in page.get("records", []):
-                    have_terms.add((r["fields"].get("Facet"), r["fields"].get("Term")))
+                    if not r["fields"].get("Users"):
+                        have_terms.add((r["fields"].get("Facet"), r["fields"].get("Term")))
                 offset = page.get("offset")
                 if not offset:
                     break
-        new = [t for t in schema["seed"]["Terms"] if (t["Facet"], t["Term"]) not in have_terms]
+        new = [dict(t, **{"Scoped key":json.dumps([[],t["Facet"],t["Term"]],ensure_ascii=False,separators=(",",":"))}) for t in schema["seed"]["Terms"] if (t["Facet"], t["Term"]) not in have_terms]
         print(f"+ {len(new)} terms")
         for i in range(0, len(new), 10):
             api.call("POST", f"/{base_id}/{existing['Terms']['id']}",
@@ -195,8 +199,10 @@ def main():
         missing_config = [r for r in schema["seed"].get("Config", []) if r["Key"] not in have_keys]
         if missing_config:
             api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": r} for r in missing_config]})
-        row = next((r for r in rows if r["fields"].get("Key") == "schema_version"), None)
-        fields = {"Key": "schema_version", "Value": schema["version"]}
+        versions = [r for r in rows if r["fields"].get("Key") == "schema_version" and not r["fields"].get("Users")]
+        if len(versions)>1: sys.exit("Ambiguous global schema_version.")
+        row = versions[0] if versions else None
+        fields = {"Key": "schema_version", "Value": schema["version"], "Scoped key":json.dumps([[],"schema_version"],separators=(",",":"))}
         if row:
             api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})
         else:

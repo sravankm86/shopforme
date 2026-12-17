@@ -1,5 +1,7 @@
 # Job 3: find deals that fill gaps
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/rules.md` sections Gaps and shopping, Looks, Weather,
 Limits; job 2 sections 3-4 (for the tentative looks).
 Base: `Gaps`, `Brands`, `Budget Rules`, `Sizes`, `Shopping Shortlist`,

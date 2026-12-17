@@ -1,5 +1,7 @@
 # Job 5: record feedback, rules and answers
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/rule-framework.md` sections The Rule record, Changing rules,
 only when you write a Rule.
 Base: `Decisions`, `Rules`, `Questions`, and the look or pick it is about.
@@ -19,6 +21,8 @@ that no agent ever has to ask again.
 | Something you inferred and want to confirm | Rule with Source `Agent inferred`, Status `Proposed`; Question with Why it matters |
 
 Rules for writing:
+
+- Outfits and Rules are single-owner: Users must be exactly the current user. Never share, reassign or supersede another person's Rule. A rule that applies to several family members requires a separate row for each.
 
 - Outfit write attribution: every agent-created or agent-updated look gets `Last updated by` = that agent's exact name/ID in the same write. Never use a shared generic label. `Manual` means a person last edited it; this is attribution only, not a lock. Only `Locked` protects a look from agent changes.
 

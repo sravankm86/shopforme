@@ -1,8 +1,8 @@
 # Shared rules
 
-The rules every base follows. Each has an id so jobs, the interface code and
+The rules the shared base follows separately for each user. Each has an id so jobs, the interface code and
 chat can point to it. A person's own rules, limits and numbers live in their
-base's Rules and Terms tables ([rule-framework.md](rule-framework.md)); they
+scoped Rules and Terms tables ([rule-framework.md](rule-framework.md)); they
 add to these and win where stricter or more specific. This file holds no
 numbers or preferences of any one person.
 
@@ -112,3 +112,7 @@ numbers or preferences of any one person.
 - **R-A3 Capture rules in the person's words** (job 5).
 - **R-A4 Nothing personal in this repo.** Ids, names, sizes, numbers and
   preferences live in the person's base.
+
+## User boundaries
+
+Follow `user-scope.md`: all caps, repeat limits, locked checks and rejection histories are evaluated within the current user's applicable rows. Outfits, Rules and Budget Rules require exactly one owner, the current User. No sharing or global records in these tables; generic method belongs in this document. Shared items do not pool the users' counts. No change to rule precedence or rule semantics.

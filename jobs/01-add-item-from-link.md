@@ -1,5 +1,7 @@
 # Job 1: add a piece from a link or photo
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
 Base: `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
 

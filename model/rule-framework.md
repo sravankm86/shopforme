@@ -79,3 +79,7 @@ confirms. Keep a matching open record in `Questions`.
   set a rule; answered a question), with their reason. A later row wins.
 - `Questions` holds what an agent asked and is still waiting for. Read it
   before asking anything, so the person is never asked twice.
+
+## Scope across the family
+
+Apply `user-scope.md` on every rule read and write: include exactly [current user ID], never blank, multi-user or another user's records; use same-owner IDs for superseding. Preserve the existing Strength, Scope and precedence semantics. Rules are never shared. If the same rule applies to multiple people, create independently attributable records for each, not one shared record.
