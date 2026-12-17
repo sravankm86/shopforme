@@ -1,0 +1,12 @@
+// Standalone extracted family helpers regression (synthetic records only)
+const fields=Object.fromEntries(["Users","Scoped key","No.","Locked","Reject","Reject reason","Wardrobe Items","Dressing Scenarios","Warm layer","Insulation","Shopping picks","Outfit"].map(n=>[n,{id:n,name:n}]));
+const tab:any={name:"Outfits",fields,primaryField:fields.Outfit,hasPermissionToUpdateRecords:()=>true,hasPermissionToCreateRecords:()=>true,createRecordAsync:async x=>x,updateRecordAsync:async (r,x)=>x};
+const make=(id,users,values={})=>({id,getCellValue:f=>f.name==="Users"?users.map(id=>({id})):values[f.name]});
+const own=make("own",["A"],{"No.":7}),other=make("other",["B"]),blank=make("blank",[]),multi=make("multi",["A","B"]),locked=make("locked",["A"],{Locked:true});
+const ctx:any={user:{id:"A",key:"stable-a"},records:{Outfits:[own,locked],"My Wardrobe":[make("piece",["A"])],"Dressing Scenarios":[make("scenario",["A"])]},ownedOutfits:[own,locked],reserved:{current:0},latest:{current:null},selected:{current:"A"}};ctx.latest.current=ctx;
+let tests=0;const check=(v)=>{if(!v)throw Error("Failed test "+tests);tests++};const reject=async fn=>{try{await fn();return false}catch{return true}};
+async function run(){
+check(belongs(tab,own,"A"));check(!belongs(tab,other,"A"));check(!belongs(tab,blank,"A"));check(!belongs(tab,multi,"A"));check(belongs({...tab,name:"My Wardrobe"},multi,"A"));check(belongs({...tab,name:"My Wardrobe"},blank,"A"));check(!owns({...tab,name:"My Wardrobe"},multi,"A"));check(!belongs({...tab,name:"Rules"},blank,"A"));check(!belongs({...tab,name:"Budget Rules"},multi,"A"));
+const n=await scopedCreate(ctx,tab,{Outfit:"New","Wardrobe Items":[{id:"piece"}],"Dressing Scenarios":[{id:"scenario"}]});check(n.Users[0].id==="A"&&n["No."]===8&&n["Scoped key"]==='[["stable-a"],"New"]');
+check(await reject(()=>scopedCreate(ctx,tab,{Outfit:"bad","Wardrobe Items":[{id:"outside"}]})));check(await reject(()=>scopedCreate(ctx,tab,{Outfit:"bad",Users:[{id:"B"}]})));check(await reject(()=>scopedUpdate(ctx,tab,other,{Outfit:"bad"})));check(await reject(()=>scopedUpdate(ctx,tab,locked,{Reject:true})));check((await scopedUpdate(ctx,tab,locked,{Locked:false})).Locked===false);ctx.selected.current="B";check(await reject(()=>scopedCreate(ctx,tab,{Outfit:"stale"})));console.log(tests+" scope/write tests passed");}
+run().catch(e=>{console.error(e);process.exit(1)});
