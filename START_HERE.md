@@ -48,8 +48,11 @@ interface/           the Outfits page the person uses: spec and code
 ## What you need
 
 - This repo (GitHub connector, or the files uploaded).
-- Read and write access to the shared family Airtable base and an explicit
-  current User. Never use a legacy per-person base for v4 writes.
+- Read and write access to the **single shared family Airtable base**, configured
+  by its exact base ID (deployment setting, not stored in GitHub), and an explicit
+  current User (Name or immutable User key). Never use a legacy per-person base
+  for operational jobs. Always read the current default branch, not a cached
+  copy, old branch, or earlier agent instructions.
 - For jobs 3 and 6: the person's mail, if connected. For jobs 1, 3 and 4:
   web pages and photos.
 
@@ -76,5 +79,7 @@ interface/           the Outfits page the person uses: spec and code
 
 All jobs follow `model/user-scope.md`. No job may use unscoped reads,
 name-only lookups, or an implicit current collaborator. The legacy bases are
-immutable migration sources. Do not enable v4 jobs until a user passes the
+immutable migration sources. If an old instruction, saved connector target, or
+scheduled job still points there, stop and request the current shared base ID;
+never auto-upgrade or use it as a fallback. Do not enable v4 jobs until a user passes the
 migration validation and cutover is authorized.
