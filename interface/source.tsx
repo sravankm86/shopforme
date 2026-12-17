@@ -97,6 +97,7 @@ const ICONS: Record<string, React.ReactNode> = {
         </>
     ),
     note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+    sparkles: <><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0l1.58 6.13a2 2 0 0 0 1.44 1.44l6.13 1.58a.5.5 0 0 1 0 .96l-6.13 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0Z" /><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" /></>,
     bot: <><rect x="4" y="7" width="16" height="13" rx="4" /><path d="M12 3v4M9 12v1m6-1v1M9 17h6" /><circle cx="12" cy="3" r="1" /></>,
     person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -549,14 +550,15 @@ function Deck(props: any) {
                         </span>
                         <div className="flex items-center" style={{gap: 6, minWidth: 0}}>
                             {locked && (
-                                <div className="relative flex items-center" style={{minWidth: 0, flexShrink: 0}}>
-                                    <span className="pointer-events-none absolute flex items-center" style={{left: 9, color: lockFilter === 'All' ? sub : ink}}><Icon name={lockFilter === 'All' ? 'filter' : lockFilter === 'Locked' ? 'lock' : 'unlock'} size={15} /></span>
-                                    <select aria-label="Lock status" value={lockFilter} onChange={e => setLockFilter(e.target.value)} style={{appearance: 'none', border: '1px solid ' + (dark ? '#3A3A3C' : '#E1DFDA'), background: lockFilter === 'All' ? 'transparent' : track, color: ink, borderRadius: 999, padding: '0 25px 0 28px', minHeight: 44, fontFamily: UI_FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer'}}>
-                                        <option value="All">All locks</option>
-                                        <option value="Locked">Locked</option>
-                                        <option value="Unlocked">Unlocked</option>
-                                    </select>
-                                    <span className="pointer-events-none absolute flex items-center" style={{right: 8, color: sub}}><Icon name="chevron" size={13} /></span>
+                                <div role="group" aria-label="Filter by lock" className="flex items-center" style={{flexShrink: 0, gap: 2}}>
+                                    {(['Locked', 'Unlocked'] as const).map(k => {
+                                        const on = lockFilter === k;
+                                        return (
+                                            <button key={k} aria-label={k === 'Locked' ? 'Show locked looks only' : 'Show unlocked looks only'} title={k} aria-pressed={on} onClick={() => setLockFilter(on ? 'All' : k)} className="flex items-center justify-center" style={{width: 44, height: 44, borderRadius: 999, border: '1px solid ' + (on ? (dark ? '#3A3A3C' : '#E1DFDA') : 'transparent'), background: on ? track : 'transparent', color: on ? ink : sub, cursor: 'pointer'}}>
+                                                <Icon name={k === 'Locked' ? 'lock' : 'unlock'} size={18} filled={on && k === 'Locked'} />
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             )}
                             {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: ink, color: pageBg, borderRadius: 20, minHeight: 44, padding: '0 10px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Add outfit</button>}
@@ -633,7 +635,6 @@ function Deck(props: any) {
 function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
     const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
     const [names, setNames] = useState(false);
-    const [showAttribution, setShowAttribution] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
@@ -653,8 +654,6 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const rightTop = uppers.length ? lowers : [];
     const layerFlex = (i: number, n: number) => (n > 1 ? (i === 0 ? 3 : 1.7) : 1);
 
-    const pillBg = dark ? '#1C1C1E' : '#FFFFFF';
-    const hair = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
     const iconBtn = (on: boolean, tint: string) => ({
         width: 44,
         height: 44,
@@ -688,7 +687,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
 
     return (
         <article>
-            <div ref={mediaRef} onScroll={e => {const el = e.currentTarget; if (o.aiImage && el.clientWidth) setMediaIndex(Math.round(el.scrollLeft / el.clientWidth));}} style={o.aiImage ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none'} : undefined}>
+            <div className="relative">
+            <div ref={mediaRef} aria-label={o.aiImage ? 'Outfit images, swipe for the wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (o.aiImage && el.clientWidth) setMediaIndex(Math.round(el.scrollLeft / el.clientWidth));}} style={o.aiImage ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
+              {o.aiImage && <div style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
+                  <img src={o.aiImage} alt="AI-generated try-on of the complete outfit, all layers" draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+                  <span role="img" aria-label="AI-generated image" title="AI-generated image" className="flex items-center" style={{position: 'absolute', top: 12, left: 12, gap: 4, background: 'rgba(255,255,255,0.92)', color: '#1D1D1F', borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: '0 1px 4px rgba(0,0,0,0.12)'}}><Icon name="sparkles" size={14} />AI</span>
+              </div>}
               <div style={o.aiImage ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
                 onClick={() => setNames(n => !n)}
@@ -757,14 +761,11 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 )}
             </div>
               </div>
-              {o.aiImage && <div style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
-                  <img src={o.aiImage} alt="AI-generated visualization of the complete outfit on the person" style={{width: '100%', height: '100%', objectFit: 'contain'}} />
-                  <span style={{position: 'absolute', bottom: 12, left: 12, background: 'rgba(255,255,255,0.94)', color: '#1D1D1F', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 600}}>AI try-on · all layers</span>
-              </div>}
             </div>
-            {o.aiImage && <div role="group" aria-label="Outfit images" className="flex justify-center" style={{gap: 8, paddingTop: 8}}>
-                {['Wardrobe collage', 'AI try-on'].map((label, i) => <button key={label} onClick={() => mediaRef.current?.scrollTo({left: i * (mediaRef.current?.clientWidth || 0), behavior: 'smooth'})} aria-pressed={mediaIndex === i} style={{borderRadius: 999, minHeight: 36, padding: '0 12px', fontSize: 12, color: mediaIndex === i ? (dark ? '#111113' : '#fff') : sub, background: mediaIndex === i ? ink : pillBg, border: '1px solid ' + hair}}>{label}</button>)}
+            {o.aiImage && <div className="pointer-events-none absolute flex justify-center" aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
+                {[0, 1].map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
             </div>}
+            </div>
 
             <div className="flex items-start" style={{padding: '8px 4px 0', gap: 8}}>
                 {o.num > 0 && <span aria-label={`Outfit ${o.num}`} style={{flexShrink: 0, color: sub, fontSize: 12, fontWeight: 500, lineHeight: '21px', fontVariantNumeric: 'tabular-nums'}}>#{o.num}</span>}
@@ -802,9 +803,10 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             {(o.updatedBy || canEdit || o.isLocked) && (
                 <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
                     {o.updatedBy ? (
-                        <button aria-label={`Updated by ${o.updatedBy}`} title={`Updated by ${o.updatedBy}`} aria-expanded={showAttribution} onClick={() => setShowAttribution(v => !v)} className="flex items-center justify-center" style={iconBtn(showAttribution, ink)}>
-                            <Icon name={o.updatedBy.toLowerCase() === 'manual' ? 'person' : 'bot'} size={19} />
-                        </button>
+                        <span title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`} className="flex min-w-0 items-center" style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500}}>
+                            <span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase() === 'manual' ? <Icon name="person" size={17} /> : <Icon name="sparkles" size={17} />}</span>
+                            <span className="truncate">{o.updatedBy}</span>
+                        </span>
                     ) : <span />}
                     {canEdit ? (
                         <div className="flex shrink-0 items-center" style={{gap: 2}}>
@@ -832,7 +834,6 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                     ) : o.isLocked ? <span title="Loved and frozen" aria-label="Locked" style={{color: blue}}><Icon name="lock" size={17} filled /></span> : null}
                 </div>
             )}
-            {showAttribution && o.updatedBy && <div role="status" style={{padding: '0 4px 4px', color: sub, fontSize: 12, overflowWrap: 'anywhere'}}>Updated by {o.updatedBy}</div>}
 
             {mode && (
                 <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
