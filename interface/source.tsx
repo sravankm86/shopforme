@@ -97,6 +97,10 @@ const ICONS: Record<string, React.ReactNode> = {
         </>
     ),
     note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
+    bot: <><rect x="4" y="7" width="16" height="13" rx="4" /><path d="M12 3v4M9 12v1m6-1v1M9 17h6" /><circle cx="12" cy="3" r="1" /></>,
+    person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
+    chevron: <path d="m6 9 6 6 6-6" />,
+    filter: <><path d="M4 7h16M7 12h10m-7 5h4" /></>,
     edit: (
         <>
             <path d="M12 20h9" />
@@ -177,7 +181,7 @@ function FilterRow(props: {
     const {label, items, value, onChange, count, hideZero, ink, sub, pill, dark} = props;
     const stack = items.length > 5;
     return (
-        <div className="flex items-center" style={{padding: '6px 6px 6px 12px', gap: 8}}>
+        <div className="flex items-center" style={{padding: '2px 6px 2px 10px', gap: 6}}>
             <div style={{width: 58, flexShrink: 0, color: sub, fontSize: 12, fontWeight: 600, letterSpacing: '0.02em'}}>{label}</div>
             <div role="radiogroup" aria-label={label} className="flex flex-1" style={{gap: 2, minWidth: 0}}>
                 {items.map((it, idx) => {
@@ -202,7 +206,7 @@ function FilterRow(props: {
                             onClick={() => onChange(it.key)}
                             className={stack ? 'flex flex-1 flex-col items-center justify-center rounded-xl' : 'flex flex-1 items-center justify-center rounded-xl'}
                             style={{
-                                height: stack ? 46 : 40,
+                                height: stack ? 46 : 44,
                                 minWidth: 0,
                                 gap: stack ? 2 : 4,
                                 background: on ? pill : 'transparent',
@@ -432,9 +436,6 @@ function Deck(props: any) {
     const weatherCount = (t: string) => rows.filter(x => fitsWeather(x, t)).length;
     const scenarioCount = (s: string) => rows.filter(x => fitsScenario(x, s) && fitsWeather(x, band)).length;
     const scenarioItems = scenarioOptions.map(n => ({key: n, icon: occIcon(n) || n.slice(0, 2), label: n}));
-    // Hot base: breathable pieces for 70°F+. Cool base: anything for under 70°F.
-    const baseKind = (x: any) =>
-        (band ? band === 'Hot' : x.lookMode === 'Hot') ? 'Hot base' : 'Cool base';
     // Which layers a look shows for the chosen weather.
     const layersFor = (x: any) => {
         if (isHome(x)) return {warm: false, insul: false};
@@ -507,7 +508,7 @@ function Deck(props: any) {
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             <div
-                className="sticky top-0 px-4 pb-3 pt-3"
+                className="sticky top-0 px-4 pb-1 pt-2"
                 style={{
                     zIndex: 20,
                     background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)',
@@ -541,21 +542,30 @@ function Deck(props: any) {
                             pill={pill}
                             dark={dark}
                         />
-                        {locked && <div role="group" aria-label="Lock status" className="flex items-center" style={{padding: '6px 8px 6px 12px', gap: 4, borderTop: '1px solid rgba(128,128,128,0.15)'}}>
-                            <span style={{width: 58, fontSize: 12, color: sub, fontWeight: 600}}>Lock</span>
-                            {['All', 'Locked', 'Unlocked'].map(k => <button key={k} aria-pressed={lockFilter === k} onClick={() => setLockFilter(k)} style={{flex: 1, minHeight: 40, borderRadius: 10, color: ink, fontSize: 12, fontWeight: lockFilter === k ? 700 : 500, background: lockFilter === k ? pill : 'transparent'}}>{k} · {filtered.filter(x => matchesLock(x, k)).length}</button>)}
-                        </div>}
                     </div>
-                    <div className="mt-2 flex items-baseline justify-between" style={{color: sub, fontSize: 13, fontWeight: 500}}>
-                        <span style={{color: ink, fontWeight: 600}}>
+                    <div className="flex items-center justify-between" style={{marginTop: 2, gap: 6, color: sub, fontSize: 13, fontWeight: 500}}>
+                        <span aria-live="polite" style={{color: ink, fontWeight: 600, whiteSpace: 'nowrap'}}>
                             {shown.length} {shown.length === 1 ? 'look' : 'looks'}
                         </span>
-                        {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: ink, color: pageBg, borderRadius: 20, minHeight: 36, padding: '0 14px', fontSize: 14, fontWeight: 600}}>+ Add outfit</button>}
+                        <div className="flex items-center" style={{gap: 6, minWidth: 0}}>
+                            {locked && (
+                                <div className="relative flex items-center" style={{minWidth: 0, flexShrink: 0}}>
+                                    <span className="pointer-events-none absolute flex items-center" style={{left: 9, color: lockFilter === 'All' ? sub : ink}}><Icon name={lockFilter === 'All' ? 'filter' : lockFilter === 'Locked' ? 'lock' : 'unlock'} size={15} /></span>
+                                    <select aria-label="Lock status" value={lockFilter} onChange={e => setLockFilter(e.target.value)} style={{appearance: 'none', border: '1px solid ' + (dark ? '#3A3A3C' : '#E1DFDA'), background: lockFilter === 'All' ? 'transparent' : track, color: ink, borderRadius: 999, padding: '0 25px 0 28px', minHeight: 44, fontFamily: UI_FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer'}}>
+                                        <option value="All">All locks</option>
+                                        <option value="Locked">Locked</option>
+                                        <option value="Unlocked">Unlocked</option>
+                                    </select>
+                                    <span className="pointer-events-none absolute flex items-center" style={{right: 8, color: sub}}><Icon name="chevron" size={13} /></span>
+                                </div>
+                            )}
+                            {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: ink, color: pageBg, borderRadius: 20, minHeight: 44, padding: '0 10px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Add outfit</button>}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 40}}>
+            <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 24}}>
                 {shown.map(o => (
                     <OutfitCard
                         key={o.record.id}
@@ -572,7 +582,6 @@ function Deck(props: any) {
                         onEdit={() => setEditing(o)}
                         canOverride={canOverride}
                         layers={layersFor(o)}
-                        baseKind={baseKind(o)}
                         surfaceBg={pageBg}
                     />
                 ))}
@@ -621,9 +630,10 @@ function Deck(props: any) {
     );
 }
 
-function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers, baseKind}: any) {
+function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
     const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
     const [names, setNames] = useState(false);
+    const [showAttribution, setShowAttribution] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
@@ -721,45 +731,6 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                         </div>
                     )}
                 </div>
-                {o.num > 0 && (
-                    <div
-                        className="pointer-events-none absolute flex items-center rounded-full"
-                        style={{
-                            top: 16,
-                            left: 16,
-                            height: 32,
-                            padding: '0 12px',
-                            background: 'rgba(255,255,255,0.92)',
-                            color: '#1D1D1F',
-                            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-                            fontSize: 15,
-                            fontWeight: 700,
-                            letterSpacing: '-0.01em',
-                            fontVariantNumeric: 'tabular-nums',
-                        }}
-                        aria-label={`Outfit ${o.num}`}
-                    >
-                        <span style={{opacity: 0.45, marginRight: 1}}>#</span>
-                        {o.num}
-                    </div>
-                )}
-                {o.isLocked && (
-                    <div
-                        className="pointer-events-none absolute flex items-center justify-center rounded-full"
-                        style={{
-                            top: 16,
-                            right: 16,
-                            width: 32,
-                            height: 32,
-                            background: 'rgba(255,255,255,0.92)',
-                            color: '#0066CC',
-                            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-                        }}
-                        title="Loved and frozen"
-                    >
-                        <Icon name="lock" size={16} filled />
-                    </div>
-                )}
                 {names && (
                     <div
                         className="absolute rounded-2xl"
@@ -795,15 +766,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 {['Wardrobe collage', 'AI try-on'].map((label, i) => <button key={label} onClick={() => mediaRef.current?.scrollTo({left: i * (mediaRef.current?.clientWidth || 0), behavior: 'smooth'})} aria-pressed={mediaIndex === i} style={{borderRadius: 999, minHeight: 36, padding: '0 12px', fontSize: 12, color: mediaIndex === i ? (dark ? '#111113' : '#fff') : sub, background: mediaIndex === i ? ink : pillBg, border: '1px solid ' + hair}}>{label}</button>)}
             </div>}
 
-            <div style={{padding: '12px 4px 0'}}>
-                <div style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: sub, marginBottom: 2}}>{baseKind}</div>
-                <div style={{fontSize: 16, fontWeight: 600, lineHeight: '22px', letterSpacing: '-0.01em', color: ink}}>
+            <div className="flex items-start" style={{padding: '8px 4px 0', gap: 8}}>
+                {o.num > 0 && <span aria-label={`Outfit ${o.num}`} style={{flexShrink: 0, color: sub, fontSize: 12, fontWeight: 500, lineHeight: '21px', fontVariantNumeric: 'tabular-nums'}}>#{o.num}</span>}
+                <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', color: ink, overflowWrap: 'anywhere'}}>
                     {pieces.map(p => p.short || p.name).join('  ·  ')}
                 </div>
-                <div style={{marginTop: 4, fontSize: 13, fontWeight: 500, lineHeight: '20px', color: sub}}>
-                    {o.sc.map((n: string) => `${occIcon(n)} ${n}`).join('  ·  ')}
-                </div>
-                {o.updatedBy && <div style={{marginTop: 3, fontSize: 11, fontWeight: 500, lineHeight: '16px', color: sub, opacity: 0.85}}>Updated by {o.updatedBy}</div>}
+                {o.sc.length > 0 && <span className="flex shrink-0 items-center" style={{gap: 3, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n}>{occIcon(n) || n}</span>)}</span>}
             </div>
 
             {layers.warm && (
@@ -831,66 +799,43 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 />
             )}
 
-            {canEdit && !mode && (
-                <div className="flex items-center justify-between" style={{marginTop: 8, gap: 8, paddingLeft: 4}}>
-                    {hasNote ? (
-                        <button
-                            onClick={() => open('note')}
-                            className="flex min-w-0 flex-1 items-center text-left"
-                            style={{gap: 8, minHeight: 44, color: o.note ? ink : sub, fontSize: 15, fontWeight: 500}}
-                        >
-                            <span className="shrink-0" style={{color: sub}}>
-                                <Icon name="note" size={18} />
-                            </span>
-                            <span className="truncate">{o.note || 'Add a note'}</span>
+            {(o.updatedBy || canEdit || o.isLocked) && (
+                <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
+                    {o.updatedBy ? (
+                        <button aria-label={`Updated by ${o.updatedBy}`} title={`Updated by ${o.updatedBy}`} aria-expanded={showAttribution} onClick={() => setShowAttribution(v => !v)} className="flex items-center justify-center" style={iconBtn(showAttribution, ink)}>
+                            <Icon name={o.updatedBy.toLowerCase() === 'manual' ? 'person' : 'bot'} size={19} />
                         </button>
-                    ) : (
-                        <span />
-                    )}
-                    <div
-                        className="flex shrink-0 items-center rounded-full"
-                        style={{background: pillBg, border: `1px solid ${hair}`, padding: 2}}
-                    >
-                        {rateable && (
-                            <button
-                                aria-label="Not for me"
-                                title="Not for me"
-                                onClick={() => open('down')}
-                                className="flex items-center justify-center"
-                                style={iconBtn(false, red)}
-                            >
-                                <Icon name="down" />
-                            </button>
-                        )}
-                        {canOverride && !o.isLocked && (
-                            <button
-                                aria-label="Edit outfit"
-                                title="Edit outfit"
-                                onClick={onEdit}
-                                className="flex items-center justify-center"
-                                style={iconBtn(false, '#8E44AD')}
-                            >
-                                <Icon name="edit" />
-                            </button>
-                        )}
-                        {hasLock && (
-                            <button
-                                aria-label={o.isLocked ? 'Unlock' : 'Lock as final'}
-                                title={o.isLocked ? 'Unlock' : 'Lock as final'}
-                                aria-pressed={o.isLocked}
-                                onClick={onLock}
-                                className="flex items-center justify-center"
-                                style={iconBtn(o.isLocked, blue)}
-                            >
-                                <Icon name={o.isLocked ? 'lock' : 'unlock'} filled={o.isLocked} />
-                            </button>
-                        )}
-                    </div>
+                    ) : <span />}
+                    {canEdit ? (
+                        <div className="flex shrink-0 items-center" style={{gap: 2}}>
+                            {hasNote && (
+                                <button aria-label={o.note ? 'Edit note' : 'Add a note'} title={o.note ? 'Edit note' : 'Add a note'} aria-expanded={mode === 'note'} disabled={saving || mode === 'down'} onClick={() => mode === 'note' ? close() : open('note')} className="flex items-center justify-center" style={iconBtn(mode === 'note' || !!o.note, ink)}>
+                                    <Icon name="note" size={19} filled={!!o.note} />
+                                </button>
+                            )}
+                            {rateable && (
+                                <button aria-label="Not for me" title="Not for me" aria-expanded={mode === 'down'} disabled={saving || mode === 'note'} onClick={() => mode === 'down' ? close() : open('down')} className="flex items-center justify-center" style={iconBtn(mode === 'down', red)}>
+                                    <Icon name="down" />
+                                </button>
+                            )}
+                            {canOverride && !o.isLocked && (
+                                <button aria-label="Edit outfit" title="Edit outfit" disabled={!!mode || saving} onClick={onEdit} className="flex items-center justify-center" style={iconBtn(false, '#8E44AD')}>
+                                    <Icon name="edit" />
+                                </button>
+                            )}
+                            {hasLock && (
+                                <button aria-label={o.isLocked ? 'Unlock' : 'Lock as final'} title={o.isLocked ? 'Unlock' : 'Lock as final'} aria-pressed={o.isLocked} disabled={!!mode || saving} onClick={onLock} className="flex items-center justify-center" style={iconBtn(o.isLocked, blue)}>
+                                    <Icon name={o.isLocked ? 'lock' : 'unlock'} filled={o.isLocked} />
+                                </button>
+                            )}
+                        </div>
+                    ) : o.isLocked ? <span title="Loved and frozen" aria-label="Locked" style={{color: blue}}><Icon name="lock" size={17} filled /></span> : null}
                 </div>
             )}
+            {showAttribution && o.updatedBy && <div role="status" style={{padding: '0 4px 4px', color: sub, fontSize: 12, overflowWrap: 'anywhere'}}>Updated by {o.updatedBy}</div>}
 
             {mode && (
-                <div className="flex flex-col" style={{marginTop: 16, gap: 8}}>
+                <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
                     <textarea
                         autoFocus
                         value={text}
@@ -2442,7 +2387,7 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
                     </div>
                     {(active === 'All' ? order : [active]).map(k => <section key={k} style={{marginBottom: 28}}>
                         <h2 style={{fontSize: 17, fontWeight: 700, marginBottom: 14}}>{k} ({groups[k].length})</h2>
-                        <div className="flex flex-col" style={{gap: 28}}>{groups[k].slice().sort((a,b) => a.num-b.num).map(o => <OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm: o.warmPieces.length > 0, insul: o.insulPieces.length > 0}} baseKind={o.lookMode === 'Hot' ? 'Hot base' : 'Cool base'} />)}</div>
+                        <div className="flex flex-col" style={{gap: 28}}>{groups[k].slice().sort((a,b) => a.num-b.num).map(o => <OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm: o.warmPieces.length > 0, insul: o.insulPieces.length > 0}} />)}</div>
                     </section>)}
                 </> : <div style={{textAlign: 'center', padding: '36px 12px', color: sub}}>Not part of any active outfits yet.</div>}
             </div>}
