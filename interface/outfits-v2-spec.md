@@ -149,3 +149,25 @@ This is a presentation-only revision: no data-field changes and no change to exi
   show as chips.
 - Belt and Socks layers are parked: shown on the Wardrobe tab, not placed in
   looks.
+
+## Required v4 interface changes (cutover gate)
+
+This is a design checklist; the v3 element must **not** be installed on the
+shared base unchanged. Use a fixed user picker above all three tabs, populated
+from active Users; persist selection locally. No default collaborator or
+implicit first person. Until selected, show no personal records. Scope every
+record query (including terms, scenarios, shopping, linked garment options,
+look counts and search) to Users contains selected ID OR blank. Recompute counts
+and filters on switch; cancel open edits and clear cached data. Never render
+out-of-scope linked records. In forms show Users; new records default to selected
+user, existing rows show their full scope and changes require authorization.
+Shared/global and multi-user looks are read-only in normal single-user editing;
+provide explicit management workflow only after shared semantics approved.
+Use writable per-user No.; generate next unused number including history;
+validate concurrency. Write Scoped key on name or Users changes. Reference
+photos remain exclusively in scoped Config, not interface access. Test both
+users' list counts, create/edit, shared records, rejection, locks and try-on
+carousel; verify no cross-user data leakage through any detail or picker.
+Existing v3 interfaces stay untouched. Do not publish v4 until these changes
+and the migration validation pass. Family-only, not security isolation from
+other collaborators.
