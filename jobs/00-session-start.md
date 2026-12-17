@@ -12,7 +12,9 @@
    stop; follow setup-base on staging, never in-place upgrade a legacy base.
 3. Load Terms in scope (Users contains the current user OR blank, not Retired),
    grouped by Facet, resolving scoped overrides and conflicts as specified in
-   model/user-scope.md. Load only Rules in scope with Status Active or Proposed.
+   model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
+   Proposed (never blank/shared). Outfits and Budget Rules also require exactly
+   the current user.
    Proposed counts as Prefer. Apply the existing rule hierarchy; all limits,
    repeat counts, look numbers, locked checks and rejection histories are
    current-user only.
