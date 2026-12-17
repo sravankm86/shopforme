@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
 import {FieldType} from '@airtable/blocks/interface/models';
 
@@ -283,24 +283,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
     const toPieces = (r: any, f: any): Piece[] =>
         f
             ? ((r.getCellValue(f) as any[]) || [])
-                  .map(
-                      l =>
-                          byId[l.id] || {
-                              id: l.id,
-                              name: l.name,
-                              photo: null,
-                              w: 1,
-                              h: 1,
-                              slot: 9,
-                              box: null,
-                              blend: false,
-                              accent: null,
-                              cut: null,
-                              short: null,
-                              mode: 'All',
-                              isShorts: false,
-                          },
-                  )
+                  .map((l:any) => byId[l.id]).filter(Boolean)
                   .sort((a, b) => a.slot - b.slot)
             : [];
 
@@ -354,19 +337,20 @@ function usageOf(rows: any[]) {
     return result;
 }
 function Deck(props: any) {
+    const family=useContext(FamilyContext);
     const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus, occTerms, scenarioRecords} =
         props;
     const terms: OccasionTerms | null = occTerms && occTerms.active.length ? occTerms : null;
     const aliases: Record<string, string> = terms ? terms.aliases : {};
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
-    const outfitRecords = useRecords(outfits);
-    const wardrobeRecords = useRecords(wardrobe);
+    const outfitRecords = useScopedRecords(outfits);
+    const wardrobeRecords = useScopedRecords(wardrobe);
     // Tapping the selected chip again clears it; no chip selected means no filter.
     // Both choices are remembered on the device.
     const [scenario, setScenarioRaw] = useState<string>(() => {
         try {
-            return window.localStorage.getItem('outfits.scen2') || '';
+            return window.localStorage.getItem('outfits.scen2.'+family.user.id) || '';
         } catch {
             return '';
         }
@@ -375,12 +359,12 @@ function Deck(props: any) {
         const v = k === scenario ? '' : k;
         setScenarioRaw(v);
         try {
-            window.localStorage.setItem('outfits.scen2', v);
+            window.localStorage.setItem('outfits.scen2.'+family.user.id, v);
         } catch {}
     };
     const [temp, setTempRaw] = useState<string>(() => {
         try {
-            const v = window.localStorage.getItem('outfits.weather2');
+            const v = window.localStorage.getItem('outfits.weather2.'+family.user.id);
             if (v === null) return 'Pleasant';
             if (v === 'Cold') return 'Cool';
             return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
@@ -392,7 +376,7 @@ function Deck(props: any) {
         const v = k === temp ? '' : k;
         setTempRaw(v);
         try {
-            window.localStorage.setItem('outfits.weather2', v);
+            window.localStorage.setItem('outfits.weather2.'+family.user.id, v);
         } catch {}
     };
     const [editing, setEditing] = useState<any>(null);
@@ -407,7 +391,7 @@ function Deck(props: any) {
     const scenarioOptions = terms
         ? terms.active
         : purpose
-          ? choiceNames(purpose).filter(n => used.has(n) || SCENARIO_ICON[n])
+          ? choiceNames(purpose).filter(n => used.has(n) || (scenarioRecords||[]).some((s:any)=>s.occ===n))
           : Array.from(used).sort();
     // Occasion order, then Hot before All before Cold, then No. Each look keeps its own No.
     const MODE_ORDER: Record<string, number> = {Hot: 0, All: 1, Cold: 2};
@@ -454,22 +438,22 @@ function Deck(props: any) {
     const doReject = async (o: any, why: string) => {
         const fields: any = {[reject.id]: true};
         if (reason) fields[reason.id] = why;
-        await outfits.updateRecordAsync(o.record, fields);
+        await scopedUpdate(family, outfits, o.record, fields);
         setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
     };
     const saveNote = async (o: any, text: string) => {
         if (!reason) return;
-        await outfits.updateRecordAsync(o.record, {[reason.id]: text});
+        await scopedUpdate(family, outfits, o.record, {[reason.id]: text});
     };
     const doUndo = async () => {
         if (!undo) return;
         const fields: any = {[reject.id]: false};
         if (reason) fields[reason.id] = undo.prev || '';
-        await outfits.updateRecordAsync(undo.record, fields);
+        await scopedUpdate(family, outfits, undo.record, fields);
         setUndo(null);
     };
     const toggleLock = async (o: any) => {
-        await outfits.updateRecordAsync(o.record, {[locked.id]: !o.isLocked});
+        await scopedUpdate(family, outfits, o.record, {[locked.id]: !o.isLocked});
     };
     // Manual edits are attributed for audit; only Locked freezes an outfit.
     const canOverride = !!updatedBy && outfits.hasPermissionToUpdateRecords();
@@ -481,7 +465,7 @@ function Deck(props: any) {
         if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
         if (purpose && sel.occ) fields[purpose.id] = {name: sel.occ};
         if (updatedBy) fields[updatedBy.id] = 'Manual';
-        await outfits.updateRecordAsync(o.record, fields);
+        await scopedUpdate(family, outfits, o.record, fields);
     };
     const canCreate = !!(items && purpose && updatedBy && scenarios && locked && reject && retired && outfits.hasPermissionToCreateRecords());
     const createManual = async (sel: any) => {
@@ -493,7 +477,7 @@ function Deck(props: any) {
         if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
         if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
         if (!outfits.hasPermissionToCreateRecords([{fields}])) throw new Error('No permission to create this outfit.');
-        await outfits.createRecordAsync(fields);
+        await scopedCreate(family, outfits, fields);
         setScenarioRaw('');
         setTempRaw('');
         setLockFilter('All');
@@ -1179,6 +1163,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
                 </div>
             </div>
             <div className="mx-auto flex flex-col px-4" style={{maxWidth: 440, gap: 28, paddingTop: 16, paddingBottom: 48}}>
+                <OwnerLine />
                 {occs.length > 0 && (
                     <section>
                         <div style={{fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: sub, marginBottom: 8}}>Occasion</div>
@@ -1365,14 +1350,15 @@ function money(price: string, cur: string) {
 
 
 function Shop({shop, outfits, wardrobe}: any) {
+    const family=useContext(FamilyContext);
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
     const sf = (id: string) => fieldIn(shop, id);
     const of = (id: string) => fieldIn(outfits, id);
     const wf = (id: string) => fieldIn(wardrobe, id);
-    const pickRecords = useRecords(shop);
-    const outfitRecords = useRecords(outfits);
-    const wardrobeRecords = useRecords(wardrobe);
+    const pickRecords = useScopedRecords(shop);
+    const outfitRecords = useScopedRecords(outfits);
+    const wardrobeRecords = useScopedRecords(wardrobe);
     const [filter, setFilter] = useState('To decide');
     const [openId, setOpenId] = useState<string | null>(null);
 
@@ -1424,7 +1410,7 @@ function Shop({shop, outfits, wardrobe}: any) {
         if (sf(F.decision)) fields[F.decision] = value ? {name: value} : null;
         if (sf(F.passReason)) fields[F.passReason] = value === 'Passed' ? note : '';
         if (sf(F.decidedOn)) fields[F.decidedOn] = value ? today() : null;
-        await shop.updateRecordAsync(p.record, fields);
+        await scopedUpdate(family, shop, p.record, fields);
     };
 
     const pageBg = dark ? '#111113' : '#FAFAF8';
@@ -1439,7 +1425,7 @@ function Shop({shop, outfits, wardrobe}: any) {
     if (open) {
         return (
             <div style={shell} className="pb-12">
-                <Detail p={open} looks={looksFor(open.record.id)} onBack={() => setOpenId(null)} canEdit={canEdit} onDecide={decide} t={theme} />
+                <Detail p={open} looks={looksFor(open.record.id)} onBack={() => setOpenId(null)} canEdit={canEdit && owns(shop,open.record,family.user.id)} onDecide={decide} t={theme} />
             </div>
         );
     }
@@ -1799,7 +1785,8 @@ const choices = (f: any): string[] =>
     f && (f.config.type === FieldType.SINGLE_SELECT || f.config.type === FieldType.MULTIPLE_SELECTS) ? f.config.options.choices.map((c: any) => c.name) : [];
 
 function ItemForm({table, record, onClose, embedded}: any) {
-    const records = useRecords(table);
+    const family=useContext(FamilyContext);
+    const records = useScopedRecords(table);
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
     const fld = (id: string) => fieldIn(table, id);
@@ -1849,7 +1836,10 @@ function ItemForm({table, record, onClose, embedded}: any) {
     const [error, setError] = useState<string | null>(null);
 
     const catField = fld(AF.category);
-    const catSelect = choices(catField);
+    const terms = family.records.Terms || [];
+    const taxonomy = (facet:string) => terms.filter((r:any)=>r.getCellValueAsString('Facet')===facet && !r.getCellValue('Retired')).map((r:any)=>r.getCellValueAsString('Term'));
+    const allowedCategories = new Set([...taxonomy('Category'), ...records.map((r:any)=>catField?r.getCellValueAsString(catField):'').filter(Boolean)]);
+    const catSelect = choices(catField).filter(v=>allowedCategories.has(v));
     const catOptions: string[] = useMemo(() => {
         if (catSelect.length) return catSelect;
         if (!catField) return [];
@@ -1890,7 +1880,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
         setSlide(0);
     };
 
-    const canCreate = record ? table.hasPermissionToUpdateRecords([record]) : table.hasPermissionToCreateRecords();
+    const canCreate = record ? owns(table,record,family.user.id) && table.hasPermissionToUpdateRecords([record]) : table.hasPermissionToCreateRecords();
     const ready = v.item.trim().length > 0 && !saving;
 
     const saveEdit = async () => {
@@ -1924,10 +1914,10 @@ function ItemForm({table, record, onClose, embedded}: any) {
             if (removed.length && fld(AF.photos)) {
                 fields[AF.photos] = kept.map(a => ({id: a.id, url: a.url, filename: a.filename}));
             }
-            if (Object.keys(fields).length) await table.updateRecordAsync(record, fields);
+            if (Object.keys(fields).length) await scopedUpdate(family, table, record, fields);
             let photoNote = '';
             if (file && fld(AF.photos)) {
-                if (table.hasPermissionToUploadAttachmentBlobs(record, AF.photos)) {
+                if (latestFamily(family) && table.hasPermissionToUploadAttachmentBlobs(record, AF.photos)) {
                     await table.uploadAttachmentBlobsToRecordAsync(record, AF.photos, [{blob: file, filename: file.name}]);
                 } else {
                     photoNote = ' The photo could not be added here.';
@@ -1965,10 +1955,10 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 const c = cell(id, val);
                 if (c !== undefined) fields[id] = c;
             }
-            const id = await table.createRecordAsync(fields);
+            const id = await scopedCreate(family, table, fields);
             let photoNote = '';
             if (file && fld(AF.photos)) {
-                if (table.hasPermissionToUploadAttachmentBlobs(id, AF.photos)) {
+                if (latestFamily(family) && table.hasPermissionToUploadAttachmentBlobs(id, AF.photos)) {
                     await table.uploadAttachmentBlobsToRecordAsync(id, AF.photos, [{blob: file, filename: file.name}]);
                 } else {
                     photoNote = ' The photo could not be added here.';
@@ -2014,7 +2004,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
 
     const typeChoices = choices(fld(AF.type)).length ? choices(fld(AF.type)) : ['Base', 'Warm', 'Insulation', 'Shoes'];
     const modeChoices = choices(fld(AF.mode)).length ? choices(fld(AF.mode)) : ['All', 'Hot', 'Cold'];
-    const scChoices = choices(fld(AF.scenarios));
+    const scChoices = choices(fld(AF.scenarios)).filter(v=>taxonomy('Occasion').includes(v) || (record && (initial.scenarios||[]).includes(v)));
 
     const textOrChips = (key: string, id: string, label: string, placeholder: string) => {
         const f = fld(id);
@@ -2054,6 +2044,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 </div>
             )}
             <div className="mx-auto flex flex-col px-4 pt-4" style={{maxWidth: 440, gap: 20}}>
+                <OwnerLine record={record} table={table}/>
                 {done && (
                     <div className="flex items-center justify-between rounded-2xl" style={{padding: '12px 16px', background: dark ? 'rgba(48,209,88,0.16)' : '#E8F6EC', gap: 12}}>
                         <span style={{fontSize: 15, fontWeight: 500}}>{done}</span>
@@ -2148,7 +2139,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                                         {c}
                                     </option>
                                 ))}
-                                <option value={OTHER}>Other…</option>
+                                {catField.config.type !== FieldType.SINGLE_SELECT && <option value={OTHER}>Other…</option>}
                             </select>
                             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
                                 style={{position: 'absolute', right: 14, top: 15, pointerEvents: 'none'}} aria-hidden="true">
@@ -2380,7 +2371,7 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
                 <button onClick={() => onClose(null)} style={{minHeight: 40, color: dark ? '#0A84FF' : '#0066CC', fontSize: 15}}>‹ Wardrobe</button>
                 <div className="flex items-center" style={{gap: 12, paddingBottom: 12}}>
                     {piece?.slides?.[0] && <img src={piece.slides[0].url} alt="" style={{width: 64, height: 64, borderRadius: 12, objectFit: 'contain', background: SURFACE}} />}
-                    <div style={{minWidth: 0}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div></div>
+                    <div style={{minWidth: 0}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div><OwnerLine record={record} table={table}/></div>
                 </div>
                 <div role="tablist" className="flex" style={{gap: 6, background: track, padding: 4, borderRadius: 12}}>
                     {['Outfits', 'Edit'].map(k => <button key={k} role="tab" aria-selected={tab === k} onClick={() => change(k)} style={{flex: 1, minHeight: 40, borderRadius: 9, background: tab === k ? t.pill : 'transparent', color: ink, fontSize: 14, fontWeight: tab === k ? 700 : 500}}>{k}{k === 'Outfits' ? ' (' + looks.length + ')' : ''}</button>)}
@@ -2402,8 +2393,8 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
     </div>;
 }
 function Wardrobe({table, deckProps, occTerms}: any) {
-    const records = useRecords(table);
-    const outfitRecords = useRecords(deckProps.outfits);
+    const records = useScopedRecords(table);
+    const outfitRecords = useScopedRecords(deckProps.outfits);
     const {rows} = liveLookRows(deckProps, outfitRecords, records, occTerms?.aliases || {});
     const usage = usageOf(rows);
     const {colorScheme} = useColorScheme();
@@ -2616,7 +2607,7 @@ function readOccasionTerms(table: any, records: any[]): OccasionTerms {
     return {active, aliases, icons};
 }
 function DeckWithTerms({terms, deckProps}: any) {
-    const records = useRecords(terms);
+    const records = useScopedRecords(terms);
     const occTerms = readOccasionTerms(terms, records);
     termIcons = occTerms.icons;
     return <DeckWithScenarios {...deckProps} occTerms={occTerms} />;
@@ -2626,42 +2617,182 @@ function DeckWithScenarios(props: any) {
 }
 function ScenarioReader(props: any) {
     const table = props.scenarioTable;
-    const records = useRecords(table);
+    const records = useScopedRecords(table);
     const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status');
     const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw};});
     return <Deck {...props} scenarioRecords={scenarioRecords} />;
 }
 function WardrobeWithTerms({terms, deckProps, table}: any) {
-    const records = useRecords(terms);
+    const records = useScopedRecords(terms);
     return <Wardrobe table={table} deckProps={deckProps} occTerms={readOccasionTerms(terms, records)} />;
+}
+
+
+// v4: one current family member; scope at the data boundary, not at card rendering.
+// Family-only visibility, NOT authorization / collaborator row-level security.
+const FamilyContext = React.createContext<any>(null);
+const SINGLE_OWNER = new Set(['Outfits', 'Rules', 'Budget Rules']);
+const ownerIds = (table: any, record: any): string[] | null => {
+    const field = fieldIn(table, 'Users');
+    if (!field) return null;
+    try {const v = record.getCellValue(field); return Array.isArray(v) ? v.map(x => x.id || x) : v == null ? [] : null;} catch {return null;}
+};
+function belongs(table: any, record: any, userId: string) {
+    const ids = ownerIds(table, record);
+    return !!ids && (SINGLE_OWNER.has(table.name) ? ids.length === 1 && ids[0] === userId : !ids.length || ids.includes(userId));
+}
+function owns(table: any, record: any, userId: string) {
+    const ids = ownerIds(table, record);
+    return !!ids && ids.length === 1 && ids[0] === userId;
+}
+function scopedKey(userKey: string, value: string) {return JSON.stringify([[userKey], value]);}
+function useScopedRecords(table: any): any[] {
+    const ctx = useContext(FamilyContext);
+    return ctx?.records[table?.name] || [];
+}
+function latestFamily(ctx: any) {
+    const current = ctx.latest.current;
+    if (!current || current.user.id !== ctx.user.id || ctx.selected.current !== ctx.user.id) throw new Error('The family member changed. Open the form again.');
+    return current;
+}
+function verifyLinks(ctx: any, table: any, fields: any) {
+    if (table.name !== 'Outfits') return;
+    for (const [name, target] of [['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist']]) {
+        const f = fieldIn(table, name);
+        if (!f) continue;
+        const links = fields[f.id] ?? fields[name];
+        if (links == null) continue;
+        const allowed = new Set((ctx.records[target] || []).map((r: any) => r.id));
+        if (links.some((l: any) => !allowed.has(l.id || l))) throw new Error('An outfit link is outside this member’s wardrobe.');
+    }
+}
+function scopedFields(ctx: any, table: any, fields: any, create: boolean) {
+    const userField = fieldIn(table, 'Users'), keyField = fieldIn(table, 'Scoped key');
+    if (!userField || !keyField) throw new Error('User scope fields are missing.');
+    const result = {...fields};
+    if (userField.id in fields || 'Users' in fields) throw new Error('Changing ownership is not allowed here.');
+    if (create) result[userField.id] = [{id:ctx.user.id}];
+    const primary = fields[table.primaryField.id] ?? fields[table.primaryField.name];
+    if (primary != null) result[keyField.id] = scopedKey(ctx.user.key, String(primary));
+    else if (create) throw new Error('A name is required.');
+    verifyLinks(ctx, table, result);
+    return result;
+}
+async function scopedUpdate(ctx: any, table: any, record: any, fields: any) {
+    const current = latestFamily(ctx);
+    const r = (current.records[table.name] || []).find((x: any) => x.id === record.id);
+    if (!r || !owns(table, r, ctx.user.id)) throw new Error('Only this member’s own records can be edited here.');
+    const payload = scopedFields(current, table, fields, false);
+    if (table.name === 'Outfits') {
+        const l = fieldIn(table, 'Locked'), rejection = fieldIn(table, 'Reject');
+        if (l && r.getCellValue(l) && Object.keys(payload).some(k => k !== l.id && k !== l.name && k !== fieldIn(table, 'Reject reason')?.id && k !== 'Reject reason')) throw new Error('Unlock the outfit before editing or rejecting it.');
+        if (rejection && payload[rejection.id] === true && l && r.getCellValue(l)) throw new Error('Unlock the outfit before rejecting it.');
+    }
+    if (!table.hasPermissionToUpdateRecords([{id:r.id, fields:payload}])) throw new Error('No permission to edit this record.');
+    return table.updateRecordAsync(r, payload);
+}
+async function scopedCreate(ctx: any, table: any, fields: any) {
+    const current = latestFamily(ctx);
+    const payload = scopedFields(current, table, fields, true);
+    if (table.name === 'Outfits') {
+        const number = fieldIn(table, 'No.');
+        if (!number) throw new Error('Outfit number field is missing.');
+        const nums = (current.ownedOutfits || []).map((r: any) => Number(r.getCellValue(number)) || 0);
+        if (nums.filter((x:number) => x > 0).length !== new Set(nums.filter((x:number) => x > 0)).size) throw new Error('Duplicate outfit numbers need review before adding.');
+        const next = Math.max(0, current.reserved.current, ...nums) + 1;
+        current.reserved.current = next;
+        payload[number.id] = next;
+    }
+    if (!table.hasPermissionToCreateRecords([{fields:payload}])) throw new Error('No permission to create this record.');
+    return table.createRecordAsync(payload);
+}
+function OwnerLine({record, table}: any) {
+    const ctx = useContext(FamilyContext);
+    if (!ctx) return null;
+    const ids = record && table ? ownerIds(table, record) : [ctx.user.id];
+    const label = ids?.length ? ids.map((id:string) => ctx.names[id] || 'Family member').join(', ') : 'Everyone';
+    return <div style={{fontSize:13, opacity:.7, padding:'6px 0'}} aria-label={'Users: '+label}>For {label}</div>;
+}
+function selectTerms(table:any, records:any[], userId:string) {
+    const groups:Record<string,any[]> = {};
+    for (const r of records) {
+        const term = fieldIn(table,'Term'), facet=fieldIn(table,'Facet');
+        if (!term || !facet) continue;
+        const k=JSON.stringify([r.getCellValueAsString(facet),r.getCellValueAsString(term)]);
+        (groups[k] ||= []).push(r);
+    }
+    return Object.values(groups).flatMap(rows => {
+        const own = rows.filter(r=>owns(table,r,userId));
+        const shared = rows.filter(r=>(ownerIds(table,r)||[]).length>0);
+        const global = rows.filter(r=>!(ownerIds(table,r)||[]).length);
+        const eligible=own.length?own:shared.length?shared:global;
+        return eligible.length===1?eligible:[];
+    });
+}
+function FamilyData({tables, user, names, selected, tab, setTab}:any) {
+    const wardrobe = useRecords(tables.wardrobe), rawLooks = useRecords(tables.outfits), picks = useRecords(tables.shop),
+        scenarios = useRecords(tables.scenarioTable), terms = useRecords(tables.terms);
+    const latest=useRef<any>(null), reserved=useRef(0);
+    const visible=(t:any, rs:any[])=>rs.filter(r=>belongs(t,r,user.id));
+    const records:Record<string,any[]> = {'My Wardrobe':visible(tables.wardrobe,wardrobe),'Shopping Shortlist':visible(tables.shop,picks),'Dressing Scenarios':visible(tables.scenarioTable,scenarios),'Terms':selectTerms(tables.terms,visible(tables.terms,terms),user.id)};
+    const ownedOutfits=visible(tables.outfits,rawLooks);
+    const linkSpecs=[['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist']];
+    const idsByTable:Record<string,Set<string>>={};
+    for (const [name, rows] of Object.entries(records)) idsByTable[name]=new Set(rows.map(r=>r.id));
+    records.Outfits=ownedOutfits.filter(r=>linkSpecs.every(([field,target])=>{
+        const f=fieldIn(tables.outfits,field);
+        return !!f && ((r.getCellValue(f)||[]) as any[]).every(l=>idsByTable[target].has(l.id||l));
+    }));
+    const invalid=rawLooks.filter(r=>{const ids=ownerIds(tables.outfits,r);return !ids || ids.length!==1 && (ids.length===0 || ids.includes(user.id));}).length + ownedOutfits.length-records.Outfits.length;
+    const ctx={records,ownedOutfits,user,names,latest,reserved,selected};
+    latest.current=ctx;
+    termIcons=readOccasionTerms(tables.terms,records.Terms).icons;
+    return <FamilyContext.Provider value={ctx}>{invalid>0 && <div role="status" className="px-4 py-2 text-sm" style={{color:'#D97706'}}>{invalid} outfit record(s) hidden because ownership or links need review.</div>}<MemberApp tables={tables} tab={tab} setTab={setTab}/></FamilyContext.Provider>;
 }
 
 function App() {
     const base = useBase();
-    const outfits = tableIn(base, OUTFITS);
-    const wardrobe = tableIn(base, WARDROBE);
-    const shop = tableIn(base, SHOP_TABLE);
-    const terms = tableIn(base, TERMS);
-    const scenarioTable = tableIn(base, 'Dressing Scenarios');
-    const primary = base.tables[0]?.id;
-    const [tab, setTabRaw] = useState<string>(shop && primary === shop.id ? 'shop' : wardrobe && primary === wardrobe.id ? 'wardrobe' : 'outfits');
-    const {colorScheme} = useColorScheme();
-    const dark = colorScheme === 'dark';
-    // Fail closed: v3 UI must never show combined family records before the v4 picker and scoping are implemented.
-    if (tableIn(base, 'Users') || (outfits && fieldIn(outfits, 'Users'))) {
-        return <div className="p-4 text-sm">Family wardrobe is in staging. The user-scoped interface is not ready for cutover.</div>;
-    }
-    if (!outfits || !wardrobe || !shop) {
-        return <div className="p-4 text-sm">This page needs the Outfits, My Wardrobe and Shopping Shortlist tables.</div>;
-    }
-    const setTab = (k: string) => {
-        if (k !== tab) {
-            setTabRaw(k);
-            try {
-                window.scrollTo(0, 0);
-            } catch {}
-        }
-    };
+    const tables={users:tableIn(base,'Users'),outfits:tableIn(base,OUTFITS),wardrobe:tableIn(base,WARDROBE),shop:tableIn(base,SHOP_TABLE),terms:tableIn(base,TERMS),scenarioTable:tableIn(base,'Dressing Scenarios')};
+    if (Object.values(tables).some(t=>!t) || Object.values(tables).filter(t=>t!==tables.users).some(t=>!fieldIn(t,'Users'))) return <div className="p-4 text-sm">Family wardrobe setup is incomplete.</div>;
+    return <FamilyPicker tables={tables}/>;
+}
+function FamilyPicker({tables}:any) {
+    const users=useRecords(tables.users);
+    const {colorScheme}=useColorScheme();
+    const dark=colorScheme==='dark';
+    const bg=dark?'#111113':'#FAFAF8',ink=dark?'#F5F5F7':'#1D1D1F',line=dark?'#404044':'#DAD8D3';
+    const keyField=fieldIn(tables.users,'User key'), activeField=fieldIn(tables.users,'Active');
+    const mapped=users.map(r=>({id:r.id,name:r.name,key:keyField?r.getCellValueAsString(keyField):'',active:!!activeField&&!!r.getCellValue(activeField)}));
+    const members=mapped.filter(u=>u.active&&u.key);
+    const names=Object.fromEntries(mapped.map(u=>[u.id,u.name]));
+    const storage='family.wardrobe.currentUser';
+    const [id,setId]=useState(()=>{try{return window.localStorage.getItem(storage)||'';}catch{return '';}});
+    const selected=useRef(id);
+    const [tab,setTabRaw]=useState('outfits');
+    const [open,setOpen]=useState(false);
+    const member=members.find(u=>u.id===id);
+    selected.current=member?.id||'';
+    const choose=(v:string)=>{selected.current=v;setId(v);setOpen(false);try{window.localStorage.setItem(storage,v);window.scrollTo(0,0);}catch{}};
+    const setTab=(k:string)=>{setTabRaw(k);setOpen(false);try{window.scrollTo(0,0);}catch{}};
+    return <div style={{background:bg,color:ink,minHeight:'100vh',fontFamily:UI_FONT}}>
+        <style>{'.family-main .sticky.top-0{top:56px}.family-main [role=dialog] .sticky.top-0{top:0}'}</style>
+        <header style={{position:'sticky',top:0,zIndex:80,background:bg,borderBottom:'1px solid '+line,height:56}}>
+            <div className="mx-auto flex items-center justify-between px-4" style={{maxWidth:440,height:56,gap:12}}>
+                <span style={{fontSize:23,fontWeight:700,letterSpacing:'-.025em'}}>{tab==='wardrobe'?'Wardrobe':tab==='shop'?'Shopping':'Outfits'}</span>
+                <div className="relative"><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className="flex items-center justify-between" style={{minHeight:40,gap:10,border:'1px solid '+line,borderRadius:12,padding:'0 12px',fontSize:14,fontWeight:600,color:ink,background:bg}}>{member?.name||'Choose member'}<Icon name="chevron" size={17}/></button>
+                    {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,top:46,minWidth:160,background:dark?'#242426':'#FFF',border:'1px solid '+line,borderRadius:12,padding:4,boxShadow:'0 6px 20px rgba(0,0,0,.25)'}}>
+                    {members.length?members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className="flex items-center justify-between" style={{width:'100%',height:44,gap:12,borderRadius:8,padding:'0 10px',background:u.id===id?(dark?'#3A3A3C':'#EEEDEA'):'transparent',fontSize:14,color:ink}}>{u.name}{u.id===id&&<span>✓</span>}</button>):<div className="p-2 text-sm">No active members yet</div>}
+                    </div>}
+                </div>
+            </div>
+        </header>
+        <div className="family-main">{member?<FamilyData key={member.id} tables={tables} user={member} names={names} selected={selected} tab={tab} setTab={setTab}/>:<div className="mx-auto px-4 py-10 text-center" style={{maxWidth:440}}>{members.length?'Choose a family member to see their wardrobe.':'No family member has been activated yet.'}</div>}</div>
+    </div>;
+}
+function MemberApp({tables,tab,setTab}:any) {
+    const {outfits,wardrobe,shop,terms,scenarioTable}=tables;
+    const {colorScheme}=useColorScheme();
+    const dark=colorScheme==='dark';
     const of = (id: string) => fieldIn(outfits, id);
     const wf = (id: string) => fieldIn(wardrobe, id);
     const deckProps = {
