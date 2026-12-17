@@ -1,5 +1,7 @@
 # Job 4: judge a possible buy
 
+**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+
 **Reads:** `model/taxonomy.md` sections 1-3; `model/rules.md` sections Looks,
 Weather; job 3 step 4 (budget); job 2 section 3.
 Base: owned pieces, `Gaps`, `Sizes`, `Brands`, `Budget Rules`.
