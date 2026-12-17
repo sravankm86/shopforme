@@ -240,51 +240,15 @@ function FilterRow(props: {
     );
 }
 
-function Deck(props: any) {
-    const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus, occTerms} =
-        props;
-    const terms: OccasionTerms | null = occTerms && occTerms.active.length ? occTerms : null;
-    const aliases: Record<string, string> = terms ? terms.aliases : {};
-    const {colorScheme} = useColorScheme();
-    const dark = colorScheme === 'dark';
-    const outfitRecords = useRecords(outfits);
-    const wardrobeRecords = useRecords(wardrobe);
-    // Tapping the selected chip again clears it; no chip selected means no filter.
-    // Both choices are remembered on the device.
-    const [scenario, setScenarioRaw] = useState<string>(() => {
-        try {
-            return window.localStorage.getItem('outfits.scen2') || '';
-        } catch {
-            return '';
-        }
-    });
-    const setScenario = (k: string) => {
-        const v = k === scenario ? '' : k;
-        setScenarioRaw(v);
-        try {
-            window.localStorage.setItem('outfits.scen2', v);
-        } catch {}
-    };
-    const [temp, setTempRaw] = useState<string>(() => {
-        try {
-            const v = window.localStorage.getItem('outfits.weather2');
-            if (v === null) return 'Pleasant';
-            if (v === 'Cold') return 'Cool';
-            return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
-        } catch {
-            return 'Pleasant';
-        }
-    });
-    const setTemp = (k: string) => {
-        const v = k === temp ? '' : k;
-        setTempRaw(v);
-        try {
-            window.localStorage.setItem('outfits.weather2', v);
-        } catch {}
-    };
-    const [editing, setEditing] = useState<any>(null);
-    const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
-
+// Shared live-look and usage logic for both tabs.
+function isActiveLook(r: any, {retired, reject, picks}: any) {
+    return !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length);
+}
+function outfitSignature(...groups: Piece[][]) {
+    return 'v1:' + JSON.stringify(groups.map(group => Array.from(new Set(group.map(p => p.id))).sort()));
+}
+function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
+    const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, personImage, personSignature} = props;
     const byId: Record<string, Piece> = {};
     for (const r of wardrobeRecords) {
         const att = r.getCellValue(photos) as any[] | null;
@@ -333,9 +297,8 @@ function Deck(props: any) {
                   .sort((a, b) => a.slot - b.slot)
             : [];
 
-    const choiceNames = (f: any) => ((f?.options?.choices as any[]) || []).map(c => c.name as string);
     const rows = outfitRecords
-        .filter(r => !(retired && r.getCellValue(retired)) && !(reject && r.getCellValue(reject)) && !(picks && ((r.getCellValue(picks) as any[]) || []).length))
+        .filter(r => isActiveLook(r, props))
         .map(r => {
             const raw = purpose ? r.getCellValueAsString(purpose) : '';
             const pv = aliases[raw] || raw;
@@ -347,6 +310,10 @@ function Deck(props: any) {
                   ? ((r.getCellValue(scenarios) as any[]) || []).map(s => s.name as string)
                   : [];
             const pieces = toPieces(r, items);
+            const warmPieces = toPieces(r, warm), insulPieces = toPieces(r, insul);
+            const signature = outfitSignature(pieces, warmPieces, insulPieces);
+            const att = personImage ? (r.getCellValue(personImage) as any[]) || [] : [];
+            const aiImage = personSignature && r.getCellValueAsString(personSignature) === signature && att.length === 1 ? att[0]?.thumbnails?.large?.url || att[0]?.url || null : null;
             const modes = pieces.map(p => p.mode);
             const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
             return {
@@ -357,14 +324,74 @@ function Deck(props: any) {
                 lookMode,
                 shorts: pieces.some(p => p.isShorts),
                 pieces,
-                warmPieces: toPieces(r, warm),
-                insulPieces: toPieces(r, insul),
+                warmPieces,
+                insulPieces,
+                aiImage,
                 isLocked: locked ? !!r.getCellValue(locked) : false,
                 occ: pv,
                 note: reason ? r.getCellValueAsString(reason) : '',
                 updatedBy: updatedBy ? r.getCellValueAsString(updatedBy).trim() : '',
             };
         });
+
+    return {rows, byId};
+}
+function usageOf(rows: any[]) {
+    const result: Record<string, any[]> = {};
+    for (const look of rows) {
+        const ids = new Set<string>([...look.pieces, ...look.warmPieces, ...look.insulPieces].map(p => p.id));
+        for (const id of ids) (result[id] ||= []).push(look);
+    }
+    return result;
+}
+function Deck(props: any) {
+    const {outfits, wardrobe, items, scenarios, reject, reason, photos, category, locked, purpose, warm, insul, wmode, retired, crop, cutout, short, num, picks, updatedBy, wtype, wstatus, occTerms, scenarioRecords} =
+        props;
+    const terms: OccasionTerms | null = occTerms && occTerms.active.length ? occTerms : null;
+    const aliases: Record<string, string> = terms ? terms.aliases : {};
+    const {colorScheme} = useColorScheme();
+    const dark = colorScheme === 'dark';
+    const outfitRecords = useRecords(outfits);
+    const wardrobeRecords = useRecords(wardrobe);
+    // Tapping the selected chip again clears it; no chip selected means no filter.
+    // Both choices are remembered on the device.
+    const [scenario, setScenarioRaw] = useState<string>(() => {
+        try {
+            return window.localStorage.getItem('outfits.scen2') || '';
+        } catch {
+            return '';
+        }
+    });
+    const setScenario = (k: string) => {
+        const v = k === scenario ? '' : k;
+        setScenarioRaw(v);
+        try {
+            window.localStorage.setItem('outfits.scen2', v);
+        } catch {}
+    };
+    const [temp, setTempRaw] = useState<string>(() => {
+        try {
+            const v = window.localStorage.getItem('outfits.weather2');
+            if (v === null) return 'Pleasant';
+            if (v === 'Cold') return 'Cool';
+            return v === '' || BAND_KEYS.includes(v) ? v : 'Pleasant';
+        } catch {
+            return 'Pleasant';
+        }
+    });
+    const setTemp = (k: string) => {
+        const v = k === temp ? '' : k;
+        setTempRaw(v);
+        try {
+            window.localStorage.setItem('outfits.weather2', v);
+        } catch {}
+    };
+    const [editing, setEditing] = useState<any>(null);
+    const [lockFilter, setLockFilter] = useState('All');
+    const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
+
+    const {rows, byId} = liveLookRows(props, outfitRecords, wardrobeRecords, aliases);
+    const choiceNames = (f: any) => ((f?.options?.choices as any[]) || []).map(c => c.name as string);
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
     const used = new Set<string>();
     rows.forEach(x => x.sc.forEach((n: string) => used.add(n)));
@@ -397,7 +424,9 @@ function Deck(props: any) {
     const occasion = scenarioOptions.includes(scenario) ? scenario : '';
     const weatherItems = WEATHERS;
     const band = weatherItems.some(w => w.key === temp) ? temp : '';
-    const shown = rows.filter(x => fitsScenario(x, occasion) && fitsWeather(x, band));
+    const filtered = rows.filter(x => fitsScenario(x, occasion) && fitsWeather(x, band));
+    const matchesLock = (x: any, k: string) => k === 'All' || (k === 'Locked' ? x.isLocked : !x.isLocked);
+    const shown = filtered.filter(x => matchesLock(x, lockFilter));
     // Filters apply top to bottom: Weather (top row) counts are totals,
     // Occasion counts are within the selected weather.
     const weatherCount = (t: string) => rows.filter(x => fitsWeather(x, t)).length;
@@ -448,6 +477,21 @@ function Deck(props: any) {
         if (updatedBy) fields[updatedBy.id] = 'Manual';
         await outfits.updateRecordAsync(o.record, fields);
     };
+    const canCreate = !!(items && purpose && updatedBy && scenarios && locked && reject && retired && outfits.hasPermissionToCreateRecords());
+    const createManual = async (sel: any) => {
+        const ids = [...sel.items, ...sel.warm, ...sel.insul];
+        if (!sel.items.length || !sel.occ || !sel.scenarioId || ids.some((id: string) => !(byId[id] as any)?.kept) || new Set(ids).size !== ids.length) throw new Error('Choose owned, distinct pieces, an occasion and a scenario.');
+        const sc = (scenarioRecords || []).find((r: any) => r.id === sel.scenarioId && r.occ === sel.occ);
+        if (!sc) throw new Error('Choose an active scenario.');
+        const fields: any = {[outfits.primaryField.id]: sel.name.trim() || sel.occ + ' – ' + sel.items.map((id: string) => byId[id].short || byId[id].name).join(' · '), [items.id]: sel.items.map((id: string) => ({id})), [purpose.id]: {name: sel.occ}, [scenarios.id]: [{id: sc.id}], [updatedBy.id]: 'Manual', [locked.id]: false, [reject.id]: false, [retired.id]: false};
+        if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
+        if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
+        if (!outfits.hasPermissionToCreateRecords([{fields}])) throw new Error('No permission to create this outfit.');
+        await outfits.createRecordAsync(fields);
+        setScenarioRaw('');
+        setTempRaw('');
+        setLockFilter('All');
+    };
     useEffect(() => {
         if (!undo) return;
         const t = setTimeout(() => setUndo(null), 6000);
@@ -497,11 +541,16 @@ function Deck(props: any) {
                             pill={pill}
                             dark={dark}
                         />
+                        {locked && <div role="group" aria-label="Lock status" className="flex items-center" style={{padding: '6px 8px 6px 12px', gap: 4, borderTop: '1px solid rgba(128,128,128,0.15)'}}>
+                            <span style={{width: 58, fontSize: 12, color: sub, fontWeight: 600}}>Lock</span>
+                            {['All', 'Locked', 'Unlocked'].map(k => <button key={k} aria-pressed={lockFilter === k} onClick={() => setLockFilter(k)} style={{flex: 1, minHeight: 40, borderRadius: 10, color: ink, fontSize: 12, fontWeight: lockFilter === k ? 700 : 500, background: lockFilter === k ? pill : 'transparent'}}>{k} · {filtered.filter(x => matchesLock(x, k)).length}</button>)}
+                        </div>}
                     </div>
                     <div className="mt-2 flex items-baseline justify-between" style={{color: sub, fontSize: 13, fontWeight: 500}}>
                         <span style={{color: ink, fontWeight: 600}}>
                             {shown.length} {shown.length === 1 ? 'look' : 'looks'}
                         </span>
+                        {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: ink, color: pageBg, borderRadius: 20, minHeight: 36, padding: '0 14px', fontSize: 14, fontWeight: 600}}>+ Add outfit</button>}
                     </div>
                 </div>
             </div>
@@ -562,9 +611,10 @@ function Deck(props: any) {
                     occs={terms ? terms.active : purpose ? choiceNames(purpose) : []}
                     hasWarm={!!warm}
                     hasInsul={!!insul}
+                    scenarioRecords={scenarioRecords || []}
                     dark={dark}
                     onClose={() => setEditing(null)}
-                    onSave={(sel: any) => saveEdit(editing, sel)}
+                    onSave={(sel: any) => editing.isCreate ? createManual(sel) : saveEdit(editing, sel)}
                 />
             )}
         </div>
@@ -574,6 +624,8 @@ function Deck(props: any) {
 function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers, baseKind}: any) {
     const [fold, setFold] = useState<{warm: boolean; insul: boolean}>({warm: false, insul: false});
     const [names, setNames] = useState(false);
+    const [mediaIndex, setMediaIndex] = useState(0);
+    const mediaRef = useRef<HTMLDivElement>(null);
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
@@ -626,6 +678,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
 
     return (
         <article>
+            <div ref={mediaRef} onScroll={e => {const el = e.currentTarget; if (o.aiImage && el.clientWidth) setMediaIndex(Math.round(el.scrollLeft / el.clientWidth));}} style={o.aiImage ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none'} : undefined}>
+              <div style={o.aiImage ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
                 onClick={() => setNames(n => !n)}
                 className="relative select-none overflow-hidden"
@@ -731,6 +785,15 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                     </div>
                 )}
             </div>
+              </div>
+              {o.aiImage && <div style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
+                  <img src={o.aiImage} alt="AI-generated visualization of the complete outfit on the person" style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+                  <span style={{position: 'absolute', bottom: 12, left: 12, background: 'rgba(255,255,255,0.94)', color: '#1D1D1F', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 600}}>AI try-on · all layers</span>
+              </div>}
+            </div>
+            {o.aiImage && <div role="group" aria-label="Outfit images" className="flex justify-center" style={{gap: 8, paddingTop: 8}}>
+                {['Wardrobe collage', 'AI try-on'].map((label, i) => <button key={label} onClick={() => mediaRef.current?.scrollTo({left: i * (mediaRef.current?.clientWidth || 0), behavior: 'smooth'})} aria-pressed={mediaIndex === i} style={{borderRadius: 999, minHeight: 36, padding: '0 12px', fontSize: 12, color: mediaIndex === i ? (dark ? '#111113' : '#fff') : sub, background: mediaIndex === i ? ink : pillBg, border: '1px solid ' + hair}}>{label}</button>)}
+            </div>}
 
             <div style={{padding: '12px 4px 0'}}>
                 <div style={{fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: sub, marginBottom: 2}}>{baseKind}</div>
@@ -1014,13 +1077,19 @@ function Cut({p}: {p: Piece}) {
 
 
 // Full-screen editor for one look. Saving sets Last updated by to Manual.
-function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}: any) {
+function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, onClose, onSave}: any) {
+    const isCreate = !!look.isCreate;
     const [sel, setSel] = useState<any>(() => ({
         items: look.pieces.map((p: any) => p.id),
         warm: look.warmPieces.map((p: any) => p.id),
         insul: look.insulPieces.map((p: any) => p.id),
         occ: look.occ || '',
+        name: '',
+        scenarioId: '',
     }));
+    const matching = (scenarioRecords || []).filter((x: any) => x.occ === sel.occ);
+    const scenarioId = matching.length === 1 ? matching[0].id : sel.scenarioId;
+    const ready = !!sel.items.length && (!isCreate || (!!sel.occ && matching.some((x: any) => x.id === scenarioId)));
     const [adding, setAdding] = useState<string | null>(null);
     const [q, setQ] = useState('');
     const [busy, setBusy] = useState(false);
@@ -1034,7 +1103,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
     const byId: Record<string, any> = {};
     pool.forEach((p: any) => (byId[p.id] = p));
     const groups = [
-        {key: 'items', title: 'Pieces', hint: 'Tops, bottoms and shoes', types: ['Base', 'Shoes', '']},
+        {key: 'items', title: 'Pieces', hint: 'Tops, bottoms and shoes', types: ['Base', 'Dress Jacket', 'Shoes', '']},
         hasWarm && {key: 'warm', title: 'Warm layer', hint: 'Worn over the base at 45–60°F', types: ['Warm']},
         hasInsul && {key: 'insul', title: 'Insulated layer', hint: 'Coat or jacket under 45°F', types: ['Insulation']},
     ].filter(Boolean) as any[];
@@ -1045,14 +1114,14 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
         setQ('');
     };
     const save = async () => {
-        if (!sel.items.length) return;
+        if (!ready) return;
         setBusy(true);
         setErr('');
         try {
-            await onSave(sel);
+            await onSave({...sel, scenarioId});
             onClose();
-        } catch {
-            setErr("That didn't save. Try again.");
+        } catch (e: any) {
+            setErr(e?.message || "That didn't save. Try again.");
         } finally {
             setBusy(false);
         }
@@ -1076,7 +1145,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
     const picker = (gr: any) => {
         const words = q.trim().toLowerCase();
         const cand = pool
-            .filter((p: any) => p.kept && !sel[gr.key].includes(p.id))
+            .filter((p: any) => p.kept && ![...sel.items, ...sel.warm, ...sel.insul].includes(p.id) && (!isCreate || gr.types.includes(p.type)))
             .filter((p: any) => !words || `${p.name} ${p.short || ''} ${p.type}`.toLowerCase().includes(words));
         const byLabel = (x: any, y: any) => label(x).localeCompare(label(y));
         const fit = cand.filter((p: any) => gr.types.includes(p.type)).sort(byLabel);
@@ -1131,7 +1200,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
         );
     };
     return (
-        <div role="dialog" aria-modal="true" aria-label="Edit outfit" className="fixed inset-0 overflow-y-auto" style={{zIndex: 100, background: bg, color: ink, fontFamily: UI_FONT, fontSize: 15}}>
+        <div role="dialog" aria-modal="true" aria-label={isCreate ? 'Add outfit' : 'Edit outfit'} className="fixed inset-0 overflow-y-auto" style={{zIndex: 100, background: bg, color: ink, fontFamily: UI_FONT, fontSize: 15}}>
             <div
                 className="sticky top-0"
                 style={{
@@ -1146,11 +1215,11 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
                     <button onClick={onClose} disabled={busy} style={{minHeight: 44, color: sub, fontSize: 16}}>
                         Cancel
                     </button>
-                    <div style={{fontSize: 17, fontWeight: 600}}>{look.num ? `Edit #${look.num}` : 'Edit outfit'}</div>
+                    <div style={{fontSize: 17, fontWeight: 600}}>{isCreate ? 'New outfit' : look.num ? `Edit #${look.num}` : 'Edit outfit'}</div>
                     <button
                         onClick={save}
-                        disabled={busy || !sel.items.length}
-                        style={{minHeight: 44, color: accent, fontSize: 16, fontWeight: 700, opacity: busy || !sel.items.length ? 0.4 : 1}}
+                        disabled={busy || !ready}
+                        style={{minHeight: 44, color: accent, fontSize: 16, fontWeight: 700, opacity: busy || !ready ? 0.4 : 1}}
                     >
                         {busy ? 'Saving…' : 'Save'}
                     </button>
@@ -1164,7 +1233,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
                             {occs.map((o: string) => (
                                 <button
                                     key={o}
-                                    onClick={() => setSel((s: any) => ({...s, occ: o}))}
+                                    onClick={() => setSel((s: any) => ({...s, occ: o, scenarioId: ''}))}
                                     aria-pressed={sel.occ === o}
                                     className="rounded-full"
                                     style={{
@@ -1183,6 +1252,17 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
                         </div>
                     </section>
                 )}
+                {isCreate && <section>
+                    <label style={{display: 'block', fontSize: 13, fontWeight: 700, color: sub, marginBottom: 8}}>Scenario
+                        <select value={scenarioId} disabled={!sel.occ} onChange={e => setSel((s: any) => ({...s, scenarioId: e.target.value}))} style={{display: 'block', width: '100%', minHeight: 44, marginTop: 8, background: card, color: ink, border: '1px solid ' + line, borderRadius: 12, padding: '0 12px'}}>
+                            <option value="">Select scenario</option>{matching.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                    </label>
+                    {sel.occ && !matching.length && <div style={{fontSize: 13, color: sub}}>No active scenario for this occasion. Add one in Dressing Scenarios first.</div>}
+                    <label style={{display: 'block', fontSize: 13, fontWeight: 700, color: sub, marginTop: 16}}>Outfit name (optional)
+                        <input value={sel.name} onChange={e => setSel((s: any) => ({...s, name: e.target.value}))} placeholder="Automatically named if blank" style={{display: 'block', width: '100%', minHeight: 44, marginTop: 8, background: card, color: ink, border: '1px solid ' + line, borderRadius: 12, padding: '0 12px'}} />
+                    </label>
+                </section>}
                 {groups.map(gr => (
                     <section key={gr.key}>
                         <div className="flex items-baseline justify-between" style={{marginBottom: 8}}>
@@ -1230,7 +1310,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, dark, onClose, onSave}:
                 ))}
                 {err && <div style={{color: dark ? '#FF453A' : '#D70015', fontSize: 14}}>{err}</div>}
                 <p style={{fontSize: 13, color: sub, lineHeight: '18px'}}>
-                    Saving marks this look as your edit. Later outfit runs keep it as you set it and fit everything else around it.
+                    Saved as Manual. Lock the outfit if you want it frozen for future outfit runs.
                 </p>
             </div>
         </div>
@@ -1765,7 +1845,7 @@ function typeWord(cat: string) {
 const choices = (f: any): string[] =>
     f && (f.config.type === FieldType.SINGLE_SELECT || f.config.type === FieldType.MULTIPLE_SELECTS) ? f.config.options.choices.map((c: any) => c.name) : [];
 
-function ItemForm({table, record, onClose}: any) {
+function ItemForm({table, record, onClose, embedded}: any) {
     const records = useRecords(table);
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
@@ -2006,7 +2086,7 @@ function ItemForm({table, record, onClose}: any) {
 
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-48">
-            {onClose && (
+            {onClose && !embedded && (
                 <div className="sticky top-0 px-4 pb-2 pt-2" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
                     <div className="mx-auto flex items-center justify-between" style={{maxWidth: 440}}>
                         <button onClick={() => onClose(null)} className="flex items-center" style={{height: 40, gap: 2, color: dark ? '#0A84FF' : '#0066CC', fontSize: 16, fontWeight: 500, background: 'transparent', border: 'none', cursor: 'pointer', marginLeft: -6}}>
@@ -2311,7 +2391,7 @@ function PieceCard({p, onOpen, t}: any) {
     const [i, setI] = useState(0);
     return (
         <article>
-            <div onClick={onOpen} style={{cursor: 'pointer'}} role="button" aria-label={`Edit ${p.title}`}>
+            <div onClick={onOpen} style={{cursor: 'pointer'}} role="button" aria-label={`View ${p.title}`}>
                 {p.slides.length ? (
                     <Carousel slides={p.slides} radius={20} pad={12} bg={SURFACE} index={i} onIndex={setI} t={t} />
                 ) : (
@@ -2326,13 +2406,53 @@ function PieceCard({p, onOpen, t}: any) {
                     {[p.type, p.kind].filter(Boolean).join('  ·  ')}
                     {p.slides.length > 1 ? `  ·  ${p.slides.length} photos` : ''}
                 </span>
+                <span style={{color: t.ink, fontSize: 12, fontWeight: 600}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
             </button>
         </article>
     );
 }
 
-function Wardrobe({table}: any) {
+function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
+    const [tab, setTab] = useState('Outfits');
+    const [filter, setFilter] = useState('All');
+    const {dark, ink, sub, track} = t;
+    const groups: Record<string, any[]> = {};
+    for (const look of looks) (groups[look.sc[0] || 'No occasion'] ||= []).push(look);
+    const order = [...(occTerms?.active || []), ...Object.keys(groups)].filter((k, i, a) => a.indexOf(k) === i && groups[k]?.length);
+    const active = order.includes(filter) ? filter : 'All';
+    const change = (k: string) => {setTab(k); try { window.scrollTo(0, 0); } catch {} };
+    return <div style={{background: dark ? '#111113' : '#FAFAF8', color: ink, minHeight: '100vh', fontFamily: UI_FONT}}>
+        <header className="sticky top-0 px-4 py-2" style={{zIndex: 22, background: dark ? '#111113' : '#FAFAF8', borderBottom: '1px solid ' + track}}>
+            <div className="mx-auto" style={{maxWidth: 440}}>
+                <button onClick={() => onClose(null)} style={{minHeight: 40, color: dark ? '#0A84FF' : '#0066CC', fontSize: 15}}>‹ Wardrobe</button>
+                <div className="flex items-center" style={{gap: 12, paddingBottom: 12}}>
+                    {piece?.slides?.[0] && <img src={piece.slides[0].url} alt="" style={{width: 64, height: 64, borderRadius: 12, objectFit: 'contain', background: SURFACE}} />}
+                    <div style={{minWidth: 0}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div></div>
+                </div>
+                <div role="tablist" className="flex" style={{gap: 6, background: track, padding: 4, borderRadius: 12}}>
+                    {['Outfits', 'Edit'].map(k => <button key={k} role="tab" aria-selected={tab === k} onClick={() => change(k)} style={{flex: 1, minHeight: 40, borderRadius: 9, background: tab === k ? t.pill : 'transparent', color: ink, fontSize: 14, fontWeight: tab === k ? 700 : 500}}>{k}{k === 'Outfits' ? ' (' + looks.length + ')' : ''}</button>)}
+                </div>
+            </div>
+        </header>
+        {tab === 'Edit' ? <ItemForm table={table} record={record} onClose={onClose} embedded /> :
+            <div className="mx-auto px-4 pt-4 pb-12" style={{maxWidth: 440}}>
+                {looks.length ? <>
+                    <div className="flex flex-wrap" aria-label="Filter by occasion" style={{gap: 6, marginBottom: 20}}>
+                        {['All', ...order].map(k => <button key={k} aria-pressed={active === k} onClick={() => setFilter(k)} style={{padding: '0 12px', minHeight: 36, borderRadius: 18, background: active === k ? ink : track, color: active === k ? (dark ? '#111113' : '#fff') : ink, fontSize: 13}}>{k} · {k === 'All' ? looks.length : groups[k].length}</button>)}
+                    </div>
+                    {(active === 'All' ? order : [active]).map(k => <section key={k} style={{marginBottom: 28}}>
+                        <h2 style={{fontSize: 17, fontWeight: 700, marginBottom: 14}}>{k} ({groups[k].length})</h2>
+                        <div className="flex flex-col" style={{gap: 28}}>{groups[k].slice().sort((a,b) => a.num-b.num).map(o => <OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm: o.warmPieces.length > 0, insul: o.insulPieces.length > 0}} baseKind={o.lookMode === 'Hot' ? 'Hot base' : 'Cool base'} />)}</div>
+                    </section>)}
+                </> : <div style={{textAlign: 'center', padding: '36px 12px', color: sub}}>Not part of any active outfits yet.</div>}
+            </div>}
+    </div>;
+}
+function Wardrobe({table, deckProps, occTerms}: any) {
     const records = useRecords(table);
+    const outfitRecords = useRecords(deckProps.outfits);
+    const {rows} = liveLookRows(deckProps, outfitRecords, records, occTerms?.aliases || {});
+    const usage = usageOf(rows);
     const {colorScheme} = useColorScheme();
     const dark = colorScheme === 'dark';
     const fld = (id: string) => fieldIn(table, id);
@@ -2360,6 +2480,7 @@ function Wardrobe({table}: any) {
             return {
                 r,
                 id: r.id,
+                count: (usage[r.id] || []).length,
                 title: str(r, AF.short) || r.name,
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
@@ -2385,7 +2506,8 @@ function Wardrobe({table}: any) {
 
     if (open) {
         const rec = open === 'new' ? null : (records || []).find((r: any) => r.id === open);
-        if (open === 'new' || rec) return <ItemForm key={open} table={table} record={rec || null} onClose={close} />;
+        if (open === 'new') return <ItemForm key={open} table={table} record={null} onClose={close} />;
+        if (rec) return <PieceDetail key={open} table={table} record={rec} piece={pieces.find((p: any) => p.id === open)} looks={usage[open] || []} occTerms={occTerms} onClose={close} t={t} />;
     }
 
     // Category filter: merge case and simple plurals (Shirt/Shirts, shoes/Shoes) for the chips only.
@@ -2527,7 +2649,21 @@ function DeckWithTerms({terms, deckProps}: any) {
     const records = useRecords(terms);
     const occTerms = readOccasionTerms(terms, records);
     termIcons = occTerms.icons;
-    return <Deck {...deckProps} occTerms={occTerms} />;
+    return <DeckWithScenarios {...deckProps} occTerms={occTerms} />;
+}
+function DeckWithScenarios(props: any) {
+    return props.scenarioTable ? <ScenarioReader {...props} /> : <Deck {...props} scenarioRecords={[]} />;
+}
+function ScenarioReader(props: any) {
+    const table = props.scenarioTable;
+    const records = useRecords(table);
+    const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status');
+    const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw};});
+    return <Deck {...props} scenarioRecords={scenarioRecords} />;
+}
+function WardrobeWithTerms({terms, deckProps, table}: any) {
+    const records = useRecords(terms);
+    return <Wardrobe table={table} deckProps={deckProps} occTerms={readOccasionTerms(terms, records)} />;
 }
 
 function App() {
@@ -2536,6 +2672,7 @@ function App() {
     const wardrobe = tableIn(base, WARDROBE);
     const shop = tableIn(base, SHOP_TABLE);
     const terms = tableIn(base, TERMS);
+    const scenarioTable = tableIn(base, 'Dressing Scenarios');
     const primary = base.tables[0]?.id;
     const [tab, setTabRaw] = useState<string>(shop && primary === shop.id ? 'shop' : wardrobe && primary === wardrobe.id ? 'wardrobe' : 'outfits');
     const {colorScheme} = useColorScheme();
@@ -2557,7 +2694,10 @@ function App() {
         outfits,
         wardrobe,
         items: of('Wardrobe Items'),
-        scenarios: null,
+        scenarios: of('Dressing Scenarios'),
+        scenarioTable,
+        personImage: of('On-person image'),
+        personSignature: of('On-person image signature'),
         reject: of('Reject'),
         reason: of('Reject reason'),
         locked: of('Locked'),
@@ -2592,7 +2732,7 @@ function App() {
                     terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? (
                         <DeckWithTerms terms={terms} deckProps={deckProps} />
                     ) : (
-                        <Deck {...deckProps} occTerms={null} />
+                        <DeckWithScenarios {...deckProps} occTerms={null} />
                     )
                 ) : (
                     <div className="p-4 text-sm">Outfit fields are missing.</div>
@@ -2602,7 +2742,7 @@ function App() {
                 <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} />
             </div>
             <div style={{display: tab === 'wardrobe' ? 'block' : 'none', paddingBottom: TAB_H}}>
-                <Wardrobe table={wardrobe} />
+                {terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? <WardrobeWithTerms table={wardrobe} deckProps={deckProps} terms={terms} /> : <Wardrobe table={wardrobe} deckProps={deckProps} occTerms={null} />}
             </div>
 
             <nav
