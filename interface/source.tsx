@@ -102,6 +102,7 @@ const ICONS: Record<string, React.ReactNode> = {
     person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,
     filter: <><path d="M4 7h16M7 12h10m-7 5h4" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></>,
     edit: (
         <>
             <path d="M12 20h9" />
@@ -561,7 +562,7 @@ function Deck(props: any) {
                                     })}
                                 </div>
                             )}
-                            {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: ink, color: pageBg, borderRadius: 20, minHeight: 44, padding: '0 10px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Add outfit</button>}
+                            {canCreate && <button onClick={() => setEditing({isCreate: true, pieces: [], warmPieces: [], insulPieces: [], occ: occasion})} style={{background: '#000', color: '#FFF', border: '1px solid ' + (dark ? '#555558' : '#000'), borderRadius: 20, minHeight: 44, padding: '0 14px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Outfit</button>}
                         </div>
                     </div>
                 </div>
@@ -772,7 +773,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', color: ink, overflowWrap: 'anywhere'}}>
                     {pieces.map(p => p.short || p.name).join('  ·  ')}
                 </div>
-                {o.sc.length > 0 && <span className="flex shrink-0 items-center" style={{gap: 3, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n}>{occIcon(n) || n}</span>)}</span>}
+                {o.sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n} className="flex items-center justify-center" style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
             </div>
 
             {layers.warm && (
@@ -2404,6 +2405,10 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     const fld = (id: string) => fieldIn(table, id);
     const [open, setOpen] = useState<string | null>(null);
     const [cat, setCat] = useState('All');
+    const [occ, setOcc] = useState('');
+    const [weather, setWeather] = useState('');
+    const [outfitCount, setOutfitCount] = useState('');
+    const [query, setQuery] = useState('');
     const [msg, setMsg] = useState<string | null>(null);
     useEffect(() => {
         if (!msg) return;
@@ -2431,6 +2436,9 @@ function Wardrobe({table, deckProps, occTerms}: any) {
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
                 ckey: str(r, AF.category).toLowerCase().replace(/\s+/g, ' '),
+                occasions: (fld(AF.scenarios) ? ((r.getCellValue(fld(AF.scenarios)) || []) as any[]).map(c => occTerms?.aliases?.[c.name] || c.name) : []),
+                weather: str(r, AF.mode) || 'All',
+                search: [r.name, str(r, AF.short), str(r, AF.brand), str(r, AF.category), str(r, AF.color), str(r, AF.type)].join(' ').toLowerCase(),
                 slides: atts.map(a => ({id: a.id, url: a.thumbnails?.large?.url || a.url})),
             };
         })
@@ -2470,48 +2478,56 @@ function Wardrobe({table, deckProps, occTerms}: any) {
     });
     const cats = [{key: 'All', label: 'All', n: pieces.length}].concat(Object.values(catMap).sort((a, b) => (a.key === '~other' ? 1 : b.key === '~other' ? -1 : b.n - a.n || a.label.localeCompare(b.label))));
     const active = cat === 'All' || catMap[cat] ? cat : 'All';
-    const shown = pieces.filter((p: any) => active === 'All' || p.ckey === active);
+    const taggedOccasions: string[] = Array.from(new Set<string>(pieces.flatMap((p: any) => p.occasions)));
+    const occasionOptions = [...(occTerms?.active || taggedOccasions)].filter((v: string, i: number, a: string[]) => a.indexOf(v) === i);
+    const weatherOptions = Array.from(new Set<string>(['All', 'Hot', 'Cold', ...pieces.map((p: any) => p.weather)]));
+    const counts = Array.from(new Set<number>([0, ...pieces.map((p: any) => p.count)])).sort((a, b) => a - b);
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = pieces.filter((p: any) =>
+        (active === 'All' || p.ckey === active) &&
+        (!occ || (occ === '~untagged' ? !p.occasions.length : p.occasions.includes(occ))) &&
+        (!weather || p.weather === weather) &&
+        (!outfitCount || p.count === Number(outfitCount)) &&
+        terms.every(term => p.search.includes(term))
+    );
+    const filtering = active !== 'All' || !!occ || !!weather || !!outfitCount || !!query;
+    const reset = () => {setCat('All'); setOcc(''); setWeather(''); setOutfitCount(''); setQuery('');};
     const canAdd = table.hasPermissionToCreateRecords();
+    const filterStyle: React.CSSProperties = {minHeight: 44, minWidth: 0, width: '100%', borderRadius: 12, background: t.track, color: ink, border: '1px solid ' + (dark ? '#404044' : '#DAD8D3'), fontSize: 16, padding: '0 8px', cursor: 'pointer'};
 
     return (
         <div style={{minHeight: '100vh', background: dark ? '#111113' : '#FAFAF8', color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
             <div className="sticky top-0 px-4 pb-3 pt-3" style={{zIndex: 20, background: dark ? 'rgba(17,17,19,0.86)' : 'rgba(250,250,248,0.86)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)'}}>
                 <div className="mx-auto flex flex-col" style={{maxWidth: 440}}>
-                    <div className="wd-car flex" role="tablist" aria-label="Category" style={{gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px', padding: '2px 16px'}}>
-                        {cats.map(c => {
-                            const on = c.key === active;
-                            return (
-                                <button
-                                    key={c.key}
-                                    role="tab"
-                                    aria-selected={on}
-                                    onClick={() => setCat(c.key)}
-                                    className="flex shrink-0 items-center rounded-full"
-                                    style={{height: 36, padding: '0 14px', gap: 6, whiteSpace: 'nowrap', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer', border: 'none', background: on ? ink : t.track, color: on ? (dark ? '#1D1D1F' : '#FFFFFF') : ink}}
-                                >
-                                    {c.label}
-                                    <span style={{fontSize: 12, fontWeight: 500, opacity: 0.7}}>{c.n}</span>
-                                </button>
-                            );
-                        })}
+                    <div className="flex items-center" style={{gap: 8}}>
+                        <label className="flex min-w-0 flex-1 items-center" style={{gap: 8, minHeight: 44, borderRadius: 12, padding: '0 10px', background: t.track, color: sub, border: '1px solid ' + (dark ? '#404044' : '#DAD8D3')}}>
+                            <Icon name="search" size={19} />
+                            <input type="search" aria-label="Search wardrobe" placeholder="Search wardrobe" value={query} onChange={e => setQuery(e.target.value)} style={{minWidth: 0, width: '100%', fontSize: 16, background: 'transparent', color: ink, border: 'none', padding: '8px 0'}} />
+                        </label>
+                        {canAdd && <button onClick={() => go('new')} style={{minHeight: 44, flexShrink: 0, background: '#000', color: '#FFF', border: '1px solid ' + (dark ? '#555558' : '#000'), borderRadius: 20, padding: '0 14px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap'}}>+ Piece</button>}
                     </div>
-                    <div className="mt-2 flex items-center justify-between">
-                        <span style={{fontSize: 13, fontWeight: 600}}>
-                            {shown.length} {shown.length === 1 ? 'piece' : 'pieces'}
-                        </span>
-                        {canAdd && (
-                            <button
-                                onClick={() => go('new')}
-                                className="flex items-center rounded-full"
-                                style={{height: 36, padding: '0 14px 0 10px', gap: 4, background: ink, color: dark ? '#1D1D1F' : '#FFFFFF', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer'}}
-                            >
-                                <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
-                                    <path d="M12 5v14M5 12h14" />
-                                </svg>
-                                Add piece
-                            </button>
-                        )}
+                    <div className="grid grid-cols-2" role="group" aria-label="Wardrobe filters" style={{gap: 8, marginTop: 8}}>
+                        <select aria-label="Category" value={active} onChange={e => setCat(e.target.value)} style={filterStyle}>
+                            {cats.map(c => <option key={c.key} value={c.key}>{c.key === 'All' ? 'Category' : c.label}</option>)}
+                        </select>
+                        <select aria-label="Occasion" value={occ} onChange={e => setOcc(e.target.value)} style={filterStyle}>
+                            <option value="">Occasion</option>
+                            {occasionOptions.map((k: string) => <option key={k} value={k}>{k}</option>)}
+                            <option value="~untagged">Untagged</option>
+                        </select>
+                        <select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)} style={filterStyle}>
+                            <option value="">Weather</option>
+                            {weatherOptions.map(k => <option key={k} value={k}>{k === 'All' ? 'All-season' : k}</option>)}
+                        </select>
+                        <select aria-label="Number of active outfits" value={outfitCount} onChange={e => setOutfitCount(e.target.value)} style={filterStyle}>
+                            <option value=""># Outfits</option>
+                            {counts.map(n => <option key={n} value={String(n)}>{n} {n === 1 ? 'outfit' : 'outfits'}</option>)}
+                        </select>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between" style={{minHeight: 28}}>
+                        <span aria-live="polite" style={{fontSize: 13, fontWeight: 600}}>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span>
+                        {filtering && <button onClick={reset} style={{minHeight: 44, color: dark ? '#58A6FF' : '#0066CC', fontSize: 13, fontWeight: 600}}>Clear filters</button>}
                     </div>
                 </div>
             </div>
@@ -2532,7 +2548,7 @@ function Wardrobe({table, deckProps, occTerms}: any) {
                 {!shown.length && (
                     <div className="mt-16 flex flex-col items-center text-center">
                         <div className="text-4xl">🧺</div>
-                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>Nothing here yet</p>
+                        <p className="mt-3" style={{fontFamily: TITLE_FONT, fontSize: 22, fontWeight: 600}}>{filtering ? 'No matching pieces' : 'Nothing here yet'}</p>
                     </div>
                 )}
             </div>
