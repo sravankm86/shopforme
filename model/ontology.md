@@ -8,7 +8,7 @@ classes, relationships and constraints so it can be implemented in any store
 
 | Class | What it is | One record per |
 | --- | --- | --- |
-| Person | Whose wardrobe this is | person (one base each) |
+| Person | Whose wardrobe this is | Users record (one shared family base) |
 | Piece | A garment or pair of shoes the person has or had | physical item |
 | Look | A combination of pieces for one scenario (also called outfit) | combination |
 | Scenario | A reason to dress, with its own constraints | scenario per person |
@@ -22,7 +22,7 @@ classes, relationships and constraints so it can be implemented in any store
 | Brand | A brand the person buys from | brand |
 | BudgetRule | A spending limit | rule |
 | SizeProfile | The person's current size per category | category |
-| Setting | A key/value setting for this person (Config) | key |
+| Setting | A key/value setting for this person (Config) | key + user scope |
 
 ## Relationships
 
@@ -137,3 +137,7 @@ erDiagram
 Terms tag records by value (select fields use the term's text), not by link,
 so the everyday tables stay simple. The Terms table is where an agent checks
 what a value means and whether it is still in use (`Retired`, `Maps to`).
+
+## Multi-user scope
+
+A many-to-many Users link on every non-Users table determines applicability. Blank is global; multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
