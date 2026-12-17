@@ -61,7 +61,7 @@ class Base:
         self.tables = {t["name"]:t for t in self.get(f"{API}/meta/bases/{base}/tables")["tables"]}
         required = {
             "Users": ("Name", "User key", "Active"),
-            "Config": ("Key", "Value", "Reference photos", "Users"),
+            "Config": ("Key", "Value", "Reference photos", "Users", "Scoped key"),
             "Outfits": ("Users", *ROLES, "Reject", "Retired", "Shopping picks", "Occasion", IMAGE, SIG, AGENT),
             "My Wardrobe": ("Users", "Status", "Photos"),
             "Rules": ("Status", "Users"),
@@ -69,8 +69,10 @@ class Base:
         for name, fields in required.items():
             if name not in self.tables or not set(fields) <= {f["name"] for f in self.tables[name]["fields"]}:
                 raise Stop(f"Missing expected schema for {name}; run job 0.")
-        if not self.record("Users", self.user).get("Active"):
-            raise Stop("Selected User is inactive; no cutover.")
+        member = self.record("Users", self.user)
+        if not member.get("Active") or not member.get("User key"):
+            raise Stop("Selected User is inactive or missing a stable key; no cutover.")
+        self.user_key = member["User key"]
         self.attachment_id = next(f["id"] for f in self.tables["Outfits"]["fields"] if f["name"] == IMAGE and f["type"] == "multipleAttachments")
 
     def get(self, url):
@@ -86,7 +88,8 @@ class Base:
     def config(self):
         rows, offset = [], None
         while True:
-            query = {"filterByFormula": "{Key}='person_reference_photos'"}
+            scoped = json.dumps([[self.user_key], "person_reference_photos"], ensure_ascii=False, separators=(",", ":"))
+            query = {"filterByFormula": "{Scoped key}=" + json.dumps(scoped, ensure_ascii=False)}
             if offset: query["offset"] = offset
             page = self.get(self.table_url("Config") + "?" + urlencode(query))
             rows += [r for r in page["records"] if r["fields"].get("Users") == [self.user]]
