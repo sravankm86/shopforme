@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {stripTypeScriptTypes}=require('node:module');
 const s=fs.readFileSync(__dirname+'/source.tsx','utf8');
-const code=s.slice(s.indexOf('function collagePieces('),s.indexOf('function OutfitCard('));
+const code=s.slice(s.indexOf('function collagePieces('),s.indexOf('const REJECTION_LABELS'));
 const {collagePieces}=new Function(stripTypeScriptTypes(code)+';return {collagePieces}')();
 const top={id:'top',slot:2},pants={id:'pants',slot:3},shoe={id:'shoe',slot:4},cardigan={id:'warm',slot:1},unknown={id:'unknown',slot:9};
 const base=[top,pants,shoe];

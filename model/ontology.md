@@ -15,6 +15,8 @@ classes, relationships and constraints so it can be implemented in any store
 | WeatherBand | A feels-like temperature range | band (configuration, not data) |
 | Rule | A rule or standing preference, stated or inferred (see rule-framework.md) | rule |
 | Decision | Something the person decided, with their reason (append-only log) | decision |
+| RejectionFeedback | A person's explicit negative judgment of exactly one Piece, Look, or ShoppingPick, with one or more shared reason labels and optional contextual note | current feedback on target; historical events in Decision |
+| RejectionReason | Fixed vocabulary: Fit, Fabric, Color, Style, Matching, Other; meanings depend on the target (taxonomy.md §10) | reason label |
 | Question | Something an agent asked and is still waiting for | question |
 | Term | One allowed value of a facet (the taxonomy, stored as data) | term |
 | Gap | Wardrobe Insight: evidence-backed need or risk | gap |
@@ -57,6 +59,11 @@ As triples:
 | Piece | hasLayer | Layer | exactly 1 |
 | Piece | hasWeatherMode | Hot, Cold or All | exactly 1 |
 | Piece | hasStatus | Status | exactly 1 |
+| RejectionFeedback | targets | Piece OR Look OR ShoppingPick | exactly 1 |
+| RejectionFeedback | expressedBy | Person | exactly 1 |
+| RejectionFeedback | hasReason | RejectionReason | 1..6 (legacy unlabeled allowed) |
+| RejectionFeedback | hasNote | text | 0..1 |
+| Decision | records | RejectionFeedback event | 0..1 |
 | Gap | forScenario | Scenario | 0..n (optional) |
 | Gap | resolver | WardrobePiece | 0..n |
 | Gap | hasPick | ShoppingPick | 0..n (optional) |
@@ -147,3 +154,7 @@ A Users link on every non-Users table determines applicability. For Outfits, Rul
 ## Watchlist provenance
 
 Wardrobe.Watchlist source identifies the original product. Outfits.Watchlist origins retains dependency history after purchase transfer. Shopping picks identifies currently unpurchased dependencies; Wardrobe Items, Warm layer and Insulation identify wardrobe pieces. One contextual outfit note and optional exclusive Locked/Reject judgment form the taste signals (model/taste.md). See model/watchlist.md for recommendation and promotion.
+
+## Rejection boundaries
+
+Feedback is stored on the relevant record, with scoped Decisions for history. Rejection is distinct from acquisition status, objective size, recommendation, and context notes. Rejecting a look does not reject its components; rejecting a piece or watchlist product does not reject or unlock a look. Only an explicit human judgment creates or changes feedback. See taxonomy.md §10 and job 5.

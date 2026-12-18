@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.14
+Current version: 4.15
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -13,12 +13,17 @@ schema version and the only compatibility gate. If an existing global
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
 
+## 4.15
+- Interface only, on top of 4.14. No new field and no record migration. Shopping cards and the item deep-dive use the Wardrobe and Outfits carousel. Horizontal scroll-snap and passive dots only. No previous or next arrows. The item title has no chevron.
+- Scenario preference and outfit counts share one inline strip on an existing row: the card's price row, and the deep-dive title row. Each stored Shopping Shortlist.Scenario preference is its scenario icon plus the count of available outfits for that scenario (distinct Locked + Pending, 0 when none). No separate scenario line, no "No scenarios" fallback, and no total such as `2 outfits`. An empty Scenario preference shows no strip.
+- Shopping item actions on the card and in the deep-dive stay the icon-only Note, Thumbs-down, and Lock buttons. Thumbs-down opens the 4.14 rejection sheet and requires one or more Rejection reasons. No text Add note, Accept, or Reject buttons.
+- The Shopping Outfits tab renders the existing OutfitCard. Its thumbs-down opens the same rejection sheet and passes the chosen labels through. An already-rejected shopping look can undo from that sheet. No separate shopping outfit card.
+- Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror.
+
 ## 4.14
-- Interface: Shopping cards and the item deep-dive use the Wardrobe and Outfits carousel. Horizontal scroll-snap and passive dots only. No previous or next arrows. The item title has no chevron.
-- Scenario preference and outfit counts share one inline strip on an existing row: the card's price row, and the deep-dive title row. Each stored Shopping Shortlist.Scenario preference is its scenario icon plus the count of available outfits for that scenario (distinct Locked + Pending, 0 when none). No separate scenario line, no "No scenarios" fallback, and no total such as `2 outfits`. An empty Scenario preference shows no strip. No new field.
-- Shopping item actions on the card and in the deep-dive are the same icon-only Note, Thumbs-down, and Lock buttons used on Outfits. No text Add note, Accept, or Reject buttons.
-- The Shopping Outfits tab renders the existing OutfitCard component unchanged. No separate shopping outfit card.
-- Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror. No record migration.
+- Shared rejection taxonomy across wardrobe pieces, outfits and watchlist items: exact six multiple-select options Fit, Fabric, Color, Style, Matching, Other; descriptions in model/taxonomy.md §10 and ontology.md. Fit is separate from objective size; Style on outfits means the overall styles do not work well together. Multiple reasons allowed; at least one for new rejection, optional notes even Other.
+- Add `Rejection reasons` to My Wardrobe, Outfits and Shopping Shortlist; add My Wardrobe `Reject` checkbox and optional `Reject reason` multiline text. Preserve existing outfit `Reject reason`, watchlist `Pass reason`, item decisions and all ownership/lifecycle fields. No backfill or record migration; legacy unlabeled rejection stays valid. Current rejection writes stay on their target, with scoped Decisions history. Undo clears active labels. Rejected pieces stay owned and visible; exclude from new agent looks unless explicitly requested, never cascade to existing looks.
+- Shared bottom sheet on wardrobe cards, outfit cards and watchlist cards/Details and watchlist outfit review. Expose the new fields and decision links in both custom elements; rebuild and publish. Validate exact choices, compilation, permissions and both releases before advancing global Config.schema_version/repo_version.
 
 ## 4.13
 - Shopping cards and item Details show the existing Shopping Shortlist.Scenario preference, with the same icons as a wardrobe piece. When that field is empty, show the distinct scenarios of the item's linked non-rejected outfits. No new table or field. No record migration.

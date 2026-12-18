@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.14",
+  "version": "4.15",
   "tables": [
     {
       "name": "Users",
@@ -285,6 +285,29 @@
           "links_to": "Shopping Shortlist",
           "inverse_name": "Purchased wardrobe items",
           "description": "Original watchlist item for exact same purchased physical garment; one source per promoted piece."
+        },
+        {
+          "name": "Rejection reasons",
+          "type": "multipleSelects",
+          "choices": [
+            "Fit",
+            "Fabric",
+            "Color",
+            "Style",
+            "Matching",
+            "Other"
+          ],
+          "description": "Human-selected rejection reasons. Fit, Fabric, Color, Style, Matching, Other. See model/taxonomy.md for context-specific definitions."
+        },
+        {
+          "name": "Reject",
+          "type": "checkbox",
+          "description": "Human rejects this piece for styling; does not change ownership, purchase or return status."
+        },
+        {
+          "name": "Reject reason",
+          "type": "multilineText",
+          "description": "Optional human note about why the piece was rejected."
         }
       ]
     },
@@ -729,6 +752,19 @@
           "name": "Use / layer context",
           "type": "singleLineText",
           "description": "Original or additional use/layer context, not garment category (e.g. workout, lounge, mid layer). Preserve independently of Type and Scenario preference."
+        },
+        {
+          "name": "Rejection reasons",
+          "type": "multipleSelects",
+          "choices": [
+            "Fit",
+            "Fabric",
+            "Color",
+            "Style",
+            "Matching",
+            "Other"
+          ],
+          "description": "Human-selected rejection reasons. Fit, Fabric, Color, Style, Matching, Other. See model/taxonomy.md for context-specific definitions."
         }
       ]
     },
@@ -899,6 +935,19 @@
           "links_to": "Shopping Shortlist",
           "inverse_name": "Origin outfits",
           "description": "All original watchlist dependencies retained after promotion; Shopping picks are remaining dependencies."
+        },
+        {
+          "name": "Rejection reasons",
+          "type": "multipleSelects",
+          "choices": [
+            "Fit",
+            "Fabric",
+            "Color",
+            "Style",
+            "Matching",
+            "Other"
+          ],
+          "description": "Human-selected rejection reasons. Fit, Fabric, Color, Style, Matching, Other. See model/taxonomy.md for context-specific definitions."
         }
       ]
     },

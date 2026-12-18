@@ -4,9 +4,10 @@ const assert = require('node:assert/strict');
 const {stripTypeScriptTypes} = require('node:module');
 const source = fs.readFileSync(__dirname + '/source.tsx', 'utf8');
 const helpers = source.slice(source.indexOf('function isActiveLook('), source.indexOf('function Deck('));
+const rejection = source.slice(source.indexOf('const REJECTION_LABELS'), source.indexOf('function rejectionCells('));
 // Minimal synthetic wardrobe fixtures; no Airtable or private data.
 const prelude = "const SLOT = {}; const parseCrop = () => ({}); const isShortsPiece = () => false;";
-const {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf} = new Function(prelude + stripTypeScriptTypes(helpers) + '; return {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf};')();
+const {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf} = new Function(prelude + stripTypeScriptTypes(rejection + helpers) + '; return {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf};')();
 const a = {id:'a',name:'A'}, b = {id:'b',name:'B'}, c = {id:'c',name:'C'};
 const legacy = 'v1:[["a","b"],["c"],[]]';
 assert.equal(outfitSignature('',[b,a,b],[c],[]), 'v2:[["a","b"],["c"],[],""]');

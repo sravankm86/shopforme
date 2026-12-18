@@ -7,7 +7,7 @@ const walk=(()=>{try{return require('acorn-walk')}catch{return require('internal
 const src=fs.readFileSync(process.argv[2],'utf8'),ast=acorn.parse(src,{ecmaVersion:'latest',sourceType:'module'});
 const used=new Set(),groups=new Map();
 function add(value,start,end,format){
- if(value==='__proto__'||value.length<4)return;
+ if(value==='__proto__'||value.length<2)return;
  let items=groups.get(value);if(!items)groups.set(value,items=[]);
  items.push({start,end,format});
 }
@@ -28,8 +28,9 @@ walk.fullAncestor(ast,(node,_,anc)=>{
   !(parent.type==='MethodDefinition'&&parent.key===node&&!parent.computed))add(node.value,node.start,node.end,n=>(/[\w$]/.test(src[node.start-1]||'')?' ':'')+n+(/[\w$]/.test(src[node.end]||'')?' ':''));
 });
 const names=[];
-for(const a of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$')for(const b of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$0123456789')if(!used.has(a+b))names.push(a+b);
-const candidates=[...groups.entries()].map(([v,items])=>({v,items,savings:items.reduce((n,x)=>n+Buffer.byteLength(src.slice(x.start,x.end))-Buffer.byteLength(x.format('zz')),0)-Buffer.byteLength(JSON.stringify(v))-4})).filter(x=>x.savings>1).sort((a,b)=>b.savings-a.savings);
+for(const a of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$')for(const b of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$0123456789')if(!used.has(a+b)&&!['do','if','in'].includes(a+b))names.push(a+b);
+const cost=x=>Buffer.byteLength(JSON.stringify(x))-2;
+const candidates=[...groups.entries()].map(([v,all])=>{const items=all.filter(x=>cost(src.slice(x.start,x.end))>cost(x.format('zz')));return {v,items,savings:items.reduce((n,x)=>n+cost(src.slice(x.start,x.end))-cost(x.format('zz')),0)-cost(JSON.stringify(v))-4};}).filter(x=>x.savings>1).sort((a,b)=>b.savings-a.savings);
 const edits=[],decl=[];
 for(const {v,items} of candidates){const name=names.shift();if(!name)break;decl.push(name+'='+JSON.stringify(v));for(const x of items)edits.push({...x,replacement:x.format(name)});}
 edits.sort((a,b)=>b.start-a.start);

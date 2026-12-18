@@ -13,6 +13,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-P1 The base is the record.** The person's base says what they own. Mail
   and product pages are read to add or update pieces.
 - **R-P2 Status gates looks.** Kept/blank pieces and confirmed Ordered acquisitions are eligible; Ordered is planned wardrobe, clearly labelled. Other Unconfirmed pieces are not eligible.
+- **R-P2a Piece rejection.** A person's explicit Reject on a wardrobe piece is styling feedback, not ownership or return status. Keep visible and preserve existing looks; exclude from new agent compositions unless the person explicitly requests the piece. Use taxonomy.md §10 and job 5.
 - **R-P3 Never delete history.** Don't delete a piece, look or field unless
   the person asks for that one thing. Change the status, or retire, instead.
 - **R-P4 One layer per piece.** Each piece has exactly one Layer.
@@ -37,7 +38,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
   fields on a locked look; never alter composition, feedback, lock, status or
   original `Last updated by`. The only other exception is the exact purchased-source substitution in watchlist.md.
 - **R-L6 Reject.** Reject is the thumbs-down feedback signal: the person does
-  not like the look. Keep the reason, hide it from active looks, and avoid
+  not like the look. Require at least one of the six Rejection reasons for new rejection (taxonomy.md §10), with an optional contextual note. Keep the reason, hide it from active looks, and avoid
   repeating the rejected combination, irrespective of occasion, name or retirement.
   Compare exact linked piece IDs and near-identical core combinations against
   the recorded reason before proposing a variant. Reject and Locked are mutually exclusive, both false means pending. Keep one contextual note regardless of judgment.
@@ -96,7 +97,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-G1 Insights.** Evidence-backed observations, not missing-piece shopping quotas; follow model/gaps.md on every wardrobe-reading job.
 - **R-G2 Lifecycle.** One owner; preserve evidence, user edits and history. Open/Accepted feed product discovery; rejected suppression and actual-resolution closure follow gaps.md.
 - **R-G3 Product discovery.** Jobs 3/8 use practical pass/fail gates and taste.md ranking, incorporating active insights as coverage. No forced weak picks.
-- **R-G4 Recommendation and transfer.** Follow model/watchlist.md. Recommendation is the concise wardrobe-value line and does not depend on outfit Lock/Reject or on the item's Liked/Passed decision. Shopping shows that line on Details, and on the card each stored Scenario preference as its icon plus that scenario's available outfit count (including 0). Item Lock/Pass writes Decision, Pass reason, Decided on, and Status as watchlist.md specifies. The interface does not move an item into the wardrobe. Only Locked outfits transfer on a confirmed purchase. Never purchase without explicit authorization. Check insights after confirmed addition.
+- **R-G4 Recommendation and transfer.** Follow model/watchlist.md. Recommendation is the concise wardrobe-value line and does not depend on outfit Lock/Reject or on the item's Liked/Passed decision. Shopping shows that line on Details, and on the card each stored Scenario preference as its icon plus that scenario's available outfit count (including 0). Item Lock/Pass writes Decision, Rejection reasons, Pass reason, Decided on, and Status as watchlist.md specifies. The interface does not move an item into the wardrobe. Only Locked outfits transfer on a confirmed purchase. Never purchase without explicit authorization. Check insights after confirmed addition.
 
 ## Agent behavior
 

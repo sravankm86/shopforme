@@ -138,7 +138,7 @@ arrival. Reuse a common name when it means the same thing, so icons carry over
 | State | Meaning | Who sets it |
 | --- | --- | --- |
 | New | No opinion yet | default |
-| Rejected | Disliked; optional contextual note | person |
+| Rejected | Disliked; at least one rejection reason for new feedback, optional contextual note | person |
 | Locked | Loved and frozen: never changed by an agent | person |
 | Retired | Kept for history, not an active suggestion | agent on the person's word, or person |
 
@@ -153,7 +153,7 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 | Gap priority | High, Medium, Low |
 | Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed. A new pass sets Archived unless the row is Promoting or a purchase status (Purchased, bought, owned, moved, kept) |
 | Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject and of the item decision. A blank value is not a third verdict. Shopping shows each stored Scenario preference as its icon plus that scenario's available outfit count, including 0. |
-| Item decision (Shopping Shortlist.Decision) | Liked or Passed, set by the person in Shopping, with optional Pass reason and Decided on. Lock on the card writes Liked and means the person is considering this item. Thumbs-down writes Passed. Not an outfit judgment. Preserve existing rows; do not overwrite them |
+| Item decision (Shopping Shortlist.Decision) | Liked or Passed, set by the person in Shopping, with Rejection reasons, optional Pass reason and Decided on. Lock on the card writes Liked and means the person is considering this item. Thumbs-down writes Passed. Not an outfit judgment. Preserve existing rows; do not overwrite them |
 | Scenario preference (Shopping Shortlist) | Person-defined occasion terms, the same field as on a wardrobe piece. The card shows only this stored list, each with its available outfit count. Blank shows no strip |
 
 ## 9. Look kinds (derived, never stored)
@@ -163,3 +163,21 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 | Live look | Every piece is in the wardrobe (Kept/blank or confirmed Ordered), not retired, not rejected, no shopping pick |
 | Tentative look | Needs one or more watchlist picks; shown only on Shopping; may mix wardrobe and watchlist pieces |
 | Broken look | Uses a piece that left the wardrobe; must be redone or retired |
+
+
+## 10. Rejection reasons (field: Rejection reasons)
+
+One fixed shared six-value vocabulary across My Wardrobe (pieces), Outfits (owned or watchlist looks), and Shopping Shortlist (watchlist items). This is a schema-controlled feedback enum, not a personal Term facet or garment Category. Labels are selected by the person; an optional note can explain any label, including Other.
+
+| Label | Pieces | Outfits | Watchlist items |
+| --- | --- | --- | --- |
+| Fit | The cut or fit is unflattering or uncomfortable on me. | The overall fit or proportions do not work. | The suggested cut or silhouette would not suit me. |
+| Fabric | I dislike the material or texture. | The fabrics or textures don't work well together. | I dislike the material or texture of the product. |
+| Color | I dislike the color of the piece. | The colors don't complement each other. | I dislike the color of the product. |
+| Style | I dislike the design or style of the piece. | The overall styles of the individual pieces do not work well together. | The product is not my style. |
+| Matching | The piece is difficult to pair with my other clothes. | Specific pieces in the look do not go well together. | The product is difficult to pair with my wardrobe. |
+| Other | Any other reason. | Any other reason. | Any other reason. |
+
+Fit is subjective, not objective size or size availability. Size/availability belongs in product facts and practical gates; never use Fit as a proxy for a missing size. Style is overall aesthetic coherence; Matching is a specific pairing or combinability problem. Multiple reasons can apply; select at least one for a new rejection and keep notes optional even for Other. Never infer labels from old notes or treat Other as a specific taste preference. Historic unlabeled rejections remain valid.
+
+Rejection applies only to its target and owner. Pieces use Reject plus Rejection reasons and optional Reject reason. Outfits use their existing Reject and Reject reason (contextual note) plus Rejection reasons; Locked is exclusive with Reject. Watchlist items use Decision Passed plus Rejection reasons and optional Pass reason; Recommendation and outfit judgments are independent. Clearing a rejection clears active labels, does not imply approval and preserves prior feedback in Decisions. A rejected wardrobe piece remains owned/visible with its current status and usage; avoid it in new agent suggestions unless explicitly requested. Do not cascade rejection to existing looks or other pieces.
