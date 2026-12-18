@@ -1371,12 +1371,31 @@ function watchlistVerdict(p: any, _counts?: any) {
     const label = p.recommendation === 'Buy' ? 'Buy' : p.recommendation === 'No buy' ? 'No buy' : '';
     return {label, explanation: recommendationValue(p.reason || '')};
 }
-function availableOutfitLabel(counts: {Locked?: number; Pending?: number}) {
-    const n = (counts.Locked || 0) + (counts.Pending || 0);
-    return n === 1 ? '1 outfit' : `${n} outfits`;
-}
 function availableLooks(looks: any[]) {
     return (looks || []).filter(look => look && look.judgment !== 'Rejected' && look.judgment !== 'Invalid');
+}
+function scenarioOutfitCounts(stored: string[], looks: any[]) {
+    const names: string[] = [], seen = new Set<string>();
+    for (const raw of stored || []) {
+        const name = String(raw || '').trim();
+        const key = name.toLowerCase();
+        if (!name || seen.has(key)) continue;
+        seen.add(key);
+        names.push(name);
+    }
+    const rank: Record<string, number> = {Locked: 3, Pending: 1};
+    const available = availableLooks(looks).filter(look => !(look.retired && look.judgment === 'Pending'));
+    return names.map(name => {
+        const key = name.toLowerCase();
+        const distinct = new Map<string, any>();
+        for (const look of available) {
+            if (!(look.sc || []).some((s: string) => String(s || '').trim().toLowerCase() === key)) continue;
+            const id = look.compositionKey || look.record?.id;
+            const prev = distinct.get(id);
+            if (!prev || (rank[look.judgment] || 0) > (rank[prev.judgment] || 0)) distinct.set(id, look);
+        }
+        return {name, count: distinct.size};
+    });
 }
 function proposedScenarios(stored: string[], looks: any[]) {
     const distinct = (names: string[]) => {
@@ -1442,14 +1461,13 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
         return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:linked,pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
     }).sort((a,b)=>a.num-b.num);
     const looksFor=(id:string)=>looks.filter(l=>l.origins.includes(id) && (!l.retired || l.judgment==='Rejected'||l.judgment==='Locked'));
-    for (const p of picks) p.scenarios=proposedScenarios(p.storedScenarios,looksFor(p.record.id));
     const saveLook=async(o:any,judgment:string,note:string)=>{
         const fields:any={};
         if(judgment!==o.judgment){fields.Locked=judgment==='Locked';if(o.judgment!=='Locked') fields.Reject=judgment==='Rejected';}
         if(note!==o.note) fields['Reject reason']=note;
         if(Object.keys(fields).length) await scopedUpdate(family,outfits,o.record,fields);
     };
-    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:canonicalCategory(p.category)};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
+    const all=picks.map(p=>{const ls=looksFor(p.record.id);p.scenarios=proposedScenarios(p.storedScenarios,ls);p.scenarioCounts=scenarioOutfitCounts(p.storedScenarios,ls);const counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:canonicalCategory(p.category)};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
       {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
       {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close')],match:(x:any,k:string)=>x.rec===k},
@@ -1493,13 +1511,13 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
         {message&&<div role="status" style={{background:track,padding:12,borderRadius:12}}>{message}<button style={{...btn,minHeight:30,marginLeft:8}} onClick={()=>setMessage('')}>Dismiss</button></div>}
         {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenTab('details');setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
         open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} initialTab={openTab} onBack={back}
-            canEdit={open.active&&canUpdate(open)}
             canDecide={canUpdate(open)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
+            canNote={open.active&&canUpdate(open)&&!!sf('Notes')}
             onDecide={(action:string,reason:string)=>applyDecision(open,action,reason)}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
             onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
-        <div className="flex flex-col" style={{gap:24}}>{active.map(({p,ls,counts})=><WatchCard key={p.record.id} p={p} looks={ls} counts={counts} t={t}
+        <div className="flex flex-col" style={{gap:24}}>{active.map(({p,ls})=><WatchCard key={p.record.id} p={p} looks={ls} t={t}
             canDecide={canUpdate(p)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
             canNote={p.active&&canUpdate(p)&&!!sf('Notes')}
             onOpen={()=>{setOpenTab('outfits');setOpenId(p.record.id);}}
@@ -1517,52 +1535,15 @@ function PhotoFrame({url, alt, surface, snap, shadow, dark, badge}: any) {
 function ImageCarousel({slides, mediaKey}: {slides: any[]; mediaKey: string}) {
     const [index, setIndex] = useState(0);
     const ref = useRef<HTMLDivElement>(null);
-    const drag = useRef<any>(null);
     const n = slides.length;
     useEffect(() => {setIndex(0); if (ref.current) ref.current.scrollLeft = 0;}, [mediaKey]);
-    const go = (i: number) => {
-        const el = ref.current;
-        if (!el || n < 2) return;
-        const next = Math.max(0, Math.min(n - 1, i));
-        el.scrollTo({left: next * el.clientWidth, behavior: 'smooth'});
-        setIndex(next);
-    };
-    const down = (e: any) => {
-        if (e.pointerType && e.pointerType !== 'mouse' || e.button) return;
-        const el = ref.current;
-        if (!el || n < 2) return;
-        drag.current = {x: e.clientX, y: e.clientY, left: el.scrollLeft};
-    };
-    const move = (e: any) => {
-        const d = drag.current, el = ref.current;
-        if (!d || !el) return;
-        const dx = e.clientX - d.x, dy = e.clientY - d.y;
-        if (!d.on && Math.abs(dx) < 8) {if (Math.abs(dy) > 8) drag.current = null; return;}
-        d.on = 1;
-        el.style.scrollSnapType = 'none';
-        el.setPointerCapture?.(e.pointerId);
-        el.scrollLeft = d.left - dx;
-    };
-    const up = (e: any) => {
-        const d = drag.current, el = ref.current;
-        drag.current = null;
-        if (!el) return;
-        el.style.scrollSnapType = '';
-        if (!d?.on) return;
-        go(Math.round((d.left - (e.clientX - d.x)) / (el.clientWidth || 1)));
-    };
-    const chev = (side: 'left' | 'right', off: boolean): any => ({position: 'absolute', top: '50%', [side]: 8, transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: 999, border: 0, padding: 0, zIndex: 2, background: 'rgba(255,255,255,0.72)', color: COLOR_1, boxShadow: COLOR_17, opacity: off ? 0.35 : 1});
     return <div className="relative" aria-label="Images">
-        <div ref={ref} onScroll={e => {const el = e.currentTarget; if (n > 1 && el.clientWidth) setIndex(Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth))));}} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={n > 1 ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y'} as any : undefined}>
+        <div ref={ref} onScroll={e => {const el = e.currentTarget; if (n > 1 && el.clientWidth) setIndex(Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth))));}} style={n > 1 ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
             {slides.map((node, i) => <div key={node?.key || i} style={n > 1 ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>{node}</div>)}
         </div>
-        {n > 1 && <>
-            <button type="button" aria-label="Previous image" disabled={index <= 0} onClick={() => go(index - 1)} className={CLASS_2} style={chev('left', index <= 0)}><span style={{display: 'flex', transform: 'rotate(90deg)'}}><Icon name="chevron" size={18} /></span></button>
-            <button type="button" aria-label="Next image" disabled={index >= n - 1} onClick={() => go(index + 1)} className={CLASS_2} style={chev('right', index >= n - 1)}><span style={{display: 'flex', transform: 'rotate(-90deg)'}}><Icon name="chevron" size={18} /></span></button>
-            <div className="absolute flex justify-center" style={{left: 0, right: 0, bottom: 10, gap: 5, zIndex: 2}}>
-                {slides.map((_, i) => <button type="button" key={i} aria-label={`Image ${i + 1}`} onClick={() => go(i)} style={{width: 6, height: 6, borderRadius: 999, border: 0, padding: 0, background: index === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
-            </div>
-        </>}
+        {n > 1 && <div className={CLASS_7} aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
+            {slides.map((_, i) => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: index === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
+        </div>}
     </div>;
 }
 function WatchSlides({p, looks, dark}: any) {
@@ -1587,40 +1568,37 @@ function PriceTag({price}: {price: {now: string; was: string} | null}) {
     if (!price?.now) return null;
     return <span>{price.now}{price.was ? <> <s style={{textDecoration:'line-through'}}>{price.was}</s></> : null}</span>;
 }
-function ScenarioMarks({names, ink, sub}: {names: string[]; ink: string; sub: string}) {
-    const list = names || [];
-    return <span role="group" aria-label="Scenario preferences" style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:7,minHeight:22}}>
-        {list.length ? list.map(n => <span key={n} role="img" aria-label={n} title={n} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:18,height:22,color:ink}}><Glyph name={occIcon(n) || 'help'} size={18} /></span>) : <span style={{fontSize:11,color:sub}}>No scenarios</span>}
+function ScenarioCounts({items, ink, sub}: {items: {name: string; count: number}[]; ink: string; sub: string}) {
+    const list = items || [];
+    if (!list.length) return null;
+    return <span role="group" aria-label="Scenario preferences" style={{display:'inline-flex',alignItems:'center',flexWrap:'wrap',columnGap:8,rowGap:0,minWidth:0}}>
+        {list.map(s => <span key={s.name} style={{display:'inline-flex',alignItems:'center',gap:2,whiteSpace:'nowrap'}}>
+            <span role="img" aria-label={`${s.name} ${s.count}`} title={s.name} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:18,height:18,color:ink}}><Glyph name={occIcon(s.name) || 'help'} size={16} /></span>
+            <span style={{fontSize:13,fontWeight:600,fontVariantNumeric:'tabular-nums',color:sub}}>{s.count}</span>
+        </span>)}
     </span>;
 }
-function WatchCard({p, looks, counts, t, canDecide, canReason, canNote, onOpen, onDecide, onNote}: any) {
+function ItemActions({p, t, canDecide, canReason, canNote, onDecide, onNote, showStatus, children}: any) {
     const [mode, setMode] = useState<null | 'pass' | 'note'>(null);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const liked = p.decision === 'Liked', passed = p.decision === 'Passed';
-    const name = p.piece.short || p.record.name;
     const sub = t.sub, ink = t.ink, dark = t.dark;
     const red = dark ? COLOR_13 : COLOR_14, blue = dark ? COLOR_12 : COLOR_15;
-    const shown = availableLooks(looks);
     const iconBtn = (on: boolean, tint: string) => ({width: 44, height: 44, borderRadius: 999, color: on ? tint : sub, background: 'transparent', transition: 'color 160ms ease'});
     const run = async (fn: () => Promise<any>) => {setBusy(true); setError(''); try {await fn();} catch (e: any) {setError(e?.message || 'Unable to save. Retry after checking the record.');} finally {setBusy(false);}};
     const open = (next: 'pass' | 'note') => {setText(next === 'note' ? (p.notes || '') : (p.passReason || '')); setMode(mode === next ? null : next);};
-    return <article>
-        <WatchSlides p={p} looks={shown} dark={dark} />
-        <button type="button" onClick={onOpen} aria-label={`Open outfits for ${name}`} className="flex w-full flex-col text-left" style={{padding: '8px 4px 0', gap: 4, background: 'none', border: 0, color: ink, cursor: 'pointer'}}>
-            <span className="flex w-full items-start" style={{gap: 8}}>
-                <span className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', overflowWrap: 'anywhere'}}>{name}</span>
-                <span aria-hidden="true" className={CLASS_2} style={{width: 21, height: 21, color: sub, transform: 'rotate(-90deg)'}}><Icon name="chevron" size={16} /></span>
-            </span>
-            <ScenarioMarks names={p.scenarios} ink={ink} sub={sub} />
-        </button>
+    const note = itemDecisionNote(p.status, p.decision, p.active);
+    return <>
         <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
-            <span className={CLASS_8} style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500, flex: 1}}><span className="truncate">{p.price?.now && <PriceTag price={p.price} />}{p.price?.now ? ' · ' : ''}{availableOutfitLabel(counts)}</span></span>
+            <span className={CLASS_8} style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500, flex: 1, minWidth: 0, flexWrap: 'wrap'}}>{children}</span>
             <div className="flex shrink-0 items-center" style={{gap: 2}}>
                 {canNote && <button type="button" aria-label={p.notes ? 'Edit item note' : 'Add an item note'} title={p.notes ? 'Edit item note' : 'Add an item note'} aria-expanded={mode === 'note'} disabled={busy || mode === 'pass'} onClick={() => open('note')} className={CLASS_2} style={iconBtn(mode === 'note' || !!p.notes, ink)}><Icon name="note" size={19} filled={!!p.notes} /></button>}
                 {canDecide && <button type="button" aria-label={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} title={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} aria-pressed={passed} aria-expanded={mode === 'pass'} disabled={busy || mode === 'note'} onClick={() => {if (passed && mode !== 'pass') {run(() => onDecide('clear', '')); return;} if (!canReason) {run(() => onDecide('pass', '')); return;} open('pass');}} className={CLASS_2} style={iconBtn(mode === 'pass' || passed, red)}><Icon name="down" /></button>}
                 {canDecide && <button type="button" aria-label={liked ? 'Considering this item. Tap to undo' : 'Lock as considering'} title={liked ? 'Considering this item. Tap to undo' : 'Lock as considering'} aria-pressed={liked} disabled={busy || !!mode} onClick={() => run(() => onDecide(liked ? 'clear' : 'like', ''))} className={CLASS_2} style={iconBtn(liked, blue)}><Icon name={liked ? 'lock' : 'unlock'} filled={liked} /></button>}
+                {showStatus && !canDecide && liked && <span title="Considering this item" aria-label="Locked" className={CLASS_2} style={{width:44,height:44,color:blue}}><Icon name="lock" size={17} filled /></span>}
+                {showStatus && !canDecide && passed && <span title="Passed" aria-label="Passed" className={CLASS_2} style={{width:44,height:44,color:red}}><Icon name="down" size={17} /></span>}
             </div>
         </div>
         {mode && <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
@@ -1630,32 +1608,25 @@ function WatchCard({p, looks, counts, t, canDecide, canReason, canNote, onOpen, 
                 <button type="button" className="rounded-full" style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? COLOR_7 : COLOR_2, color: ink}} onClick={() => setMode(null)}>Cancel</button>
             </div>
         </div>}
+        {showStatus && p.passReason ? <p style={{margin:0,fontSize:13,color:sub,whiteSpace:'pre-wrap'}}>{p.passReason}</p> : null}
+        {showStatus && note ? <p style={{margin:0,fontSize:13,color:sub}}>{note}</p> : null}
         {error && <div role="alert" style={{color: COLOR_23, fontSize: 13}}>{error}</div>}
-    </article>;
+    </>;
 }
-function ItemDecision({p,t,busy,canDecide,canReason,run,onDecide}:any) {
-    const [passing,setPassing]=useState(false),[text,setText]=useState(p.passReason||'');
-    const liked=p.decision===STATES[1], passed=p.decision===STATES[2];
-    const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
-    const pill=(on:boolean,tint:string)=>({flex:1,minHeight:44,borderRadius:999,border:0,fontWeight:650,fontSize:14,color:on?COLOR_9:t.ink,background:on?tint:t.track,opacity:busy?0.45:1});
-    const note=itemDecisionNote(p.status,p.decision,p.active);
-    if(!canDecide) return (liked||passed)?<p style={{margin:0,fontSize:14,fontWeight:650,color:liked?blue:red}}>{liked?'Locked':'Passed'}{p.passReason?' · '+p.passReason:''}</p>:null;
-    const openPass=()=>{setText(p.passReason||'');setPassing(true);};
-    return <div className="flex flex-col" style={{gap:8}}>
-        <div className="flex" style={{gap:8}}>
-            <button type="button" aria-pressed={liked} aria-label={liked?'Considering this item. Tap to undo':'Lock as considering'} title={liked?'Considering this item. Tap to undo':'Lock as considering'} disabled={busy} onClick={()=>run(async()=>{await onDecide(liked?'clear':'like','');setPassing(false);})} style={pill(liked,blue)}>{liked?'Locked':'Lock'}</button>
-            <button type="button" aria-pressed={passed} aria-label={passed&&!passing?'Passed. Tap to undo':'Reject item'} title={passed&&!passing?'Passed. Tap to undo':'Reject item'} disabled={busy||passing} onClick={()=>{if(passing)return;if(passed){run(()=>onDecide('clear',''));return;}if(!canReason){run(()=>onDecide('pass',''));return;}openPass();}} style={pill(passed,red)}>{passed?'Passed':'Reject item'}</button>
-        </div>
-        {passing&&<div className="flex flex-col" style={{gap:8}}>
-            <label style={{fontSize:13,color:t.sub}}>Pass reason (optional)<input aria-label="Pass reason" value={text} onChange={e=>setText(e.target.value)} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'10px 12px',borderRadius:12,border:0,background:t.track,color:t.ink}}/></label>
-            <div className="flex" style={{gap:8}}>
-                <button type="button" disabled={busy} aria-label={passed?'Save pass reason':'Reject item'} style={{...pill(false,t.ink),background:t.ink,color:t.pageBg}} onClick={()=>run(async()=>{await onDecide('pass',text);setPassing(false);})}>{passed?'Save reason':'Reject item'}</button>
-                <button type="button" disabled={busy} style={pill(false,t.ink)} onClick={()=>setPassing(false)}>Cancel</button>
-            </div>
-        </div>}
-        {passed&&!passing&&canReason&&<button type="button" aria-label={p.passReason?'Edit pass reason':'Add a pass reason'} onClick={openPass} style={{textAlign:'left',minHeight:44,border:0,background:'transparent',color:t.sub,fontSize:13,padding:0}}>{p.passReason?'Pass reason: '+p.passReason:'Add a pass reason'}</button>}
-        {note&&<p style={{margin:0,fontSize:13,color:t.sub}}>{note}</p>}
-    </div>;
+function WatchCard({p, looks, t, canDecide, canReason, canNote, onOpen, onDecide, onNote}: any) {
+    const name = p.piece.short || p.record.name;
+    const shown = availableLooks(looks);
+    return <article>
+        <WatchSlides p={p} looks={shown} dark={t.dark} />
+        <button type="button" onClick={onOpen} aria-label={`Open outfits for ${name}`} className="flex w-full text-left" style={{padding: '8px 4px 0', background: 'none', border: 0, color: t.ink, cursor: 'pointer'}}>
+            <span className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', overflowWrap: 'anywhere'}}>{name}</span>
+        </button>
+        <ItemActions {...{p, t, canDecide, canReason, canNote, onDecide, onNote}}>
+            {p.price?.now && <PriceTag price={p.price} />}
+            {p.price?.now && (p.scenarioCounts || []).length ? <span aria-hidden="true"> · </span> : null}
+            <ScenarioCounts items={p.scenarioCounts || []} ink={t.ink} sub={t.sub} />
+        </ItemActions>
+    </article>;
 }
 function WatchTile({p,size}:{p:Piece,size:number}) {return <div style={{width:size,height:size,borderRadius:18,overflow:'hidden',flexShrink:0,padding:size>150?20:8,background:SURFACE,display:'flex',alignItems:'stretch'}}><Cut p={p}/></div>;}
 function WatchAdd({t,onBack,onSave,typeChoices}:any) {
@@ -1672,69 +1643,38 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
         {error&&<div role="alert" style={{color:COLOR_23}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
     </form>;
 }
-function WatchDetail({p,looks,t,initialTab,onBack,canEdit,canDecide,canReason,onDecide,onSaveNote,onSaveLook,canJudge}:any) {
+function WatchDetail({p,looks,t,initialTab,onBack,canDecide,canReason,canNote,onDecide,onSaveNote,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [tab,setTab]=useState(initialTab==='outfits'?'outfits':'details'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const [tab,setTab]=useState(initialTab==='outfits'?'outfits':'details'),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock','Accepted'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
     const searched=looks.filter((o:any)=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map((x:Piece)=>x.short||x.name),...o.warmPieces.map((x:Piece)=>x.short||x.name),...o.insulPieces.map((x:Piece)=>x.short||x.name),...(o.otherPieces||[]).map((x:Piece)=>x.short||x.name)].join(' '),query));
     const shown=filtered(searched,groups,values);
-    const btn={minHeight:44,borderRadius:12,padding:'8px 12px',background:t.track,color:t.ink,border:0,fontWeight:600};
-    const run=async(fn:()=>Promise<any>)=>{setBusy(true);setError('');try{await fn();}catch(e:any){setError(e?.message||'Unable to save. Retry after checking the record.');}finally{setBusy(false);}};
+    const saveOutfit=async(o:any,judgment:string,note:string)=>{setError('');try{await onSaveLook(o,judgment,note);}catch(e:any){setError(e?.message||'Unable to save feedback.');}};
     const tabBtn=(k:string,label:string)=><button role="tab" id={'shop-tab-'+k} aria-selected={tab===k} aria-controls={'shop-panel-'+k} onClick={()=>setTab(k)} style={{flex:1,minHeight:44,border:0,borderRadius:10,fontWeight:650,background:tab===k?(t.dark?COLOR_18:COLOR_9):'transparent',color:t.ink}}>{label}</button>;
     return <>
         <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
-        <div style={{fontSize:20,fontWeight:700,lineHeight:1.25}}>{p.piece.short||p.record.name}</div>
+        <div className="flex items-center" style={{gap:8,minWidth:0}}>
+            <div className="min-w-0 flex-1" style={{fontSize:20,fontWeight:700,lineHeight:1.25}}>{p.piece.short||p.record.name}</div>
+            <ScenarioCounts items={p.scenarioCounts||[]} ink={t.ink} sub={t.sub}/>
+        </div>
         <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('details','Details')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
         {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
         {tab==='details'?<div role="tabpanel" id="shop-panel-details" aria-labelledby="shop-tab-details" className="flex flex-col" style={{gap:14}}>
-            <ItemDecision p={p} t={t} busy={busy} canDecide={canDecide} canReason={canReason} run={run} onDecide={onDecide}/>
-            <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><ScenarioMarks names={p.scenarios} ink={t.ink} sub={t.sub}/><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category].filter(Boolean).join(' · ')}{[p.brand,p.color,p.size,p.category].some(Boolean)&&p.price?.now?' · ':''}{p.price?.now&&<PriceTag price={p.price}/>}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
+            <ItemActions {...{p,t,canDecide,canReason,canNote,onDecide,onNote:onSaveNote}} showStatus/>
+            <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category].filter(Boolean).join(' · ')}{[p.brand,p.color,p.size,p.category].some(Boolean)&&p.price?.now?' · ':''}{p.price?.now&&<PriceTag price={p.price}/>}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
             <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:6}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span>{v.label&&<strong style={{fontSize:22,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong>}<p style={{fontSize:14,lineHeight:'20px',color:t.sub,margin:0,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{v.explanation||'Wardrobe value has not been summarized yet.'}</p></div>
-            <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}>{editing?'Cancel':'Edit'}</button>}</div>
-            {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
+            <div style={{background:t.track,borderRadius:16,padding:14}}><strong>Your notes</strong><p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap',margin:'8px 0 0'}}>{p.notes||'No notes yet'}</p></div>
         </div>:<div role="tabpanel" id="shop-panel-outfits" aria-labelledby="shop-tab-outfits" className="flex flex-col" style={{gap:14}}>
-            <div style={{fontSize:13,color:t.sub}}>{availableOutfitLabel(counts)}</div>
             {counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional===1?'1 accepted look still needs another watchlist item':`${counts.conditional} accepted looks still need other watchlist items`}</div>}
-            <p style={{fontSize:13,color:t.sub,margin:0}}>Accept a look you would wear. Reject one you would not. Tap Accepted to unlock it before rejecting.</p>
             <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
-            <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
+            <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=>{
+                const pieces=[...o.pieces,...(o.otherPieces||[]).map((piece:Piece)=>({...piece,slot:9}))];
+                const editable=!!(canJudge&&!o.retired&&o.pickIds.length);
+                return <OutfitCard key={o.record.id} o={{...o,pieces,isLocked:o.judgment==='Locked'}} dark={t.dark} ink={t.ink} sub={t.sub} canEdit={editable} hasLock hasNote onReject={(why:string)=>saveOutfit(o,'Rejected',why)} onSaveNote={(text:string)=>saveOutfit(o,o.judgment,text)} onLock={()=>saveOutfit(o,o.judgment==='Locked'?'Pending':'Locked',o.note)} layers={{warm:(o.warmPieces||[]).length>0,insul:(o.insulPieces||[]).length>0}}/>;
+            })}</div>
             {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
         </div>}
     </>;
-}
-function WatchLook({o,t,canJudge,onSave}:any) {
-    const [edit,setEdit]=useState(false),[note,setNote]=useState(o.note),[busy,setBusy]=useState(false),[error,setError]=useState(''),[insulFold,setInsulFold]=useState(false);
-    const save=async(j:string,n:string)=>{setBusy(true);setError('');try{await onSave(o,j,n);setEdit(false);}catch(e:any){setError(e?.message||'Unable to save feedback.');}finally{setBusy(false);}};
-    const showWarm=(o.warmPieces||[]).length>0;
-    const base=[...o.pieces,...(o.otherPieces||[]).map((p:Piece)=>({...p,slot:9,unclassified:true}))];
-    const pieces=collagePieces(base,o.warmPieces||[],showWarm);
-    const mergedWarm=pieces.length>base.length;
-    const caption=sourceCaption([...o.pieces,...(o.warmPieces||[]),...(o.insulPieces||[]),...(o.otherPieces||[]).map((p:Piece)=>({...p,unclassified:true}))]);
-    const aiImages:string[]=o.aiImages||[];
-    const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
-    const accepted=o.judgment==='Locked', rejected=o.judgment==='Rejected';
-    const pill=(on:boolean,tint:string)=>({flex:1,minHeight:44,borderRadius:999,border:0,fontWeight:650,fontSize:14,color:on?COLOR_9:t.ink,background:on?tint:t.track,opacity:1});
-    return <article>
-        <LookCollage pieces={pieces} aiImages={aiImages} dark={t.dark} mediaKey={`${o.record.id}|${aiImages.join('|')}`} mergedWarm={mergedWarm} showSource collageLabel={mergedWarm ? "Outfit collage including warm layer" : "Outfit collage"}/>
-        <LookTitle num={o.num} pieces={pieces} sc={o.sc} ink={t.ink} sub={t.sub}/>
-        {caption&&<p style={{margin:0,padding:'2px 4px 0',fontSize:12,lineHeight:'16px',color:t.sub}}>{caption}</p>}
-        {!!(o.insulPieces||[]).length&&<Layer title="Insulated layer" pieces={o.insulPieces} gap="No insulated layer yet" folded={insulFold} onToggle={()=>setInsulFold((f:boolean)=>!f)} dark={t.dark} ink={t.ink} sub={t.sub}/>}
-        {o.updatedBy&&<div className={CLASS_8} style={{gap:6,minHeight:44,padding:'0 4px',color:t.sub,fontSize:13,fontWeight:500}}><span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase()==='manual'?<Icon name="person" size={17}/>:<Icon name="sparkles" size={17}/>}</span><span className="truncate" title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`}>{o.updatedBy}</span></div>}
-        {canJudge?<div className="flex" style={{gap:8,marginTop:8}}>
-            <button type="button" aria-label={o.note?'Edit note':'Add a note'} title={o.note?'Edit note':'Add a note'} aria-expanded={edit} disabled={busy} onClick={()=>edit?setEdit(false):(setNote(o.note),setEdit(true))} className={CLASS_2} style={{...pill(false,t.ink),fontWeight:o.note||edit?700:650,opacity:busy?0.45:1}}>{o.note?'Note':'Add note'}</button>
-            <button type="button" aria-label={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} title={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} aria-pressed={rejected} disabled={busy||accepted} onClick={()=>save(rejected?'Pending':'Rejected',o.note)} className={CLASS_2} style={{...pill(rejected,red),opacity:busy||accepted?0.45:1}}>{rejected?'Rejected':'Reject'}</button>
-            <button type="button" aria-label={accepted?'Accepted. Tap to unlock':'Accept outfit'} title={accepted?'Accepted. Tap to unlock':'Accept outfit'} aria-pressed={accepted} disabled={busy||edit} onClick={()=>save(accepted?'Pending':'Locked',o.note)} className={CLASS_2} style={{...pill(accepted,blue),opacity:busy||edit?0.45:1}}>{accepted?'Accepted':'Accept'}</button>
-        </div>:accepted?<p style={{margin:'8px 0 0',fontWeight:650,color:blue}}>Accepted</p>:rejected?<p style={{margin:'8px 0 0',fontWeight:650,color:red}}>Rejected</p>:null}
-        {canJudge&&edit&&<div className="flex flex-col" style={{marginTop:4,gap:8}}>
-            <textarea autoFocus value={note} onChange={e=>setNote(e.target.value)} placeholder="Your note on this look" rows={3} className="rounded-2xl" style={{padding:12,background:t.dark?COLOR_18:COLOR_9,color:t.ink,border:`1px solid ${t.dark?COLOR_19:COLOR_20}`,outline:'none',fontSize:16,fontFamily:UI_FONT}}/>
-            <div className="flex" style={{gap:8}}>
-                <button disabled={busy} className="flex-1 rounded-full" style={{height:44,fontSize:15,fontWeight:600,color:t.dark?COLOR_1:COLOR_9,background:t.ink,opacity:busy?0.6:1}} onClick={()=>save(o.judgment,note)}>Save note</button>
-                <button className="rounded-full" style={{height:44,padding:'0 20px',fontSize:15,fontWeight:500,background:t.dark?COLOR_7:COLOR_2,color:t.ink}} onClick={()=>setEdit(false)}>Cancel</button>
-            </div>
-        </div>}
-        {!canJudge&&o.note?<p style={{whiteSpace:'pre-wrap',fontSize:13,color:t.sub,margin:'4px 4px 0'}}>{o.note}</p>:null}
-        {error&&<div role="alert" style={{color:COLOR_23,fontSize:13}}>{error}</div>}
-    </article>;
 }
 
 // ---------- Add to wardrobe ----------

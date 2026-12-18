@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.13
+Current version: 4.14
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,13 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.14
+- Interface: Shopping cards and the item deep-dive use the Wardrobe and Outfits carousel. Horizontal scroll-snap and passive dots only. No previous or next arrows. The item title has no chevron.
+- Scenario preference and outfit counts share one inline strip on an existing row: the card's price row, and the deep-dive title row. Each stored Shopping Shortlist.Scenario preference is its scenario icon plus the count of available outfits for that scenario (distinct Locked + Pending, 0 when none). No separate scenario line, no "No scenarios" fallback, and no total such as `2 outfits`. An empty Scenario preference shows no strip. No new field.
+- Shopping item actions on the card and in the deep-dive are the same icon-only Note, Thumbs-down, and Lock buttons used on Outfits. No text Add note, Accept, or Reject buttons.
+- The Shopping Outfits tab renders the existing OutfitCard component unchanged. No separate shopping outfit card.
+- Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror. No record migration.
 
 ## 4.13
 - Shopping cards and item Details show the existing Shopping Shortlist.Scenario preference, with the same icons as a wardrobe piece. When that field is empty, show the distinct scenarios of the item's linked non-rejected outfits. No new table or field. No record migration.
