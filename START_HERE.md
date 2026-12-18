@@ -14,7 +14,7 @@ changing the repo.
 
 | The person says | Job |
 | --- | --- |
-| "Scan my email for what I bought" | `jobs/06-build-wardrobe-from-orders.md` |
+| "Scan my email for what I bought" / "Import my retailer order history" | `jobs/06-build-wardrobe-from-orders.md` |
 | "Add this" + a link or photo of something they own | `jobs/01-add-item-from-link.md` |
 | "Outfits for our trip to X", "looks for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
 | "Generate try-on images for my outfits" | `jobs/07-generate-on-person-images.md` |
@@ -58,7 +58,7 @@ interface/           family interface: specs and code
   current User (Name or immutable User key). Never use a legacy per-person base
   for operational jobs. Always read the current default branch, not a cached
   copy, old branch, or earlier agent instructions.
-- For jobs 3 and 6: the person's mail, if connected. For jobs 1, 3, 4 and 8:
+- For jobs 3 and 6: the person's mail, if connected; job 6 may alternatively read an explicitly authorized signed-in retailer account. For jobs 1, 3, 4 and 8:
   web pages and photos. Jobs 2 and 7 also need product pages/photos when
   preparing missing wardrobe images per `model/piece-images.md`.
 
