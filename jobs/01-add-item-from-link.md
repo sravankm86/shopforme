@@ -20,7 +20,7 @@ The person shares a product link (or a photo and details) for something they
    Wardrobe sync rule: never add back a piece the person removed or returned.
 3. Fill the fields:
    - Item, Brand, Color, Size, Product URL, Price Paid (if known), Retailer.
-   - Category, Layer, Weather mode: one term each from `Terms`. Decide Layer
+   - Category: one of the nine shared values in model/taxonomy.md; inspect actual garment, leave blank and create a scoped Question if uncertain. Layer and Weather mode: use the controlled values. Decide Layer
      and Weather mode from fabric and cut using the taxonomy sections above
      and the person's Rules. If fabric is unknown, leave Weather mode
      empty and add a Question.

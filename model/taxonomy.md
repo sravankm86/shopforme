@@ -29,24 +29,40 @@ Rules of thumb for choosing the layer:
 
 ## 2. Garment category (field: Category)
 
-What the piece is. Used for sorting, collage layout and short names. This list
-can be extended per person; free text is allowed, but prefer these values.
+Closed shared vocabulary, exactly nine values for all members. Category is what
+a garment is, not its use, layer, occasion, or styling role.
 
-| Category | Usual layer | Collage slot |
+| Category | Classify as | Composition role |
 | --- | --- | --- |
-| T-shirt / Tops | Base | upper, under shirts |
-| Polo | Base | upper, under shirts |
-| Shirt / Shirts | Base | upper |
-| Sweater / Sweaters / Sweatshirt / Hoodie | Warm | upper, over base |
-| Overshirt / Jacket / Outerwear | Warm or Insulation | outermost upper |
-| Pants / Trousers / Jeans / Bottoms | Base | lower |
-| Shorts | Base | lower |
-| One-pieces / Sets | Base | upper and lower |
-| Shoes / Sneakers / Loafers / Boots / Derby shoes | Shoes | feet |
-| Accessories | none yet | not drawn |
+| Shirts | Tees, polos, henleys, button-downs, overshirts, blouses | Upper body |
+| Sweaters | Knits, pullovers, hoodies, sweatshirts, cardigans | Upper body; Base or Warm |
+| Pants | Jeans, trousers, chinos, joggers, leggings | Lower body |
+| Shorts | Any shorts | Lower body |
+| Outerwear | Coats, jackets, blazers, puffers, shells | Outer layer according to Layer |
+| One-pieces | Dresses, rompers, overalls, jumpsuits | Covers upper and lower body |
+| Sets | Matching garments sold/stored as one set | Covers the roles of the constituent pieces |
+| Shoes | Sneakers, boots, derby shoes, loafers, sandals | Footwear |
+| Accessories | Bags, belts, jewelry, hats, socks | Accessory |
 
-The collage slot order (outermost first) is: Insulation or outerwear, Warm,
-shirt, tee or polo, bottoms, shoes, accessories.
+Migration aliases only (not valid write values): T-shirt, Tee, Shirt, Polo,
+Overshirt, Blouse → Shirts; Sweater, Sweatshirt, Hoodie, Cardigan → Sweaters;
+Jeans, Trousers, Leggings, Chinos, Joggers → Pants; Dress, Romper, Overalls →
+One-pieces; Boots, Derby shoes, Sneakers, Loafers, Sandals → Shoes; Bags,
+Jewelry, Belt → Accessories; Jacket, Coat → Outerwear. Generic Tops/Bottoms
+are retired: inspect the actual garment to classify specifically; never
+automatically map them. If evidence is insufficient, leave Category blank and
+create a scoped Question rather than inventing a bucket.
+
+On Shopping Shortlist, use Type/Layer, Scenario preference and Use / layer
+context for workout, lounge, base/mid/outer layer and similar descriptors.
+On Sizes, broad fit profiles use Size scope with blank Category. On Budget
+Rules, blank Category under Per category applies to every garment category.
+Rules.Category is a rule grouping, not a garment category.
+
+Use Layer and actual garment composition roles (upper/lower/full-body,
+footwear) to compose looks. Category is for classification, sorting and
+collage placement, not a substitute for Layer. Place Insulation first,
+then Warm, upper body, lower body, footwear and accessories.
 
 ## 3. Weather mode (field: Weather mode)
 

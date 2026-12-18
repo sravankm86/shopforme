@@ -98,8 +98,8 @@ For a clear same-user confirmed order that matches a watchlist item, run the ide
    item, then same Product URL, then same brand, name, color and size. Never
    add back a piece the base marks Returned, Passed on or Outgrown, one in a
    Decision `Item removed`, or one a `Wardrobe sync` rule excludes.
-2. Fill the fields as in job 1, step 3 (Category, Layer, Weather mode from
-   `Terms` and `model/taxonomy.md`; Short name; Scenario preference left
+2. Fill the fields as in job 1, step 3 (Category from the nine shared values, Layer and Weather mode from
+   `model/taxonomy.md`; Short name; Scenario preference left
    empty), plus:
    - Retailer, Order Number, Purchase Date, Price Paid, Product URL.
    - Photos: the product image from the mail or the product page.

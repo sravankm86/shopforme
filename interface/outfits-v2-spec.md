@@ -84,7 +84,7 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 
 ## Wardrobe tab
 
-A grid of Kept pieces (or no status) plus confirmed Ordered acquisitions, clearly labelled. The shared compact toolbar and filter sheet replaces all dropdowns. Search item name, short name, brand, category, color or layer. Category merges case and simple plurals while preserving actual category options including No category; use appropriate garment icons (long press for exact category). Occasion uses scoped tags and aliases including Untagged. Weather includes actual Hot, Cold and All-season garment tags; no selection means no restriction. Outfit usage groups 0, 1–2 and 3+ distinct active looks (individual piece card still displays its precise count). Search and filters combine with AND, badges reflect other selected groups. Each item shows the
+Category filters and category inputs use exactly the nine shared values in model/taxonomy.md; no legacy or miscellaneous choices.
 number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
@@ -157,3 +157,5 @@ carousel; verify no cross-user data leakage through any detail or picker.
 Existing v3 interfaces stay untouched. Do not publish v4 until these changes
 and the migration validation pass. Outfits are numbered per owner using the current scoped history and a local reservation; Airtable cannot guarantee atomic uniqueness across simultaneous devices, so avoid concurrent creation for one user and reject duplicate numbers until reconciled. Family-only, not security isolation from
 other collaborators.
+
+Category filters and inputs use the nine shared garment values in `model/taxonomy.md`, with one icon per value. Blank remains unspecified, not a filter category.

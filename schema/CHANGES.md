@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.8
+Current version: 4.9
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -13,6 +13,12 @@ schema version and the only compatibility gate. If an existing global
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
 
+## 4.9
+- Rationalize garment categories (23→9): Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Jeans/Trousers merge into Pants. Follow the explicit migration mapping and classification guidance in model/taxonomy.md; generic historical upper/lower labels require actual item evidence. Do not create new categories.
+- My Wardrobe.Category is a closed single-select. Shopping Shortlist, Gaps, Sizes and Budget Rules retain their existing text field types with the same closed allowed values; blanks mean unknown or broad scope, not a tenth category. Rules.Category remains a separate rule grouping. Add Shopping Shortlist.Use / layer context and Sizes.Size scope to preserve non-category values; retain notes and scope. Retire obsolete Category Terms, preserving aliases and historical mappings when unambiguous.
+- Update all wardrobe/shopping/insight category filters, icons and input forms to show only the nine choices. Use Layer and garment composition roles for look construction. No changes to locked outfits, person notes or shopping history.
+- Migration: inspect each scoped row, classify using evidence, preserve non-category information and record scoped Decisions; unresolved items get Questions. Verify all nonblank garment Category values are canonical; manually remove retired My Wardrobe dropdown options and confirm the exact nine. Rebuild and verify both interface entry points. Only then advance global schema_version and existing repo_version mirror together to 4.9.
+
 ## 4.8
 - Shopping Details shows Buy or No buy, when saved, plus only the Value line. A blank Recommendation has no verdict label, and there is no extra write-up section. Until Value exists, say the wardrobe value has not been summarized yet.
 - Shopping suggestions show outfit progress only as `<accepted>/<total> outfits accepted` (accepted = distinct Locked looks; total = locked + rejected + pending). Do not show a rejected count. Rejected looks stay on the Outfits tab.
@@ -20,6 +26,7 @@ advance either value before the required verification.
 - Rebuild and publish both interface entry points. Advance schema_version only after that verification. No record migration.
 
 ## 4.7
+- Interface release 4.7: Shopping detail recommendation/Value line, shared try-on/flat-lay carousel and Overview/Outfits tabs; existing navigation retained (details below).
 - Shopping Recommendation is independent of outfit Lock/Reject. Agents store Buy or No buy from wardrobe value and practical gates, and start Reason with a one- or two-sentence `Value:` line (occasions, weather, sizing, combinations). Keep any Discovery block after that line. The interface shows only the Value line, never the discovery block and never "No approved outfits yet". Outfit counts stay on the Shopping Outfits tab. No new fields and no rewrite of existing Reason text.
 - Shopping outfit cards use the Outfits collage and try-on carousel (AI try-on with badge, then flat-lay, dots). Provenance (Wardrobe, Wardrobe · Ordered, Watchlist, unclassified) is a caption under the title. Item detail is two tabs: Overview and Outfits. The member picker and four-tab navigation stay as they are.
 - Try-on signatures: looks with Shopping picks use v3 (three wardrobe ID arrays, sorted Shopping picks IDs, note hash). Looks without picks keep v2, and v1 still matches when the note is empty and there are no picks. Changing Shopping picks invalidates v3. Job 7 may generate try-ons for eligible shopping looks. Do not regenerate valid non-shopping images only to change the prefix.

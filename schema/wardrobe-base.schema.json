@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.8",
+  "version": "4.9",
   "tables": [
     {
       "name": "Users",
@@ -118,18 +118,17 @@
           "name": "Category",
           "type": "singleSelect",
           "choices": [
-            "Tops",
-            "Bottoms",
+            "Shirts",
             "Sweaters",
+            "Pants",
+            "Shorts",
             "Outerwear",
             "One-pieces",
             "Sets",
-            "Dress",
             "Shoes",
             "Accessories"
           ],
-          "person_defined": true,
-          "note": "Choices are the person's own terms (Terms table). The list is an example."
+          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank when not classified; never invent a category."
         },
         {
           "name": "Color",
@@ -472,7 +471,18 @@
         {
           "name": "Category",
           "type": "singleLineText",
-          "description": "Applicable scoped category term; blank if unknown."
+          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank when not classified; never invent a category.",
+          "allowed_values": [
+            "Shirts",
+            "Sweaters",
+            "Pants",
+            "Shorts",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Shoes",
+            "Accessories"
+          ]
         },
         {
           "name": "Layer",
@@ -552,7 +562,19 @@
         },
         {
           "name": "Category",
-          "type": "singleLineText"
+          "type": "singleLineText",
+          "allowed_values": [
+            "Shirts",
+            "Sweaters",
+            "Pants",
+            "Shorts",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Shoes",
+            "Accessories"
+          ],
+          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank when not classified; never invent a category."
         },
         {
           "name": "Color",
@@ -699,6 +721,11 @@
             "No buy"
           ],
           "description": "Agent wardrobe-value verdict (Buy or No buy), independent of later outfit Lock/Reject. Reason begins with a short Value line; a discovery block may follow and is not the displayed recommendation."
+        },
+        {
+          "name": "Use / layer context",
+          "type": "singleLineText",
+          "description": "Original or additional use/layer context, not garment category (e.g. workout, lounge, mid layer). Preserve independently of Type and Scenario preference."
         }
       ]
     },
@@ -1265,7 +1292,19 @@
         },
         {
           "name": "Category",
-          "type": "singleLineText"
+          "type": "singleLineText",
+          "allowed_values": [
+            "Shirts",
+            "Sweaters",
+            "Pants",
+            "Shorts",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Shoes",
+            "Accessories"
+          ],
+          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank = all categories for a Per category rule."
         },
         {
           "name": "Limit",
@@ -1306,7 +1345,19 @@
       "fields": [
         {
           "name": "Category",
-          "type": "singleLineText"
+          "type": "singleLineText",
+          "allowed_values": [
+            "Shirts",
+            "Sweaters",
+            "Pants",
+            "Shorts",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Shoes",
+            "Accessories"
+          ],
+          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank for broader fit profiles; use Size scope."
         },
         {
           "name": "Current size",
@@ -1349,6 +1400,11 @@
           "name": "Migration key",
           "type": "singleLineText",
           "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        },
+        {
+          "name": "Size scope",
+          "type": "singleLineText",
+          "description": "Non-category sizing scope (e.g. general clothing or sleepwear); leave Category blank for broad profiles."
         }
       ]
     },

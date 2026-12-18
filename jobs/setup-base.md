@@ -16,8 +16,7 @@ rules is the next step (below).
    descriptions and choices.
 3. Then create the link fields (they need both tables to exist).
 4. Add the framework Terms in the schema file's `seed.Terms` (Strength,
-   statuses, layers, weather bands and modes). Occasions and categories come
-   from the person later.
+   statuses, layers, weather bands and modes). Occasions come from the person later; garment categories are the nine shared values in model/taxonomy.md.
 5. Seed the Config rows in `seed.Config` only if their keys do not already exist;
    keep any existing values, attachments and notes intact. Never seed personal photos.
 6. Read the base schema back and compare it with the file. Report anything

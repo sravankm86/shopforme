@@ -16,20 +16,10 @@ export function activeFacetCount(groups,values,defaults){
  return groups.reduce((n,g)=>n+(JSON.stringify([...(values[g.key]||[])].sort())!==JSON.stringify([...(defaults[g.key]||[])].sort())?1:0),0);
 }
 export function option(key,icon,label=key){return {key,icon,label};}
+export const GARMENT_CATEGORIES=["Shirts","Sweaters","Pants","Shorts","Outerwear","One-pieces","Sets","Shoes","Accessories"];
+export function canonicalCategory(value){return GARMENT_CATEGORIES.find(c=>c.toLowerCase()===String(value||'').trim().toLowerCase())||'';}
 export function categoryGlyph(name){
- const s=String(name).toLowerCase();
- if(/shoe|boot|sneaker|loafer|sandal/.test(s))return '👟';
- if(/belt/.test(s))return '◈';
- if(/sock/.test(s))return '🧦';
- if(/short/.test(s))return '🩳';
- if(/pant|trouser|jean|bottom/.test(s))return '👖';
- if(/dress|one-piece|overall|romper/.test(s))return '👗';
- if(/coat|jacket|outer|blazer|insulation/.test(s))return '🧥';
- if(/sweater|cardigan|knit|warm/.test(s))return '🧶';
- if(/shirt|tee|polo|top|sweatshirt/.test(s))return '👕';
- if(/hat|cap/.test(s))return '🧢';
- if(/accessor/.test(s))return '◈';
- return '◇';
+ return ({Shirts:'👕',Sweaters:'🧶',Pants:'👖',Shorts:'🩳',Outerwear:'🧥','One-pieces':'👗',Sets:'👔',Shoes:'👟',Accessories:'👜'})[canonicalCategory(name)]||'◇';
 }
 export function matchesSearch(text,query){
  return query.trim().toLowerCase().split(/\s+/).every(w=>String(text).toLowerCase().includes(w));

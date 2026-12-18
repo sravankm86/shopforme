@@ -15,7 +15,7 @@
    compare with Current version in schema/CHANGES.md. If missing or unequal,
    stop; follow setup-base on staging, never in-place upgrade a legacy base.
 3. Load Terms in scope (Users contains the current user OR blank, not Retired),
-   grouped by Facet, resolving scoped overrides and conflicts as specified in
+   grouped by Facet (garment Category is the closed shared nine-value taxonomy, never extended by scoped Terms), resolving scoped overrides and conflicts as specified in
    model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
    Proposed (never blank/shared). Outfits and Budget Rules also require exactly
    the current user.

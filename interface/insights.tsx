@@ -1,7 +1,7 @@
 // @ts-nocheck
 import React,{useState,useRef} from 'react';
 import {useRecords} from '@airtable/blocks/interface/ui';
-import {CompactFilters,filtered,matchesSearch,option,Glyph} from './filters';
+import {CompactFilters,filtered,matchesSearch,option,Glyph,categoryGlyph,canonicalCategory,GARMENT_CATEGORIES} from './filters';
 const h=React.createElement,Fragment=React.Fragment;
 
 const storage='family.wardrobe.currentUser';
@@ -14,7 +14,7 @@ function history(status){return status==='Rejected'||status==='Closed';}
 function scopedKey(key,name){return JSON.stringify([[key],name]);}
 const priorities=['High','Medium','Low','Unprioritized'];
 const fresh=()=>({title:'',solution:'',category:'',layer:'',occasions:[],weather:[],priority:'Medium',notes:'',evidence:''});
-function formFrom(r,t){return {title:str(r,t,'Gap'),solution:str(r,t,'Suggested solution'),category:str(r,t,'Category'),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes'),evidence:str(r,t,'Evidence')};}
+function formFrom(r,t){return {title:str(r,t,'Gap'),solution:str(r,t,'Suggested solution'),category:canonicalCategory(str(r,t,'Category')),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes'),evidence:str(r,t,'Evidence')};}
 export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRecords,scopedWard}){
  const all=useRecords(t.gaps),ward=scopedWard,terms=scopedTermsRecords;
  const records=all.filter(r=>owns(r,t.gaps,user.id)), latest=useRef(records);latest.current=records;
@@ -61,6 +61,7 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  const multi=(title,k,opts)=><div style={{marginBottom:12}}><div style={muted}>{title}</div><div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:6}}>{opts.map(x=><button key={x} aria-pressed={form[k].includes(x)} style={{...button,background:form[k].includes(x)?p.accent:p.bg,color:form[k].includes(x)?p.bg:p.ink,boxShadow:'none'}} onClick={()=>change(k,form[k].includes(x)?form[k].filter(v=>v!==x):[...form[k],x])}>{x}</button>)}</div></div>;
  const scopedIcons=Object.fromEntries(terms.filter(r=>str(r,t.terms,'Facet')==='Occasion').map(r=>[str(r,t.terms,'Term'),str(r,t.terms,'Icon')]));
  const groups=[
+  {key:'category',label:'Category',options:GARMENT_CATEGORIES.map(n=>option(n,categoryGlyph(n))),match:(r,k)=>canonicalCategory(str(r,t.gaps,'Category'))===k},
   {key:'status',label:'Status',multi:true,options:[option('Open','circle'),option('Accepted','check'),option('Rejected','close'),option('Closed','closed'),...(records.some(r=>!status(r))?[option('Unmigrated','help')]:[])],match:(r,k)=>(status(r)||'Unmigrated')===k},
   {key:'priority',label:'Priority',options:[option('High','high'),option('Medium','medium'),option('Low','low'),option('Unprioritized','help')],match:(r,k)=>(str(r,t.gaps,'Priority')||'Unprioritized')===k},
   {key:'occasion',label:'Occasion',options:Array.from(new Set([...scopedTerms,...records.flatMap(r=>(val(r,t.gaps,'Occasions')||[]).map(x=>x.name))])).map(n=>option(n,scopedIcons[n]||({Home:'🏠','Casual outing':'⚽',Event:'🎉'})[n]||'help')).concat([option('~unspecified','help','Unspecified occasion')]),match:(r,k)=>k==='~unspecified'?!(val(r,t.gaps,'Occasions')||[]).length:(val(r,t.gaps,'Occasions')||[]).some(x=>x.name===k)},
@@ -74,7 +75,7 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  {editor&&<section style={card} role="dialog" aria-label={editor.mode==='reject'?'Reject insight':editor.mode==='new'?'Add insight':'Edit insight'}>
  <h2 style={{fontSize:18,margin:'0 0 12px'}}>{editor.mode==='reject'?'Reject insight':editor.mode==='new'?'New insight':'Edit insight'}</h2>
  {editor.mode==='reject'?<>{label('Reason (optional)','notes','textarea')}<button disabled={busy} style={button} onClick={()=>{const r=latest.current.find(x=>x.id===editor.id);if(r)decide(r,'Rejected',form.notes);}}>Reject</button></>:<>
- {label('Insight','title','textarea')}{label('Suggested solution','solution')}{label('Category','category')}{select('Layer','layer',choices(t.gaps,'Layer'))}{multi('Occasion','occasions',occasionOptions)}{multi('Weather','weather',choices(t.gaps,'Weather bands'))}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
+ {label('Insight','title','textarea')}{label('Suggested solution','solution')}{select('Category','category',GARMENT_CATEGORIES)}{select('Layer','layer',choices(t.gaps,'Layer'))}{multi('Occasion','occasions',occasionOptions)}{multi('Weather','weather',choices(t.gaps,'Weather bands'))}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
  <button disabled={busy} style={{...button,marginLeft:8}} onClick={()=>setEditor(null)}>Cancel</button></section>}
  {!visible.length&&<p style={{...muted,textAlign:'center',padding:25}}>No matching insights.</p>}
  {priorities.map(pr=>{const rows=visible.filter(r=>(str(r,t.gaps,'Priority')||'Unprioritized')===pr);return rows.length>0&&<section key={pr}><h2 style={{fontSize:12,textTransform:'uppercase',letterSpacing:1,color:p.muted,margin:'18px 4px 9px'}}>{pr}</h2>{rows.map(r=>{

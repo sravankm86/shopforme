@@ -1,7 +1,7 @@
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
 import {FieldType} from '@airtable/blocks/interface/models';
-import {CompactFilters,filtered,option,categoryGlyph,matchesSearch,Glyph} from './filters';
+import {CompactFilters,filtered,option,categoryGlyph,canonicalCategory,GARMENT_CATEGORIES,matchesSearch,Glyph} from './filters';
 import {Insights} from './insights';
 
 // Short JSX factory for the compiled Airtable deployment payload (build.sh).
@@ -50,33 +50,7 @@ const COLOR_23 = '#DC2626';
 const COLOR_24 = '#404044';
 const COLOR_25 = '#DAD8D3';
 
-const SLOT: Record<string, number> = {
-    outerwear: 0,
-    overshirt: 0,
-    jacket: 0,
-    sweaters: 1,
-    sweater: 1,
-    sweatshirt: 1,
-    hoodie: 1,
-    shirt: 2,
-    shirts: 2,
-    polo: 2.5,
-    tops: 2.5,
-    't-shirt': 2.5,
-    'one-pieces': 2,
-    sets: 2,
-    bottoms: 3,
-    pants: 3,
-    jeans: 3,
-    trousers: 3,
-    shorts: 3,
-    shoes: 4,
-    boots: 4,
-    'derby shoes': 4,
-    sneakers: 4,
-    loafers: 4,
-    accessories: 5,
-};
+const SLOT: Record<string, number> = {outerwear:0,sweaters:1,shirts:2,'one-pieces':2,sets:2,pants:3,shorts:3,shoes:4,accessories:5};
 
 const SCENARIO_ICON: Record<string, string> = {
     Home: '🏠',
@@ -991,7 +965,7 @@ function EditSheet({look, pool, occs, hasWarm, hasInsul, scenarioRecords, dark, 
     const byId: Record<string, any> = {};
     pool.forEach((p: any) => (byId[p.id] = p));
     const groups = [
-        {key: 'items', title: 'Pieces', hint: 'Tops, bottoms and shoes', types: ['Base', 'Dress Jacket', 'Shoes', '']},
+        {key: 'items', title: 'Pieces', hint: 'Upper body, lower body and footwear', types: ['Base', 'Dress Jacket', 'Shoes', '']},
         hasWarm && {key: 'warm', title: 'Warm layer', hint: 'Worn over the base at 45–60°F', types: ['Warm']},
         hasInsul && {key: 'insul', title: 'Insulated layer', hint: 'Coat or jacket under 45°F', types: ['Insulation']},
     ].filter(Boolean) as any[];
@@ -1436,7 +1410,7 @@ async function moveWatchlistItem(ctx:any,shop:any,outfits:any,wardrobe:any,pickI
         const fields: any = {'Item':pick.name,'Watchlist source':[{id:pickId}],'Status':{name:received?'Kept':'Unconfirmed'},'Acquisition status':{name:received?'Received':'Ordered'},'Status evidence':received?'Person confirmed receipt from watchlist':'Person confirmed order from watchlist'};
         for(const name of ['Brand','Color','Size','Product URL','Short name','Collage crop','Collage cutout','Notes']) {const field=sf(name),v=field?(name==='Notes'?pick.getCellValueAsString(field):str(pick,field)):'';if(v && wf(name)) fields[name]=v;}
         for(const [from,to] of [['Type','Layer'],['Weather mode','Weather mode'],['Category','Category']]) {
-            const value=str(pick,sf(from)), dest=wf(to);
+            const value=from==='Category'?canonicalCategory(str(pick,sf(from))):str(pick,sf(from)), dest=wf(to);
             if(value && dest) {
                 const choice=(dest.options?.choices || dest.config?.options?.choices || []).find((x:any)=>x.name.toLowerCase()===value.toLowerCase());
                 if(choice) fields[to]={name:choice.name};
@@ -1502,11 +1476,11 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
             for(const id of o.pickIds){const p=pById[id];if(p?.status==='Purchased'||p?.status==='Promoting'){const w=findAcquired(family,wardrobe,id);if(w) await substitutePurchased(family,outfits,wardrobe,shop,o.record.id,id,w.id);}}
         }
     };
-    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:p.category||'No category'};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
+    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:canonicalCategory(p.category)};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
       {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
       {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close')],match:(x:any,k:string)=>x.rec===k},
-      {key:'category',label:'Category',options:Array.from(new Set(all.map(x=>x.category))).sort().map(n=>option(n,categoryGlyph(n))),match:(x:any,k:string)=>x.category===k},
+      {key:'category',label:'Category',options:GARMENT_CATEGORIES.map(n=>option(n,categoryGlyph(n))),match:(x:any,k:string)=>x.category===k},
       {key:'approval',label:'Outfit approval',options:[option('Locked','lock','At least one accepted look'),option('None','unlock','No accepted looks')],match:(x:any,k:string)=>k==='Locked'?x.counts.Locked>0:x.counts.Locked===0}
     ];
     const searched=all.filter(x=>matchesSearch([x.p.record.name,x.p.piece.short,x.p.brand,x.p.category,x.p.color,x.p.size,x.p.notes].join(' '),query));
@@ -1518,6 +1492,7 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
     const canAdd=shop.hasPermissionToCreateRecords() && !!sf('Notes') && !!sf('Status');
     const saveNew=async(v:any,file:File|null)=>{
         if(!v.Product.trim())throw new Error('Enter the product name.');
+        if(v.Category&&!canonicalCategory(v.Category))throw new Error('Choose a garment category.');
         const current=latestFamily(family);
         const duplicate=(current.records[shop.name]||[]).find((r:any)=>owns(shop,r,family.user.id)&&watchlistActive(str(r,sf('Status')),str(r,sf('Decision')))&&((v['Product URL']&&str(r,sf('Product URL'))===v['Product URL'])||r.name.toLowerCase()===v.Product.trim().toLowerCase())&&str(r,sf('Size'))===v.Size&&str(r,sf('Color'))===v.Color);
         if(duplicate)throw new Error('This item is already on the watchlist.');
@@ -1552,7 +1527,7 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
     const set=(n:string,value:string)=>setV((prev:any)=>({...prev,[n]:value}));
     return <form className="flex flex-col" style={{gap:12}} onSubmit={async e=>{e.preventDefault();setSaving(true);setError('');try{await onSave(v,photo);}catch(e:any){setError(e.message||'Unable to save');}finally{setSaving(false);}}}>
         <button type="button" style={{textAlign:'left',minHeight:44,color:t.ink}} onClick={onBack}>‹ Watchlist</button><h2 style={{fontSize:24,fontWeight:700}}>Add to watchlist</h2>
-        {['Product','Product URL','Brand','Category','Color','Size','Price'].map(n=><label key={n} style={{fontSize:13,color:t.sub}}>{n}<input style={input} required={n==='Product'} type={n==='Product URL'?'url':n==='Price'?'number':'text'} min={n==='Price'?0:undefined} step={n==='Price'?'0.01':undefined} value={v[n]} onChange={e=>set(n,e.target.value)}/></label>)}
+        {['Product','Product URL','Brand','Category','Color','Size','Price'].map(n=><label key={n} style={{fontSize:13,color:t.sub}}>{n}{n==='Category'?<select style={input} value={v[n]} onChange={e=>set(n,e.target.value)}><option value="">Choose a category</option>{GARMENT_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select>:<input style={input} required={n==='Product'} type={n==='Product URL'?'url':n==='Price'?'number':'text'} min={n==='Price'?0:undefined} step={n==='Price'?'0.01':undefined} value={v[n]} onChange={e=>set(n,e.target.value)}/>}</label>)}
         <label style={{fontSize:13,color:t.sub}}>Layer<select style={input} value={v.Type} onChange={e=>set('Type',e.target.value)}><option value="">Not sure yet</option>{typeChoices.map((x:any)=><option key={x.name}>{x.name}</option>)}</select></label>
         <label style={{fontSize:13,color:t.sub}}>Weather<select style={input} value={v['Weather mode']} onChange={e=>set('Weather mode',e.target.value)}><option value="">Not sure yet</option>{['All','Hot','Cold'].map(x=><option key={x}>{x}</option>)}</select></label>
         <label style={{fontSize:13,color:t.sub}}>Your notes<textarea rows={3} style={input} value={v.Notes} onChange={e=>set('Notes',e.target.value)} placeholder="What you like or how you want to wear it"/></label>
@@ -1643,18 +1618,12 @@ const AF = {
     status: 'Status',
     short: 'Short name',
 };
-const OTHER = '__other__';
 const TYPE_ICON: Record<string, string> = {Base: '👕', Warm: '🧶', Insulation: '🧥', Shoes: '👟'};
 const MODE_ICON: Record<string, string> = {All: '🌗', Hot: '☀️', Cold: '❄️'};
-const KEEP_PLURAL = ['pants', 'shorts', 'jeans', 'trousers', 'sneakers', 'loafers', 'boots', 'shoes', 'derby shoes', 'chinos', 'joggers'];
 
 const titleCase = (s: string) => s.replace(/\b\w/g, c => c.toUpperCase());
 function typeWord(cat: string) {
-    const c = cat.trim().toLowerCase();
-    if (!c) return '';
-    if (c === 't-shirt' || c === 't-shirts' || c === 'tops') return 'Tee';
-    if (KEEP_PLURAL.includes(c)) return titleCase(c.replace('derby shoes', 'derbies'));
-    return titleCase(c.endsWith('s') ? c.slice(0, -1) : c);
+    return ({Shirts:'Shirt',Sweaters:'Sweater',Pants:'Pants',Shorts:'Shorts',Outerwear:'Outerwear','One-pieces':'One-piece',Sets:'Set',Shoes:'Shoes',Accessories:'Accessory'} as Record<string,string>)[canonicalCategory(cat)]||'';
 }
 const choices = (f: any): string[] =>
     f && (f.config.type === FieldType.SINGLE_SELECT || f.config.type === FieldType.MULTIPLE_SELECTS) ? f.config.options.choices.map((c: any) => c.name) : [];
@@ -1702,7 +1671,6 @@ function ItemForm({table, record, onClose, embedded}: any) {
     const [v, setV] = useState(initial);
     const [removed, setRemoved] = useState<string[]>([]);
     const [slide, setSlide] = useState(0);
-    const [catOther, setCatOther] = useState(false);
     const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [more, setMore] = useState(false);
@@ -1713,18 +1681,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
     const catField = fld(AF.category);
     const terms = family.records.Terms || [];
     const taxonomy = (facet:string) => terms.filter((r:any)=>r.getCellValueAsString('Facet')===facet && !r.getCellValue('Retired')).map((r:any)=>r.getCellValueAsString('Term'));
-    const allowedCategories = new Set([...taxonomy('Category'), ...records.map((r:any)=>catField?r.getCellValueAsString(catField):'').filter(Boolean)]);
-    const catSelect = choices(catField).filter(v=>allowedCategories.has(v));
-    const catOptions: string[] = useMemo(() => {
-        if (catSelect.length) return catSelect;
-        if (!catField) return [];
-        const seen = new Map<string, string>();
-        for (const r of records || []) {
-            const s = (r.getCellValueAsString(catField) || '').trim();
-            if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
-        }
-        return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
-    }, [records, catField, catSelect.join('|')]);
+    const catOptions = GARMENT_CATEGORIES;
 
     const autoShort = [v.brand.trim(), v.color.trim() ? titleCase(v.color.trim()) : '', typeWord(v.category)].filter(Boolean).join(' ');
     const set = (k: string, val: any) => setV(o => ({...o, [k]: val}));
@@ -1756,7 +1713,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
     };
 
     const canCreate = record ? owns(table,record,family.user.id) && table.hasPermissionToUpdateRecords([record]) : table.hasPermissionToCreateRecords();
-    const ready = v.item.trim().length > 0 && !saving;
+    const ready = v.item.trim().length > 0 && (record ? (!v.category || !!canonicalCategory(v.category)) : !!canonicalCategory(v.category)) && !saving;
 
     const saveEdit = async () => {
         setSaving(true);
@@ -1845,7 +1802,6 @@ function ItemForm({table, record, onClose, embedded}: any) {
             }
             setDone(`${v.item.trim()} is in your wardrobe.${photoNote}`);
             setV(blank());
-            setCatOther(false);
             pickFile(null);
             setMore(false);
         } catch (e: any) {
@@ -1900,7 +1856,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
         return <div className="p-4 text-sm">{record ? "This page can't edit your wardrobe." : "This page can't add records for you."}</div>;
     }
 
-    const selectValue = catOther ? OTHER : v.category;
+    const selectValue = canonicalCategory(v.category);
 
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-48">
@@ -1996,16 +1952,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                             <select
                                 aria-label="Kind"
                                 value={selectValue}
-                                onChange={e => {
-                                    const x = e.target.value;
-                                    if (x === OTHER) {
-                                        setCatOther(true);
-                                        set('category', '');
-                                    } else {
-                                        setCatOther(false);
-                                        set('category', x);
-                                    }
-                                }}
+                                onChange={e => set('category', e.target.value)}
                                 style={{...input, appearance: 'none', WebkitAppearance: 'none', paddingRight: 40, color: selectValue ? ink : sub, cursor: 'pointer'}}
                             >
                                 <option value="">Choose a kind</option>
@@ -2014,16 +1961,12 @@ function ItemForm({table, record, onClose, embedded}: any) {
                                         {c}
                                     </option>
                                 ))}
-                                {catField.config.type !== FieldType.SINGLE_SELECT && <option value={OTHER}>Other…</option>}
                             </select>
                             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
                                 style={{position: 'absolute', right: 14, top: 15, pointerEvents: 'none'}} aria-hidden="true">
                                 <path d="m6 9 6 6 6-6" />
                             </svg>
                         </div>
-                        {catOther && (
-                            <input autoFocus aria-label="Other kind" value={v.category} onChange={e => set('category', e.target.value)} placeholder="Type the kind, e.g. Overshirt" style={input} />
-                        )}
                     </Row>
                 )}
 
@@ -2308,7 +2251,7 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 title: str(r, AF.short) || r.name,
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
-                ckey: str(r, AF.category).toLowerCase().replace(/\s+/g, ' '),
+                ckey: canonicalCategory(str(r, AF.category)),
                 occasions: (fld(AF.scenarios) ? ((r.getCellValue(fld(AF.scenarios)) || []) as any[]).map(c => occTerms?.aliases?.[c.name] || c.name) : []),
                 weather: str(r, AF.mode) || 'All',
                 search: [r.name, str(r, AF.short), str(r, AF.brand), str(r, AF.category), str(r, AF.color), str(r, AF.type)].join(' ').toLowerCase(),
@@ -2337,22 +2280,10 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
         if (rec) return <PieceDetail key={open} table={table} record={rec} piece={pieces.find((p: any) => p.id === open)} looks={usage[open] || []} occTerms={occTerms} onClose={close} t={t} />;
     }
 
-    // Category filter: merge case and simple plurals (Shirt/Shirts, shoes/Shoes) for the chips only.
-    const keys = new Set(pieces.map((p: any) => p.ckey));
-    pieces.forEach((p: any) => {
-        if (!p.ckey) p.ckey = '~other';
-        else if (p.ckey.endsWith('s') && keys.has(p.ckey.slice(0, -1))) p.ckey = p.ckey.slice(0, -1);
-    });
-    const catMap: Record<string, {key: string; label: string; n: number}> = {};
-    pieces.forEach((p: any) => {
-        const k = p.ckey;
-        if (!catMap[k]) catMap[k] = {key: k, label: k === '~other' ? 'No category' : k.charAt(0).toUpperCase() + k.slice(1), n: 0};
-        catMap[k].n++;
-    });
     const taggedOccasions=Array.from(new Set<string>(pieces.flatMap(p=>p.occasions)));
     const occasionOptions=Array.from(new Set([...(occTerms?.active||taggedOccasions),...taggedOccasions.filter(n=>!occTerms?.aliases?.[n])]));
     const groups=[
-      {key:'category',label:'Category',options:Object.values(catMap).sort((a,b)=>b.n-a.n).map(c=>option(c.key,categoryGlyph(c.label),c.label)),match:(p:any,k:string)=>p.ckey===k},
+      {key:'category',label:'Category',options:GARMENT_CATEGORIES.map(c=>option(c,categoryGlyph(c))),match:(p:any,k:string)=>p.ckey===k},
       {key:'occasion',label:'Occasion',options:[...occasionOptions.map(n=>option(n,occTerms?.icons?.[n]||occIcon(n)||'help')),option('~untagged','help','Untagged')],match:(p:any,k:string)=>k==='~untagged'?!p.occasions.length:p.occasions.includes(k)},
       {key:'weather',label:'Weather',options:[option('Hot','sun'),option('Cold','snow'),option('All','☀️❄️','All-season'),...Array.from(new Set(pieces.map(p=>p.weather))).filter(k=>!['Hot','Cold','All'].includes(k)).map(k=>option(k,'help'))],match:(p:any,k:string)=>p.weather===k},
       {key:'usage',label:'Outfit usage',options:[option('0','0','0 outfits'),option('1–2','1–2','1–2 outfits'),option('3+','3+','3 or more outfits')],match:(p:any,k:string)=>k==='0'?p.count===0:k==='1–2'?p.count>=1&&p.count<=2:p.count>=3}

@@ -235,9 +235,34 @@ def main():
                 offset = page.get("offset")
                 if not offset:
                     break
+        if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 9):
+            canonical = set(next(f["choices"] for t in tables if t["name"] == "My Wardrobe" for f in t["fields"] if f["name"] == "Category"))
+            metadata = api.call("GET", f"/meta/bases/{base_id}/tables")
+            wardrobe = next(t for t in metadata["tables"] if t["name"] == "My Wardrobe")
+            choices = next(f["options"]["choices"] for f in wardrobe["fields"] if f["name"] == "Category")
+            if len(choices) != len(canonical) or {c["name"] for c in choices} != canonical:
+                sys.exit("4.9 Category dropdown not canonical; follow schema/CHANGES.md.")
+            for name in ("My Wardrobe", "Shopping Shortlist", "Gaps", "Sizes", "Budget Rules"):
+                offset = None
+                while True:
+                    q = f"/{base_id}/{existing[name]['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
+                    page = api.call("GET", q)
+                    for record in page.get("records", []):
+                        category = record["fields"].get("Category")
+                        if category and category not in canonical:
+                            sys.exit(f"4.9 noncanonical Category in {name}: {record['id']}.")
+                    offset = page.get("offset")
+                    if not offset:
+                        break
+            mirrors = [r for r in rows if r["fields"].get("Key") == "repo_version" and not r["fields"].get("Users")]
+            if len(mirrors) > 1:
+                sys.exit("Ambiguous global repo_version.")
         if not a.base or a.interface_published:
             if row:
-                api.call("PATCH", f"/{base_id}/{cfg}", {"records": [{"id": row["id"], "fields": fields}]})
+                updates = [{"id": row["id"], "fields": fields}]
+                if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 9):
+                    updates += [{"id": r["id"], "fields": {"Value": schema["version"]}} for r in mirrors]
+                api.call("PATCH", f"/{base_id}/{cfg}", {"records": updates})
             else:
                 api.call("POST", f"/{base_id}/{cfg}", {"records": [{"fields": fields}]})
     if a.base and not a.interface_published:
@@ -258,7 +283,7 @@ def main():
     print("\nDone with the API part. By hand:")
     for tname, f in manual:
         print(f"  - {tname}: add field '{f['name']}' ({f['type']}). {f.get('description', '')}")
-    print("  - Person-defined choices (Occasion, Category, Scenario preference): set them to the")
+    print("  - Person-defined choices (Occasion, Scenario preference): set them to the")
     print("    person's own terms in Terms, then in each select field.")
     print("  - Interface: follow interface/outfits-v2-spec.md (custom element on Outfits).")
     print(f"\nBase id: {base_id}. Give an agent this id and the repo; it starts at START_HERE.md.")

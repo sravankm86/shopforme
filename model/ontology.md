@@ -21,7 +21,7 @@ classes, relationships and constraints so it can be implemented in any store
 | ShoppingPick | A product on the watchlist; optional gap | product + color + size |
 | Brand | A brand the person buys from | brand |
 | BudgetRule | A spending limit | rule |
-| SizeProfile | The person's current size per category | category |
+| SizeProfile | The person's current size per shared garment category or broader Size scope | category |
 | Setting | A key/value setting for this person (Config) | key + user scope |
 
 ## Relationships
