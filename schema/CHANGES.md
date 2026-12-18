@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.19
+Current version: 4.20
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,10 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.20
+- Interface only, on top of 4.19. No new field and no record migration. Wardrobe piece cards no longer show a thumbs-down. Tap a piece and change Status in its detail. Choosing `Out of style` opens the shared rejection sheet (one or more reasons, optional note) and writes the same Status, Reject, Rejection reasons and note as before. Choosing it again edits those reasons or undoes them. Choosing Kept restores Status Kept and clears Reject and Rejection reasons; the note stays. Other status changes still save with the detail form and clear that rejection when leaving Out of style. Out of style remains a Status filter. The default list stays Kept. Outfits and Shopping thumbs-down icons are unchanged.
+- Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror.
 
 ## 4.19
 - Explore's Repeated pieces section includes only pieces appearing in more than two distinct active owned outfits for the selected occasion. Count all three garment-link fields once per outfit, across both weather modes, regardless of lock state. Exclude rejected, retired and watchlist looks.
