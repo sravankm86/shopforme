@@ -6,7 +6,7 @@ const source = fs.readFileSync(__dirname + '/source.tsx', 'utf8');
 const helpers = source.slice(source.indexOf('function isActiveLook('), source.indexOf('function Deck('));
 const rejection = source.slice(source.indexOf('const REJECTION_LABELS'), source.indexOf('function rejectionCells('));
 // Minimal synthetic wardrobe fixtures; no Airtable or private data.
-const prelude = "const SLOT = {}; const parseCrop = () => ({}); const isShortsPiece = () => false;";
+const prelude = "const SLOT = {}; const parseCrop = () => ({}); const isShortsPiece = () => false; const GARMENT_CATEGORIES=['Shirts','Sweaters','Pants','Shorts','Outerwear','One-pieces','Sets','Shoes','Accessories']; const canonicalCategory = (value) => GARMENT_CATEGORIES.find(c=>c.toLowerCase()===String(value||'').trim().toLowerCase())||'';";
 const {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf} = new Function(prelude + stripTypeScriptTypes(rejection + helpers) + '; return {isActiveLook, noteHash, outfitSignature, signatureMatches, liveLookRows, usageOf};')();
 const a = {id:'a',name:'A'}, b = {id:'b',name:'B'}, c = {id:'c',name:'C'};
 const legacy = 'v1:[["a","b"],["c"],[]]';

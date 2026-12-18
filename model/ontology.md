@@ -99,6 +99,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 | Tentative look | has one or more watchlist picks |
 | Broken look | a linked piece is no longer Kept, including Out of style. Leave the look; do not restyle that piece into a new one |
 | Piece usage | number of live looks that use the piece, per scenario and overall |
+| Repeated piece (Explore) | Piece used in more than two distinct active owned outfit records in the selected occasion; count each outfit ID once across all three layer links and weather modes. Group by canonical garment category. This is descriptive usage, not wear history, a negative rating or a styling cap. |
 | Layer coverage | For each Cold look, report linked Warm and Insulation individually; either may be absent without a gap. |
 | Pick value | distinct Locked outfits a watchlist item enables. Shopping shows each stored Scenario preference as its icon plus the count of available outfits for that scenario (Locked + Pending), including 0. Rejected outfits are omitted from that count and from the card carousel. Pending stays in the scenario count and in taste scoring. Multi-pick looks are conditional. Item Liked/Passed is a separate product decision on the watchlist row and is not this count |
 | Gap | evidence-backed repeat/size/coverage/layer/condition need, not an absent optional layer; see model/gaps.md |

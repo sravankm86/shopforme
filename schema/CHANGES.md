@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.19
+Current version: 4.20
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -13,9 +13,14 @@ schema version and the only compatibility gate. If an existing global
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
 
-## 4.19
-- Interface only, on top of 4.18. No new field and no record migration. Wardrobe piece cards no longer show a thumbs-down. Tap a piece and change Status in its detail. Choosing `Out of style` opens the shared rejection sheet (one or more reasons, optional note) and writes the same Status, Reject, Rejection reasons and note as before. Choosing it again edits those reasons or undoes them. Choosing Kept restores Status Kept and clears Reject and Rejection reasons; the note stays. Other status changes still save with the detail form and clear that rejection when leaving Out of style. Out of style remains a Status filter. The default list stays Kept. Outfits and Shopping thumbs-down icons are unchanged.
+## 4.20
+- Interface only, on top of 4.19. No new field and no record migration. Wardrobe piece cards no longer show a thumbs-down. Tap a piece and change Status in its detail. Choosing `Out of style` opens the shared rejection sheet (one or more reasons, optional note) and writes the same Status, Reject, Rejection reasons and note as before. Choosing it again edits those reasons or undoes them. Choosing Kept restores Status Kept and clears Reject and Rejection reasons; the note stays. Other status changes still save with the detail form and clear that rejection when leaving Out of style. Out of style remains a Status filter. The default list stays Kept. Outfits and Shopping thumbs-down icons are unchanged.
 - Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror.
+
+## 4.19
+- Explore's Repeated pieces section includes only pieces appearing in more than two distinct active owned outfits for the selected occasion. Count all three garment-link fields once per outfit, across both weather modes, regardless of lock state. Exclude rejected, retired and watchlist looks.
+- Group by the nine canonical garment categories; provide All and clickable nonempty category filters, each showing the number of qualifying pieces. Keep inline photo tiles, outfit counts and the exact outfit drill-down; preserve the selected category on return, reset on scenario/member/tab changes. Missing/invalid classification is labeled Needs category for correction, not a taxonomy value.
+- Treat repetition as neutral evidence, not a universal problem or an automatic buying signal. A category/occasion's acceptability depends on the person's context and explicit scoped rules; never equate the Explore threshold with styling repeat limits. No changes to generation, Insights, taxonomy or records. Rebuild and publish both custom elements.
 
 ## 4.18
 - Explore is scenario-first. Tap a standing occasion card (locked owned outfits / target across weather once); open Reimagine your outfits (existing unlocked owned outfits), Expand your wardrobe (existing relevant watchlist), and inline Repeated pieces (tap any piece for the exact active outfits containing it). No new analytics or speculative look counts. Existing outfit and shopping cards and actions are reused; back returns through the scenario grid. Both interface entry points share the implementation.
