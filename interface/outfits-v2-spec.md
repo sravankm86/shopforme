@@ -85,7 +85,7 @@ Retired, Locked unset. No shopping picks. Lock separately if desired.
 ## Wardrobe tab
 
 Category filters and category inputs use exactly the nine shared values in model/taxonomy.md; no legacy or miscellaneous choices.
-number of unique active looks in which it occurs, across all three garment link
+Each wardrobe thumbnail shows the garment image carousel, short name, muted category beside the name, and the actual Scenario preference icons (scoped term icon, then known icon; an unknown icon gets a labeled question mark). Show each tagged scenario once, with an accessible name and tooltip; if none are tagged, show a muted “No scenarios”. Keep Ordered visible when applicable. No Layer label or photo count on the thumbnail; these remain available in Edit. The outfit usage count is the number of unique active looks in which it occurs, across all three garment link
 fields (count each outfit once; exclude rejected, retired and tentative). Tap
 opens a detail view with **Outfits** (default) and **Edit** tabs, overall count,
 occasion counts/filter and the actual outfit cards with all layer sections and

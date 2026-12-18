@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.9
+Current version: 4.10
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,10 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.10
+- Interface only: Wardrobe thumbnails prioritize actual Scenario preference icons, with accessible labels, muted category beside the item name, and unchanged outfit usage count. Untagged pieces visibly say No scenarios; retain Ordered status, hide Layer and photo count from cards, preserve carousel and editable fields.
+- Rebuild and verify both existing interface entry points, then advance global schema_version and the repo_version mirror. No wardrobe data, outfit, permission, or field migration.
 
 ## 4.9
 - Rationalize garment categories (23→9): Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Jeans/Trousers merge into Pants. Follow the explicit migration mapping and classification guidance in model/taxonomy.md; generic historical upper/lower labels require actual item evidence. Do not create new categories.

@@ -2149,7 +2149,7 @@ function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
 
 const LAYER_ORDER = ['Base', 'Warm', 'Insulation', 'Shoes'];
 
-function PieceCard({p, onOpen, t}: any) {
+function PieceCard({p, onOpen, t, occTerms}: any) {
     const [i, setI] = useState(0);
     return (
         <article>
@@ -2163,12 +2163,17 @@ function PieceCard({p, onOpen, t}: any) {
                 )}
             </div>
             <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
-                <span style={{fontSize: 14, fontWeight: 600, lineHeight: '19px', letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'} as any}>{p.title}</span>
-                <span className="truncate" style={{fontSize: 12, color: t.sub}}>
-                    {[p.type, p.kind,p.ordered?'Ordered':''].filter(Boolean).join('  ·  ')}
-                    {p.slides.length > 1 ? `  ·  ${p.slides.length} photos` : ''}
+                <span style={{display:'flex',alignItems:'baseline',gap:5,width:'100%',minWidth:0}}>
+                    <span style={{flex:1,minWidth:0,fontSize:14,fontWeight:600,lineHeight:'19px',letterSpacing:'-0.01em',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'} as any}>{p.title}</span>
+                    {p.kind && <span style={{fontSize:10,fontWeight:400,color:t.sub,flexShrink:0,textAlign:'right'}}>{p.kind}</span>}
                 </span>
-                <span style={{color: t.ink, fontSize: 12, fontWeight: 600}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
+                <span style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'4px 8px',width:'100%',minHeight:24}}>
+                    <span role="group" aria-label="Scenario preferences" style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:7,flex:'1 1 auto'}}>
+                        {p.occasions.length ? p.occasions.map(n=><span key={n} role="img" aria-label={n} title={n} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:18,height:22,color:t.ink}}><Glyph name={occTerms?.icons?.[n]||occIcon(n)||'help'} size={18}/></span>) : <span style={{fontSize:11,color:t.sub}}>No scenarios</span>}
+                    </span>
+                    <span style={{color:t.ink,fontSize:12,fontWeight:600,whiteSpace:'nowrap'}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
+                </span>
+                {p.ordered && <span style={{fontSize:11,color:t.sub}}>Ordered</span>}
             </button>
         </article>
     );
@@ -2252,7 +2257,7 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 type: str(r, AF.type) || 'Base',
                 kind: str(r, AF.category),
                 ckey: canonicalCategory(str(r, AF.category)),
-                occasions: (fld(AF.scenarios) ? ((r.getCellValue(fld(AF.scenarios)) || []) as any[]).map(c => occTerms?.aliases?.[c.name] || c.name) : []),
+                occasions: Array.from(new Set<string>(fld(AF.scenarios) ? ((r.getCellValue(fld(AF.scenarios)) || []) as any[]).map(c => occTerms?.aliases?.[c.name] || c.name) : [])),
                 weather: str(r, AF.mode) || 'All',
                 search: [r.name, str(r, AF.short), str(r, AF.brand), str(r, AF.category), str(r, AF.color), str(r, AF.type)].join(' ').toLowerCase(),
                 slides: atts.map(a => ({id: a.id, url: a.thumbnails?.large?.url || a.url})),
@@ -2310,7 +2315,7 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 )}
                 <div className={CLASS_15} style={{columnGap: 12, rowGap: 24}}>
                     {shown.map((p: any) => (
-                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} />
+                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} occTerms={occTerms} />
                     ))}
                 </div>
                 {!shown.length && (
