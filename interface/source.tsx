@@ -257,11 +257,25 @@ function noteHash(note: string) {
 function outfitComponents(groups: {id: string}[][]) {
     return groups.map(group => Array.from(new Set(group.map(p => p.id))).sort());
 }
+function signatureParts(note: string, groups: {id: string}[][]) {
+    const parts = outfitComponents(groups);
+    return {core: parts.slice(0, 3), picks: parts.length > 3 ? parts[3] : [], hash: noteHash(note)};
+}
 function outfitSignature(note: string, ...groups: {id: string}[][]) {
-    return 'v2:' + JSON.stringify([...outfitComponents(groups), noteHash(note)]);
+    const {core, picks, hash} = signatureParts(note, groups);
+    // v3 only when Shopping picks are present, so existing v2 looks stay valid.
+    return picks.length ? 'v3:' + JSON.stringify([...core, picks, hash]) : 'v2:' + JSON.stringify([...core, hash]);
 }
 function signatureMatches(stored: string, note: string, ...groups: {id: string}[][]) {
-    return stored === outfitSignature(note, ...groups) || (!note && stored === 'v1:' + JSON.stringify(outfitComponents(groups)));
+    const {core, picks, hash} = signatureParts(note, groups);
+    if (picks.length) return stored === 'v3:' + JSON.stringify([...core, picks, hash]);
+    return stored === 'v2:' + JSON.stringify([...core, hash]) || (!note && stored === 'v1:' + JSON.stringify(core));
+}
+function tryOnUrls(stored: string, note: string, attachments: any[], hasWarm: boolean, ...groups: {id: string}[][]) {
+    const att = attachments || [];
+    const urls = att.map((a: any) => a?.thumbnails?.large?.url || a?.url || '');
+    const maxImages = hasWarm ? 2 : 1;
+    return signatureMatches(stored, note, ...groups) && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
 }
 function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
     const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, acquisition, personImage, personSignature} = props;
@@ -316,9 +330,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
             const ids = [items, warm, insul].map(f => f ? ((r.getCellValue(f) as any[]) || []) : []);
             const note = reason ? (r.getCellValue(reason) as string) || '' : '';
             const att = personImage ? (r.getCellValue(personImage) as any[]) || [] : [];
-            const maxImages = ids[1].length ? 2 : 1;
-            const urls = att.map(a => a?.thumbnails?.large?.url || a?.url || '');
-            const aiImages = personSignature && signatureMatches(r.getCellValueAsString(personSignature), note, ...ids) && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
+            const aiImages = personSignature ? tryOnUrls(r.getCellValueAsString(personSignature), note, att, !!ids[1].length, ...ids) : [];
             const modes = pieces.map(p => p.mode);
             const lookMode = modes.includes('Cold') ? 'Cold' : modes.includes('Hot') ? 'Hot' : 'All';
             return {
@@ -543,85 +555,49 @@ function Deck(props: any) {
     );
 }
 
-// Presentation only: keep the stored links/signature grouped by role, but show
-// the warm layer alongside the base in the same collage when the mode permits.
-function collagePieces(base: Piece[], warm: Piece[], showWarm: boolean): Piece[] {
-    if (!showWarm || !warm.length) return base;
-    const seen = new Set(base.map(p => p.id));
-    return [...base, ...warm.filter(p => {
-        if (seen.has(p.id)) return false;
-        seen.add(p.id);
-        return true;
-    }).map(p => ({...p, slot: Math.min(p.slot, 2.5)}))];
+function LookTitle({num, pieces, sc, ink, sub}: {num: number; pieces: Piece[]; sc: string[]; ink: string; sub: string}) {
+    return (
+        <div className="flex items-start" style={{padding: '8px 4px 0', gap: 8}}>
+            {num > 0 && <span aria-label={`Outfit ${num}`} style={{flexShrink: 0, color: sub, fontSize: 12, fontWeight: 500, lineHeight: '21px', fontVariantNumeric: 'tabular-nums'}}>#{num}</span>}
+            <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', color: ink, overflowWrap: 'anywhere'}}>
+                {pieces.map(p => p.short || p.name).join('  ·  ')}
+            </div>
+            {sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{sc.map(n => <span key={n} role="img" title={n} aria-label={n} className={CLASS_2} style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
+        </div>
+    );
 }
-function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
-    const [insulFold, setInsulFold] = useState(false);
+function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, collageLabel}: any) {
     const [names, setNames] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
-    const aiImages: string[] = o.aiImages || [];
-    useEffect(() => {setMediaIndex(0); if (mediaRef.current) mediaRef.current.scrollLeft = 0;}, [o.record.id, aiImages.join('|')]);
-    const [mode, setMode] = useState<null | 'down' | 'note'>(null);
-    const [text, setText] = useState('');
-    const [saving, setSaving] = useState(false);
-    const rateable = canEdit && !o.isLocked;
-
-    const pieces: Piece[] = collagePieces(o.pieces, o.warmPieces || [], !!layers.warm);
-    const mergedWarm = pieces.length > o.pieces.length;
-    const uppers = pieces.filter(p => p.slot < 3);
-    const lowers = pieces.filter(p => p.slot === 3);
-    const shoes = pieces.filter(p => p.slot === 4);
-    const extras = pieces.filter(p => p.slot > 4);
+    const images: string[] = aiImages || [];
+    useEffect(() => {setMediaIndex(0); if (mediaRef.current) mediaRef.current.scrollLeft = 0;}, [mediaKey]);
+    const uppers = pieces.filter((p: Piece) => p.slot < 3);
+    const lowers = pieces.filter((p: Piece) => p.slot === 3);
+    const shoes = pieces.filter((p: Piece) => p.slot === 4);
+    const extras = pieces.filter((p: Piece) => p.slot > 4);
     const main = uppers[0] || pieces[0];
     const accent = main?.accent || '#B8B0A4';
     const surface = mix(accent, SURFACE, 0.1);
     const leftCol = uppers.length ? uppers : lowers;
     const rightTop = uppers.length ? lowers : [];
     const layerFlex = (i: number, n: number) => (mergedWarm || n === 1 ? 1 : i === 0 ? 3 : 1.7);
-
-    const iconBtn = (on: boolean, tint: string) => ({
-        width: 44,
-        height: 44,
-        borderRadius: 999,
-        color: on ? tint : sub,
-        background: 'transparent',
-        transition: 'color 160ms ease',
-    });
-    const green = dark ? '#30D158' : '#248A3D';
-    const red = dark ? COLOR_13 : COLOR_14;
-    const blue = dark ? COLOR_12 : COLOR_15;
-
-    const open = (m: 'down' | 'note') => {
-        setText(o.note || '');
-        setMode(m);
+    const overlay = (p: Piece) => {
+        if (!showSource) return p.name;
+        const where = p.source === 'Watchlist' ? 'Watchlist' : p.ordered ? 'Ordered' : 'Wardrobe';
+        return `${p.name} · ${where}${(p as any).unclassified ? ' · unclassified' : ''}`;
     };
-    const close = () => {
-        setMode(null);
-        setText('');
-    };
-    const submit = async () => {
-        setSaving(true);
-        try {
-            if (mode === 'down') await onReject(text);
-            else await onSaveNote(text);
-        } finally {
-            setSaving(false);
-            close();
-        }
-    };
-
     return (
-        <article>
-            <div className="relative">
-            <div ref={mediaRef} aria-label={aiImages.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (aiImages.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(aiImages.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={aiImages.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
-              {aiImages.map((url, i) => <div key={i} style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
+        <div className="relative">
+            <div ref={mediaRef} aria-label={images.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (images.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(images.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={images.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
+              {images.map((url, i) => <div key={i} style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
                   <img src={url} alt={i === 1 ? "AI-generated try-on without the warm layer" : "AI-generated try-on of the complete outfit, all layers"} draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
                   <span role="img" aria-label="AI-generated image" title="AI-generated image" className={CLASS_4} style={{position: 'absolute', top: 12, left: 12, gap: 4, background: COLOR_16, color: COLOR_1, borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: COLOR_17}}><Icon name="sparkles" size={14} />AI</span>
               </div>)}
-              <div style={aiImages.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
+              <div style={images.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
                 onClick={() => setNames(n => !n)}
-                aria-label={mergedWarm ? "Wardrobe collage including warm layer" : "Wardrobe collage"}
+                aria-label={collageLabel || (mergedWarm ? "Wardrobe collage including warm layer" : "Wardrobe collage")}
                 className="relative select-none overflow-hidden"
                 style={{
                     borderRadius: 24,
@@ -635,7 +611,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             >
                 <div className="absolute inset-0 flex" style={{padding: 24, gap: 8}}>
                     <div className={CLASS_6} style={{gap: 8, flex: rightTop.length || shoes.length ? 1.45 : 1}}>
-                        {leftCol.map((p, i) => (
+                        {leftCol.map((p: Piece, i: number) => (
                             <div key={p.id} className="flex min-h-0" style={{flex: layerFlex(i, leftCol.length)}}>
                                 <Cut p={p} />
                             </div>
@@ -643,17 +619,17 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                     </div>
                     {(rightTop.length > 0 || shoes.length > 0 || extras.length > 0) && (
                         <div className={CLASS_6} style={{gap: 8, flex: 1}}>
-                            {rightTop.map(p => (
+                            {rightTop.map((p: Piece) => (
                                 <div key={p.id} className="flex min-h-0" style={{flex: 7}}>
                                     <Cut p={p} />
                                 </div>
                             ))}
-                            {shoes.map(p => (
+                            {shoes.map((p: Piece) => (
                                 <div key={p.id} className="flex min-h-0" style={{flex: 3}}>
                                     <Cut p={p} />
                                 </div>
                             ))}
-                            {extras.map(p => (
+                            {extras.map((p: Piece) => (
                                 <div key={p.id} className="flex min-h-0" style={{flex: 2}}>
                                     <Cut p={p} />
                                 </div>
@@ -678,9 +654,9 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                             color: COLOR_1,
                         }}
                     >
-                        {pieces.map(p => (
+                        {pieces.map((p: Piece) => (
                             <div key={p.id} className="truncate">
-                                {p.name}
+                                {overlay(p)}
                             </div>
                         ))}
                     </div>
@@ -688,18 +664,69 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
             </div>
               </div>
             </div>
-            {aiImages.length > 0 && <div className={CLASS_7} aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
-                {Array.from({length: aiImages.length + 1}, (_, i) => i).map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
+            {images.length > 0 && <div className={CLASS_7} aria-hidden="true" style={{left: 0, right: 0, bottom: 10, gap: 5}}>
+                {Array.from({length: images.length + 1}, (_, i) => i).map(i => <span key={i} style={{width: 6, height: 6, borderRadius: 999, background: mediaIndex === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
             </div>}
-            </div>
+        </div>
+    );
+}
 
-            <div className="flex items-start" style={{padding: '8px 4px 0', gap: 8}}>
-                {o.num > 0 && <span aria-label={`Outfit ${o.num}`} style={{flexShrink: 0, color: sub, fontSize: 12, fontWeight: 500, lineHeight: '21px', fontVariantNumeric: 'tabular-nums'}}>#{o.num}</span>}
-                <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', color: ink, overflowWrap: 'anywhere'}}>
-                    {pieces.map(p => p.short || p.name).join('  ·  ')}
-                </div>
-                {o.sc.length > 0 && <span className="flex shrink-0 items-center justify-end" style={{gap: 2, color: sub, fontSize: 14, lineHeight: '21px'}}>{o.sc.map((n: string) => <span key={n} role="img" title={n} aria-label={n} className={CLASS_2} style={{minWidth: 44, minHeight: 21}}>{occIcon(n) || n}</span>)}</span>}
-            </div>
+// Presentation only: keep the stored links/signature grouped by role, but show
+// the warm layer alongside the base in the same collage when the mode permits.
+function collagePieces(base: Piece[], warm: Piece[], showWarm: boolean): Piece[] {
+    if (!showWarm || !warm.length) return base;
+    const seen = new Set(base.map(p => p.id));
+    return [...base, ...warm.filter(p => {
+        if (seen.has(p.id)) return false;
+        seen.add(p.id);
+        return true;
+    }).map(p => ({...p, slot: Math.min(p.slot, 2.5)}))];
+}
+function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
+    const [insulFold, setInsulFold] = useState(false);
+    const aiImages: string[] = o.aiImages || [];
+    const [mode, setMode] = useState<null | 'down' | 'note'>(null);
+    const [text, setText] = useState('');
+    const [saving, setSaving] = useState(false);
+    const rateable = canEdit && !o.isLocked;
+
+    const pieces: Piece[] = collagePieces(o.pieces, o.warmPieces || [], !!layers.warm);
+    const mergedWarm = pieces.length > o.pieces.length;
+
+    const iconBtn = (on: boolean, tint: string) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 999,
+        color: on ? tint : sub,
+        background: 'transparent',
+        transition: 'color 160ms ease',
+    });
+    const red = dark ? COLOR_13 : COLOR_14;
+    const blue = dark ? COLOR_12 : COLOR_15;
+
+    const open = (m: 'down' | 'note') => {
+        setText(o.note || '');
+        setMode(m);
+    };
+    const close = () => {
+        setMode(null);
+        setText('');
+    };
+    const submit = async () => {
+        setSaving(true);
+        try {
+            if (mode === 'down') await onReject(text);
+            else await onSaveNote(text);
+        } finally {
+            setSaving(false);
+            close();
+        }
+    };
+
+    return (
+        <article>
+            <LookCollage pieces={pieces} aiImages={aiImages} dark={dark} mediaKey={`${o.record.id}|${aiImages.join('|')}`} mergedWarm={mergedWarm} />
+            <LookTitle num={o.num} pieces={pieces} sc={o.sc} ink={ink} sub={sub} />
 
             {layers.insul && (
                 <Layer
@@ -1297,10 +1324,33 @@ function watchlistCounts(looks: any[]) {
     }
     return counts;
 }
-function watchlistVerdict(p: any, counts: any) {
-    if (!counts.Locked) return {label:'No buy', explanation: counts.Rejected ? 'No approved outfits yet. Review or improve the rejected combinations before buying.' : 'No approved outfits yet. Lock a look you would actually wear before buying.'};
-    if (p.recommendation === 'Buy') return {label:'Buy', explanation:p.reason || 'Agent assessment supports the purchase.'};
-    return {label:'No buy', explanation:p.recommendation === 'No buy' ? (p.reason || 'Agent assessment does not yet support buying.') : 'Approved outfits exist; ask the agent to check size, price and other purchase constraints.'};
+function conciseValue(text: string) {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean || /no approved outfits/i.test(clean) || /lock a look you would actually wear/i.test(clean)) return '';
+    if (clean.length <= 220) return clean;
+    const cut = clean.slice(0, 220);
+    const sp = cut.lastIndexOf(' ');
+    return ((sp > 140 ? cut.slice(0, sp) : cut).replace(/[.,;:\s]+$/, '')) + '…';
+}
+function recommendationValue(reason: string) {
+    const marked = (reason || '').replace(/\r\n/g, '\n').match(/(?:^|\n)[ \t]*Value:[ \t]*([\s\S]*)$/i);
+    if (!marked) return '';
+    return conciseValue(marked[1].split(/\n[ \t]*(?:Discovery|Assessment|Practical|Evidence|Gates)\b|\s+Discovery\s*\(/i)[0]);
+}
+function watchlistVerdict(p: any, _counts?: any) {
+    const label = p.recommendation === 'Buy' ? 'Buy' : p.recommendation === 'No buy' ? 'No buy' : 'Not assessed';
+    return {label, explanation: recommendationValue(p.reason || '')};
+}
+function sourceCaption(pieces: any[]) {
+    const seen = new Set<string>();
+    const parts: string[] = [];
+    for (const piece of pieces) {
+        if (!piece || seen.has(piece.id)) continue;
+        seen.add(piece.id);
+        const where = piece.source === 'Watchlist' ? 'Watchlist' : piece.ordered ? 'Wardrobe · Ordered' : 'Wardrobe';
+        parts.push(`${piece.short || piece.name} · ${where}${piece.unclassified ? ' · unclassified' : ''}`);
+    }
+    return parts.join('  ·  ');
 }
 function purchaseSubstitution(groups: Record<string,string[]>, picks: string[], origins: string[], pickId: string, wardId: string, type: string) {
     const role = watchlistRole(type);
@@ -1420,6 +1470,7 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
     for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
     const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
+    const imageField=of('On-person image'), sigField=of('On-person image signature');
     const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
         const pickIds=idsOf(r,of(F.picks)), origins=Array.from(new Set([...pickIds,...idsOf(r,of('Watchlist origins'))]));
         const pp=pickIds.map(id=>pById[id]).filter(Boolean);
@@ -1430,7 +1481,10 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
         const otherPieces=pp.filter(p=>!watchlistRole(p.type)).map(p=>p.piece);
         const occ=str(r,of(F.occasion));
         const compositionKey=JSON.stringify([pieces,warmPieces,insulPieces,otherPieces].map(group=>Array.from(new Set(group.map((p:Piece)=>p.source==='Watchlist'?'p:'+p.id:physicalById[p.id]||'w:'+p.id))).sort()));
-        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:[],pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note:of('Reject reason')?r.getCellValueAsString(of('Reject reason')):'',retired:!!r.getCellValue(of(F.retired))};
+        const note=of('Reject reason')?(r.getCellValue(of('Reject reason')) as string)||'':'';
+        const groups=[F.items,F.warm,F.insul].map(name=>idsOf(r,of(name)).map((id:string)=>({id})));
+        const aiImages=imageField&&sigField?tryOnUrls(r.getCellValueAsString(sigField),note,(r.getCellValue(imageField) as any[])||[],warmPieces.length>0,...groups,pickIds.map((id:string)=>({id}))):[];
+        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:[],pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
     }).sort((a,b)=>a.num-b.num);
     const looksFor=(id:string)=>looks.filter(l=>l.origins.includes(id) && (!l.retired || l.judgment==='Rejected'||l.judgment==='Locked'));
     const saveLook=async(o:any,judgment:string,note:string)=>{
@@ -1443,7 +1497,7 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
             for(const id of o.pickIds){const p=pById[id];if(p?.status==='Purchased'||p?.status==='Promoting'){const w=findAcquired(family,wardrobe,id);if(w) await substitutePurchased(family,outfits,wardrobe,shop,o.record.id,id,w.id);}}
         }
     };
-    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:!p.recommendation?'Not assessed':verdict.label,category:p.category||'No category'};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
+    const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:p.category||'No category'};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
       {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
       {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close'),option('Not assessed','clock')],match:(x:any,k:string)=>x.rec===k},
@@ -1503,37 +1557,64 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
 }
 function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const [tab,setTab]=useState('overview'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
-    const searched=looks.filter(o=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map(p=>p.short||p.name),...o.warmPieces.map(p=>p.short||p.name),...o.insulPieces.map(p=>p.short||p.name)].join(' '),query));
+    const searched=looks.filter((o:any)=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map((x:Piece)=>x.short||x.name),...o.warmPieces.map((x:Piece)=>x.short||x.name),...o.insulPieces.map((x:Piece)=>x.short||x.name),...(o.otherPieces||[]).map((x:Piece)=>x.short||x.name)].join(' '),query));
     const shown=filtered(searched,groups,values);
     const btn={minHeight:44,borderRadius:12,padding:'8px 12px',background:t.track,color:t.ink,border:0,fontWeight:600};
     const run=async(fn:()=>Promise<any>)=>{setBusy(true);setError('');try{await fn();}catch(e:any){setError(e?.message||'Unable to save. Retry after checking the record.');}finally{setBusy(false);}};
+    const tabBtn=(k:string,label:string)=><button role="tab" id={'shop-tab-'+k} aria-selected={tab===k} aria-controls={'shop-panel-'+k} onClick={()=>setTab(k)} style={{flex:1,minHeight:44,border:0,borderRadius:10,fontWeight:650,background:tab===k?(t.dark?COLOR_18:COLOR_9):'transparent',color:t.ink}}>{label}</button>;
     return <>
         <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
-        <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
-        <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}> {editing?'Cancel':'Edit'}</button>}</div>
-        {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
-        <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:8}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:24,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong><p style={{fontSize:14,whiteSpace:'pre-wrap',color:t.sub}}>{v.explanation}</p>{p.reason&&v.explanation!==p.reason&&<p style={{fontSize:13,color:t.sub}}>Last agent assessment: {p.reason}</p>}
-        <div className="grid grid-cols-3" style={{gap:6,textAlign:'center'}}>{[['Locked',counts.Locked,COLOR_22],['Rejected',counts.Rejected,COLOR_23],['Pending',counts.Pending,t.sub]].map(([label,n,color])=><div key={String(label)} style={{background:t.track,padding:8,borderRadius:10}}><div style={{fontSize:22,fontWeight:700,color:String(color)}}>{n}</div><div style={{fontSize:12}}>{label}</div></div>)}</div>{counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional} locked look(s) still need other watchlist items.</div>}</div>
-        {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
+        <div style={{fontSize:20,fontWeight:700,lineHeight:1.25}}>{p.piece.short||p.record.name}</div>
+        <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('overview','Overview')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
         {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
-        <h3 style={{fontSize:19,fontWeight:700}}>Outfits it enables</h3>
-        <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
-        <div style={{display:'flex',flexDirection:'column',gap:18}}>{shown.map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
-        {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
+        {tab==='overview'?<div role="tabpanel" id="shop-panel-overview" aria-labelledby="shop-tab-overview" className="flex flex-col" style={{gap:14}}>
+            <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
+            <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:6}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:22,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong><p style={{fontSize:14,lineHeight:'20px',color:t.sub,margin:0,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{v.explanation||'Wardrobe value has not been summarized yet.'}</p></div>
+            <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}>{editing?'Cancel':'Edit'}</button>}</div>
+            {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
+            {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
+        </div>:<div role="tabpanel" id="shop-panel-outfits" aria-labelledby="shop-tab-outfits" className="flex flex-col" style={{gap:14}}>
+            <div style={{fontSize:13,color:t.sub}}>{counts.Locked} locked · {counts.Rejected} rejected · {counts.Pending} pending{counts.conditional>0?` · ${counts.conditional} locked look(s) still need other watchlist items`:''}</div>
+            <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
+            <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
+            {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
+        </div>}
     </>;
 }
 function WatchLook({o,t,canJudge,onSave}:any) {
-    const [edit,setEdit]=useState(false),[note,setNote]=useState(o.note),[busy,setBusy]=useState(false),[error,setError]=useState('');
+    const [edit,setEdit]=useState(false),[note,setNote]=useState(o.note),[busy,setBusy]=useState(false),[error,setError]=useState(''),[insulFold,setInsulFold]=useState(false);
     const save=async(j:string,n:string)=>{setBusy(true);setError('');try{await onSave(o,j,n);setEdit(false);}catch(e:any){setError(e?.message||'Unable to save feedback.');}finally{setBusy(false);}};
-    const groups=[['Base',o.pieces],['Warm layer',o.warmPieces],['Insulation',o.insulPieces],['Unclassified',o.otherPieces]];
-    const btn={minHeight:44,padding:'8px 10px',borderRadius:10,border:0,color:t.ink,background:t.track,fontSize:13,fontWeight:600};
-    return <article style={{borderRadius:20,padding:12,background:t.dark?COLOR_18:COLOR_9,display:'flex',flexDirection:'column',gap:10}}>
-        <div className={CLASS_0}><strong>#{o.num||'—'} · {o.sc.join(' · ')||'Outfit'}</strong><span style={{fontSize:12,fontWeight:700,color:o.judgment==='Locked'?COLOR_22:o.judgment==='Rejected'?COLOR_23:t.sub}}>{o.judgment}</span></div>
-        {groups.map(([name,ps]:any)=>ps.length>0&&<div key={name}><div style={{fontSize:12,fontWeight:600,color:t.sub,marginBottom:6}}>{name}</div><div className={CLASS_15} style={{gap:8}}>{ps.map((p:Piece)=><div key={p.id} style={{minWidth:0}}><div style={{position:'relative',aspectRatio:'1/1',background:SURFACE,borderRadius:12,padding:12,display:'flex'}}><Cut p={p}/><span style={{position:'absolute',top:5,left:5,borderRadius:6,background:p.source==='Watchlist'?'#2563EB':COLOR_9,color:p.source==='Watchlist'?'white':COLOR_1,fontSize:10,fontWeight:700,padding:'3px 6px'}}>{p.source==='Watchlist'?'Watchlist':p.ordered?'Wardrobe · Ordered':'Wardrobe'}</span></div><div style={{fontSize:12,marginTop:4,overflowWrap:'anywhere'}}>{p.short||p.name}</div></div>)}</div></div>)}
-        {edit?<div><textarea style={{width:'100%',background:t.track,color:t.ink,borderRadius:10,padding:10}} rows={3} value={note} onChange={e=>setNote(e.target.value)}/><div className="flex" style={{gap:6}}><button disabled={busy} style={btn} onClick={()=>save(o.judgment,note)}>Save note</button><button style={btn} onClick={()=>setEdit(false)}>Cancel</button></div></div>:o.note?<p style={{whiteSpace:'pre-wrap',fontSize:13,color:t.sub}}>{o.note}</p>:null}
-        {canJudge&&<div className="flex flex-wrap" style={{gap:6}}><button disabled={busy} aria-pressed={o.judgment==='Locked'} style={{...btn,color:o.judgment==='Locked'?COLOR_22:t.ink}} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)}><Icon name={o.judgment==='Locked'?'unlock':'lock'} size={15}/> {o.judgment==='Locked'?'Unlock':'Lock'}</button><button disabled={busy||o.judgment==='Locked'} aria-pressed={o.judgment==='Rejected'} style={{...btn,color:o.judgment==='Rejected'?COLOR_23:t.ink}} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)}><Icon name="down" size={15}/> {o.judgment==='Rejected'?'Undo reject':'Reject'}</button><button disabled={busy} style={btn} onClick={()=>{setNote(o.note);setEdit(!edit);}}><Icon name="note" size={15}/> Note</button></div>}
+    const showWarm=(o.warmPieces||[]).length>0;
+    const base=[...o.pieces,...(o.otherPieces||[]).map((p:Piece)=>({...p,slot:9,unclassified:true}))];
+    const pieces=collagePieces(base,o.warmPieces||[],showWarm);
+    const mergedWarm=pieces.length>base.length;
+    const caption=sourceCaption([...o.pieces,...(o.warmPieces||[]),...(o.insulPieces||[]),...(o.otherPieces||[]).map((p:Piece)=>({...p,unclassified:true}))]);
+    const aiImages:string[]=o.aiImages||[];
+    const iconBtn=(on:boolean,tint:string)=>({width:44,height:44,borderRadius:999,color:on?tint:t.sub,background:'transparent',transition:'color 160ms ease'});
+    const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
+    return <article>
+        <LookCollage pieces={pieces} aiImages={aiImages} dark={t.dark} mediaKey={`${o.record.id}|${aiImages.join('|')}`} mergedWarm={mergedWarm} showSource collageLabel={mergedWarm ? "Outfit collage including warm layer" : "Outfit collage"}/>
+        <LookTitle num={o.num} pieces={pieces} sc={o.sc} ink={t.ink} sub={t.sub}/>
+        {caption&&<p style={{margin:0,padding:'2px 4px 0',fontSize:12,lineHeight:'16px',color:t.sub}}>{caption}</p>}
+        {!!(o.insulPieces||[]).length&&<Layer title="Insulated layer" pieces={o.insulPieces} gap="No insulated layer yet" folded={insulFold} onToggle={()=>setInsulFold((f:boolean)=>!f)} dark={t.dark} ink={t.ink} sub={t.sub}/>}
+        <div className="relative flex items-center justify-between" style={{marginTop:0,gap:6,padding:'0 4px'}}>
+            {o.updatedBy?<span title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`} className={CLASS_8} style={{gap:6,minHeight:44,color:t.sub,fontSize:13,fontWeight:500}}><span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase()==='manual'?<Icon name="person" size={17}/>:<Icon name="sparkles" size={17}/>}</span><span className="truncate">{o.updatedBy}</span></span>:<span/>}
+            {canJudge?<div className="flex shrink-0 items-center" style={{gap:2}}>
+                <button aria-label={o.note?'Edit note':'Add a note'} title={o.note?'Edit note':'Add a note'} aria-expanded={edit} disabled={busy} onClick={()=>edit?setEdit(false):(setNote(o.note),setEdit(true))} className={CLASS_2} style={iconBtn(edit||!!o.note,t.ink)}><Icon name="note" size={19} filled={!!o.note}/></button>
+                <button aria-label={o.judgment==='Rejected'?'Undo reject':'Reject outfit'} title={o.judgment==='Rejected'?'Undo reject':'Reject outfit'} aria-pressed={o.judgment==='Rejected'} disabled={busy||o.judgment==='Locked'} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)} className={CLASS_2} style={iconBtn(o.judgment==='Rejected',red)}><Icon name="down"/></button>
+                <button aria-label={o.judgment==='Locked'?'Unlock':'Lock as final'} title={o.judgment==='Locked'?'Unlock':'Lock as final'} aria-pressed={o.judgment==='Locked'} disabled={busy||edit} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)} className={CLASS_2} style={iconBtn(o.judgment==='Locked',blue)}><Icon name={o.judgment==='Locked'?'lock':'unlock'} filled={o.judgment==='Locked'}/></button>
+            </div>:o.judgment==='Locked'?<span title="Loved and frozen" aria-label="Locked" style={{color:blue}}><Icon name="lock" size={17} filled/></span>:o.judgment==='Rejected'?<span title="Rejected" aria-label="Rejected" style={{color:red}}><Icon name="down" size={17}/></span>:null}
+        </div>
+        {canJudge&&edit&&<div className="flex flex-col" style={{marginTop:4,gap:8}}>
+            <textarea autoFocus value={note} onChange={e=>setNote(e.target.value)} placeholder="Your note on this look" rows={3} className="rounded-2xl" style={{padding:12,background:t.dark?COLOR_18:COLOR_9,color:t.ink,border:`1px solid ${t.dark?COLOR_19:COLOR_20}`,outline:'none',fontSize:16,fontFamily:UI_FONT}}/>
+            <div className="flex" style={{gap:8}}>
+                <button disabled={busy} className="flex-1 rounded-full" style={{height:44,fontSize:15,fontWeight:600,color:t.dark?COLOR_1:COLOR_9,background:t.ink,opacity:busy?0.6:1}} onClick={()=>save(o.judgment,note)}>Save note</button>
+                <button className="rounded-full" style={{height:44,padding:'0 20px',fontSize:15,fontWeight:500,background:t.dark?COLOR_7:COLOR_2,color:t.ink}} onClick={()=>setEdit(false)}>Cancel</button>
+            </div>
+        </div>}
+        {!canJudge&&o.note?<p style={{whiteSpace:'pre-wrap',fontSize:13,color:t.sub,margin:'4px 4px 0'}}>{o.note}</p>:null}
         {error&&<div role="alert" style={{color:COLOR_23,fontSize:13}}>{error}</div>}
     </article>;
 }

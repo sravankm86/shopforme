@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from upload_tryon import publish, signature, signature_matches, legacy_signature, note_hash, Stop, IMAGE, SIG, AGENT, NOTE
+from upload_tryon import publish, signature, signature_matches, legacy_signature, note_hash, look_kind, pick_visible, Stop, IMAGE, SIG, AGENT, NOTE
 
 class FakeBase:
     attachment_id = "fldimage"
@@ -54,6 +54,34 @@ class Tests(unittest.TestCase):
         self.assertFalse(signature_matches({**with_note, NOTE: "shirt tucked", SIG: stored}))
         self.assertFalse(signature_matches({**with_note, NOTE: "", SIG: stored}))
         self.assertFalse(signature_matches({**with_note, NOTE: "shirt untucked ", SIG: stored}))
+
+    def test_shopping_signature_keeps_v2_for_owned_looks(self):
+        picks = {"Wardrobe Items": ["b", "a"], "Warm layer": ["c"], "Shopping picks": ["q", "p", "p"]}
+        sig = 'v3:[["a","b"],["c"],[],["p","q"],""]'
+        self.assertEqual(signature(picks), sig)
+        self.assertTrue(signature_matches({**picks, SIG: sig}))
+        self.assertFalse(signature_matches({**picks, SIG: self.sig}))
+        self.assertFalse(signature_matches({**picks, "Shopping picks": ["p"], SIG: sig}))
+        noted = {**picks, NOTE: "cuff the jeans"}
+        stored = signature(noted)
+        self.assertEqual(stored, 'v3:[["a","b"],["c"],[],["p","q"],"' + note_hash("cuff the jeans") + '"]')
+        self.assertTrue(signature_matches({**noted, SIG: stored}))
+        self.assertFalse(signature_matches({**noted, NOTE: "cuff the jeans ", SIG: stored}))
+        bare = {"Wardrobe Items": ["a", "b"], "Warm layer": ["c"], "Shopping picks": [], SIG: self.sig}
+        self.assertEqual(signature(bare), self.sig)
+        self.assertTrue(signature_matches(bare))
+        self.assertFalse(signature_matches({**bare, SIG: sig}))
+        self.assertEqual(look_kind(picks), "shopping")
+        self.assertEqual(look_kind({"Wardrobe Items": ["a"], "Reject": True, "Shopping picks": ["p"]}), "")
+        self.assertEqual(look_kind({"Wardrobe Items": ["a"]}), "live")
+        self.assertEqual(look_kind({"Wardrobe Items": ["a"], "Shopping picks": []}), "live")
+        self.assertEqual(look_kind({}), "")
+        self.assertTrue(pick_visible({"Status": "Watchlisted", "Images": [{"id": "att"}]}))
+        self.assertTrue(pick_visible({"Status": "Promoting", "Images": [{"id": "att"}]}))
+        self.assertTrue(pick_visible({"Images": [{"id": "att"}]}))
+        self.assertFalse(pick_visible({"Status": "Archived", "Images": [{"id": "att"}]}))
+        self.assertFalse(pick_visible({"Decision": "Passed", "Images": [{"id": "att"}]}))
+        self.assertFalse(pick_visible({"Status": "Watchlisted"}))
 
     def test_legacy_no_note_skips_and_refresh_upgrades(self):
         base = FakeBase({IMAGE: [{"id": "attold"}], SIG: 'v1:[["a","b"],["c"],[]]'})
