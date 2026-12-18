@@ -41,6 +41,7 @@ model/
   rules.md           practical shared constraints
   taste.md           taste, outfit ranking and product discovery
   watchlist.md       shopping, recommendation and purchase lifecycle
+  piece-images.md    exact-product gallery acquisition and image readiness
   gaps.md            wardrobe Insights, observation and resolution
   rule-framework.md  how the person's rules are stored and which one wins
   ontology.md        background: the things and how they relate
@@ -58,7 +59,8 @@ interface/           family interface: specs and code
   for operational jobs. Always read the current default branch, not a cached
   copy, old branch, or earlier agent instructions.
 - For jobs 3 and 6: the person's mail, if connected. For jobs 1, 3, 4 and 8:
-  web pages and photos.
+  web pages and photos. Jobs 2 and 7 also need product pages/photos when
+  preparing missing wardrobe images per `model/piece-images.md`.
 
 ## The non-negotiables
 

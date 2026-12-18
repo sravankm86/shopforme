@@ -2,18 +2,48 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/gaps.md, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
+**Reads:** model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
 Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
 all rejected looks (including retired/tentative history) and their reasons,
-`Gaps`, Config `home_location`. If AI try-on images are also requested, read
+`Gaps`, `Decisions`, Config `home_location`. If AI try-on images are also requested, read
 and run `jobs/07-generate-on-person-images.md` after saving the looks.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
 
 Allocate stable No. per current user (next unused integer across their full history, including rejected and retired looks). Recheck before writing; serialize creation per user. Never use base-wide autoNumber.
+
+## 0. Prepare piece images (before composing)
+
+- After job 0, audit every eligible owned piece in the current User's scope
+  for collage/try-on readiness using `model/piece-images.md`: verified Photos,
+  standalone-first order when available, and Product URL when known. Include
+  eligible pieces in all layers; recheck any confirmed Ordered wardrobe
+  pieces eligible for a planned look. Count each record once. An on-model-only
+  or known incomplete gallery, missing/verifiably wrong primary, or missing
+  known Product URL triggers preparation rather than an automatic pass.
+- For pieces needing preparation, use the shared acquisition workflow:
+  fetch the full exact-style/color gallery, attach verified missing images
+  and reorder verified attachments by priority. Set a verified Product URL
+  when known. This backfills email scans (job 6), manual adds, watchlist
+  promotions and all other wardrobe entry paths, not only job 1. Verify the
+  saved attachment set and preserve existing user photos and Notes.
+- After best effort, flag pieces still not image-ready using the shared
+  policy's Notes exception. Exclude these pieces from collage/try-on
+  generation, not from otherwise valid text-only outfit composition. If any
+  linked piece is not image-ready, flag the entire look as text-only; do not
+  make a partial collage or replace an item with a substitute.
+- Track three disjoint counts: already ready at audit, newly prepared to
+  readiness, and excluded from image generation after best effort. In the
+  run summary report coverage, e.g. "Image prep: 58/66 ready, 6 prepared,
+  2 excluded" (64/66 finally ready). Link/identify excluded pieces and
+  their reasons in the run summary and scoped Decisions (Note or Bulk
+  action); do not claim success on unavailable attachments.
+- When this phase is called by job 7 alone, perform image preparation only,
+  without composing or changing outfits. Verify readiness of any linked
+  wardrobe dependencies before rendering. Preserve all Locked outfit fields.
 
 ## 1. Pin down the scenario
 
@@ -81,7 +111,8 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
 - For a trip, also give a packing list: each piece once, with how many looks
   it is in.
 - Show the looks by `#N` with one line each, and point the person to the
-  Outfits v2 page. Mention any gaps.
+  Outfits v2 page. Mention any gaps, flag text-only looks, and include the
+  Step 0 image preparation coverage report.
 - If requested as part of outfit generation, run job 7 on the saved live looks;
   with fewer than 3 usable authentic reference photos, skip images without
   blocking outfit creation. Otherwise job 7 can be run independently later.

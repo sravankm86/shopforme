@@ -2,12 +2,24 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/gaps.md, `START_HERE.md`, `jobs/00-session-start.md`, practical constraints applicable
+**Reads:** model/gaps.md, `model/piece-images.md`, `START_HERE.md`, `jobs/00-session-start.md`,
+`jobs/02-build-outfits-for-scenario.md` Step 0, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Shopping Shortlist`, `Decisions`, `Questions`.
 Run standalone for selected existing looks or all live looks, or after job 2
 when the person asks for outfit generation with on-person images. This is an
 AI visualization, not a photograph of the person actually wearing the outfit.
+
+## 0. Mandatory piece-image precondition
+
+After job 0, complete or verify the current run's Job 2 Step 0 image
+preparation (`jobs/02-build-outfits-for-scenario.md`), applying the single
+shared readiness policy in `model/piece-images.md`. When running job 7 alone,
+perform that phase without composing or modifying outfits. Recheck every
+linked wardrobe dependency before rendering and include the image preparation
+coverage in the run report. A look containing a non-image-ready piece stays
+text-only and flagged; do not render a partial look or invent a substitute.
+For Shopping picks, also apply the exact-product gate in Step 1 below.
 
 ## 1. Gate on references and exact pieces
 
@@ -24,7 +36,7 @@ AI visualization, not a photograph of the person actually wearing the outfit.
 - Scope to two eligible sets, both with Reject and Retired false. Include Locked looks only for the derived media fields described below; do not alter their actual outfit.
   - Live owned-only looks: Shopping picks empty, with at least one Wardrobe Items link.
   - Shopping looks: Shopping picks non-empty. These may mix wardrobe pieces and watchlist products. Do not skip a look merely because Shopping picks is set.
-- Read each Wardrobe Items, Warm layer and Insulation link and its actual item photos, color, material and details. If any wardrobe garment is not owned/kept (or blank status or confirmed Ordered), missing clear reference images, or cannot be depicted together without misleading substitutions, skip that look and report the reason. Never borrow another person's item.
+- Read each Wardrobe Items, Warm layer and Insulation link and its actual item photos, color, material and details. If any wardrobe garment is not owned/kept (or blank status or confirmed Ordered), not image-ready under `model/piece-images.md`, or cannot be depicted together without misleading substitutions, skip that look and report the reason. Never borrow another person's item.
 - For each Shopping picks link, read that Shopping Shortlist row's product photo, color, material and Type. The pick must belong to the current user, still be a visible candidate (not Passed, Archived or Removed) and have a clear product image. Depict that exact product in the layer given by its Type. A passed, archived or photoless pick, or a pick outside the current user's scope, skips the look. A Purchased or Promoting pick that is still linked may be shown from its product photo until transfer removes it.
 
 ## 2. Generate the full-outfit image(s) per look
@@ -100,8 +112,9 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   Warm-layer look is not an incorrect count.
 - This is the only Locked exception: derived image, signature and image attribution
   only. Do not change any original outfit fields, garment or scenario links,
-  Reject, Retired, Locked or Last updated by. Do not modify existing records
-  except these three fields. If secure attachment upload or image generation
+  Reject, Retired, Locked or Last updated by. Do not modify existing Outfit records
+  except these three fields; the scoped piece-media preparation authorized by
+  Job 2 Step 0 is separate and never changes the outfit itself. If secure attachment upload or image generation
   is unavailable, report and leave the image fields unchanged. No public upload
   workaround. If only the initial upload succeeded, leave signature unset and
   report it; do not present it as valid.
