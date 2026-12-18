@@ -55,6 +55,9 @@ create a scoped Question rather than inventing a bucket.
 
 On Shopping Shortlist, use Type/Layer, Scenario preference and Use / layer
 context for workout, lounge, base/mid/outer layer and similar descriptors.
+Scenario preference is the proposed occasion list shown on the watchlist card,
+the same field a wardrobe piece uses. When it is blank, the card falls back to
+the distinct scenarios of linked non-rejected outfits.
 On Sizes, broad fit profiles use Size scope with blank Category. On Budget
 Rules, blank Category under Per category applies to every garment category.
 Rules.Category is a rule grouping, not a garment category.
@@ -148,8 +151,9 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 | Insight source | Agent-identified, Manual; blank only for unknown legacy source |
 | Gap priority | High, Medium, Low |
 | Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed. A new pass sets Archived unless the row is Promoting or a purchase status (Purchased, bought, owned, moved, kept) |
-| Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject and of the item decision. A blank value is not a third verdict. Shopping progress is accepted/total outfits accepted only. |
-| Item decision (Shopping Shortlist.Decision) | Liked or Passed, set by the person in Shopping, with optional Pass reason and Decided on. Not an outfit judgment. Preserve existing rows; do not overwrite them |
+| Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject and of the item decision. A blank value is not a third verdict. Shopping shows the available outfit count only (`2 outfits`, `1 outfit`). |
+| Item decision (Shopping Shortlist.Decision) | Liked or Passed, set by the person in Shopping, with optional Pass reason and Decided on. Lock on the card writes Liked and means the person is considering this item. Thumbs-down writes Passed. Not an outfit judgment. Preserve existing rows; do not overwrite them |
+| Scenario preference (Shopping Shortlist) | Person-defined occasion terms, the same field as on a wardrobe piece. Blank on a watchlist card falls back to distinct scenarios of linked non-rejected outfits |
 
 ## 9. Look kinds (derived, never stored)
 
