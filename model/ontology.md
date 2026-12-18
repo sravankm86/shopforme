@@ -70,6 +70,7 @@ As triples:
 | ShoppingPick | unlocks | Look (tentative) | 0..n |
 | Rule | appliesTo | Scenario | 0..n (empty = all) |
 | Scenario | hasConstraints | text | 0..1 |
+| Scenario | hasOutfitTarget | positive integer | 0..1; solely owned active Standing scenario |
 
 ## Constraints (what makes a valid look)
 
@@ -112,6 +113,8 @@ piece was kept or returned, or any style preference. Ask, or read it from mail
 or the product page and say where it came from.
 
 ## Scenario = occasion x Hot/Cold mode(s), optionally a trip
+
+`Outfit target` is an optional positive whole-number goal on the person's own active Standing scenario. Explore compares it with distinct active owned Locked looks across weather modes. It is neither an outfit-generation quota nor a hard cap. Never infer it from a rule, another member, or a shared scenario; store and change it only on the person’s instruction. Blank means no target.
 
 A Scenario is:
 

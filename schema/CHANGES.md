@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.17
+Current version: 4.18
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.18
+- Explore is scenario-first. Tap a standing occasion card (locked owned outfits / target across weather once); open Reimagine your outfits (existing unlocked owned outfits), Expand your wardrobe (existing relevant watchlist), and inline Repeated pieces (tap any piece for the exact active outfits containing it). No new analytics or speculative look counts. Existing outfit and shopping cards and actions are reused; back returns through the scenario grid. Both interface entry points share the implementation.
+- Add optional number field `Dressing Scenarios.Outfit target` (precision 0). A positive integer is a person-set goal for locked owned outfits, not the generation quota or hard cap. Blank means no target. Only the one active standing scenario owned solely by the current member supplies the occasion target; never assume a shared target, duplicate target, or a default number. Save or clear the goal in Explore or the base; seed only on explicit person approval. Expose Kind, Scoped key and Outfit target in both page elements.
+- Rebuild and publish both existing custom elements. Verify target field and scoped values, navigation/counts and configuration before advancing the global applied and mirror versions.
 
 ## 4.17
 - Add My Wardrobe.Status choice `Out of style`. No new field. Reuse Status, Reject, Rejection reasons and Reject reason. Seed the Piece status term `Out of style`. Do not rewrite existing rows. A kept piece marked out of style leaves the default wardrobe and is excluded from new looks; undo restores Status Kept and clears Reject and Rejection reasons. The optional note stays. Existing looks are not rewritten.

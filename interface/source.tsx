@@ -342,7 +342,8 @@ function Deck(props: any) {
     const wardrobeRecords = useScopedRecords(wardrobe);
     const shoppingRecords=useScopedRecords(props.shop);
     const [explore,setExplore]=useState(''),[exploreOcc,setExploreOcc]=useState(''),[repeatId,setRepeatId]=useState('');
-    useEffect(()=>{if(props.active===false){setExplore('');setRepeatId('');}},[props.active]);
+    const [targetDraft,setTargetDraft]=useState<string|null>(null),[targetBusy,setTargetBusy]=useState(false),[targetError,setTargetError]=useState('');
+    useEffect(()=>{if(props.active===false){setExplore('');setExploreOcc('');setRepeatId('');setTargetDraft(null);setTargetError('');}},[props.active]);
     // Tapping the selected chip again clears it; no chip selected means no filter.
     // Both choices are remembered on the device.
     const [scenario, setScenarioRaw] = useState<string>(() => {
@@ -460,7 +461,26 @@ function Deck(props: any) {
     const pill = dark ? COLOR_8 : COLOR_9;
 
 
-    const goExplore=(view:string)=>{setExplore(view);try{window.scrollTo(0,0)}catch{}};
+    const goExplore=(view:string)=>{setTargetDraft(null);setTargetError('');setExplore(view);try{window.scrollTo(0,0)}catch{}};
+    const targetField=fieldIn(props.scenarioTable,'Outfit target');
+    const targetFor=(occ:string)=>{
+        const matching=(scenarioRecords||[]).filter((r:any)=>r.occ===occ&&r.standing&&owns(props.scenarioTable,r.record,family.user.id));
+        return matching.length===1?matching[0]:null;
+    };
+    const targetRow=targetFor(exploreOcc);
+    const goal=(r:any)=>Number.isSafeInteger(r?.target)&&r.target>0?r.target:null;
+    const target=goal(targetRow);
+    const lockedCount=(occ:string)=>rows.filter(o=>o.isLocked&&o.sc.includes(occ)).length;
+    const progress=(count:number,n:number|null)=>n?<div style={{height:4,background:track,borderRadius:4,overflow:'hidden'}}><div style={{height:'100%',background:ink,width:Math.min(100,count/n*100)+'%'}}/></div>:null;
+    const saveTarget=async()=>{
+        const v=targetDraft?.trim(),n=v?Number(v):null;
+        if(n!==null&&(!Number.isSafeInteger(n)||n<1)){setTargetError('Enter a positive whole number.');return}
+        if(!targetRow||!targetField)return;
+        setTargetBusy(true);setTargetError('');
+        try{await scopedUpdate(family,props.scenarioTable,targetRow.record,{[targetField.id]:n});setTargetDraft(null)}
+        catch(e:any){setTargetError(e?.message||'Unable to save target.')}
+        finally{setTargetBusy(false)}
+    };
     const exploreLooks=rows.filter(o=>!exploreOcc||o.sc.includes(exploreOcc));
     const unlockedLooks=exploreLooks.filter(o=>!o.isLocked);
     const repeated=Object.entries(usageOf(exploreLooks)).filter(([,ls])=>ls.length>1).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
@@ -497,23 +517,39 @@ function Deck(props: any) {
                     />;
 
     const drill=explore==='unlocked'?unlockedLooks:explore==='piece'?exploreLooks.filter(o=>[...o.pieces,...o.warmPieces,...o.insulPieces].some(p=>p.id===repeatId)):[];
-    const backExplore=()=>goExplore(explore==='home'?'':explore==='piece'?'repeated':'home');
-    const exploreTitle=explore==='home'?'Explore':explore==='unlocked'?'Unlocked outfits':explore==='watch'?'Shopping watchlist':explore==='piece'?(byId[repeatId]?.short||byId[repeatId]?.name||'Outfits'):'Most repeated pieces';
+    const backExplore=()=>goExplore(explore==='home'?'':explore==='scenario'?'home':'scenario');
+    const exploreTitle=explore==='home'?'Explore':explore==='scenario'?exploreOcc:explore==='unlocked'?'Reimagine your outfits':explore==='watch'?'Expand your wardrobe':byId[repeatId]?.short||byId[repeatId]?.name||'Outfits';
+    const tileGrid={display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12};
+    const tileStyle={background:pill,color:ink,borderRadius:16,padding:14,textAlign:'left' as const};
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             {explore?<div className="mx-auto px-4 pt-2" style={{maxWidth:440}}>
-                <button type="button" onClick={backExplore} style={{color:ink,minHeight:44}}>‹ {explore==='home'?'Outfits':explore==='piece'?'Most repeated pieces':'Explore'}</button>
+                <button type="button" onClick={backExplore} disabled={targetBusy} style={{color:ink,minHeight:44}}>‹ {explore==='home'?'Outfits':explore==='scenario'?'Explore':exploreOcc}</button>
                 <h2 style={{fontSize:24,fontWeight:700,marginBottom:12}}>{exploreTitle}</h2>
-                {explore==='home'?<div style={{display:'flex',flexDirection:'column',gap:14}}>
-                    <select aria-label="Occasion" value={exploreOcc} onChange={e=>setExploreOcc(e.target.value)} style={{background:track,color:ink,minHeight:44,borderRadius:12,padding:'0 12px'}}><option value="">All occasions</option>{scenarioOptions.map(n=><option key={n}>{n}</option>)}</select>
-                    <div style={{fontSize:22,fontWeight:700}}>{exploreLooks.length} {exploreLooks.length===1?'outfit':'outfits'}</div>
-                    {exploreTile('Unlocked outfits',unlockedLooks.length+' to review',()=>goExplore('unlocked'),unlockedLooks[0]?.aiImages[0]||unlockedLooks[0]?.pieces[0]?.photo)}
-                    {exploreTile('Shopping watchlist',shopItems.length+' '+(shopItems.length===1?'item':'items'),()=>goExplore('watch'),pickPhoto)}
-                    {exploreTile('Most repeated pieces',repeated.length+' '+(repeated.length===1?'piece':'pieces'),()=>goExplore('repeated'))}
-                </div>:explore==='watch'?<Shop shop={sp} outfits={outfits} wardrobe={wardrobe} terms={props.terms} activeTab={props.active} exploreIds={exploreIds}/>:explore==='repeated'?<div style={{display:'flex',flexDirection:'column',gap:10}}>{repeated.map(([id,ls])=><React.Fragment key={id}>{exploreTile(byId[id]?.short||byId[id]?.name||'Piece',ls.length+' outfits',()=>{setRepeatId(id);goExplore('piece')},byId[id]?.photo)}</React.Fragment>)}{!repeated.length&&<p style={{color:sub}}>No repeated pieces.</p>}</div>:<div style={{display:'flex',flexDirection:'column',gap:24}}>{drill.map(o=>card(o,true))}{!drill.length&&<p style={{color:sub}}>No outfits to review.</p>}</div>}
+                {explore==='home'?<div style={tileGrid}>{scenarioOptions.map(n=>{
+                    const count=lockedCount(n),t=goal(targetFor(n));
+                    return <button type="button" key={n} onClick={()=>{setExploreOcc(n);goExplore('scenario')}} style={{...tileStyle,aspectRatio:'1/1',display:'flex',flexDirection:'column',justifyContent:'space-between'}}>
+                        <Glyph name={occIcon(n)||'help'} size={24}/><strong style={{fontSize:17}}>{n}</strong>
+                        <div><strong style={{fontSize:24}}>{count}{t?' / '+t:''}</strong><div style={{color:sub,fontSize:13}}>{t?'Locked outfits':'Locked · No target'}</div>{progress(count,t)}</div>
+                    </button>
+                })}</div>:explore==='scenario'?<div style={{display:'flex',flexDirection:'column',gap:14}}>
+                    <div style={{...tileStyle,background:track}}>
+                        <div className="flex items-center justify-between"><div><strong style={{fontSize:25}}>{lockedCount(exploreOcc)}{target?' / '+target:''}</strong><div style={{color:sub,fontSize:13}}>Locked outfits</div></div>
+                        {targetRow&&targetField?<button type="button" onClick={()=>{setTargetDraft(target?String(target):'');setTargetError('')}} className="px-3 py-2" style={{color:ink}}>{target?'Edit target':'Set target'}</button>:<span style={{color:sub}}>No target set</span>}</div>
+                        {progress(lockedCount(exploreOcc),target)}
+                        {targetDraft!==null&&<div className="mt-3 flex flex-col gap-2"><input aria-label="Outfit target" type="number" min={1} step={1} placeholder="No target" value={targetDraft} disabled={targetBusy} onChange={e=>setTargetDraft(e.target.value)} style={{color:ink,background:pageBg,borderRadius:8,padding:10}}/><div className="flex gap-3"><button type="button" disabled={targetBusy} onClick={saveTarget}>Save</button><button type="button" disabled={targetBusy} onClick={()=>{setTargetDraft(null);setTargetError('')}}>Cancel</button></div>{targetError&&<p role="alert">{targetError}</p>}</div>}
+                    </div>
+                    {exploreTile('Reimagine your outfits',unlockedLooks.length+' unlocked outfits',()=>goExplore('unlocked'),unlockedLooks[0]?.aiImages[0]||unlockedLooks[0]?.pieces[0]?.photo)}
+                    {exploreTile('Expand your wardrobe',shopItems.length+' watchlist '+(shopItems.length===1?'item':'items'),()=>goExplore('watch'),pickPhoto)}
+                    <h3 style={{fontSize:19,fontWeight:700,marginTop:6}}>Repeated pieces</h3>
+                    <div style={tileGrid}>{repeated.map(([id,ls])=><button type="button" key={id} onClick={()=>{setRepeatId(id);goExplore('piece')}} style={tileStyle}>
+                        {byId[id]?.photo?<img src={byId[id].photo!} alt="" style={{width:'100%',aspectRatio:'1/1',objectFit:'contain',borderRadius:10,background:SURFACE}}/>:<div style={{aspectRatio:'1/1',background:track,borderRadius:10}}/>}
+                        <strong style={{display:'block',marginTop:8}}>{byId[id]?.short||byId[id]?.name||'Piece'}</strong><span style={{color:sub}}>{ls.length} outfits</span>
+                    </button>)}</div>{!repeated.length&&<p style={{color:sub}}>No repeated pieces.</p>}
+                </div>:explore==='watch'?<Shop shop={sp} outfits={outfits} wardrobe={wardrobe} terms={props.terms} activeTab={props.active} exploreIds={exploreIds}/>:<div style={{display:'flex',flexDirection:'column',gap:24}}><p style={{color:sub}}>{drill.length} {drill.length===1?'outfit':'outfits'}</p>{drill.map(o=>card(o,true))}{!drill.length&&<p style={{color:sub}}>No outfits to review.</p>}</div>}
             </div>:<>
             <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:pageBg}}>
-                <CompactFilters {...{dark,groups,values,defaults,query,setQuery}} rows={searched} onChange={apply} unit="looks" active={props.active!==false} explore={()=>{setExploreOcc(occasion);goExplore('home')}} add={canCreate?()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion}):undefined} addLabel="Add outfit"/>
+                <CompactFilters {...{dark,groups,values,defaults,query,setQuery}} rows={searched} onChange={apply} unit="looks" active={props.active!==false} explore={()=>{setExploreOcc('');goExplore('home')}} add={canCreate?()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion}):undefined} addLabel="Add outfit"/>
             </div>
 
             <div className="mx-auto flex flex-col px-4 pt-2" style={{maxWidth: 440, gap: 24}}>
@@ -2596,8 +2632,8 @@ function DeckWithScenarios(props: any) {
 function ScenarioReader(props: any) {
     const table = props.scenarioTable;
     const records = useScopedRecords(table);
-    const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status');
-    const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw};});
+    const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status'),kind=fieldIn(table,'Kind'),target=fieldIn(table,'Outfit target');
+    const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw,record:r,standing:kind&&r.getCellValueAsString(kind)==='Standing'&&r.getCellValueAsString(status)==='Active',target:target?r.getCellValue(target):null};});
     return <Deck {...props} scenarioRecords={scenarioRecords} />;
 }
 function WardrobeWithTerms({terms, deckProps, table, activeTab}: any) {

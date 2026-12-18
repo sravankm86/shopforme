@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.17",
+  "version": "4.18",
   "tables": [
     {
       "name": "Users",
@@ -323,6 +323,14 @@
         {
           "name": "Goals",
           "type": "multilineText"
+        },
+        {
+          "name": "Outfit target",
+          "type": "number",
+          "description": "Person-set positive whole-number goal for locked owned outfits in this standing occasion. Blank means no target set. Not a generation quota or hard cap.",
+          "options": {
+            "precision": 0
+          }
         },
         {
           "name": "Constraints",

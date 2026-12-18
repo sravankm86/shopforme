@@ -13,6 +13,8 @@ and run `jobs/07-generate-on-person-images.md` after saving the looks.
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
 
+The optional `Dressing Scenarios.Outfit target` is the person's desired number of locked owned outfits, used by Explore. Read it as a goal, not a generation quota or hard cap; do not infer or change it or bypass the person's Rules and the requested quantity. Count each distinct active owned Locked outfit once across weather modes. Blank means no target.
+
 Allocate stable No. per current user (next unused integer across their full history, including rejected and retired looks). Recheck before writing; serialize creation per user. Never use base-wide autoNumber.
 
 ## 0. Prepare piece images (before composing)
