@@ -83,7 +83,7 @@ export function Insights({t,user,selected,p,button,dark,activeTab,scopedTermsRec
  const resolvers=(val(r,t.gaps,'Resolver pieces')||[]).map(x=>ward.find(w=>w.id===x.id&&applies(w,t.ward,user.id))).filter(Boolean);
  return <article key={r.id} style={card}><h3 style={{fontSize:16,lineHeight:1.35,margin:0,fontWeight:600,overflowWrap:'anywhere'}}>{str(r,t.gaps,'Gap')}</h3>
  {solution&&<p style={{fontSize:14,lineHeight:1.4,margin:'8px 0 0',color:p.muted,overflowWrap:'anywhere'}}><strong style={{color:p.ink}}>Solution:</strong> {solution}</p>}
- {st==='Closed'&&resolvers.length>0&&<p style={{fontSize:13,color:p.accent}}>Resolved by: {resolvers.map(w=>str(w,t.ward,'Item')+(str(w,t.ward,'Acquisition status')==='Ordered'?' (Ordered)':'')).join(', ')}</p>}
+ {st==='Closed'&&resolvers.length>0&&<p style={{fontSize:13,color:p.accent}}>Resolved by: {resolvers.map(w=>str(w,t.ward,'Item')+(str(w,t.ward,'Acquisition status')==='Ordered'?' (Ordered)':str(w,t.ward,'Status')==='Out of style'?' (Out of style)':'')).join(', ')}</p>}
  <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',gap:8,marginTop:12}}><span style={{...muted,marginRight:'auto',fontWeight:600,color:p.accent}}>{st||'Unmigrated'}</span>
  {st==='Open'&&<button type="button" title="Accept" aria-label="Accept insight" disabled={busy} style={{...actionIcon,color:p.accent}} onClick={()=>decide(r,'Accepted')}><Glyph name="check" size={22}/></button>}
  {!history(st)&&<button type="button" title="Reject" aria-label="Reject insight" disabled={busy} style={actionIcon} onClick={()=>{setForm({...fresh(),notes:''});setEditor({id:r.id,mode:'reject'});}}><Glyph name="close" size={22}/></button>}

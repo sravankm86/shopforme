@@ -131,6 +131,7 @@ arrival. Reuse a common name when it means the same thing, so icons carry over
 | Returned | Gone | No |
 | Worn out / Outgrown | Gone | No |
 | Passed on | Given away | No |
+| Out of style | Owned, hidden from the default wardrobe; open it with the Out of style filter. Undo restores Kept | No. Strong negative taste signal |
 
 
 ## 7. Look review state (fields: Reject, Locked, Retired)
@@ -160,7 +161,7 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 
 | Kind | Definition |
 | --- | --- |
-| Live look | Every piece is in the wardrobe (Kept/blank or confirmed Ordered), not retired, not rejected, no shopping pick |
+| Live look | Every piece is in the wardrobe (Kept/blank or confirmed Ordered), not retired, not rejected, no shopping pick. An Out of style piece is not in a live look |
 | Tentative look | Needs one or more watchlist picks; shown only on Shopping; may mix wardrobe and watchlist pieces |
 | Broken look | Uses a piece that left the wardrobe; must be redone or retired |
 
@@ -180,4 +181,4 @@ One fixed shared six-value vocabulary across My Wardrobe (pieces), Outfits (owne
 
 Fit is subjective, not objective size or size availability. Size/availability belongs in product facts and practical gates; never use Fit as a proxy for a missing size. Style is overall aesthetic coherence; Matching is a specific pairing or combinability problem. Multiple reasons can apply; select at least one for a new rejection and keep notes optional even for Other. Never infer labels from old notes or treat Other as a specific taste preference. Historic unlabeled rejections remain valid.
 
-Rejection applies only to its target and owner. Pieces use Reject plus Rejection reasons and optional Reject reason. Outfits use their existing Reject and Reject reason (contextual note) plus Rejection reasons; Locked is exclusive with Reject. Watchlist items use Decision Passed plus Rejection reasons and optional Pass reason; Recommendation and outfit judgments are independent. Clearing a rejection clears active labels, does not imply approval and preserves prior feedback in Decisions. A rejected wardrobe piece remains owned/visible with its current status and usage; avoid it in new agent suggestions unless explicitly requested. Do not cascade rejection to existing looks or other pieces.
+Rejection applies only to its target and owner. A kept piece marked out of style uses Status `Out of style` plus Reject, Rejection reasons and optional Reject reason. It stays owned, leaves the default wardrobe, and is excluded from new looks. Undo restores Kept and clears Reject and the active labels; the note stays. A piece that is still Kept with Reject set is older feedback: exclude it from new agent looks and leave it visible until the person marks it Out of style. Outfits use their existing Reject and Reject reason (contextual note) plus Rejection reasons; Locked is exclusive with Reject. Watchlist items use Decision Passed plus Rejection reasons and optional Pass reason; Recommendation and outfit judgments are independent. Clearing a rejection clears active labels, does not imply approval and preserves prior feedback in Decisions. Do not cascade rejection to existing looks or other pieces.

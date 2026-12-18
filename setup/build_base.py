@@ -32,6 +32,30 @@ COLORS = ["blueLight2", "cyanLight2", "tealLight2", "greenLight2", "yellowLight2
           "orangeLight2", "redLight2", "pinkLight2", "purpleLight2", "grayLight2"]
 
 
+def missing_select_choices(existing, wanted):
+    """Choice names the schema wants that the field does not already have."""
+    have = {c.get("name") for c in existing if c.get("name")}
+    return [name for name in wanted if name not in have]
+
+
+def merged_select_choices(existing, wanted, colors=COLORS):
+    """Append missing choices. None when there is nothing to add, or when an
+    existing choice has no id (sending that update would drop options)."""
+    missing = missing_select_choices(existing, wanted)
+    if not missing or not existing or any("id" not in c or not c.get("name") for c in existing):
+        return None
+    merged = []
+    for c in existing:
+        item = {"id": c["id"], "name": c["name"]}
+        if c.get("color"):
+            item["color"] = c["color"]
+        merged.append(item)
+    start = len(merged)
+    for i, name in enumerate(missing):
+        merged.append({"name": name, "color": colors[(start + i) % len(colors)]})
+    return merged
+
+
 class Api:
     def __init__(self, token, dry):
         self.token, self.dry = token, dry
@@ -123,6 +147,7 @@ def main():
 
     # 2. tables and plain fields
     manual = []
+    manual_choices = []
     for t in tables:
         plain = [f for f in t["fields"] if f["type"] != "multipleRecordLinks"]
         if t["name"] not in existing:
@@ -136,8 +161,19 @@ def main():
             have = existing[t["name"]]["fields"]
             for f in plain:
                 if f["name"] in have:
-                    if have[f["name"]].get("type") not in (None, f["type"]):
-                        print(f"! {t['name']}.{f['name']} is {have[f['name']]['type']}, schema says {f['type']}. Left as is.")
+                    current = have[f["name"]]
+                    if current.get("type") not in (None, f["type"]):
+                        print(f"! {t['name']}.{f['name']} is {current['type']}, schema says {f['type']}. Left as is.")
+                    elif f["type"] in ("singleSelect", "multipleSelects") and not f.get("person_defined") and f.get("choices"):
+                        existing_choices = (current.get("options") or {}).get("choices") or []
+                        missing = missing_select_choices(existing_choices, f["choices"])
+                        merged = merged_select_choices(existing_choices, f["choices"])
+                        if merged and current.get("id"):
+                            print(f"+ choice {t['name']}.{f['name']}: {', '.join(missing)}")
+                            api.call("PATCH", f"/meta/bases/{base_id}/tables/{existing[t['name']]['id']}/fields/{current['id']}",
+                                     {"options": {"choices": merged}})
+                        elif missing:
+                            manual_choices.append((t["name"], f["name"], missing))
                     continue
                 b = field_body(f)
                 if b:
@@ -283,6 +319,8 @@ def main():
     print("\nDone with the API part. By hand:")
     for tname, f in manual:
         print(f"  - {tname}: add field '{f['name']}' ({f['type']}). {f.get('description', '')}")
+    for tname, fname, missing in manual_choices:
+        print(f"  - {tname}.{fname}: add select choice(s) {', '.join(missing)}.")
     print("  - Person-defined choices (Occasion, Scenario preference): set them to the")
     print("    person's own terms in Terms, then in each select field.")
     print("  - Interface: follow interface/outfits-v2-spec.md (custom element on Outfits).")

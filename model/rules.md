@@ -12,8 +12,8 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 
 - **R-P1 The base is the record.** The person's base says what they own. Mail
   and product pages are read to add or update pieces.
-- **R-P2 Status gates looks.** Kept/blank pieces and confirmed Ordered acquisitions are eligible; Ordered is planned wardrobe, clearly labelled. Other Unconfirmed pieces are not eligible.
-- **R-P2a Piece rejection.** A person's explicit Reject on a wardrobe piece is styling feedback, not ownership or return status. Keep visible and preserve existing looks; exclude from new agent compositions unless the person explicitly requests the piece. Use taxonomy.md §10 and job 5.
+- **R-P2 Status gates looks.** Kept/blank pieces and confirmed Ordered acquisitions are eligible; Ordered is planned wardrobe, clearly labelled. Out of style is owned history and is not eligible. Other Unconfirmed pieces are not eligible.
+- **R-P2a Piece rejection.** Marking a kept piece out of style sets Status `Out of style`, Reject, Rejection reasons and an optional Reject reason. It leaves the default wardrobe and stays under the Out of style filter. Undo restores Status Kept and clears Reject and Rejection reasons; the note stays. Do not rewrite existing looks. A Reject flag on a piece that is still Kept is older feedback: exclude it from new agent looks, and leave it in the active wardrobe until the person marks it Out of style. Use taxonomy.md §10 and job 5.
 - **R-P3 Never delete history.** Don't delete a piece, look or field unless
   the person asks for that one thing. Change the status, or retire, instead.
 - **R-P4 One layer per piece.** Each piece has exactly one Layer.

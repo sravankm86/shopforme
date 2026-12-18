@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.16
+Current version: 4.17
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.17
+- Add My Wardrobe.Status choice `Out of style`. No new field. Reuse Status, Reject, Rejection reasons and Reject reason. Seed the Piece status term `Out of style`. Do not rewrite existing rows. A kept piece marked out of style leaves the default wardrobe and is excluded from new looks; undo restores Status Kept and clears Reject and Rejection reasons. The optional note stays. Existing looks are not rewritten.
+- Existing base, on `My Wardrobe` only: add the single-select choice `Out of style` to Status. Keep Unconfirmed, Kept, Return started, Returned, Outgrown and Passed on. `setup/build_base.py` adds that missing choice when the field can be updated, and seeds the term when it is absent. If the select cannot be edited by the API, add the choice by hand before publishing.
+- Wardrobe cards and piece detail use the same icon-only thumbs-down as Outfits and Shopping. It opens the shared rejection sheet. The default list is Kept (including blank and confirmed Ordered). Out of style is a Status filter, same pattern as Shopping's Archived. Rebuild both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror.
 
 ## 4.16
 - Interface-only Explore entry point beside search/filter/add icons on Outfits; no new tab, table, field, record migration, or Insights change. Opens an occasion-focused view (initially current browse occasion, otherwise All occasions), counts active scoped outfits once across weather, and provides three clickable routes: Unlocked outfits (existing non-retired/non-rejected owned looks with Locked=false), Shopping watchlist (existing active non-passed non-promoting items matching selected occasion tags, with actual non-rejected non-retired linked look fallback when blank), Most repeated pieces (actual distinct same-scope outfit usage across layer links; show counts, not judgments).

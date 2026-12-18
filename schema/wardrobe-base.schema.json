@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.16",
+  "version": "4.17",
   "tables": [
     {
       "name": "Users",
@@ -104,7 +104,7 @@
     },
     {
       "name": "My Wardrobe",
-      "description": "The person's pieces. Status says whether a piece is kept, returned or still to confirm.",
+      "description": "The person's pieces. Status says whether a piece is kept, out of style, returned or still to confirm.",
       "fields": [
         {
           "name": "Item",
@@ -147,9 +147,10 @@
             "Return started",
             "Returned",
             "Outgrown",
-            "Passed on"
+            "Passed on",
+            "Out of style"
           ],
-          "description": "Kept/blank owned; Unconfirmed + Acquisition status Ordered is confirmed incoming planned wardrobe. Other Unconfirmed excluded."
+          "description": "Kept/blank are styled. Out of style is still owned, hidden from the active wardrobe, and excluded from new looks. Unconfirmed + Acquisition status Ordered is confirmed incoming planned wardrobe. Other Unconfirmed excluded."
         },
         {
           "name": "Photos",
@@ -302,7 +303,7 @@
         {
           "name": "Reject",
           "type": "checkbox",
-          "description": "Human rejects this piece for styling; does not change ownership, purchase or return status."
+          "description": "Set when the person marks the piece out of style, or for older rejection that left Status unchanged. Does not change purchase facts."
         },
         {
           "name": "Reject reason",
@@ -1616,6 +1617,12 @@
         "Facet": "Piece status",
         "Definition": "Given away.",
         "Order": 6
+      },
+      {
+        "Term": "Out of style",
+        "Facet": "Piece status",
+        "Definition": "Still owned, but the person no longer wants it styled. Hidden from the active wardrobe. Strong negative taste signal. Not a return or a giveaway.",
+        "Order": 7
       },
       {
         "Term": "Open",
