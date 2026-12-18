@@ -27,7 +27,7 @@ changing the repo.
 
 Two words every job uses:
 
-- **Owned pieces**: `My Wardrobe` records with Status Kept (or empty).
+- **Owned pieces**: `My Wardrobe` records with Status Kept (or empty). `Out of style` is still owned, but it is negative taste and is not styled.
 - **Live looks**: `Outfits` with Reject and Retired unticked and Shopping picks empty; confirmed Ordered items can be shown as planned wardrobe pieces.
 - **Watchlist looks**: outfits with at least one active Shopping picks link; any mix of eligible wardrobe and watchlist pieces. Only Locked is positive; Reject is negative; the single outfit note is contextual. See `model/taste.md` and `model/watchlist.md`.
 

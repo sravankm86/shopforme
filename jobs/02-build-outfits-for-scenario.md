@@ -17,7 +17,7 @@ Allocate stable No. per current user (next unused integer across their full hist
 
 ## 0. Prepare piece images (before composing)
 
-- After job 0, audit every eligible owned piece in the current User's scope
+- After job 0, audit every eligible owned piece in the current User's scope (Kept/blank, and confirmed Ordered; not Out of style)
   for collage/try-on readiness using `model/piece-images.md`: verified Photos,
   standalone-first order when available, and Product URL when known. Include
   eligible pieces in all layers; recheck any confirmed Ordered wardrobe
@@ -64,7 +64,7 @@ Allocate stable No. per current user (next unused integer across their full hist
 
 ## 2. Gather what binds the looks
 
-Load all solely owned locked and rejected looks (owned, tentative, transferred and retired history), their precise pieces, Rejection reasons and single contextual notes. Read My Wardrobe.Reject and Rejection reasons; exclude rejected pieces from new compositions unless explicitly requested. Do not modify existing looks because a piece is rejected. Apply taste.md for ranking; never count pending as negative.
+Load all solely owned locked and rejected looks (owned, tentative, transferred and retired history), their precise pieces, Rejection reasons and single contextual notes. Style only Kept/blank pieces, plus confirmed Ordered pieces when the look is planned. Read Status `Out of style` with its Rejection reasons, optional Reject reason, brand, color and silhouette as a strong negative taste signal, alongside rejected outfits. Also read My Wardrobe.Reject on pieces that are still Kept. Exclude both from new compositions unless explicitly requested. Do not modify existing looks because a piece is out of style or rejected. Apply taste.md for ranking; never count pending as negative.
 
 - Rules that apply (see Checking a look): those for this
   occasion and these bands, those linked to the scenario or to pieces.

@@ -92,7 +92,7 @@ occasion counts/filter and the actual outfit cards with all layer sections and
 any valid AI try-on. Zero usage has an explicit empty state. The plus icon opens the existing add form.
 The Edit tab preserves the existing form. The form covers photo, item, brand, category, color, size, purchase
 date, link, Layer, Weather mode, Scenario preference, Short name, Notes and
-Status. Kept/blank and confirmed Ordered appear; ordinary Unconfirmed or other statuses are hidden.
+Status. The default list is Kept, including blank status and confirmed Ordered. Out of style is hidden there and opens from the Status filter, the same counted icon sheet Shopping uses for Archived. Returned, Outgrown, Passed on and ordinary Unconfirmed stay hidden. A kept card and its detail use the same icon-only thumbs-down as Outfits and Shopping. It opens the shared rejection sheet, requires one or more reasons, and writes Status `Out of style`, Reject, Rejection reasons and the optional note. On an Out of style piece the same control edits those reasons or undoes them, restoring Status Kept and clearing Reject and Rejection reasons. The note stays. Ordered pieces do not get this control. No text button.
 
 ## Shopping tab — Watchlist
 
@@ -163,6 +163,10 @@ Category filters and inputs use the nine shared garment values in `model/taxonom
 ## 4.14 shared rejection sheet
 
 Use the same device-themed bottom sheet on the Wardrobe card (new thumbs-down overlay), Outfits card thumbs-down, Shopping card/Details item thumbs-down and Shopping Outfits thumbs-down on the shared Outfit card. Show the exact target, six single-word multi-select chips in two rows of three (Fit, Fabric, Color / Style, Matching, Other), red selected state, optional notes and Reject/Cancel. Disable Reject until at least one choice; Other does not require notes. Submit only on explicit confirmation; show failures, do not silently reject. For existing piece or shopping rejection the active control opens the sheet to edit labels or Undo rejection; ordinary Outfits keeps its existing undo toast. Preserve locks, item lifecycle, category/scenario icons, per-scenario outfit counts, attribution, user scope and existing separate note actions. Store labels on target and log linked scoped Decisions; expose the new fields and existing decision links on both entry pages. No backfill or inferred reasons. See taxonomy.md §10, ontology.md, job 5 and watchlist.md.
+
+## 4.17 Out of style
+
+Wardrobe negative feedback uses the existing piece fields and the shared rejection sheet. Thumbs-down on a kept piece sets Status `Out of style`. The default wardrobe filter stays Kept. Out of style is the other Status choice in that sheet. Detail shows the same icon and, when a reason or note exists, that text. Undo restores Kept. No new Airtable field.
 
 ## 4.16 Explore (Outfits)
 

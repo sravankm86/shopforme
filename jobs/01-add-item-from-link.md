@@ -25,7 +25,7 @@ The person shares a product link (or a photo and details) for something they
      and the person's Rules. If fabric is unknown, leave Weather mode
      empty and add a Question.
    - Short name: 2-3 words, brand + color + type, unique in the wardrobe.
-   - Status: `Kept` if they confirmed receipt/ownership, otherwise `Unconfirmed`. For a confirmed order attributable to this wearer set Acquisition status Ordered; on receipt set Received. Never classify uncertain ownership as Ordered.
+   - Status: `Kept` if they confirmed receipt/ownership, otherwise `Unconfirmed`. For a confirmed order attributable to this wearer set Acquisition status Ordered; on receipt set Received. Never classify uncertain ownership as Ordered. If the same piece is already Out of style, do not set it back to Kept; ask before adding it again.
    - Scenario preference: leave empty unless the person said where it's worn
      or a Rule says how to tag it.
    - Photos and Product URL: attach all distinct verified gallery images in

@@ -1484,6 +1484,33 @@ function sourceCaption(pieces: any[]) {
     }
     return parts.join('  ·  ');
 }
+const OUT_OF_STYLE = 'Out of style';
+const WARDROBE_STATUS = {status: ['Kept']};
+function wardrobeInUse(status: string, acquisition: string) {
+    const st = (status || '').trim();
+    return !st || st === 'Kept' || (st === 'Unconfirmed' && acquisition === 'Ordered');
+}
+function wardrobeStyleBucket(status: string, acquisition: string) {
+    const st = (status || '').trim();
+    if (st === OUT_OF_STYLE) return OUT_OF_STYLE;
+    return wardrobeInUse(st, acquisition) ? 'Kept' : '';
+}
+function stylePiecePatch(action: string, status: string, note: string) {
+    const current = (status || '').trim();
+    const owned = !current || current === 'Kept' || current === OUT_OF_STYLE;
+    if (action === 'out') {
+        if (!owned) throw new Error('Only a kept piece can be marked out of style.');
+        const fields: any = {Reject: true, 'Reject reason': String(note || '').replace(/\s+/g, ' ').trim()};
+        if (current !== OUT_OF_STYLE) fields.Status = OUT_OF_STYLE;
+        return fields;
+    }
+    if (action === 'restore') {
+        const fields: any = {Reject: false};
+        if (current === OUT_OF_STYLE) fields.Status = 'Kept';
+        return fields;
+    }
+    throw new Error('Unknown piece style action.');
+}
 const idsOf=(r:any,f:any):string[] => f ? ((r.getCellValue(f)||[]) as any[]).map(l=>l.id || l) : [];
 const purchaseSource=(r:any,wardrobe:any) => idsOf(r,fieldIn(wardrobe,'Watchlist source'));
 function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
@@ -2140,7 +2167,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 )}
 
                 {record && choices(fld(AF.status)).length > 0 && (
-                    <Row label="Status" hint="Kept and confirmed Ordered items appear in the wardrobe" t={t}>
+                    <Row label="Status" hint="Kept stays in the wardrobe. Out of style stays under that filter." t={t}>
                         <Chips items={choices(fld(AF.status)).map(c => ({key: c, label: c}))} value={v.status} onChange={(x: string) => set('status', x)} t={t} />
                     </Row>
                 )}
@@ -2292,11 +2319,20 @@ function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
 }
 
 const LAYER_ORDER = ['Base', 'Warm', 'Insulation', 'Shoes'];
+function styleLabel(p: any) {
+    return p?.outOfStyle ? 'Out of style. Edit or undo' : p?.rejected ? 'Edit or undo rejection' : 'Mark out of style';
+}
+function StyleButton({p, onReject, t}: any) {
+    if (!onReject) return null;
+    const pressed = !!(p.outOfStyle || p.rejected);
+    const label = styleLabel(p);
+    return <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onReject} className={CLASS_2} style={{width:44,height:44,borderRadius:999,color:pressed?(t.dark?COLOR_13:COLOR_14):t.sub,background:'transparent'}}><Icon name="down" /></button>;
+}
 
 function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
     const [i, setI] = useState(0);
     return (
-        <article style={{position:'relative'}}>
+        <article>
             <div onClick={onOpen} style={{cursor: 'pointer'}} role="button" aria-label={`View ${p.title}`}>
                 {p.slides.length ? (
                     <Carousel slides={p.slides} radius={20} pad={12} bg={SURFACE} index={i} onIndex={setI} t={t} />
@@ -2306,8 +2342,8 @@ function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
                     </div>
                 )}
             </div>
-            {onReject&&<button type="button" aria-label={p.rejected?'Edit or undo rejection':'Reject piece'} aria-pressed={p.rejected} onClick={onReject} className={CLASS_2} style={{position:'absolute',right:8,top:8,width:44,height:44,borderRadius:999,background:t.pill,color:p.rejected?(t.dark?COLOR_13:COLOR_14):t.sub,boxShadow:'0 1px 4px #0003'}}><Icon name="down"/></button>}
-            <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
+            <div style={{display:'flex',alignItems:'flex-start',gap:2,padding:'8px 2px 0'}}>
+            <button onClick={onOpen} className="flex w-full flex-col text-left" style={{flex:1,minWidth:0,background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
                 <span style={{display:'flex',alignItems:'baseline',gap:5,width:'100%',minWidth:0}}>
                     <span style={{flex:1,minWidth:0,fontSize:14,fontWeight:600,lineHeight:'19px',letterSpacing:'-0.01em',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'} as any}>{p.title}</span>
                     {p.kind && <span style={{fontSize:10,fontWeight:400,color:t.sub,flexShrink:0,textAlign:'right'}}>{p.kind}</span>}
@@ -2318,14 +2354,15 @@ function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
                     </span>
                     <span style={{color:t.ink,fontSize:12,fontWeight:600,whiteSpace:'nowrap'}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
                 </span>
-                {p.rejected&&<span style={{fontSize:11,color:t.dark?COLOR_13:COLOR_14}}>Rejected{p.rejectionReasons.length?' · '+p.rejectionReasons.join(', '):''}</span>}
-                {p.ordered && <span style={{fontSize:11,color:t.sub}}>Ordered</span>}
+                {p.ordered && <span style={{fontSize:11,color:t.sub,textAlign:'left'}}>Ordered</span>}
             </button>
+            <StyleButton p={p} onReject={onReject} t={t} />
+            </div>
         </article>
     );
 }
 
-function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
+function PieceDetail({table, record, piece, looks, occTerms, onClose, onReject, t}: any) {
     const [tab, setTab] = useState('Outfits');
     const [values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const {dark, ink, sub, track} = t;
@@ -2344,8 +2381,10 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
                 <button onClick={() => onClose(null)} style={{minHeight: 40, color: dark ? COLOR_12 : COLOR_15, fontSize: 15}}>‹ Wardrobe</button>
                 <div className={CLASS_4} style={{gap: 12, paddingBottom: 12}}>
                     {piece?.slides?.[0] && <img src={piece.slides[0].url} alt="" style={{width: 64, height: 64, borderRadius: 12, objectFit: 'contain', background: SURFACE}} />}
-                    <div style={{minWidth: 0}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div><OwnerLine record={record} table={table}/></div>
+                    <div style={{minWidth: 0, flex: 1}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div><OwnerLine record={record} table={table}/></div>
+                    <StyleButton p={piece} onReject={onReject} t={t} />
                 </div>
+                {(piece?.outOfStyle || piece?.rejected) && (piece.rejectionReasons?.length || piece.rejectNote) ? <p style={{margin: '0 0 8px', fontSize: 13, color: sub}}>{[piece.rejectionReasons?.join(' · '), piece.rejectNote].filter(Boolean).join(' — ')}</p> : null}
                 <div role="tablist" className="flex" style={{gap: 6, background: track, padding: 4, borderRadius: 12}}>
                     {['Outfits', 'Edit'].map(k => <button key={k} role="tab" aria-selected={tab === k} onClick={() => change(k)} style={{flex: 1, minHeight: 40, borderRadius: 9, background: tab === k ? t.pill : 'transparent', color: ink, fontSize: 14, fontWeight: tab === k ? 700 : 500}}>{k}{k === 'Outfits' ? ' (' + looks.length + ')' : ''}</button>)}
                 </div>
@@ -2375,7 +2414,7 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
     const dark = colorScheme === 'dark';
     const fld = (id: string) => fieldIn(table, id);
     const [open, setOpen] = useState<string | null>(null);
-    const [values,setValues]=useState<any>({});
+    const [values,setValues]=useState<any>({...WARDROBE_STATUS});
     const [query,setQuery]=useState('');
     const [msg, setMsg] = useState<string | null>(null);
     useEffect(() => {
@@ -2390,15 +2429,15 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
     const str = (r: any, id: string) => (fld(id) ? r.getCellValueAsString(fld(id)).trim() : '');
 
     const pieces = (records || [])
-        .filter((r: any) => {
-            const st = str(r, AF.status);
-            return !st || st === 'Kept' || (st === 'Unconfirmed' && str(r, 'Acquisition status') === 'Ordered');
-        })
+        .filter((r: any) => wardrobeStyleBucket(str(r, AF.status), str(r, 'Acquisition status')))
         .map((r: any) => {
             const atts: any[] = fld(AF.photos) ? r.getCellValue(fld(AF.photos)) || [] : [];
+            const bucket = wardrobeStyleBucket(str(r, AF.status), str(r, 'Acquisition status'));
             return {
                 r,
                 id: r.id,
+                bucket,
+                outOfStyle: bucket === OUT_OF_STYLE,
                 rejected:!!fld('Reject')&&!!r.getCellValue(fld('Reject')),
                 rejectionReasons:readRejections(r,fld('Rejection reasons')),
                 rejectNote:fld('Reject reason')?r.getCellValue(fld('Reject reason'))||'':'',
@@ -2429,16 +2468,29 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
             window.scrollTo(0, 0);
         } catch {}
     };
+    const canStyle=(p:any)=>!!p&&!p.ordered&&(p.bucket==='Kept'||p.outOfStyle)&&!!fld('Reject')&&!!fld('Reject reason')&&!!fld('Rejection reasons')&&!!fld(AF.status)&&owns(table,p.r,family.user.id)&&table.hasPermissionToUpdateRecords();
+    const rejectPiece=async(p:any,labels:string[],note:string,undo=false)=>{
+        const patch=stylePiecePatch(undo?'restore':'out',str(p.r,AF.status),note);
+        if(patch.Status===OUT_OF_STYLE&&!choices(fld(AF.status)).includes(OUT_OF_STYLE))throw new Error('Add Out of style to the Status field first.');
+        await scopedUpdate(family,table,p.r,{...patch,'Rejection reasons':rejectionCells(undo?[]:labels,!undo)});
+        await auditRejection(family,table,p.r,undo?'Undo rejection':'Out of style',undo?p.rejectionReasons:labels,undo?p.rejectNote:note);
+    };
+    const target=pieces.find(p=>p.id===rejecting);
+    const sheet=target&&<RejectionSheet name={target.title} dark={dark} initial={target.rejectionReasons} note={target.rejectNote} onCancel={()=>setRejecting(null)} onSave={(labels:string[],n:string)=>rejectPiece(target,labels,n)} onUndo={target.outOfStyle||target.rejected?()=>rejectPiece(target,[],target.rejectNote,true):undefined}/>;
 
     if (open) {
         const rec = open === 'new' ? null : (records || []).find((r: any) => r.id === open);
         if (open === 'new') return <ItemForm key={open} table={table} record={null} onClose={close} />;
-        if (rec) return <PieceDetail key={open} table={table} record={rec} piece={pieces.find((p: any) => p.id === open)} looks={usage[open] || []} occTerms={occTerms} onClose={close} t={t} />;
+        if (rec) {
+            const piece=pieces.find((p: any) => p.id === open);
+            return <><PieceDetail key={open} table={table} record={rec} piece={piece} looks={usage[open] || []} occTerms={occTerms} onClose={close} onReject={canStyle(piece)?()=>setRejecting(piece.id):undefined} t={t} />{sheet}</>;
+        }
     }
 
     const taggedOccasions=Array.from(new Set<string>(pieces.flatMap(p=>p.occasions)));
     const occasionOptions=Array.from(new Set([...(occTerms?.active||taggedOccasions),...taggedOccasions.filter(n=>!occTerms?.aliases?.[n])]));
     const groups=[
+      {key:'status',label:'Status',options:[option('Kept','check'),option(OUT_OF_STYLE,'down')],match:(p:any,k:string)=>p.bucket===k},
       {key:'category',label:'Category',options:GARMENT_CATEGORIES.map(c=>option(c,categoryGlyph(c))),match:(p:any,k:string)=>p.ckey===k},
       {key:'occasion',label:'Occasion',options:[...occasionOptions.map(n=>option(n,occTerms?.icons?.[n]||occIcon(n)||'help')),option('~untagged','help','Untagged')],match:(p:any,k:string)=>k==='~untagged'?!p.occasions.length:p.occasions.includes(k)},
       {key:'weather',label:'Weather',options:[option('Hot','sun'),option('Cold','snow'),option('All','☀️❄️','All-season'),...Array.from(new Set(pieces.map(p=>p.weather))).filter(k=>!['Hot','Cold','All'].includes(k)).map(k=>option(k,'help'))],match:(p:any,k:string)=>p.weather===k},
@@ -2446,17 +2498,14 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
     ];
     const searched=pieces.filter(p=>matchesSearch(p.search,query));
     const shown=filtered(searched,groups,values);
-    const filtering=Object.values(values).some((v:any)=>v.length)||!!query;
+    const filtering=!!query||Object.entries(values).some(([k,v]:any)=>JSON.stringify([...(v||[])].sort())!==JSON.stringify([...((WARDROBE_STATUS as any)[k]||[])].sort()));
     const canAdd=table.hasPermissionToCreateRecords();
-    const target=pieces.find(p=>p.id===rejecting);
-    const canReject=(p:any)=>!!fld('Reject')&&!!fld('Reject reason')&&!!fld('Rejection reasons')&&owns(table,p.r,family.user.id)&&table.hasPermissionToUpdateRecords();
-    const rejectPiece=async(p:any,labels:string[],note:string,undo=false)=>{await scopedUpdate(family,table,p.r,{'Reject':!undo,'Rejection reasons':rejectionCells(labels,!undo),...(undo?{}:{'Reject reason':note})});await auditRejection(family,table,p.r,undo?'Undo rejection':'Reject piece',undo?p.rejectionReasons:labels,note);};
 
     return (
         <div style={{minHeight: '100vh', background: dark ? COLOR_3 : COLOR_4, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             <style>{'.wd-car::-webkit-scrollbar{display:none}'}</style>
             <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:dark?COLOR_3:COLOR_4}}>
-                <CompactFilters {...{dark,groups,values,query,setQuery}} rows={searched} onChange={setValues} unit="pieces" active={activeTab!==false} add={canAdd?()=>go('new'):undefined} addLabel="Add piece"/>
+                <CompactFilters {...{dark,groups,values,query,setQuery}} defaults={WARDROBE_STATUS} rows={searched} onChange={setValues} unit="pieces" active={activeTab!==false} add={canAdd?()=>go('new'):undefined} addLabel="Add piece"/>
             </div>
             <div className="mx-auto px-4 pt-2" style={{maxWidth: 440}}>
                 {msg && (
@@ -2469,10 +2518,10 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 )}
                 <div className={CLASS_15} style={{columnGap: 12, rowGap: 24}}>
                     {shown.map((p: any) => (
-                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} onReject={canReject(p)?()=>setRejecting(p.id):undefined} t={t} occTerms={occTerms} />
+                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} onReject={canStyle(p)?()=>setRejecting(p.id):undefined} t={t} occTerms={occTerms} />
                     ))}
                 </div>
-                {target&&<RejectionSheet name={target.title} dark={dark} initial={target.rejectionReasons} note={target.rejectNote} onCancel={()=>setRejecting(null)} onSave={(labels:string[],n:string)=>rejectPiece(target,labels,n)} onUndo={target.rejected?()=>rejectPiece(target,[],target.rejectNote,true):undefined}/>}
+                {sheet}
                 {!shown.length && (
                     <div className={CLASS_5}>
                         <div className="text-4xl">🧺</div>

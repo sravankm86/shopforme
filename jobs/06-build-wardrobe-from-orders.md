@@ -97,7 +97,9 @@ For a clear same-user confirmed order that matches a watchlist item, run the ide
 1. Check it isn't there already, against all statuses: same Order Number and
    item, then same Product URL, then same brand, name, color and size. Never
    add back a piece the base marks Returned, Passed on or Outgrown, one in a
-   Decision `Item removed`, or one a `Wardrobe sync` rule excludes.
+   Decision `Item removed`, or one a `Wardrobe sync` rule excludes. Never add
+   a second copy of an order line already stored as Out of style, and never
+   set that record back to Kept.
 2. Fill the fields as in job 1, step 3 (Category from the nine shared values, Layer and Weather mode from
    `model/taxonomy.md`; Short name; Scenario preference left
    empty), plus:
