@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
+**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
 Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
@@ -81,6 +81,8 @@ Load all solely owned locked and rejected looks (owned, tentative, transferred a
 
 ## 3. Build
 
+Before writing, capture lasting instructions; determine eligible per-role/occasion/weather pieces and remaining per-occasion and overall cap capacity after all live/Locked uses, scenario room and actual compliant candidates. Explain a shortfall before writing; an upper bound is not a promise. Build only compliant candidates within requested scope; record a dated supported Gap with arithmetic, constraints and uncertainty. Hard rules/caps beat quantity. R-S1 across all layers: blank owned tags are ineligible except documented unrestricted/legacy exceptions; name every used blank with evidence. Never silently retag. See execution-contract.md.
+
 For each requested Hot/Cold mode, combine eligible wardrobe pieces into looks per `model/rules.md` (shape,
 base compatibility, no mixing Hot-only and Cold-only base pieces, optional suitable Warm and/or Insulation for Cold) and the person's practical constraints, ranking by model/taste.md. Job 4 may also use active watchlist pieces as tentative dependencies, with the source-aware link mapping in watchlist.md. Respect
 Limits (per piece, per occasion) after counting Locked looks. Trip and
@@ -94,7 +96,7 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
   skip weak combinations rather than fill a quota. Cold base-only looks are valid, even when no extra layer exists. Reuse an eligible all-season look across both modes; count it once toward limits. Recompute counts as you save.
 - Before every batch write, re-read rejection history and compare candidates both
   with it and with current live looks. Exclude repeat rejected combinations and
-  duplicates in the same occasion; if no eligible candidates remain, report why.
+  duplicate physical compositions across live looks, even across names or occasions; if no eligible candidates remain, report why. Run validation/audit.py normalized preflight where possible and same fresh post-flight audit; separately review near-rejected cores. Existing violations never authorize unrequested repair.
 
 ## 4. Save and show
 
@@ -126,3 +128,6 @@ Set Scenario status to `Past`. Keep its looks (tick Retired if the person
 wants them off the page).
 
 Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+
+## Verify before reporting
+Mandatory: apply the Job 2 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

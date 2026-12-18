@@ -74,9 +74,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 
 ## Occasions
 
-- **R-S1 Scenario preference.** Empty: the piece can go anywhere. Set: the
-  piece never appears in looks of occasions outside its list. Being tagged is
-  a preference, not a promise.
+- **R-S1 Scenario preference.** Nonblank owned-piece tags bind all new looks. Blank means untagged, not universal. Only a verified documented pre-tagging legacy exception or explicit person-confirmed unrestricted approval in applicable scoped Rule/Decision allows blank use. New additions without approved tags are ineligible for new owned styling; propose tags individually with evidence, do not infer. Existing outfits stay unchanged unless authorized. Watchlist scenarios are proposed, not automatic owned eligibility. See execution-contract.md.
 - **R-S2 The person's words.** Occasion names are the person's Terms. A
   scenario's Constraints text holds their own words and binds every look in it.
 
@@ -89,8 +87,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-R3 Picks are alternatives.** Tentative watchlist suggestions do not consume live outfit caps; check practical feasibility of their eventual combined transfer. Count physical compositions once.
 - **R-R5 Balanced coverage.** Rank by taste.md first; underused eligible pieces are a tie-breaker in coverage runs. Count distinct live
   looks across all three garment link fields; not rejected, retired or tentative.
-- **R-R4 Over-repeated is a gap.** When a limit leaves an occasion short of
-  looks, record a Gap instead of breaking the limit.
+- **R-R4 Over-repeated is a gap.** Before writing, calculate eligible per-role remaining per-occasion/overall capacity and live uses including Locked. State shortfall and its arithmetic before writing, build only compliant looks and record a supported Gap instead of breaking a limit. See execution-contract.md.
 
 ## Insights and shopping
 
@@ -104,7 +101,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-A1 Ask first** before deleting, retiring a Locked look, spending money or sending a message.
 - **R-A2 Say where facts come from:** mail, product page, the person's words,
   or inferred.
-- **R-A3 Capture rules in the person's words** (job 5).
+- **R-A3 Capture rules in the person's words** (job 5) before use. Follow execution-contract.md for precedence, evidence, proposal hygiene and mandatory fresh audit. Unknown status is ineligible until defined.
 - **R-A4 Nothing personal in this repo.** Ids, names, sizes, numbers and
   preferences live in the person's base.
 

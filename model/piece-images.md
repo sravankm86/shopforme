@@ -70,3 +70,6 @@ one is a flagged text-only look: do not generate a partial/misleading collage
 or an AI try-on, omit a garment, or use a substitute. Image readiness does not
 change ownership, eligibility for text-only outfit composition, Locked/Reject
 judgments, or the user's styling notes.
+
+## Fact and colorway verification
+Use person-stated variant, exact wearer/order, exact product page, then resale/demo as a lead. Preserve confirmed fact conflicts and notes. If the style has multiple colorways and the source does not confirm which, leave Color blank and no guessed gallery. Authentic photo can establish color; alternate retailer's exact verified style/color gallery is allowed only with documented source. Flag placeholders; no claims from unverified images or values. See execution-contract.md.

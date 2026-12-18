@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.20",
+  "version": "4.21",
   "tables": [
     {
       "name": "Users",
@@ -190,7 +190,7 @@
           ],
           "person_defined": true,
           "note": "Choices are the person's own terms (Terms table). The list is an example.",
-          "description": "Optional. If set, the piece only goes in looks for these occasions. Empty = any."
+          "description": "Owned piece: nonblank is binding. Empty means untagged; new outfits require tags or documented person-confirmed unrestricted / pre-tagging legacy exception in scoped Rules or Decisions."
         },
         {
           "name": "Status evidence",

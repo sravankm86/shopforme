@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and model/user-scope.md. Resolve one current User, never mix family members. Never buy, pay or order.
 
-**Reads:** model/gaps.md, model/taste.md, model/watchlist.md, model/taxonomy.md (Layer, Category, Weather mode), model/rules.md (practical constraints), job 2 for composition and attribution.
+**Reads:** model/execution-contract.md, model/gaps.md, model/taste.md, model/watchlist.md, model/taxonomy.md (Layer, Category, Weather mode), model/rules.md (practical constraints), job 2 for composition and attribution.
 Base: Shopping Shortlist, My Wardrobe, all scoped Outfits (locked/rejected/pending incl. history), Sizes, Budget Rules, Brands, Terms, Dressing Scenarios, Decisions, Questions.
 
 Use when the person adds a product link, in-store photo/details, says "should I buy this?" or asks to evaluate the watchlist. Also evaluates pending rows created manually in Shopping.
@@ -16,3 +16,9 @@ Use when the person adds a product link, in-store photo/details, says "should I 
 Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
 
 For manual additions and Job 3/8 discoveries, preserve provenance and score drivers per model/watchlist.md. Record the linked manual-add Decision before replacing a queued manual Reason marker. Discovery ranking never establishes outfit success.
+
+### Current-state purchasing feasibility
+Re-read current scoped inventory (including Unconfirmed, distinguish confirmed Ordered), tags, caps, live use and targets. Verify exact current stock/size/color/price/sale from source, record date and uncertainty. State actual eligible remaining capacity and credible combinations, not invented quantities. Recompute and explain changes when advice expires after tag/cap/inventory/target changes. Check uncertain already-owned pieces before recommending purchase; do not recommend N without cap arithmetic. See execution-contract.md.
+
+## Verify before reporting
+Mandatory: apply the Job 4 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

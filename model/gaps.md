@@ -29,3 +29,6 @@ After a confirmed piece enters My Wardrobe (job 1/6, watchlist purchase, manual 
 ## Discovery
 
 Jobs 3 and 8 read active insights explicitly. Coverage weights Accepted and Manual above merely Open and accounts for priority, evidence and actual candidate fit. A rejected/closed insight supplies no active coverage bonus. No gap forces a piece onto the watchlist or overrides practical gates, taste or credible outfit quality. Insights are not Rules. No automatic purchase or message.
+
+## Pre-flight shortfalls / freshness
+Use execution-contract.md's per-role, per-occasion and overall remaining-capacity arithmetic and actual compliant candidates; label upper bounds. Untagged inventory is a tagging need, not necessarily a shopping need. Check Unconfirmed inventory before recommending purchases. Recompute current capacity when tags/caps/inventory/targets change; preserve personal judgments and avoid automatic shopping signals merely from repeated pieces.

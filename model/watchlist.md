@@ -40,3 +40,6 @@ The person can lock or pass the watchlist item itself. This is separate from out
 - Following a verified wardrobe addition or promotion, check active Insights per model/gaps.md and close only if actually resolved; link the resolver and record the Decision. Direct interface additions are reconciled on the next wardrobe-reading job.
 
 The card and Details use the shared reason sheet for new or edited item rejection; tapping an active rejection opens the sheet to edit or undo. The item's Outfits tab uses the same sheet for look rejection, writing only the look. Link a scoped Decision for each rejection, reason edit, or undo. No change to recommendation, other records or purchase status beyond the established item-decision lifecycle.
+
+## Proposed versus owned occasions
+Shopping scenario tags generated from candidate looks are proposals until person-confirmed; do not silently use them as a permanent owned styling preference. On promotion preserve the exact authorized Locked transfer contract and report eligibility conflicts rather than redesigning. New owned looks must pass R-S1; proposed changes against existing tags require separate named approval. See execution-contract.md.

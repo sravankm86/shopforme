@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/gaps.md, `model/piece-images.md`, `START_HERE.md`, `jobs/00-session-start.md`,
+**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `START_HERE.md`, `jobs/00-session-start.md`,
 `jobs/02-build-outfits-for-scenario.md` Step 0, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Shopping Shortlist`, `Decisions`, `Questions`.
@@ -23,7 +23,7 @@ For Shopping picks, also apply the exact-product gate in Step 1 below.
 
 ## 1. Gate on references and exact pieces
 
-- Resolve the current User; only generate for an outfit owned solely by that User. Never use another user's photos.
+- Resolve the current User; only generate for an outfit owned solely by that User. Never use another user's photos. Read scoped applicable Must/Limit Rules for try-on occasions, variant count and rendering direction before preparing or rendering. Skip explicitly excluded occasions with reason; require the person's variant count where specified, and ask rather than infer unclear sleeve/style instructions.
 - Locate the single Config row Key `person_reference_photos`, Value `ai`, linked solely to the current User. Never fall back to global or shared reference photos.
   Require at least **three distinct authentic photos** of the current User
   in its Reference photos attachment field. Check that all are accessible,
@@ -200,3 +200,6 @@ They use a fake base, no credentials or private portraits. The API and
 interface still need a real approved look for end-to-end verification.
 
 Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+
+## Verify before reporting
+Mandatory: apply the Job 7 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

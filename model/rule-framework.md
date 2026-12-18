@@ -36,12 +36,11 @@ One rule per record in `Rules`. Read applicable active practical Must/Limit requ
 
 ## Strength and precedence
 
-1. **Locked.** A look the person Locked (loves and freezes) beats every rule.
-   Keep it as is; fit everything else around it.
-2. **Must.** Never break. A look that breaks a Must is not shown.
-3. **Limit.** A count cap (per piece or occasion); Insights never impose shopping quotas. Count Locked
-   looks first, then fill what is left.
-4. **Prefer.** Existing records are preserved as history; don't rank aesthetic candidates by them. Use model/taste.md.
+1. **Protection.** Authorization, scoped ownership, factual/eligibility gates, history and Locked records never silently yield. Keep and report pre-existing violations. Only a person's explicit authorized unlock/exception permits the documented R-L5 actions.
+2. **Explicit current instruction.** Capture an explicitly authorized supersession or scoped one-off exception before use. Quantity requests do not waive rules; ambiguous or conflicting Musts require clarification.
+3. **Must and shared hard constraints.** All applicable constraints pass for new/changed looks.
+4. **Limit.** Count live/Locked uses first, only fill available capacity; hard limits outrank requested quantity, targets and coverage. State feasibility before writing and record supported gaps.
+5. **Prefer.** Preserve history; rank eligible outfits by model/taste.md, coverage only as tie-breaker. See execution-contract.md.
 
 Ties: a narrower rule (linked to a piece or scenario) beats a broader one; a
 newer rule beats an older one of the same strength. A person's rule beats a
@@ -61,7 +60,7 @@ Never create inferred taste Rules. Contextual preferences and feedback remain on
 
 ## Changing rules
 
-- New rule from the person: add a record with their quote and date.
+- New rule from the person: add scoped Rule with quote, date and parameter JSON before using it. Do not silently resolve contradictory rules; explicit authorization to supersede is required.
 - Changed rule: add a new record, link it in Supersedes, set the old one to
   `Superseded`. Never edit away the old words.
 - Log the change in `Decisions` (Kind `Rule set`).

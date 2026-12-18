@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/gaps.md, `model/piece-images.md`, `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
+**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
 step 3 (filling fields).
 Base: current user's `Shopping Shortlist`, `Outfits`, every applicable `My Wardrobe` record, `Decisions` (Item removed), Config,
 `Sizes`, `Brands`, `Questions`.
@@ -36,9 +36,10 @@ Needs read access to the chosen source: the person's mail or an explicitly autho
 
 Search the inbox in `order_email` (or the connected one) for:
 
-- order confirmations and in-store e-receipts,
-- shipping and delivery notices,
-- cancellations, return labels, return received, refunds and exchanges.
+- online orders, in-store/POS/e-receipts including generic receipt and POS senders,
+- shipping and delivery notices, forwarded household receipts,
+- mixed orders (line-level wearer routing evidence), cancellations, returns, refunds, exchanges and in-store/UPC return receipts.
+Explicitly report actual count for each source type, missing/inaccessible sources and unread coverage.
 
 Search by each retailer in `order_senders` and `Brands`, then by generic words
 ("order confirmation", "your order", "receipt", "refund", "return",
@@ -55,7 +56,7 @@ signs. Skip lines that aren't wearable (toys, home goods, gift cards).
 ## 4. Match returns
 
 Match every cancel, return, refund and exchange mail to its order line, by
-order number first, then by item, color and size.
+order number first, then exact UPC/style code/item/color/size and quantity, including in-store receipts without names. Unidentifiable UPC/image-only lines open Questions; don't guess.
 
 | What the mail shows | What to do |
 | --- | --- |
@@ -86,7 +87,7 @@ first:
 Sort each line into one of three:
 
 - **The wearer's, clearly**: goes in (step 6).
-- **Not sure**: goes in as `Unconfirmed`, never `Kept`.
+- **Not sure**: ambiguous wearer remains held with scoped Question, no guessed ownership. Clear wearer but uncertain retention/receipt: Unconfirmed, not Kept; never confirmed Ordered without exact wearer/order evidence.
 - **Someone else's, clearly**: leave it out. Don't copy its details into the
   base; only count it for the report.
 
@@ -94,17 +95,15 @@ Sort each line into one of three:
 
 For a clear same-user confirmed order that matches a watchlist item, run the idempotent purchase promotion in model/watchlist.md first: create/reuse one wardrobe record with Watchlist source, move only locked outfits, preserve history, clear purchased dependencies and save purchase evidence. If ownership or product match is ambiguous, ask and do not promote. Do not wait for delivery to move confirmed orders; show Ordered until received, then update Acquisition status. Uncertain wearer never gets Ordered.
 
-1. Check it isn't there already, against all statuses: same Order Number and
-   item, then same Product URL, then same brand, name, color and size. Never
+1. Apply cross-source dedupe (execution-contract.md) against all statuses/manual/import rows: exact order line/variant/quantity, URL/SKU, brand/style/color/size and photo identity. Reuse proven same physical items; ambiguous matches are Questions, no automatic merge, relink, or deletion. Never
    add back a piece the base marks Returned, Passed on or Outgrown, one in a
    Decision `Item removed`, or one a `Wardrobe sync` rule excludes. Never add
    a second copy of an order line already stored as Out of style, and never
    set that record back to Kept.
 2. Fill the fields as in job 1, step 3 (Category from the nine shared values, Layer and Weather mode from
-   `model/taxonomy.md`; Short name; Scenario preference left
-   empty), plus:
+   `model/taxonomy.md`; Short name; Scenario preference only when person-confirmed or applicable Rule. Blank means untagged and normally ineligible for new looks), plus:
    - Retailer, Order Number, Purchase Date, Price Paid, Product URL.
-   - Photos: the product image from the mail or the product page.
+   - Photos: same-pass exact style/colorway full gallery acquisition and independent saved attachment verification in model/piece-images.md, standalone first if available. No guesses, record missing/partial image exceptions and actual count in Notes/report.
    - Status: `Kept` only when the piece is clearly the wearer's, was
      delivered, has no cancel, return or refund, and is past the return window
      the mail states (if it states one). Otherwise `Unconfirmed`.
@@ -114,23 +113,23 @@ For a clear same-user confirmed order that matches a watchlist item, run the ide
      addresses or payment details.
    - Notes: preserve existing person context; for a new unmatched piece, "Added by order scan", plus the quantity when more than one of the
      same item and size was bought (one record per item and size).
-3. If a size suggests the wearer has moved up a size, don't change `Sizes`;
-   add a Question instead.
+3. Person-stated facts win over exact order then exact page then listing; preserve size/color conflicts, note both, ask. Infer size/brand/favourite only from Kept/confirmed evidence with sample size, not returned/unconfirmed. Never overwrite stated Sizes or infer favourites from returned items. After ≥5 pieces report category/color, near-name and photo redundancy candidates without deleting.
 
 ## 7. Record and report
 
 1. Log one Decision: Kind `Bulk action`, Made by `Agent on person's ask`,
    Reason = the person's words, linking the pieces added.
-2. If anything went in as `Unconfirmed` because you weren't sure whose it is,
-   add one Question ("Are these yours?") linking those pieces.
-3. For email scans only, set `Config` `last_order_scan` to today (add the key if it's missing). For retailer history, record the covered source and range in the scoped Decision.
+2. Record ambiguous wearer lines as open scoped Questions without creating a guessed wardrobe record. For clearly attributable Unconfirmed retention, ask for confirmation and link the pieces.
+3. For email scans only, advance `Config.last_order_scan` to the verified complete boundary after fresh audit; never advance past incomplete coverage. Record partial range/retry boundary. Retailer history records source and range in scoped Decision, never email checkpoint.
 4. Tell the person, in a few lines: how many pieces were added as Kept and as
    Unconfirmed, how many were left out as returned or cancelled, how many as
    someone else's, and any Kept piece that now shows a return. List the
-   Unconfirmed pieces by Short name so they can check them. Offer job 2 for
-   looks that use the new pieces.
+   Unconfirmed pieces by Short name, distinguish confirmed Ordered planned vs outfit-ineligible Unconfirmed; list untagged names and separate proposed tags. Report source-type coverage, mixed-order wearer signals, UPC/in-store returns matched/unresolved, duplicate/redundancy and image verification counts. Offer job 2 only for eligible pieces.
 
 Orders that never reach this mailbox (bought in a store without an e-receipt,
 or by someone else) come in through job 1.
 
 Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+
+## Verify before reporting
+Mandatory: apply the Job 6 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

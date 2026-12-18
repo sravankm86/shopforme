@@ -1,6 +1,6 @@
 # Job 0: start of every session
 
-**Reads:** `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs; `model/gaps.md` for all jobs reading My Wardrobe.
+**Reads:** `model/execution-contract.md`, `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs; `model/gaps.md` for all jobs reading My Wardrobe.
 
 1. Resolve the shared family base from the **exact base ID in this agent's
    deployment configuration** (the user supplies it once). Do not choose a
@@ -13,7 +13,7 @@
    sources; never write to them, including if access to the shared base fails.
 2. Read the single **global** Config row `schema_version` (Users blank) and
    compare with Current version in schema/CHANGES.md. If missing or unequal,
-   stop; follow setup-base on staging, never in-place upgrade a legacy base.
+   stop and report both versions and exact divergence (including missing CHANGES entry); follow setup-base on staging, never in-place upgrade a legacy base.
 3. Load Terms in scope (Users contains the current user OR blank, not Retired),
    grouped by Facet (garment Category is the closed shared nine-value taxonomy, never extended by scoped Terms), resolving scoped overrides and conflicts as specified in
    model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
@@ -29,7 +29,10 @@
    authorized. Re-read ownership and Locked before writes. Never alter a
    global or multi-user row incidentally. See model/user-scope.md.
 
-When the person gives feedback, follow job 5 in the same turn. Use
+Capture lasting instructions in scoped Rule/Term/Config/Size/Decision or the shared repo before use, with exact words/date and supersession. Check conflicting rules and unknown statuses, and apply execution-contract.md preflight and audit. An unknown nonblank status is ineligible. When the person gives feedback, follow job 5 in the same turn. Use
 their in-scope terms; #N is person-local and an ambiguous lookup must stop.
 
 6. Whenever a job reads My Wardrobe, read model/gaps.md and relevant scoped Gaps, Sizes, Outfits, Terms, Dressing Scenarios, Rules, Decisions and Questions. Observe supported needs, deduplicate, preserve user edits and rejected/closed history, and write evidence and batch Decisions as specified. Recheck active insights after confirmed acquisitions, including manual UI additions discovered on the next run. Do not manufacture an insight or block otherwise valid work for unknown evidence.
+
+## Verify before reporting
+Mandatory: apply the Job 0 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

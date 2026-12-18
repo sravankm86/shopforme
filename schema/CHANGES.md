@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.20
+Current version: 4.21
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -11,7 +11,12 @@ schema version and the only compatibility gate. If an existing global
 `Config.repo_version` row is present, keep it equal to the verified applied
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
-advance either value before the required verification.
+advance either value before the required verification. Any shared method or interface change other agents must follow requires a repo commit and CHANGES/schema version in the same change. Publisher owns verification and version bump; report exact mismatch and stop.
+
+## 4.21
+- Instruction-only plus field-description update; no new fields, choices, outfit/wardrobe migration or UI rebuild. Mandatory execution-contract.md for instruction capture, hard-rule precedence, preflight capacity/shortfall, numerical fresh audit, individually approved preference guesses, exact fact evidence and cross-source identity, mixed orders/UPC returns, exhaustive status eligibility, fresh advice and minimal single-UX design. Include executable normalized-snapshot outfit validator and synthetic tests.
+- R-S1: blank owned Scenario preference means untagged, with documented person-confirmed unrestricted or pre-tagging exceptions; update existing field description. Preserve existing looks and tags; conflicting personal rules require explicit owner-approved supersession. Watchlist proposals and authorized purchase transfer remain distinct. No automatic deletion, merge or personal history rewrite.
+- Each job links required verification checklist; align taxonomy/rules/taste/gap/watchlist/image models. Personal rules belong only in scoped base; verify repo, field description and approved rules/Decisions before applied/mirror version bump.
 
 ## 4.20
 - Interface only, on top of 4.19. No new field and no record migration. Wardrobe piece cards no longer show a thumbs-down. Tap a piece and change Status in its detail. Choosing `Out of style` opens the shared rejection sheet (one or more reasons, optional note) and writes the same Status, Reject, Rejection reasons and note as before. Choosing it again edits those reasons or undoes them. Choosing Kept restores Status Kept and clears Reject and Rejection reasons; the note stays. Other status changes still save with the detail form and clear that rejection when leaving Out of style. Out of style remains a Status filter. The default list stays Kept. Outfits and Shopping thumbs-down icons are unchanged.
