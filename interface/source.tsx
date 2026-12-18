@@ -1884,6 +1884,8 @@ function ItemForm({table, record, onClose, embedded}: any) {
     const [saving, setSaving] = useState(false);
     const [done, setDone] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [sheet, setSheet] = useState(false);
+    const [statusBase, setStatusBase] = useState(initial.status);
 
     const catField = fld(AF.category);
     const terms = family.records.Terms || [];
@@ -1921,6 +1923,37 @@ function ItemForm({table, record, onClose, embedded}: any) {
 
     const canCreate = record ? owns(table,record,family.user.id) && table.hasPermissionToUpdateRecords([record]) : table.hasPermissionToCreateRecords();
     const ready = v.item.trim().length > 0 && (record ? (!v.category || !!canonicalCategory(v.category)) : !!canonicalCategory(v.category)) && !saving;
+    const storedStatus = record && fld(AF.status) ? record.getCellValueAsString(fld(AF.status)).trim() : '';
+    const acquisition = record && fld('Acquisition status') ? record.getCellValueAsString(fld('Acquisition status')).trim() : '';
+    const orderedPiece = storedStatus === 'Unconfirmed' && acquisition === 'Ordered';
+    const keptPiece = !storedStatus || storedStatus === 'Kept' || storedStatus === OUT_OF_STYLE;
+    const canStyle = !!record && keptPiece && !orderedPiece && !!fld('Reject') && !!fld('Reject reason') && !!fld('Rejection reasons') && !!fld(AF.status) && owns(table, record, family.user.id) && table.hasPermissionToUpdateRecords();
+    const styleLabels = record ? readRejections(record, fld('Rejection reasons')) : [];
+    const styleNote = record && fld('Reject reason') ? record.getCellValue(fld('Reject reason')) || '' : '';
+    const styleRejected = !!(record && fld('Reject') && record.getCellValue(fld('Reject')));
+    const commitStyle = async (undo: boolean, labels: string[], note: string) => {
+        const stored = statusBase || storedStatus || 'Kept';
+        const patch = stylePiecePatch(undo ? 'restore' : 'out', stored, note);
+        if (patch.Status === OUT_OF_STYLE && !choices(fld(AF.status)).includes(OUT_OF_STYLE)) throw new Error('Add Out of style to the Status field first.');
+        await scopedUpdate(family, table, record, {...patch, 'Rejection reasons': rejectionCells(undo ? [] : labels, !undo)});
+        await auditRejection(family, table, record, undo ? 'Undo rejection' : 'Out of style', undo ? styleLabels : labels, undo ? styleNote : note);
+        const nextStatus = patch.Status || (undo ? statusBase || 'Kept' : OUT_OF_STYLE);
+        setStatusBase(nextStatus);
+        set('status', nextStatus);
+    };
+    const onStatus = (x: string) => {
+        if (x === OUT_OF_STYLE) {
+            if (orderedPiece || !keptPiece) { setError('Only a kept piece can be marked out of style.'); return; }
+            if (canStyle) { setError(null); setSheet(true); return; }
+        }
+        if (x === 'Kept' && (v.status === OUT_OF_STYLE || storedStatus === OUT_OF_STYLE) && canStyle) {
+            setError(null);
+            commitStyle(true, styleLabels, styleNote).catch((e: any) => setError(e?.message || 'Unable to save rejection.'));
+            return;
+        }
+        setError(null);
+        set('status', x);
+    };
 
     const saveEdit = async () => {
         setSaving(true);
@@ -1946,9 +1979,13 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 const f = fld(id);
                 if (!f) continue;
                 const norm = (x: any) => (Array.isArray(x) ? JSON.stringify(x) : String(x ?? '').trim());
-                if (norm(val) === norm((initial as any)[key])) continue;
+                if (norm(val) === norm(key === 'status' ? statusBase : (initial as any)[key])) continue;
                 const c = cell(id, val);
                 fields[id] = c !== undefined ? c : f.config.type === FieldType.MULTIPLE_SELECTS ? [] : null;
+            }
+            if (record && fld('Reject') && fld('Rejection reasons') && statusBase === OUT_OF_STYLE && v.status !== OUT_OF_STYLE) {
+                fields.Reject = false;
+                fields['Rejection reasons'] = [];
             }
             if (removed.length && fld(AF.photos)) {
                 fields[AF.photos] = kept.map(a => ({id: a.id, url: a.url, filename: a.filename}));
@@ -2204,7 +2241,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
 
                 {record && choices(fld(AF.status)).length > 0 && (
                     <Row label="Status" hint="Kept stays in the wardrobe. Out of style stays under that filter." t={t}>
-                        <Chips items={choices(fld(AF.status)).map(c => ({key: c, label: c}))} value={v.status} onChange={(x: string) => set('status', x)} t={t} />
+                        <Chips items={choices(fld(AF.status)).map(c => ({key: c, label: c}))} value={v.status} onChange={onStatus} t={t} />
                     </Row>
                 )}
 
@@ -2264,6 +2301,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                     {record ? (saving ? 'Saving…' : 'Save changes') : saving ? 'Adding…' : 'Add to wardrobe'}
                 </button>
             </div>
+            {sheet && canStyle && <RejectionSheet name={v.short.trim() || v.item.trim() || record.name} dark={dark} initial={styleLabels} note={styleNote} onCancel={() => setSheet(false)} onSave={(labels: string[], n: string) => commitStyle(false, labels, n)} onUndo={storedStatus === OUT_OF_STYLE || v.status === OUT_OF_STYLE || styleRejected ? () => commitStyle(true, styleLabels, styleNote) : undefined} />}
         </div>
     );
 }
@@ -2355,17 +2393,8 @@ function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
 }
 
 const LAYER_ORDER = ['Base', 'Warm', 'Insulation', 'Shoes'];
-function styleLabel(p: any) {
-    return p?.outOfStyle ? 'Out of style. Edit or undo' : p?.rejected ? 'Edit or undo rejection' : 'Mark out of style';
-}
-function StyleButton({p, onReject, t}: any) {
-    if (!onReject) return null;
-    const pressed = !!(p.outOfStyle || p.rejected);
-    const label = styleLabel(p);
-    return <button type="button" aria-label={label} title={label} aria-pressed={pressed} onClick={onReject} className={CLASS_2} style={{width:44,height:44,borderRadius:999,color:pressed?(t.dark?COLOR_13:COLOR_14):t.sub,background:'transparent'}}><Icon name="down" /></button>;
-}
 
-function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
+function PieceCard({p, onOpen, t, occTerms}: any) {
     const [i, setI] = useState(0);
     return (
         <article>
@@ -2378,8 +2407,7 @@ function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
                     </div>
                 )}
             </div>
-            <div style={{display:'flex',alignItems:'flex-start',gap:2,padding:'8px 2px 0'}}>
-            <button onClick={onOpen} className="flex w-full flex-col text-left" style={{flex:1,minWidth:0,background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
+            <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
                 <span style={{display:'flex',alignItems:'baseline',gap:5,width:'100%',minWidth:0}}>
                     <span style={{flex:1,minWidth:0,fontSize:14,fontWeight:600,lineHeight:'19px',letterSpacing:'-0.01em',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'} as any}>{p.title}</span>
                     {p.kind && <span style={{fontSize:10,fontWeight:400,color:t.sub,flexShrink:0,textAlign:'right'}}>{p.kind}</span>}
@@ -2392,13 +2420,11 @@ function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
                 </span>
                 {p.ordered && <span style={{fontSize:11,color:t.sub,textAlign:'left'}}>Ordered</span>}
             </button>
-            <StyleButton p={p} onReject={onReject} t={t} />
-            </div>
         </article>
     );
 }
 
-function PieceDetail({table, record, piece, looks, occTerms, onClose, onReject, t}: any) {
+function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
     const [tab, setTab] = useState('Outfits');
     const [values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const {dark, ink, sub, track} = t;
@@ -2418,7 +2444,6 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, onReject, 
                 <div className={CLASS_4} style={{gap: 12, paddingBottom: 12}}>
                     {piece?.slides?.[0] && <img src={piece.slides[0].url} alt="" style={{width: 64, height: 64, borderRadius: 12, objectFit: 'contain', background: SURFACE}} />}
                     <div style={{minWidth: 0, flex: 1}}><div style={{fontSize: 17, fontWeight: 700}}>{piece?.title || record.name}</div><div style={{fontSize: 13, color: sub}}>{looks.length} active {looks.length === 1 ? 'outfit' : 'outfits'}</div><OwnerLine record={record} table={table}/></div>
-                    <StyleButton p={piece} onReject={onReject} t={t} />
                 </div>
                 {(piece?.outOfStyle || piece?.rejected) && (piece.rejectionReasons?.length || piece.rejectNote) ? <p style={{margin: '0 0 8px', fontSize: 13, color: sub}}>{[piece.rejectionReasons?.join(' · '), piece.rejectNote].filter(Boolean).join(' — ')}</p> : null}
                 <div role="tablist" className="flex" style={{gap: 6, background: track, padding: 4, borderRadius: 12}}>
@@ -2440,8 +2465,6 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, onReject, 
     </div>;
 }
 function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
-    const family=useContext(FamilyContext);
-    const [rejecting,setRejecting]=useState<string|null>(null);
     const records = useScopedRecords(table);
     const outfitRecords = useScopedRecords(deckProps.outfits);
     const {rows} = liveLookRows(deckProps, outfitRecords, records, occTerms?.aliases || {});
@@ -2504,22 +2527,12 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
             window.scrollTo(0, 0);
         } catch {}
     };
-    const canStyle=(p:any)=>!!p&&!p.ordered&&(p.bucket==='Kept'||p.outOfStyle)&&!!fld('Reject')&&!!fld('Reject reason')&&!!fld('Rejection reasons')&&!!fld(AF.status)&&owns(table,p.r,family.user.id)&&table.hasPermissionToUpdateRecords();
-    const rejectPiece=async(p:any,labels:string[],note:string,undo=false)=>{
-        const patch=stylePiecePatch(undo?'restore':'out',str(p.r,AF.status),note);
-        if(patch.Status===OUT_OF_STYLE&&!choices(fld(AF.status)).includes(OUT_OF_STYLE))throw new Error('Add Out of style to the Status field first.');
-        await scopedUpdate(family,table,p.r,{...patch,'Rejection reasons':rejectionCells(undo?[]:labels,!undo)});
-        await auditRejection(family,table,p.r,undo?'Undo rejection':'Out of style',undo?p.rejectionReasons:labels,undo?p.rejectNote:note);
-    };
-    const target=pieces.find(p=>p.id===rejecting);
-    const sheet=target&&<RejectionSheet name={target.title} dark={dark} initial={target.rejectionReasons} note={target.rejectNote} onCancel={()=>setRejecting(null)} onSave={(labels:string[],n:string)=>rejectPiece(target,labels,n)} onUndo={target.outOfStyle||target.rejected?()=>rejectPiece(target,[],target.rejectNote,true):undefined}/>;
-
     if (open) {
         const rec = open === 'new' ? null : (records || []).find((r: any) => r.id === open);
         if (open === 'new') return <ItemForm key={open} table={table} record={null} onClose={close} />;
         if (rec) {
             const piece=pieces.find((p: any) => p.id === open);
-            return <><PieceDetail key={open} table={table} record={rec} piece={piece} looks={usage[open] || []} occTerms={occTerms} onClose={close} onReject={canStyle(piece)?()=>setRejecting(piece.id):undefined} t={t} />{sheet}</>;
+            return <PieceDetail key={open} table={table} record={rec} piece={piece} looks={usage[open] || []} occTerms={occTerms} onClose={close} t={t} />;
         }
     }
 
@@ -2554,10 +2567,9 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 )}
                 <div className={CLASS_15} style={{columnGap: 12, rowGap: 24}}>
                     {shown.map((p: any) => (
-                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} onReject={canStyle(p)?()=>setRejecting(p.id):undefined} t={t} occTerms={occTerms} />
+                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} occTerms={occTerms} />
                     ))}
                 </div>
-                {sheet}
                 {!shown.length && (
                     <div className={CLASS_5}>
                         <div className="text-4xl">🧺</div>

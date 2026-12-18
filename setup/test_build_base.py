@@ -22,10 +22,10 @@ class SelectChoices(unittest.TestCase):
         self.assertIsNone(build_base.merged_select_choices([{"name": "Kept"}], ["Out of style"]))
         self.assertIsNone(build_base.merged_select_choices([], ["Out of style"]))
 
-    def test_schema_adds_out_of_style_at_4_17(self):
+    def test_schema_keeps_out_of_style(self):
         with open(SCHEMA) as f:
             schema = json.load(f)
-        self.assertEqual(schema["version"], "4.17")
+        self.assertEqual(schema["version"], "4.19")
         status = next(f for t in schema["tables"] if t["name"] == "My Wardrobe" for f in t["fields"] if f["name"] == "Status")
         self.assertIn("Out of style", status["choices"])
         self.assertEqual(status["choices"], ["Unconfirmed", "Kept", "Return started", "Returned", "Outgrown", "Passed on", "Out of style"])
@@ -33,7 +33,7 @@ class SelectChoices(unittest.TestCase):
         self.assertEqual(len(terms), 1)
         with open(os.path.join(HERE, "..", "schema", "CHANGES.md")) as f:
             changes = f.read()
-        self.assertIn("Current version: 4.17", changes)
+        self.assertIn("Current version: 4.19", changes)
         self.assertNotIn("Rejection archive", json.dumps(schema))
 
 if __name__ == "__main__":
