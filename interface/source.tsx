@@ -1278,6 +1278,38 @@ function money(price: string, cur: string) {
 function watchlistActive(status: string, legacy: string) {
     return status === 'Promoting' || status === 'Watchlisted' || (!['purchased','archived','passed','removed','bought','owned','moved','kept'].includes(status.toLowerCase()) && legacy !== 'Passed');
 }
+function itemDecisionPatch(action: string, status: string, reason: string, date: string, decision: string) {
+    const current = (status || '').trim();
+    const purchase = /^(purchased|bought|owned|moved|kept)$/i.test(current);
+    const promoting = current === 'Promoting';
+    if (action === 'like') {
+        const fields: any = {Decision: {name: 'Liked'}, 'Pass reason': '', 'Decided on': date};
+        if (!purchase && !promoting && current !== 'Watchlisted') fields.Status = 'Watchlisted';
+        return fields;
+    }
+    if (action === 'pass') {
+        const fields: any = {Decision: {name: 'Passed'}, 'Pass reason': String(reason || '').replace(/\s+/g, ' ').trim(), 'Decided on': date};
+        if (!purchase && !promoting && current !== 'Archived') fields.Status = 'Archived';
+        return fields;
+    }
+    if (action !== 'clear') throw new Error('Unknown item decision.');
+    const fields: any = {Decision: null, 'Pass reason': '', 'Decided on': null};
+    if (decision === 'Passed' && /^(archived|passed|removed)$/i.test(current)) fields.Status = 'Watchlisted';
+    return fields;
+}
+function itemListMark(status: string, decision: string, active: boolean) {
+    const bits: string[] = [];
+    if (status === 'Promoting') bits.push('Move pending');
+    else if (!active) bits.push(decision === 'Passed' ? 'Passed' : (status || 'Archived'));
+    if (decision === 'Liked') bits.push('Liked');
+    else if (decision === 'Passed' && active) bits.push('Passed');
+    return bits.length ? ' · ' + bits.join(' · ') : '';
+}
+function itemDecisionNote(status: string, decision: string, active: boolean) {
+    if (decision === 'Passed' && status === 'Promoting') return 'Passed. The wardrobe move is still pending.';
+    if (decision === 'Passed' && !active && !/^(purchased|bought|owned|moved|kept)$/i.test(status)) return 'Passed items stay under Archived.';
+    return '';
+}
 function watchlistRole(type: string) {
     return type === 'Warm' ? 'Warm layer' : type === 'Insulation' ? 'Insulation' :
         ['Base','Dress Jacket','Shoes'].includes(type) ? 'Wardrobe Items' : '';
@@ -1447,7 +1479,7 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
     for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
-    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
+    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:str(r,sf(F.passReason)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
     const imageField=of('On-person image'), sigField=of('On-person image signature');
     const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
@@ -1511,14 +1543,48 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
         {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
         open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} onBack={back}
             canEdit={open.active&&shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
+            canDecide={shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
+            onDecide={async(action:string,reason:string)=>{
+                if(!sf('Decision')) throw new Error('Decision field is missing.');
+                const patch=itemDecisionPatch(action,open.status,reason||'',today(),open.decision);
+                const fields:any={Decision:patch.Decision};
+                if(patch.Status){if(!sf('Status')) throw new Error('Status field is missing.');fields.Status=patch.Status;}
+                if(sf(F.passReason)) fields['Pass reason']=patch['Pass reason'];
+                if(sf(F.decidedOn)) fields['Decided on']=patch['Decided on'];
+                await scopedUpdate(family,shop,open.record,fields);
+            }}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
             onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,open.record.id,received);setOpenId(null);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
             onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
         {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className={CLASS_11} style={{gap:12,padding:10,borderRadius:20,background:dark?COLOR_18:COLOR_9,color:ink,border:0}}>
-            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':!p.active?' · '+(p.status||'Archived'):''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600}}>{v.label&&<div style={{color:v.label==='Buy'?COLOR_22:ink}}>{v.label}</div>}<div style={{color:sub}}>{outfitProgress(n)}</div></div></div><Icon name="chevron" size={18}/>
+            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{itemListMark(p.status,p.decision,p.active)}</div><div style={{fontSize:13,marginTop:5,fontWeight:600}}>{v.label&&<div style={{color:v.label==='Buy'?COLOR_22:ink}}>{v.label}</div>}<div style={{color:sub}}>{outfitProgress(n)}</div></div></div><Icon name="chevron" size={18}/>
         </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</>}
     </div></div>;
+}
+function ItemDecision({p,t,busy,canDecide,canReason,run,onDecide}:any) {
+    const [passing,setPassing]=useState(false),[text,setText]=useState(p.passReason||'');
+    const liked=p.decision===STATES[1], passed=p.decision===STATES[2];
+    const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
+    const pill=(on:boolean,tint:string)=>({flex:1,minHeight:44,borderRadius:999,border:0,fontWeight:650,fontSize:14,color:on?COLOR_9:t.ink,background:on?tint:t.track,opacity:busy?0.45:1});
+    const note=itemDecisionNote(p.status,p.decision,p.active);
+    if(!canDecide) return (liked||passed)?<p style={{margin:0,fontSize:14,fontWeight:650,color:liked?blue:red}}>{p.decision}{p.passReason?' · '+p.passReason:''}</p>:null;
+    const openPass=()=>{setText(p.passReason||'');setPassing(true);};
+    return <div className="flex flex-col" style={{gap:8}}>
+        <div className="flex" style={{gap:8}}>
+            <button type="button" aria-pressed={liked} aria-label={liked?'Liked. Tap to undo':'Accept item'} title={liked?'Liked. Tap to undo':'Accept item'} disabled={busy} onClick={()=>run(async()=>{await onDecide(liked?'clear':'like','');setPassing(false);})} style={pill(liked,blue)}>{liked?'Liked':'Accept item'}</button>
+            <button type="button" aria-pressed={passed} aria-label={passed&&!passing?'Passed. Tap to undo':'Reject item'} title={passed&&!passing?'Passed. Tap to undo':'Reject item'} disabled={busy||passing} onClick={()=>{if(passing)return;if(passed){run(()=>onDecide('clear',''));return;}if(!canReason){run(()=>onDecide('pass',''));return;}openPass();}} style={pill(passed,red)}>{passed?'Passed':'Reject item'}</button>
+        </div>
+        {passing&&<div className="flex flex-col" style={{gap:8}}>
+            <label style={{fontSize:13,color:t.sub}}>Pass reason (optional)<input aria-label="Pass reason" value={text} onChange={e=>setText(e.target.value)} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'10px 12px',borderRadius:12,border:0,background:t.track,color:t.ink}}/></label>
+            <div className="flex" style={{gap:8}}>
+                <button type="button" disabled={busy} aria-label={passed?'Save pass reason':'Reject item'} style={{...pill(false,t.ink),background:t.ink,color:t.pageBg}} onClick={()=>run(async()=>{await onDecide('pass',text);setPassing(false);})}>{passed?'Save reason':'Reject item'}</button>
+                <button type="button" disabled={busy} style={pill(false,t.ink)} onClick={()=>setPassing(false)}>Cancel</button>
+            </div>
+        </div>}
+        {passed&&!passing&&canReason&&<button type="button" aria-label={p.passReason?'Edit pass reason':'Add a pass reason'} onClick={openPass} style={{textAlign:'left',minHeight:44,border:0,background:'transparent',color:t.sub,fontSize:13,padding:0}}>{p.passReason?'Pass reason: '+p.passReason:'Add a pass reason'}</button>}
+        {note&&<p style={{margin:0,fontSize:13,color:t.sub}}>{note}</p>}
+    </div>;
 }
 function WatchTile({p,size}:{p:Piece,size:number}) {return <div style={{width:size,height:size,borderRadius:18,overflow:'hidden',flexShrink:0,padding:size>150?20:8,background:SURFACE,display:'flex',alignItems:'stretch'}}><Cut p={p}/></div>;}
 function WatchAdd({t,onBack,onSave,typeChoices}:any) {
@@ -1535,7 +1601,7 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
         {error&&<div role="alert" style={{color:COLOR_23}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
     </form>;
 }
-function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
+function WatchDetail({p,looks,t,onBack,canEdit,canMove,canDecide,canReason,onDecide,onSaveNote,onMove,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
     const [tab,setTab]=useState('details'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock','Accepted'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
@@ -1550,6 +1616,7 @@ function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveL
         <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('details','Details')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
         {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
         {tab==='details'?<div role="tabpanel" id="shop-panel-details" aria-labelledby="shop-tab-details" className="flex flex-col" style={{gap:14}}>
+            <ItemDecision p={p} t={t} busy={busy} canDecide={canDecide} canReason={canReason} run={run} onDecide={onDecide}/>
             <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
             <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:6}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span>{v.label&&<strong style={{fontSize:22,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong>}<p style={{fontSize:14,lineHeight:'20px',color:t.sub,margin:0,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{v.explanation||'Wardrobe value has not been summarized yet.'}</p></div>
             <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}>{editing?'Cancel':'Edit'}</button>}</div>

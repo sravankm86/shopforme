@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.10",
+  "version": "4.11",
   "tables": [
     {
       "name": "Users",
@@ -550,7 +550,7 @@
     },
     {
       "name": "Shopping Shortlist",
-      "description": "Candidate products to fill gaps. Decision is set from the Shopping tab.",
+      "description": "Candidate products. The person sets Decision (Liked or Passed) from Shopping Details.",
       "fields": [
         {
           "name": "Product",
@@ -608,7 +608,7 @@
         {
           "name": "Status",
           "type": "singleLineText",
-          "description": "Watchlisted, Promoting, Purchased, Archived; blank/nonterminal legacy is Watchlisted unless Passed."
+          "description": "Watchlisted, Promoting, Purchased, Archived. A pass sets Archived unless the row is Promoting or a purchase status (Purchased, bought, owned, moved, kept). Blank or other nonterminal legacy is Watchlisted unless Decision is Passed."
         },
         {
           "name": "Last Checked",
@@ -621,15 +621,17 @@
             "Liked",
             "Passed"
           ],
-          "description": "Legacy item-level Liked/Passed; do not write new taste judgments here."
+          "description": "The person's item decision from Shopping: Liked or Passed. Not an outfit judgment. Do not overwrite it."
         },
         {
           "name": "Pass reason",
-          "type": "singleLineText"
+          "type": "singleLineText",
+          "description": "Optional reason when the person passes on this item. Exact words; blank is allowed. Cleared when the decision changes or is undone."
         },
         {
           "name": "Decided on",
-          "type": "date"
+          "type": "date",
+          "description": "Date the current Liked or Passed decision was saved. Cleared when that decision is undone."
         },
         {
           "name": "Gaps",

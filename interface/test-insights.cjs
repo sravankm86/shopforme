@@ -10,7 +10,9 @@ assert(history('Closed'));assert(history('Rejected'));assert(!history('Open'));a
 assert.equal(scopedKey('a','Some, title'),'[["a"],"Some, title"]');
 console.log('Insights owner, resolver applicability, lifecycle and scope key tests passed.');
 
-const {fresh,formFrom}=vm.runInNewContext(defs+';({fresh,formFrom})');
+const filters=fs.readFileSync(__dirname+'/filters.tsx','utf8');
+const cat=filters.slice(filters.indexOf('export const GARMENT_CATEGORIES'),filters.indexOf('export function categoryGlyph')).replaceAll('export ','');
+const {fresh,formFrom}=vm.runInNewContext(cat+defs+';({fresh,formFrom})');
 assert.equal(fresh().solution,'');
 const populated={getCellValue:()=>[],getCellValueAsString:n=>n==='Suggested solution'?'Example next step':''};
 assert.equal(formFrom(populated,t).solution,'Example next step');
