@@ -1335,11 +1335,16 @@ function conciseValue(text: string) {
 function recommendationValue(reason: string) {
     const marked = (reason || '').replace(/\r\n/g, '\n').match(/(?:^|\n)[ \t]*Value:[ \t]*([\s\S]*)$/i);
     if (!marked) return '';
-    return conciseValue(marked[1].split(/\n[ \t]*(?:Discovery|Assessment|Practical|Evidence|Gates)\b|\s+Discovery\s*\(/i)[0]);
+    return conciseValue(marked[1].split(/\n+[ \t]*[A-Z][\w]*(?:[ \t]+[\w]+)*(?:[ \t]*\([^)\n]*\))?[ \t]*:|\s+Discovery\s*\(/i)[0]);
 }
 function watchlistVerdict(p: any, _counts?: any) {
-    const label = p.recommendation === 'Buy' ? 'Buy' : p.recommendation === 'No buy' ? 'No buy' : 'Not assessed';
+    const label = p.recommendation === 'Buy' ? 'Buy' : p.recommendation === 'No buy' ? 'No buy' : '';
     return {label, explanation: recommendationValue(p.reason || '')};
+}
+function outfitProgress(counts: {Locked?: number; Rejected?: number; Pending?: number}) {
+    const accepted = counts.Locked || 0;
+    const total = accepted + (counts.Rejected || 0) + (counts.Pending || 0);
+    return `${accepted}/${total} outfits accepted`;
 }
 function sourceCaption(pieces: any[]) {
     const seen = new Set<string>();
@@ -1500,9 +1505,9 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
     const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:p.category||'No category'};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
       {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
-      {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close'),option('Not assessed','clock')],match:(x:any,k:string)=>x.rec===k},
+      {key:'rec',label:'Recommendation',options:[option('Buy','check'),option('No buy','close')],match:(x:any,k:string)=>x.rec===k},
       {key:'category',label:'Category',options:Array.from(new Set(all.map(x=>x.category))).sort().map(n=>option(n,categoryGlyph(n))),match:(x:any,k:string)=>x.category===k},
-      {key:'approval',label:'Outfit approval',options:[option('Locked','lock','At least one locked look'),option('None','unlock','No locked looks')],match:(x:any,k:string)=>k==='Locked'?x.counts.Locked>0:x.counts.Locked===0}
+      {key:'approval',label:'Outfit approval',options:[option('Locked','lock','At least one accepted look'),option('None','unlock','No accepted looks')],match:(x:any,k:string)=>k==='Locked'?x.counts.Locked>0:x.counts.Locked===0}
     ];
     const searched=all.filter(x=>matchesSearch([x.p.record.name,x.p.piece.short,x.p.brand,x.p.category,x.p.color,x.p.size,x.p.notes].join(' '),query));
     const active=filtered(searched,groups,values);
@@ -1536,7 +1541,7 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
             onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
         {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className={CLASS_11} style={{gap:12,padding:10,borderRadius:20,background:dark?COLOR_18:COLOR_9,color:ink,border:0}}>
-            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':!p.active?' · '+(p.status||'Archived'):''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600,color:v.label==='Buy'?COLOR_22:sub}}>{v.label} · {n.Locked} locked · {n.Rejected} rejected · {n.Pending} pending</div></div><Icon name="chevron" size={18}/>
+            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{p.status==='Promoting'?' · Move pending':!p.active?' · '+(p.status||'Archived'):''}</div><div style={{fontSize:13,marginTop:5,fontWeight:600}}>{v.label&&<div style={{color:v.label==='Buy'?COLOR_22:ink}}>{v.label}</div>}<div style={{color:sub}}>{outfitProgress(n)}</div></div></div><Icon name="chevron" size={18}/>
         </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</>}
     </div></div>;
 }
@@ -1557,8 +1562,8 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
 }
 function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [tab,setTab]=useState('overview'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
-    const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
+    const [tab,setTab]=useState('details'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock','Accepted'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
     const searched=looks.filter((o:any)=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map((x:Piece)=>x.short||x.name),...o.warmPieces.map((x:Piece)=>x.short||x.name),...o.insulPieces.map((x:Piece)=>x.short||x.name),...(o.otherPieces||[]).map((x:Piece)=>x.short||x.name)].join(' '),query));
     const shown=filtered(searched,groups,values);
     const btn={minHeight:44,borderRadius:12,padding:'8px 12px',background:t.track,color:t.ink,border:0,fontWeight:600};
@@ -1567,16 +1572,18 @@ function WatchDetail({p,looks,t,onBack,canEdit,canMove,onSaveNote,onMove,onSaveL
     return <>
         <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
         <div style={{fontSize:20,fontWeight:700,lineHeight:1.25}}>{p.piece.short||p.record.name}</div>
-        <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('overview','Overview')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
+        <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('details','Details')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
         {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
-        {tab==='overview'?<div role="tabpanel" id="shop-panel-overview" aria-labelledby="shop-tab-overview" className="flex flex-col" style={{gap:14}}>
+        {tab==='details'?<div role="tabpanel" id="shop-panel-details" aria-labelledby="shop-tab-details" className="flex flex-col" style={{gap:14}}>
             <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category,p.price].filter(Boolean).join(' · ')}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
-            <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:6}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span><strong style={{fontSize:22,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong><p style={{fontSize:14,lineHeight:'20px',color:t.sub,margin:0,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{v.explanation||'Wardrobe value has not been summarized yet.'}</p></div>
+            <div style={{border:'1px solid '+t.track,borderRadius:16,padding:14,display:'flex',flexDirection:'column',gap:6}}><span style={{fontSize:13,color:t.sub,fontWeight:600}}>Recommendation</span>{v.label&&<strong style={{fontSize:22,color:v.label==='Buy'?COLOR_22:t.ink}}>{v.label}</strong>}<p style={{fontSize:14,lineHeight:'20px',color:t.sub,margin:0,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{v.explanation||'Wardrobe value has not been summarized yet.'}</p></div>
             <div style={{background:t.track,borderRadius:16,padding:14}}><div className={CLASS_0}><strong>Your notes</strong>{canEdit&&<button style={btn} onClick={()=>{setNote(p.notes);setEditing(!editing);}}>{editing?'Cancel':'Edit'}</button>}</div>
             {editing?<><textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} style={{width:'100%',padding:10,borderRadius:8,background:t.pageBg,color:t.ink}}/><button disabled={busy} style={btn} onClick={()=>run(async()=>{await onSaveNote(note);setEditing(false);})}>Save note</button></>:<p style={{fontSize:14,color:t.sub,whiteSpace:'pre-wrap'}}>{p.notes||'No notes yet'}</p>}</div>
             {canEdit&&canMove&&<div>{!confirm?<button disabled={busy} style={{...btn,width:'100%'}} onClick={()=>setConfirm(true)}>{p.status==='Promoting'?'Resume wardrobe move':'Move to wardrobe'}</button>:<div style={{display:'flex',flexDirection:'column',gap:8,padding:12,borderRadius:14,background:t.track}}><strong>Confirm purchase</strong><p style={{fontSize:13,color:t.sub}}>Only locked outfits transfer. This does not place an order.</p><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(false))}>I have ordered this</button><button disabled={busy} style={{...btn,background:t.pageBg}} onClick={()=>run(()=>onMove(true))}>I already own this</button><button disabled={busy} style={btn} onClick={()=>setConfirm(false)}>Cancel</button></div>}</div>}
         </div>:<div role="tabpanel" id="shop-panel-outfits" aria-labelledby="shop-tab-outfits" className="flex flex-col" style={{gap:14}}>
-            <div style={{fontSize:13,color:t.sub}}>{counts.Locked} locked · {counts.Rejected} rejected · {counts.Pending} pending{counts.conditional>0?` · ${counts.conditional} locked look(s) still need other watchlist items`:''}</div>
+            <div style={{fontSize:13,color:t.sub}}>{outfitProgress(counts)}</div>
+            {counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional===1?'1 accepted look still needs another watchlist item':`${counts.conditional} accepted looks still need other watchlist items`}</div>}
+            <p style={{fontSize:13,color:t.sub,margin:0}}>Accept a look you would wear. Reject one you would not. Tap Accepted to unlock it before rejecting.</p>
             <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
             <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=><WatchLook key={o.record.id} o={o} t={t} canJudge={canJudge&&!o.retired&&o.pickIds.length>0} onSave={onSaveLook}/>)}</div>
             {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
@@ -1592,21 +1599,20 @@ function WatchLook({o,t,canJudge,onSave}:any) {
     const mergedWarm=pieces.length>base.length;
     const caption=sourceCaption([...o.pieces,...(o.warmPieces||[]),...(o.insulPieces||[]),...(o.otherPieces||[]).map((p:Piece)=>({...p,unclassified:true}))]);
     const aiImages:string[]=o.aiImages||[];
-    const iconBtn=(on:boolean,tint:string)=>({width:44,height:44,borderRadius:999,color:on?tint:t.sub,background:'transparent',transition:'color 160ms ease'});
     const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
+    const accepted=o.judgment==='Locked', rejected=o.judgment==='Rejected';
+    const pill=(on:boolean,tint:string)=>({flex:1,minHeight:44,borderRadius:999,border:0,fontWeight:650,fontSize:14,color:on?COLOR_9:t.ink,background:on?tint:t.track,opacity:1});
     return <article>
         <LookCollage pieces={pieces} aiImages={aiImages} dark={t.dark} mediaKey={`${o.record.id}|${aiImages.join('|')}`} mergedWarm={mergedWarm} showSource collageLabel={mergedWarm ? "Outfit collage including warm layer" : "Outfit collage"}/>
         <LookTitle num={o.num} pieces={pieces} sc={o.sc} ink={t.ink} sub={t.sub}/>
         {caption&&<p style={{margin:0,padding:'2px 4px 0',fontSize:12,lineHeight:'16px',color:t.sub}}>{caption}</p>}
         {!!(o.insulPieces||[]).length&&<Layer title="Insulated layer" pieces={o.insulPieces} gap="No insulated layer yet" folded={insulFold} onToggle={()=>setInsulFold((f:boolean)=>!f)} dark={t.dark} ink={t.ink} sub={t.sub}/>}
-        <div className="relative flex items-center justify-between" style={{marginTop:0,gap:6,padding:'0 4px'}}>
-            {o.updatedBy?<span title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`} className={CLASS_8} style={{gap:6,minHeight:44,color:t.sub,fontSize:13,fontWeight:500}}><span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase()==='manual'?<Icon name="person" size={17}/>:<Icon name="sparkles" size={17}/>}</span><span className="truncate">{o.updatedBy}</span></span>:<span/>}
-            {canJudge?<div className="flex shrink-0 items-center" style={{gap:2}}>
-                <button aria-label={o.note?'Edit note':'Add a note'} title={o.note?'Edit note':'Add a note'} aria-expanded={edit} disabled={busy} onClick={()=>edit?setEdit(false):(setNote(o.note),setEdit(true))} className={CLASS_2} style={iconBtn(edit||!!o.note,t.ink)}><Icon name="note" size={19} filled={!!o.note}/></button>
-                <button aria-label={o.judgment==='Rejected'?'Undo reject':'Reject outfit'} title={o.judgment==='Rejected'?'Undo reject':'Reject outfit'} aria-pressed={o.judgment==='Rejected'} disabled={busy||o.judgment==='Locked'} onClick={()=>save(o.judgment==='Rejected'?'Pending':'Rejected',o.note)} className={CLASS_2} style={iconBtn(o.judgment==='Rejected',red)}><Icon name="down"/></button>
-                <button aria-label={o.judgment==='Locked'?'Unlock':'Lock as final'} title={o.judgment==='Locked'?'Unlock':'Lock as final'} aria-pressed={o.judgment==='Locked'} disabled={busy||edit} onClick={()=>save(o.judgment==='Locked'?'Pending':'Locked',o.note)} className={CLASS_2} style={iconBtn(o.judgment==='Locked',blue)}><Icon name={o.judgment==='Locked'?'lock':'unlock'} filled={o.judgment==='Locked'}/></button>
-            </div>:o.judgment==='Locked'?<span title="Loved and frozen" aria-label="Locked" style={{color:blue}}><Icon name="lock" size={17} filled/></span>:o.judgment==='Rejected'?<span title="Rejected" aria-label="Rejected" style={{color:red}}><Icon name="down" size={17}/></span>:null}
-        </div>
+        {o.updatedBy&&<div className={CLASS_8} style={{gap:6,minHeight:44,padding:'0 4px',color:t.sub,fontSize:13,fontWeight:500}}><span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase()==='manual'?<Icon name="person" size={17}/>:<Icon name="sparkles" size={17}/>}</span><span className="truncate" title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`}>{o.updatedBy}</span></div>}
+        {canJudge?<div className="flex" style={{gap:8,marginTop:8}}>
+            <button type="button" aria-label={o.note?'Edit note':'Add a note'} title={o.note?'Edit note':'Add a note'} aria-expanded={edit} disabled={busy} onClick={()=>edit?setEdit(false):(setNote(o.note),setEdit(true))} className={CLASS_2} style={{...pill(false,t.ink),fontWeight:o.note||edit?700:650,opacity:busy?0.45:1}}>{o.note?'Note':'Add note'}</button>
+            <button type="button" aria-label={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} title={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} aria-pressed={rejected} disabled={busy||accepted} onClick={()=>save(rejected?'Pending':'Rejected',o.note)} className={CLASS_2} style={{...pill(rejected,red),opacity:busy||accepted?0.45:1}}>{rejected?'Rejected':'Reject'}</button>
+            <button type="button" aria-label={accepted?'Accepted. Tap to unlock':'Accept outfit'} title={accepted?'Accepted. Tap to unlock':'Accept outfit'} aria-pressed={accepted} disabled={busy||edit} onClick={()=>save(accepted?'Pending':'Locked',o.note)} className={CLASS_2} style={{...pill(accepted,blue),opacity:busy||edit?0.45:1}}>{accepted?'Accepted':'Accept'}</button>
+        </div>:accepted?<p style={{margin:'8px 0 0',fontWeight:650,color:blue}}>Accepted</p>:rejected?<p style={{margin:'8px 0 0',fontWeight:650,color:red}}>Rejected</p>:null}
         {canJudge&&edit&&<div className="flex flex-col" style={{marginTop:4,gap:8}}>
             <textarea autoFocus value={note} onChange={e=>setNote(e.target.value)} placeholder="Your note on this look" rows={3} className="rounded-2xl" style={{padding:12,background:t.dark?COLOR_18:COLOR_9,color:t.ink,border:`1px solid ${t.dark?COLOR_19:COLOR_20}`,outline:'none',fontSize:16,fontFamily:UI_FONT}}/>
             <div className="flex" style={{gap:8}}>

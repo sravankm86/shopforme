@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.7
+Current version: 4.8
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,12 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.8
+- Shopping Details shows Buy or No buy, when saved, plus only the Value line. A blank Recommendation has no verdict label, and there is no extra write-up section. Until Value exists, say the wardrobe value has not been summarized yet.
+- Shopping suggestions show outfit progress only as `<accepted>/<total> outfits accepted` (accepted = distinct Locked looks; total = locked + rejected + pending). Do not show a rejected count. Rejected looks stay on the Outfits tab.
+- Each shopping outfit has labeled Accept and Reject controls. Accept sets Locked; Reject sets Reject. Unlock an accepted look before rejecting it. No new fields and no record rewrite.
+- Rebuild and publish both interface entry points. Advance schema_version only after that verification. No record migration.
 
 ## 4.7
 - Shopping Recommendation is independent of outfit Lock/Reject. Agents store Buy or No buy from wardrobe value and practical gates, and start Reason with a one- or two-sentence `Value:` line (occasions, weather, sizing, combinations). Keep any Discovery block after that line. The interface shows only the Value line, never the discovery block and never "No approved outfits yet". Outfit counts stay on the Shopping Outfits tab. No new fields and no rewrite of existing Reason text.

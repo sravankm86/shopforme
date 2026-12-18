@@ -72,7 +72,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
    which need no shoes (R-L1).
 2. Every base piece and shoe is in the base list, every Warm piece in the warm
    list, every Insulation piece in the insulation list (R-L2).
-3. Its base and shoes are compatible with the selected Hot or Cold mode (R-W3); optional removable layers are assessed independently.
+3. Its base and shoes are compatible with the selected Hot or Cold mode (R-W3); optional removable layers are checked independently.
 4. Every piece allows the look's Occasion through its Scenario preference
    (R-S1).
 5. Every piece is Kept, unless the look is tentative and the missing piece is
@@ -92,7 +92,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 | Broken look | a linked piece is no longer Kept |
 | Piece usage | number of live looks that use the piece, per scenario and overall |
 | Layer coverage | For each Cold look, report linked Warm and Insulation individually; either may be absent without a gap. |
-| Pick value | distinct Locked, non-Rejected outfits a watchlist item enables; pending and rejected counted separately; multi-pick looks are conditional |
+| Pick value | distinct Locked outfits a watchlist item enables. Shopping shows that only as accepted/total outfits accepted. Pending and rejected stay in the total and in taste scoring, and are not shown as their own counts. Multi-pick looks are conditional |
 | Gap | evidence-backed repeat/size/coverage/layer/condition need, not an absent optional layer; see model/gaps.md |
 
 ## Inference the agent may make, and what it may not
