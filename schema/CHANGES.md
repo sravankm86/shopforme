@@ -6,6 +6,13 @@ Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
 
+The single global Airtable `Config.schema_version` is the authoritative applied
+schema version and the only compatibility gate. If an existing global
+`Config.repo_version` row is present, keep it equal to the verified applied
+`schema_version` when completing an upgrade; it is an informational mirror,
+not a separate version check. Preserve historical migration notes and do not
+advance either value before the required verification.
+
 ## 4.7
 - Shopping Recommendation is independent of outfit Lock/Reject. Agents store Buy or No buy from wardrobe value and practical gates, and start Reason with a one- or two-sentence `Value:` line (occasions, weather, sizing, combinations). Keep any Discovery block after that line. The interface shows only the Value line, never the discovery block and never "No approved outfits yet". Outfit counts stay on the Shopping Outfits tab. No new fields and no rewrite of existing Reason text.
 - Shopping outfit cards use the Outfits collage and try-on carousel (AI try-on with badge, then flat-lay, dots). Provenance (Wardrobe, Wardrobe · Ordered, Watchlist, unclassified) is a caption under the title. Item detail is two tabs: Overview and Outfits. The member picker and four-tab navigation stay as they are.
