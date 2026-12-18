@@ -64,7 +64,7 @@ Allocate stable No. per current user (next unused integer across their full hist
 
 ## 2. Gather what binds the looks
 
-Load all solely owned locked and rejected looks (owned, tentative, transferred and retired history), their precise pieces and single contextual notes. Apply taste.md for ranking; never count pending as negative.
+Load all solely owned locked and rejected looks (owned, tentative, transferred and retired history), their precise pieces, Rejection reasons and single contextual notes. Read My Wardrobe.Reject and Rejection reasons; exclude rejected pieces from new compositions unless explicitly requested. Do not modify existing looks because a piece is rejected. Apply taste.md for ranking; never count pending as negative.
 
 - Rules that apply (see Checking a look): those for this
   occasion and these bands, those linked to the scenario or to pieces.

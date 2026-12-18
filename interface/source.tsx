@@ -246,7 +246,7 @@ function tryOnUrls(stored: string, note: string, attachments: any[], hasWarm: bo
     return signatureMatches(stored, note, ...groups) && att.length >= 1 && att.length <= maxImages && urls.every(Boolean) ? urls : [];
 }
 function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
-    const {items, scenarios, reason, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, acquisition, personImage, personSignature} = props;
+    const {items, scenarios, reason, rejectionReasons, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, acquisition, personImage, personSignature} = props;
     const byId: Record<string, Piece> = {};
     for (const r of wardrobeRecords) {
         const att = r.getCellValue(photos) as any[] | null;
@@ -315,6 +315,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
                 isLocked: locked ? !!r.getCellValue(locked) : false,
                 occ: pv,
                 note,
+                rejectionReasons:readRejections(r,rejectionReasons),
                 updatedBy: updatedBy ? r.getCellValueAsString(updatedBy).trim() : '',
             };
         });
@@ -391,12 +392,14 @@ function Deck(props: any) {
     const layersFor=(x:any)=>weatherLayers(x,band);
 
     const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
+    const canReject=canEdit&&!!props.rejectionReasons&&!!reason;
 
-    const doReject = async (o: any, why: string) => {
-        const fields: any = {[reject.id]: true};
+    const doReject = async (o: any, why: string, labels:string[]) => {
+        const fields: any = {[reject.id]: true,[props.rejectionReasons.id]:rejectionCells(labels)};
         if (reason && why !== o.note) fields[reason.id] = why;
         await scopedUpdate(family, outfits, o.record, fields);
         setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
+        await auditRejection(family,outfits,o.record,'Reject look',labels,why);
     };
     const saveNote = async (o: any, text: string) => {
         if (!reason) return;
@@ -404,9 +407,10 @@ function Deck(props: any) {
     };
     const doUndo = async () => {
         if (!undo) return;
-        const fields: any = {[reject.id]: false};
+        const fields: any = {[reject.id]: false,[props.rejectionReasons.id]:[]};
         if (reason) fields[reason.id] = undo.prev || '';
         await scopedUpdate(family, outfits, undo.record, fields);
+        await auditRejection(family,outfits,undo.record,'Undo rejection',[],undo.prev);
         setUndo(null);
     };
     const toggleLock = async (o: any) => {
@@ -469,7 +473,7 @@ function Deck(props: any) {
                         canEdit={canEdit}
                         hasLock={!!locked}
                         hasNote={!!reason}
-                        onReject={(why: string) => doReject(o, why)}
+                        onReject={canReject?(why:string,labels:string[])=>doReject(o,why,labels):undefined}
                         onSaveNote={(t: string) => saveNote(o, t)}
                         onLock={() => toggleLock(o)}
                         onEdit={() => setEditing(o)}
@@ -647,13 +651,30 @@ function collagePieces(base: Piece[], warm: Piece[], showWarm: boolean): Piece[]
         return true;
     }).map(p => ({...p, slot: Math.min(p.slot, 2.5)}))];
 }
+const REJECTION_LABELS = ['Fit','Fabric','Color','Style','Matching','Other'];
+function readRejections(r:any,f:any):string[]{return f?((r.getCellValue(f)||[]) as any[]).map(x=>x.name).filter(n=>REJECTION_LABELS.includes(n)):[];}
+function rejectionCells(labels:string[],required=true){const valid=REJECTION_LABELS.filter(n=>labels.includes(n));if(required&&!valid.length)throw Error('Select at least one reason.');return valid.map(name=>({name}));}
+function RejectionSheet({name,dark,initial=[],note='',onCancel,onSave,onUndo}:any){
+ const [labels,setLabels]=useState<string[]>(initial),[value,setValue]=useState(note),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const ink=dark?COLOR_0:COLOR_1,bg=dark?COLOR_18:COLOR_9,track=dark?COLOR_7:COLOR_2,red=dark?COLOR_13:COLOR_14;
+ const act=async(undo=false)=>{setBusy(true);setError('');try{if(undo)await onUndo();else{rejectionCells(labels);await onSave(labels,value);}onCancel();}catch(e:any){setError(e?.message||'Unable to save rejection.');}finally{setBusy(false);}};
+ return <div style={{position:'fixed',inset:0,zIndex:150,background:'#0008',display:'flex',alignItems:'flex-end',justifyContent:'center',padding:'0 8px 72px'}} onClick={()=>!busy&&onCancel()}>
+ <section role="dialog" aria-modal="true" aria-label="Why are you rejecting this?" onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,maxHeight:'80vh',overflowY:'auto',background:bg,color:ink,borderRadius:22,padding:20,boxShadow:'0 8px 32px #0005'}}>
+ <div style={{fontSize:20,fontWeight:700}}>Why are you rejecting this?</div><div style={{fontSize:13,opacity:.7,margin:'5px 0 16px'}}>{name} · Select one or more</div>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>{REJECTION_LABELS.map(label=><button key={label} type="button" aria-pressed={labels.includes(label)} disabled={busy} onClick={()=>setLabels(prev=>prev.includes(label)?prev.filter(n=>n!==label):[...prev,label])} style={{minHeight:44,borderRadius:999,border:'1px solid '+(labels.includes(label)?red:track),color:labels.includes(label)?red:ink,background:labels.includes(label)?red+'22':track,fontWeight:600}}>{label}</button>)}</div>
+ <textarea aria-label="Optional notes" placeholder="Notes (optional)" value={value} disabled={busy} onChange={e=>setValue(e.target.value)} rows={3} style={{display:'block',width:'100%',margin:'16px 0',borderRadius:12,background:track,color:ink,padding:12,fontSize:16}}/>
+ {error&&<p role="alert" style={{color:red,fontSize:13}}>{error}</p>}
+ <div style={{display:'flex',gap:8}}><button type="button" disabled={busy||!labels.length} onClick={()=>act()} style={{flex:1,minHeight:44,borderRadius:999,background:red,color:'white',fontWeight:700,opacity:(busy||!labels.length)?0.45:1}}>{onUndo?'Save reasons':'Reject'}</button><button type="button" disabled={busy} onClick={onCancel} style={{minHeight:44,padding:'0 20px',borderRadius:999,background:track,color:ink}}>Cancel</button></div>
+ {onUndo&&<button type="button" disabled={busy} onClick={()=>act(true)} style={{width:'100%',minHeight:44,color:ink}}>Undo rejection</button>}
+ </section></div>;
+}
 function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onSaveNote, onLock, onEdit, canOverride, layers}: any) {
     const [insulFold, setInsulFold] = useState(false);
     const aiImages: string[] = o.aiImages || [];
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
-    const rateable = canEdit && !o.isLocked;
+    const rateable = canEdit && !!onReject && !o.isLocked;
 
     const pieces: Piece[] = collagePieces(o.pieces, o.warmPieces || [], !!layers.warm);
     const mergedWarm = pieces.length > o.pieces.length;
@@ -680,8 +701,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
     const submit = async () => {
         setSaving(true);
         try {
-            if (mode === 'down') await onReject(text);
-            else await onSaveNote(text);
+            await onSaveNote(text);
         } finally {
             setSaving(false);
             close();
@@ -742,13 +762,14 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                 </div>
             )}
 
-            {mode && (
+            {mode==='down'&&<RejectionSheet name={o.num?'Outfit #'+o.num:o.name} dark={dark} initial={o.rejectionReasons} note={o.note} onCancel={close} onSave={(labels:string[],n:string)=>onReject(n,labels)}/>}
+            {mode==='note' && (
                 <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
                     <textarea
                         autoFocus
                         value={text}
                         onChange={e => setText(e.target.value)}
-                        placeholder={mode === 'down' ? "What's off about this look?" : 'Your note on this look'}
+                        placeholder="Your note on this look"
                         rows={3}
                         className="rounded-2xl"
                         style={{
@@ -770,12 +791,12 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onS
                                 fontSize: 15,
                                 fontWeight: 600,
                                 color: dark ? COLOR_1 : COLOR_9,
-                                background: mode === 'down' ? red : ink,
+                                background: ink,
                                 opacity: saving ? 0.6 : 1,
                             }}
                             onClick={submit}
                         >
-                            {mode === 'down' ? 'Save and hide look' : 'Save note'}
+                            Save note
                         </button>
                         <button
                             className="rounded-full"
@@ -1422,7 +1443,7 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
     for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
-    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:formatPrice(str(r,sf(F.price)),str(r,sf(F.currency)))||formatPrice(str(r,sf('Legacy Price')),str(r,sf(F.currency))),storedScenarios:sf('Scenario preference')?((r.getCellValue(sf('Scenario preference'))||[]) as any[]).map(c=>occAlias[c.name]||c.name):[],notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:str(r,sf(F.passReason)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
+    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:formatPrice(str(r,sf(F.price)),str(r,sf(F.currency)))||formatPrice(str(r,sf('Legacy Price')),str(r,sf(F.currency))),storedScenarios:sf('Scenario preference')?((r.getCellValue(sf('Scenario preference'))||[]) as any[]).map(c=>occAlias[c.name]||c.name):[],notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:sf(F.passReason)?r.getCellValue(sf(F.passReason))||'':'',rejectionReasons:readRejections(r,sf('Rejection reasons')),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
     const imageField=of('On-person image'), sigField=of('On-person image signature');
     const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
@@ -1439,15 +1460,19 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
         const note=of('Reject reason')?(r.getCellValue(of('Reject reason')) as string)||'':'';
         const groups=[F.items,F.warm,F.insul].map(name=>idsOf(r,of(name)).map((id:string)=>({id})));
         const aiImages=imageField&&sigField?tryOnUrls(r.getCellValueAsString(sigField),note,(r.getCellValue(imageField) as any[])||[],warmPieces.length>0,...groups,pickIds.map((id:string)=>({id}))):[];
-        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:linked,pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
+        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:linked,pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,rejectionReasons:readRejections(r,of('Rejection reasons')),retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
     }).sort((a,b)=>a.num-b.num);
     const looksFor=(id:string)=>looks.filter(l=>l.origins.includes(id) && (!l.retired || l.judgment==='Rejected'||l.judgment==='Locked'));
     for (const p of picks) p.scenarios=proposedScenarios(p.storedScenarios,looksFor(p.record.id));
-    const saveLook=async(o:any,judgment:string,note:string)=>{
+    const saveLook=async(o:any,judgment:string,note:string,labels?:string[])=>{
         const fields:any={};
         if(judgment!==o.judgment){fields.Locked=judgment==='Locked';if(o.judgment!=='Locked') fields.Reject=judgment==='Rejected';}
         if(note!==o.note) fields['Reject reason']=note;
+        if(labels)fields['Rejection reasons']=rejectionCells(labels);
+        else if(judgment!==o.judgment&&judgment!=='Rejected')fields['Rejection reasons']=[];
+        else if(judgment==='Rejected'&&judgment!==o.judgment)throw Error('Select at least one reason.');
         if(Object.keys(fields).length) await scopedUpdate(family,outfits,o.record,fields);
+        if(labels||judgment!==o.judgment&&o.judgment==='Rejected')await auditRejection(family,outfits,o.record,labels?'Reject look':'Undo rejection',labels||[],note);
     };
     const all=picks.map(p=>{const ls=looksFor(p.record.id),counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:canonicalCategory(p.category)};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
@@ -1479,14 +1504,16 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
         if(file&&sf('Images')){if(!shop.hasPermissionToUploadAttachmentBlobs(id,sf('Images'))) {setMessage('Item saved; photo upload is not permitted.');return id;} try {await shop.uploadAttachmentBlobsToRecordAsync(id,sf('Images'),[{blob:file,filename:file.name}]);}catch{setMessage('Item saved, but photo upload failed. Add it to the existing item rather than creating a duplicate.');}}
         return id;
     };
-    const applyDecision=async(p:any,action:string,reason:string)=>{
+    const applyDecision=async(p:any,action:string,reason:string,labels:string[]=[])=>{
         if(!sf('Decision')) throw new Error('Decision field is missing.');
         const patch=itemDecisionPatch(action,p.status,reason||'',today(),p.decision);
         const fields:any={Decision:patch.Decision};
         if(patch.Status){if(!sf('Status')) throw new Error('Status field is missing.');fields.Status=patch.Status;}
-        if(sf(F.passReason)) fields['Pass reason']=patch['Pass reason'];
+        if(sf(F.passReason)) fields['Pass reason']=action==='pass'?reason:patch['Pass reason'];
+        if(sf('Rejection reasons'))fields['Rejection reasons']=rejectionCells(labels,action==='pass');else if(action==='pass')throw Error('Rejection reasons field is missing.');
         if(sf(F.decidedOn)) fields['Decided on']=patch['Decided on'];
         await scopedUpdate(family,shop,p.record,fields);
+        if(action==='pass'||p.decision==='Passed')await auditRejection(family,shop,p.record,action==='pass'?'Pick passed':'Undo rejection',action==='pass'?labels:p.rejectionReasons,action==='pass'?reason:p.passReason);
     };
     const canUpdate=(p:any)=>shop.hasPermissionToUpdateRecords()&&owns(shop,p.record,family.user.id);
     return <div style={shell} className="pb-12"><div className={CLASS_13} style={{maxWidth:440,gap:14,paddingTop:10}}>
@@ -1494,16 +1521,16 @@ function Shop({shop, outfits, wardrobe, terms, activeTab}: any) {
         {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenTab('details');setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
         open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} initialTab={openTab} onBack={back}
             canEdit={open.active&&canUpdate(open)}
-            canDecide={canUpdate(open)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
-            onDecide={(action:string,reason:string)=>applyDecision(open,action,reason)}
+            canDecide={canUpdate(open)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)&&!!sf('Rejection reasons')}
+            onDecide={(action:string,reason:string,labels:string[])=>applyDecision(open,action,reason,labels)}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
-            onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
+            onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()&&!!of('Rejection reasons')}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
         <div className="flex flex-col" style={{gap:24}}>{active.map(({p,ls,counts})=><WatchCard key={p.record.id} p={p} looks={ls} counts={counts} t={t}
-            canDecide={canUpdate(p)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
+            canDecide={canUpdate(p)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)&&!!sf('Rejection reasons')}
             canNote={p.active&&canUpdate(p)&&!!sf('Notes')}
             onOpen={()=>{setOpenTab('outfits');setOpenId(p.record.id);}}
-            onDecide={(action:string,reason:string)=>applyDecision(p,action,reason)}
+            onDecide={(action:string,reason:string,labels:string[])=>applyDecision(p,action,reason,labels)}
             onNote={(note:string)=>scopedUpdate(family,shop,p.record,{Notes:note})}
         />)}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</div></>}
     </div></div>;
@@ -1619,14 +1646,15 @@ function WatchCard({p, looks, counts, t, canDecide, canReason, canNote, onOpen, 
             <span className={CLASS_8} style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500, flex: 1}}><span className="truncate">{p.price?.now && <PriceTag price={p.price} />}{p.price?.now ? ' · ' : ''}{availableOutfitLabel(counts)}</span></span>
             <div className="flex shrink-0 items-center" style={{gap: 2}}>
                 {canNote && <button type="button" aria-label={p.notes ? 'Edit item note' : 'Add an item note'} title={p.notes ? 'Edit item note' : 'Add an item note'} aria-expanded={mode === 'note'} disabled={busy || mode === 'pass'} onClick={() => open('note')} className={CLASS_2} style={iconBtn(mode === 'note' || !!p.notes, ink)}><Icon name="note" size={19} filled={!!p.notes} /></button>}
-                {canDecide && <button type="button" aria-label={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} title={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} aria-pressed={passed} aria-expanded={mode === 'pass'} disabled={busy || mode === 'note'} onClick={() => {if (passed && mode !== 'pass') {run(() => onDecide('clear', '')); return;} if (!canReason) {run(() => onDecide('pass', '')); return;} open('pass');}} className={CLASS_2} style={iconBtn(mode === 'pass' || passed, red)}><Icon name="down" /></button>}
+                {canDecide && <button type="button" aria-label={passed?'Passed. Edit or undo':'Reject item'} aria-pressed={passed} aria-expanded={mode === 'pass'} disabled={busy || mode === 'note' || !canReason} onClick={() => {if (canReason) open('pass');}} className={CLASS_2} style={iconBtn(mode === 'pass' || passed, red)}><Icon name="down" /></button>}
                 {canDecide && <button type="button" aria-label={liked ? 'Considering this item. Tap to undo' : 'Lock as considering'} title={liked ? 'Considering this item. Tap to undo' : 'Lock as considering'} aria-pressed={liked} disabled={busy || !!mode} onClick={() => run(() => onDecide(liked ? 'clear' : 'like', ''))} className={CLASS_2} style={iconBtn(liked, blue)}><Icon name={liked ? 'lock' : 'unlock'} filled={liked} /></button>}
             </div>
         </div>
-        {mode && <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
-            <textarea autoFocus value={text} onChange={e => setText(e.target.value)} placeholder={mode === 'pass' ? 'Optional pass reason' : 'Your note on this item'} rows={3} aria-label={mode === 'pass' ? 'Pass reason' : 'Item note'} className="rounded-2xl" style={{padding: 12, background: dark ? COLOR_18 : COLOR_9, color: ink, border: `1px solid ${dark ? COLOR_19 : COLOR_20}`, outline: 'none', fontSize: 16, fontFamily: UI_FONT}} />
+        {mode==='pass'&&<RejectionSheet name={name} dark={dark} initial={p.rejectionReasons} note={p.passReason} onCancel={()=>setMode(null)} onSave={(labels:string[],n:string)=>onDecide('pass',n,labels)} onUndo={passed?()=>onDecide('clear',''):undefined}/>}
+        {mode==='note' && <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
+            <textarea autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Your note on this item" rows={3} aria-label="Item note" className="rounded-2xl" style={{padding: 12, background: dark ? COLOR_18 : COLOR_9, color: ink, border: `1px solid ${dark ? COLOR_19 : COLOR_20}`, outline: 'none', fontSize: 16, fontFamily: UI_FONT}} />
             <div className="flex" style={{gap: 8}}>
-                <button type="button" disabled={busy} className="flex-1 rounded-full" style={{height: 44, fontSize: 15, fontWeight: 600, color: dark ? COLOR_1 : COLOR_9, background: mode === 'pass' ? red : ink, opacity: busy ? 0.6 : 1}} onClick={() => run(async () => {await (mode === 'pass' ? onDecide('pass', text) : onNote(text)); setMode(null);})}>{mode === 'pass' ? 'Save' : 'Save note'}</button>
+                <button type="button" disabled={busy} className="flex-1 rounded-full" style={{height: 44, fontSize: 15, fontWeight: 600, color: dark ? COLOR_1 : COLOR_9, background: ink, opacity: busy ? 0.6 : 1}} onClick={() => run(async () => {await onNote(text); setMode(null);})}>Save note</button>
                 <button type="button" className="rounded-full" style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? COLOR_7 : COLOR_2, color: ink}} onClick={() => setMode(null)}>Cancel</button>
             </div>
         </div>}
@@ -1634,26 +1662,20 @@ function WatchCard({p, looks, counts, t, canDecide, canReason, canNote, onOpen, 
     </article>;
 }
 function ItemDecision({p,t,busy,canDecide,canReason,run,onDecide}:any) {
-    const [passing,setPassing]=useState(false),[text,setText]=useState(p.passReason||'');
+    const [passing,setPassing]=useState(false);
     const liked=p.decision===STATES[1], passed=p.decision===STATES[2];
     const red=t.dark?COLOR_13:COLOR_14, blue=t.dark?COLOR_12:COLOR_15;
     const pill=(on:boolean,tint:string)=>({flex:1,minHeight:44,borderRadius:999,border:0,fontWeight:650,fontSize:14,color:on?COLOR_9:t.ink,background:on?tint:t.track,opacity:busy?0.45:1});
     const note=itemDecisionNote(p.status,p.decision,p.active);
     if(!canDecide) return (liked||passed)?<p style={{margin:0,fontSize:14,fontWeight:650,color:liked?blue:red}}>{liked?'Locked':'Passed'}{p.passReason?' · '+p.passReason:''}</p>:null;
-    const openPass=()=>{setText(p.passReason||'');setPassing(true);};
+    const openPass=()=>setPassing(true);
     return <div className="flex flex-col" style={{gap:8}}>
         <div className="flex" style={{gap:8}}>
             <button type="button" aria-pressed={liked} aria-label={liked?'Considering this item. Tap to undo':'Lock as considering'} title={liked?'Considering this item. Tap to undo':'Lock as considering'} disabled={busy} onClick={()=>run(async()=>{await onDecide(liked?'clear':'like','');setPassing(false);})} style={pill(liked,blue)}>{liked?'Locked':'Lock'}</button>
-            <button type="button" aria-pressed={passed} aria-label={passed&&!passing?'Passed. Tap to undo':'Reject item'} title={passed&&!passing?'Passed. Tap to undo':'Reject item'} disabled={busy||passing} onClick={()=>{if(passing)return;if(passed){run(()=>onDecide('clear',''));return;}if(!canReason){run(()=>onDecide('pass',''));return;}openPass();}} style={pill(passed,red)}>{passed?'Passed':'Reject item'}</button>
+            <button type="button" aria-pressed={passed} aria-label={passed?'Passed. Edit or undo':'Reject item'} disabled={busy||passing||!canReason} onClick={()=>{if(!passing&&canReason)openPass();}} style={pill(passed,red)}>{passed?'Passed':'Reject item'}</button>
         </div>
-        {passing&&<div className="flex flex-col" style={{gap:8}}>
-            <label style={{fontSize:13,color:t.sub}}>Pass reason (optional)<input aria-label="Pass reason" value={text} onChange={e=>setText(e.target.value)} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'10px 12px',borderRadius:12,border:0,background:t.track,color:t.ink}}/></label>
-            <div className="flex" style={{gap:8}}>
-                <button type="button" disabled={busy} aria-label={passed?'Save pass reason':'Reject item'} style={{...pill(false,t.ink),background:t.ink,color:t.pageBg}} onClick={()=>run(async()=>{await onDecide('pass',text);setPassing(false);})}>{passed?'Save reason':'Reject item'}</button>
-                <button type="button" disabled={busy} style={pill(false,t.ink)} onClick={()=>setPassing(false)}>Cancel</button>
-            </div>
-        </div>}
-        {passed&&!passing&&canReason&&<button type="button" aria-label={p.passReason?'Edit pass reason':'Add a pass reason'} onClick={openPass} style={{textAlign:'left',minHeight:44,border:0,background:'transparent',color:t.sub,fontSize:13,padding:0}}>{p.passReason?'Pass reason: '+p.passReason:'Add a pass reason'}</button>}
+        {passing&&<RejectionSheet name={p.piece.short||p.record.name} dark={t.dark} initial={p.rejectionReasons} note={p.passReason} onCancel={()=>setPassing(false)} onSave={(labels:string[],n:string)=>onDecide('pass',n,labels)} onUndo={passed?()=>onDecide('clear',''):undefined}/>}
+        {passed&&!passing&&canReason&&<button type="button" onClick={openPass} style={{textAlign:'left',minHeight:44,color:t.sub,fontSize:13}}>{[...(p.rejectionReasons||[]),p.passReason].filter(Boolean).join(' · ')||'Add rejection reasons'}</button>}
         {note&&<p style={{margin:0,fontSize:13,color:t.sub}}>{note}</p>}
     </div>;
 }
@@ -1703,6 +1725,7 @@ function WatchDetail({p,looks,t,initialTab,onBack,canEdit,canDecide,canReason,on
     </>;
 }
 function WatchLook({o,t,canJudge,onSave}:any) {
+    const [rejecting,setRejecting]=useState(false);
     const [edit,setEdit]=useState(false),[note,setNote]=useState(o.note),[busy,setBusy]=useState(false),[error,setError]=useState(''),[insulFold,setInsulFold]=useState(false);
     const save=async(j:string,n:string)=>{setBusy(true);setError('');try{await onSave(o,j,n);setEdit(false);}catch(e:any){setError(e?.message||'Unable to save feedback.');}finally{setBusy(false);}};
     const showWarm=(o.warmPieces||[]).length>0;
@@ -1722,9 +1745,10 @@ function WatchLook({o,t,canJudge,onSave}:any) {
         {o.updatedBy&&<div className={CLASS_8} style={{gap:6,minHeight:44,padding:'0 4px',color:t.sub,fontSize:13,fontWeight:500}}><span aria-hidden="true" className="flex shrink-0">{o.updatedBy.toLowerCase()==='manual'?<Icon name="person" size={17}/>:<Icon name="sparkles" size={17}/>}</span><span className="truncate" title={`Updated by ${o.updatedBy}`} aria-label={`Updated by ${o.updatedBy}`}>{o.updatedBy}</span></div>}
         {canJudge?<div className="flex" style={{gap:8,marginTop:8}}>
             <button type="button" aria-label={o.note?'Edit note':'Add a note'} title={o.note?'Edit note':'Add a note'} aria-expanded={edit} disabled={busy} onClick={()=>edit?setEdit(false):(setNote(o.note),setEdit(true))} className={CLASS_2} style={{...pill(false,t.ink),fontWeight:o.note||edit?700:650,opacity:busy?0.45:1}}>{o.note?'Note':'Add note'}</button>
-            <button type="button" aria-label={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} title={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Tap to undo':'Reject outfit'} aria-pressed={rejected} disabled={busy||accepted} onClick={()=>save(rejected?'Pending':'Rejected',o.note)} className={CLASS_2} style={{...pill(rejected,red),opacity:busy||accepted?0.45:1}}>{rejected?'Rejected':'Reject'}</button>
+            <button type="button" aria-label={accepted?'Unlock this look before rejecting it':rejected?'Rejected. Edit or undo':'Reject outfit'} aria-pressed={rejected} disabled={busy||accepted} onClick={()=>setRejecting(true)} className={CLASS_2} style={{...pill(rejected,red),opacity:busy||accepted?0.45:1}}>{rejected?'Rejected':'Reject'}</button>
             <button type="button" aria-label={accepted?'Accepted. Tap to unlock':'Accept outfit'} title={accepted?'Accepted. Tap to unlock':'Accept outfit'} aria-pressed={accepted} disabled={busy||edit} onClick={()=>save(accepted?'Pending':'Locked',o.note)} className={CLASS_2} style={{...pill(accepted,blue),opacity:busy||edit?0.45:1}}>{accepted?'Accepted':'Accept'}</button>
         </div>:accepted?<p style={{margin:'8px 0 0',fontWeight:650,color:blue}}>Accepted</p>:rejected?<p style={{margin:'8px 0 0',fontWeight:650,color:red}}>Rejected</p>:null}
+        {rejecting&&<RejectionSheet name={'Outfit #'+o.num} dark={t.dark} initial={o.rejectionReasons} note={o.note} onCancel={()=>setRejecting(false)} onSave={(labels:string[],n:string)=>onSave(o,'Rejected',n,labels)} onUndo={rejected?()=>onSave(o,'Pending',o.note):undefined}/>}
         {canJudge&&edit&&<div className="flex flex-col" style={{marginTop:4,gap:8}}>
             <textarea autoFocus value={note} onChange={e=>setNote(e.target.value)} placeholder="Your note on this look" rows={3} className="rounded-2xl" style={{padding:12,background:t.dark?COLOR_18:COLOR_9,color:t.ink,border:`1px solid ${t.dark?COLOR_19:COLOR_20}`,outline:'none',fontSize:16,fontFamily:UI_FONT}}/>
             <div className="flex" style={{gap:8}}>
@@ -2286,10 +2310,10 @@ function Carousel({slides, radius, pad, bg, index, onIndex, t}: any) {
 
 const LAYER_ORDER = ['Base', 'Warm', 'Insulation', 'Shoes'];
 
-function PieceCard({p, onOpen, t, occTerms}: any) {
+function PieceCard({p, onOpen, onReject, t, occTerms}: any) {
     const [i, setI] = useState(0);
     return (
-        <article>
+        <article style={{position:'relative'}}>
             <div onClick={onOpen} style={{cursor: 'pointer'}} role="button" aria-label={`View ${p.title}`}>
                 {p.slides.length ? (
                     <Carousel slides={p.slides} radius={20} pad={12} bg={SURFACE} index={i} onIndex={setI} t={t} />
@@ -2299,6 +2323,7 @@ function PieceCard({p, onOpen, t, occTerms}: any) {
                     </div>
                 )}
             </div>
+            {onReject&&<button type="button" aria-label={p.rejected?'Edit or undo rejection':'Reject piece'} aria-pressed={p.rejected} onClick={onReject} className={CLASS_2} style={{position:'absolute',right:8,top:8,width:44,height:44,borderRadius:999,background:t.pill,color:p.rejected?(t.dark?COLOR_13:COLOR_14):t.sub,boxShadow:'0 1px 4px #0003'}}><Icon name="down"/></button>}
             <button onClick={onOpen} className="flex w-full flex-col text-left" style={{padding: '8px 2px 0', background: 'transparent', border: 'none', cursor: 'pointer', color: t.ink, gap: 2}}>
                 <span style={{display:'flex',alignItems:'baseline',gap:5,width:'100%',minWidth:0}}>
                     <span style={{flex:1,minWidth:0,fontSize:14,fontWeight:600,lineHeight:'19px',letterSpacing:'-0.01em',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'} as any}>{p.title}</span>
@@ -2310,6 +2335,7 @@ function PieceCard({p, onOpen, t, occTerms}: any) {
                     </span>
                     <span style={{color:t.ink,fontSize:12,fontWeight:600,whiteSpace:'nowrap'}}>{p.count} {p.count === 1 ? 'outfit' : 'outfits'}</span>
                 </span>
+                {p.rejected&&<span style={{fontSize:11,color:t.dark?COLOR_13:COLOR_14}}>Rejected{p.rejectionReasons.length?' · '+p.rejectionReasons.join(', '):''}</span>}
                 {p.ordered && <span style={{fontSize:11,color:t.sub}}>Ordered</span>}
             </button>
         </article>
@@ -2356,6 +2382,8 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
     </div>;
 }
 function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
+    const family=useContext(FamilyContext);
+    const [rejecting,setRejecting]=useState<string|null>(null);
     const records = useScopedRecords(table);
     const outfitRecords = useScopedRecords(deckProps.outfits);
     const {rows} = liveLookRows(deckProps, outfitRecords, records, occTerms?.aliases || {});
@@ -2388,6 +2416,9 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
             return {
                 r,
                 id: r.id,
+                rejected:!!fld('Reject')&&!!r.getCellValue(fld('Reject')),
+                rejectionReasons:readRejections(r,fld('Rejection reasons')),
+                rejectNote:fld('Reject reason')?r.getCellValue(fld('Reject reason'))||'':'',
                 count: (usage[r.id] || []).length,
                 ordered: str(r, AF.status) === 'Unconfirmed' && str(r, 'Acquisition status') === 'Ordered',
                 title: str(r, AF.short) || r.name,
@@ -2434,6 +2465,9 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
     const shown=filtered(searched,groups,values);
     const filtering=Object.values(values).some((v:any)=>v.length)||!!query;
     const canAdd=table.hasPermissionToCreateRecords();
+    const target=pieces.find(p=>p.id===rejecting);
+    const canReject=(p:any)=>!!fld('Reject')&&!!fld('Reject reason')&&!!fld('Rejection reasons')&&owns(table,p.r,family.user.id)&&table.hasPermissionToUpdateRecords();
+    const rejectPiece=async(p:any,labels:string[],note:string,undo=false)=>{await scopedUpdate(family,table,p.r,{'Reject':!undo,'Rejection reasons':rejectionCells(labels,!undo),...(undo?{}:{'Reject reason':note})});await auditRejection(family,table,p.r,undo?'Undo rejection':'Reject piece',undo?p.rejectionReasons:labels,note);};
 
     return (
         <div style={{minHeight: '100vh', background: dark ? COLOR_3 : COLOR_4, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
@@ -2452,9 +2486,10 @@ function Wardrobe({table, deckProps, occTerms, activeTab}: any) {
                 )}
                 <div className={CLASS_15} style={{columnGap: 12, rowGap: 24}}>
                     {shown.map((p: any) => (
-                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} t={t} occTerms={occTerms} />
+                        <PieceCard key={p.id} p={p} onOpen={() => go(p.id)} onReject={canReject(p)?()=>setRejecting(p.id):undefined} t={t} occTerms={occTerms} />
                     ))}
                 </div>
+                {target&&<RejectionSheet name={target.title} dark={dark} initial={target.rejectionReasons} note={target.rejectNote} onCancel={()=>setRejecting(null)} onSave={(labels:string[],n:string)=>rejectPiece(target,labels,n)} onUndo={target.rejected?()=>rejectPiece(target,[],target.rejectNote,true):undefined}/>}
                 {!shown.length && (
                     <div className={CLASS_5}>
                         <div className="text-4xl">🧺</div>
@@ -2617,6 +2652,12 @@ async function scopedCreate(ctx: any, table: any, fields: any) {
     if (!table.hasPermissionToCreateRecords([{fields:payload}])) throw new Error('No permission to create this record.');
     return table.createRecordAsync(payload);
 }
+async function auditRejection(ctx:any,table:any,record:any,action:string,labels:string[],note:string){
+ try{const current=latestFamily(ctx),d=current.decisions,link=table.name==='Outfits'?'Looks':table.name==='My Wardrobe'?'Pieces':'Picks';
+ const title=action+' · '+record.name+' · '+new Date().toISOString();
+ await scopedCreate(current,d,{Decision:title,Date:today(),Kind:{name:action==='Reject look'?'Reject look':action==='Pick passed'?'Pick passed':'Note'},'Made by':{name:'Person'},'Recorded by':'Manual',Reason:['Rejection reasons: '+(labels.join(', ')||'none'),note].filter(Boolean).join('\n'),[link]:[{id:record.id}]});
+ }catch{window.alert('Feedback saved. The separate Decisions history entry could not be recorded.');}
+}
 function OwnerLine({record, table}: any) {
     const ctx = useContext(FamilyContext);
     if (!ctx) return null;
@@ -2655,7 +2696,7 @@ function FamilyData({tables, user, names, selected, tab, setTab}:any) {
         return !!f && ((r.getCellValue(f)||[]) as any[]).every(l=>idsByTable[target].has(l.id||l));
     }));
     const invalid=rawLooks.filter(r=>{const ids=ownerIds(tables.outfits,r);return !ids || ids.length!==1 && (ids.length===0 || ids.includes(user.id));}).length + ownedOutfits.length-records.Outfits.length;
-    const ctx={records,ownedOutfits,user,names,latest,reserved,selected};
+    const ctx={records,ownedOutfits,user,names,latest,reserved,selected,decisions:tables.decisions};
     latest.current=ctx;
     termIcons=readOccasionTerms(tables.terms,records.Terms).icons;
     return <FamilyContext.Provider value={ctx}>{invalid>0 && <div role="status" className="px-4 py-2 text-sm" style={{color:'#D97706'}}>{invalid} outfit record(s) hidden because ownership or links need review.</div>}<MemberApp tables={tables} tab={tab} setTab={setTab}/></FamilyContext.Provider>;
@@ -2714,6 +2755,7 @@ function MemberApp({tables,tab,setTab}:any) {
         personSignature: of('On-person image signature'),
         reject: of('Reject'),
         reason: of('Reject reason'),
+        rejectionReasons:of('Rejection reasons'),
         locked: of('Locked'),
         purpose: of('Occasion'),
         warm: of('Warm layer'),

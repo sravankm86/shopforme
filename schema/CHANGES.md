@@ -1,5 +1,10 @@
 # Schema changes
 
+## 4.14
+- Shared rejection taxonomy across wardrobe pieces, outfits and watchlist items: exact six multiple-select options Fit, Fabric, Color, Style, Matching, Other; descriptions in model/taxonomy.md §10 and ontology.md. Fit is separate from objective size; Style on outfits means the overall styles do not work well together. Multiple reasons allowed; at least one for new rejection, optional notes even Other.
+- Add `Rejection reasons` to My Wardrobe, Outfits and Shopping Shortlist; add My Wardrobe `Reject` checkbox and optional `Reject reason` multiline text. Preserve existing outfit `Reject reason`, watchlist `Pass reason`, item decisions and all ownership/lifecycle fields. No backfill or record migration; legacy unlabeled rejection stays valid. Current rejection writes stay on their target, with scoped Decisions history. Undo clears active labels. Rejected pieces stay owned and visible; exclude from new agent looks unless explicitly requested, never cascade to existing looks.
+- Shared bottom sheet on wardrobe cards, outfit cards and watchlist cards/Details and watchlist outfit review. Expose the new fields and decision links in both custom elements; rebuild and publish. Validate exact choices, compilation, permissions and both releases before advancing global Config.schema_version/repo_version.
+
 Current version: 4.13
 
 Job 0 reads only this file to check a base. When you change the repo in a way

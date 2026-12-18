@@ -159,3 +159,7 @@ and the migration validation pass. Outfits are numbered per owner using the curr
 other collaborators.
 
 Category filters and inputs use the nine shared garment values in `model/taxonomy.md`, with one icon per value. Blank remains unspecified, not a filter category.
+
+## 4.14 shared rejection sheet
+
+Use the same device-themed bottom sheet on the Wardrobe card (new thumbs-down overlay), Outfits card thumbs-down, Shopping card/Details item thumbs-down and Shopping Outfits Reject. Show the exact target, six single-word multi-select chips in two rows of three (Fit, Fabric, Color / Style, Matching, Other), red selected state, optional notes and Reject/Cancel. Disable Reject until at least one choice; Other does not require notes. Submit only on explicit confirmation; show failures, do not silently reject. For existing piece or shopping rejection the active control opens the sheet to edit labels or Undo rejection; ordinary Outfits keeps its existing undo toast. Preserve locks, item lifecycle, category/scenario icons, available outfit count, attribution, user scope and existing separate note actions. Store labels on target and log linked scoped Decisions; expose the new fields and existing decision links on both entry pages. No backfill or inferred reasons. See taxonomy.md §10, ontology.md, job 5 and watchlist.md.
