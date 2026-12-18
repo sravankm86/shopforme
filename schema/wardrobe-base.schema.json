@@ -681,24 +681,8 @@
             "Event"
           ],
           "person_defined": true,
-          "note": "Choices are the person's own terms (Terms table). The list is an example."
-        },
-        {
-          "name": "Scenarios",
-          "type": "multipleSelects",
-          "choices": [
-            "Home",
-            "Office",
-            "Casual outing",
-            "Formal outing",
-            "Event",
-            "School",
-            "Workout",
-            "Outdoor activity"
-          ],
-          "person_defined": true,
           "note": "Choices are the person's own terms (Terms table). The list is an example.",
-          "description": "Proposed occasions for this watchlist piece. When blank, the interface shows the distinct scenarios of linked non-rejected outfits. Do not mass-backfill."
+          "description": "Proposed occasions for this watchlist piece, same vocabulary as a wardrobe piece. When blank, the interface shows the distinct scenarios of linked non-rejected outfits."
         },
         {
           "name": "Users",

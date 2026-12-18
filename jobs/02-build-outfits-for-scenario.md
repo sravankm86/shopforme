@@ -101,7 +101,7 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
   field are a record only: they don't protect a look.
 - Save each new look in `Outfits`: name `<Occasion> <n>` (or the trip name),
   pieces in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
-  Dressing Scenarios link. For watchlist looks set Shopping picks and Watchlist origins for each candidate piece. When Shopping Shortlist.Scenarios exists and is blank, set it to the distinct occasions of that item's non-rejected outfits. Set `Last updated by` to your exact agent name/ID
+  Dressing Scenarios link. For watchlist looks set Shopping picks and Watchlist origins for each candidate piece. When Shopping Shortlist.Scenario preference is blank, set it to the distinct occasions of that item's non-rejected outfits. Set `Last updated by` to your exact agent name/ID
   (not a generic value such as "Agent"). Leave Reject and Locked unticked.
 - Whenever an agent changes an existing, unprotected look, set `Last updated by`
   to that agent's exact name/ID in the same Airtable update.
