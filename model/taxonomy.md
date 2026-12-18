@@ -132,7 +132,7 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 | Insight source | Agent-identified, Manual; blank only for unknown legacy source |
 | Gap priority | High, Medium, Low |
 | Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed |
-| Agent Recommendation | Buy, No buy (with Reason explanation) |
+| Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject. |
 | Legacy Pick decision | Preserve Liked/Passed history; not a taste signal |
 
 ## 9. Look kinds (derived, never stored)

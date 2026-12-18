@@ -1,10 +1,16 @@
 # Schema changes
 
-Current version: 4.6
+Current version: 4.7
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
 `wardrobe-base.schema.json`, and add what changed, newest first.
+
+## 4.7
+- Shopping Recommendation is independent of outfit Lock/Reject. Agents store Buy or No buy from wardrobe value and practical gates, and start Reason with a one- or two-sentence `Value:` line (occasions, weather, sizing, combinations). Keep any Discovery block after that line. The interface shows only the Value line, never the discovery block and never "No approved outfits yet". Outfit counts stay on the Shopping Outfits tab. No new fields and no rewrite of existing Reason text.
+- Shopping outfit cards use the Outfits collage and try-on carousel (AI try-on with badge, then flat-lay, dots). Provenance (Wardrobe, Wardrobe · Ordered, Watchlist, unclassified) is a caption under the title. Item detail is two tabs: Overview and Outfits. The member picker and four-tab navigation stay as they are.
+- Try-on signatures: looks with Shopping picks use v3 (three wardrobe ID arrays, sorted Shopping picks IDs, note hash). Looks without picks keep v2, and v1 still matches when the note is empty and there are no picks. Changing Shopping picks invalidates v3. Job 7 may generate try-ons for eligible shopping looks. Do not regenerate valid non-shopping images only to change the prefix.
+- Rebuild and publish both interface entry points. Advance schema_version only after that verification. No record migration.
 
 ## 4.6
 - Add Gaps.Suggested solution (single-line text). Gap is the concise issue (about two short lines); suggested solution is one brief actionable next step. Evidence and legacy fields remain internal; preserve person Notes. Existing legacy/closed rows may leave the solution blank. No change to canonical lifecycle, ownership or discovery gates.

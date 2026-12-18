@@ -4,7 +4,7 @@
 
 **Reads:** model/gaps.md, `START_HERE.md`, `jobs/00-session-start.md`, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
-`Outfits`, `My Wardrobe`, `Decisions`, `Questions`.
+`Outfits`, `My Wardrobe`, `Shopping Shortlist`, `Decisions`, `Questions`.
 Run standalone for selected existing looks or all live looks, or after job 2
 when the person asks for outfit generation with on-person images. This is an
 AI visualization, not a photograph of the person actually wearing the outfit.
@@ -21,13 +21,11 @@ AI visualization, not a photograph of the person actually wearing the outfit.
 - If missing, inaccessible, ambiguous or inadequate, generate **nothing**.
   Ask the person to upload suitable photos to that Config row; record the
   open question or blocker in the base. Outfit generation proceeds normally.
-- Scope to live owned-only looks (Reject and Retired false, Shopping picks
-  empty). Include Locked looks only for the derived media fields described
-  below; do not alter their actual outfit. Read each Wardrobe Items, Warm layer
-  and Insulation link and its actual item photos, color, material and details.
-  If any garment is not owned/kept (or blank status or confirmed Ordered), missing clear reference
-  images, or cannot be depicted together without misleading substitutions,
-  skip that look and report the reason. Never borrow another person's item.
+- Scope to two eligible sets, both with Reject and Retired false. Include Locked looks only for the derived media fields described below; do not alter their actual outfit.
+  - Live owned-only looks: Shopping picks empty, with at least one Wardrobe Items link.
+  - Shopping looks: Shopping picks non-empty. These may mix wardrobe pieces and watchlist products. Do not skip a look merely because Shopping picks is set.
+- Read each Wardrobe Items, Warm layer and Insulation link and its actual item photos, color, material and details. If any wardrobe garment is not owned/kept (or blank status or confirmed Ordered), missing clear reference images, or cannot be depicted together without misleading substitutions, skip that look and report the reason. Never borrow another person's item.
+- For each Shopping picks link, read that Shopping Shortlist row's product photo, color, material and Type. The pick must belong to the current user, still be a visible candidate (not Passed, Archived or Removed) and have a clear product image. Depict that exact product in the layer given by its Type. A passed, archived or photoless pick, or a pick outside the current user's scope, skips the look. A Purchased or Promoting pick that is still linked may be shown from its product photo until transfer removes it.
 
 ## 2. Generate the full-outfit image(s) per look
 
@@ -42,14 +40,14 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   age-appropriate, natural full-body visualization with neutral background,
   recognizable identity and proportions and realistic fit. Do not invent,
   omit, recolor, replace, modify, or add garments/accessories/shoes. Include
-  all linked base, warm and insulation elements as a coherent, layered ensemble.
+  all linked base, warm and insulation elements, plus every Shopping pick in its Type layer, as a coherent, layered ensemble.
   Covered portions may be naturally occluded. Keep the person and shoes fully
   in frame. If multiple items cannot be faithfully worn together, skip.
-- For a look with a Warm layer, prefer two images: the full ensemble with the
+- For a look with a Warm layer garment (a Warm layer link, or a Shopping pick whose Type is Warm), prefer two images: the full ensemble with the
   warm layer, then the base-layer-only variant (Warm layer removed, everything
-  else unchanged, including any Insulation). A single full-ensemble image is
+  else unchanged, including any Insulation and any non-warm shopping picks). A single full-ensemble image is
   also valid; two images are not mandatory unless explicitly requested.
-  No Warm layer → one image.
+  No warm garment → one image.
 - Vary rendering across a batch: rotate facial expressions and make very
   slight hairstyle tweaks (parting, fringe, tousle). Keep the person clearly
   recognizable and age-appropriate.
@@ -63,9 +61,10 @@ AI visualization, not a photograph of the person actually wearing the outfit.
 ## 3. Save derived media, not the outfit
 
 - Compute the signature from the actual current linked record IDs, not names,
-  and the live look's current note. The existing interface's outfit note
-  uses the `Reject reason` field; for live (non-Reject) looks it is a styling
-  contextual note. On a Rejected look the same note explains feedback, and that look is not rendered. Do not use the separate legacy `Notes` field.
+  and the look's current note. The existing interface's outfit note
+  uses the `Reject reason` field; for a non-rejected look it is styling
+  context. On a Rejected look the same note explains feedback, and that look is not rendered. Do not use the separate legacy `Notes` field.
+  Looks with no Shopping picks keep the existing signature.
   `v2:` + compact JSON of four entries: the three unique, lexicographically
   sorted ID arrays (Wardrobe Items, Warm layer, Insulation, including empty
   arrays), then the note hash. Hash the exact stored note text (no trimming,
@@ -74,21 +73,25 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   modulo 2^64; use 16 lowercase hexadecimal digits. Missing or empty note
   uses the empty string instead of a hash.
   Example without a note: `v2:[["recA","recB"],["recC"],[],""]`.
-- At the start of every try-on run, scan the selected User's live looks
+  A legacy v1 signature (three ID arrays and no note hash) is current only when Shopping picks is empty AND the note is empty AND those three arrays match. Do not regenerate a valid v1 or v2 image on a look with no shopping picks merely to change the prefix.
+  Looks with one or more Shopping picks use `v3:` + compact JSON of five entries: the same three wardrobe ID arrays, then the unique lexicographically sorted Shopping picks IDs, then the note hash.
+  Example: `v3:[["recA","recB"],["recC"],[],["recP"],""]`.
+  A v1 or v2 signature does not match a look that has shopping picks. Adding, removing or swapping a Shopping picks link changes the v3 signature and makes the previous image stale, the same way a wardrobe-link change does. Write v3 only when Shopping picks is non-empty. Write v2 for every other successful generation. Never write v1.
+- At the start of every try-on run, scan the selected User's eligible live and shopping looks
   (including Locked looks for derived media only), recompute signatures and
   queue only missing, stale or invalid image sets. A stored v2 signature is
-  current only if it exactly matches. A legacy v1 signature is current only
-  if the note is empty AND its three ID arrays match the current v1
+  current only if Shopping picks is empty and it exactly matches. A stored v3 signature is
+  current only if Shopping picks is non-empty and it exactly matches. A legacy v1 signature is current only
+  if Shopping picks is empty AND the note is empty AND its three ID arrays match the current v1
   component signature; otherwise it is stale. Keep valid legacy images
-  with no note and do not regenerate just to upgrade the signature. Write
-  v2 on every subsequent successful generation, never v1. Note additions,
+  with no note and no shopping picks, and do not regenerate just to upgrade the signature. Note additions,
   edits and clearing a previously hashed note trigger regeneration, as do
-  component edits. An explicit request to refresh a valid image remains
+  wardrobe-component edits and Shopping picks edits. An explicit request to refresh a valid image remains
   supported; never regenerate unaffected looks merely because a batch runs.
-- Re-read the record and verify the recomputed v2 signature (including note)
+- Re-read the record and verify the recomputed signature (v3 when Shopping picks is non-empty, otherwise v2, including the note)
   and eligibility immediately before writing; if it changed since the
   rendering was generated, do not save a stale rendering. On-person image holds one attachment (full ensemble), or optionally two
-  for looks with a Warm layer (with-warm first, base-only second). On-person image signature is the
+  for looks with a warm garment (with-warm first, base-only second). On-person image signature is the
   signature string; On-person image generated by is your exact agent name/ID.
   Save together if possible; if upload is separate, set signature only after
   verifying the complete ordered attachment set. Verify the intended image count (one, or two for a Warm-layer look) and
@@ -102,11 +105,11 @@ AI visualization, not a photograph of the person actually wearing the outfit.
   is unavailable, report and leave the image fields unchanged. No public upload
   workaround. If only the initial upload succeeded, leave signature unset and
   report it; do not present it as valid.
-- Interface shows the AI try-on image(s) first, then wardrobe collage, only
-  when there is one attachment, or two for a Warm-layer look, and the
-  signature is current under the v2/v1 compatibility check above. Show each available valid image; do not hide a Warm-layer
+- Interface shows the AI try-on image(s) first, then the flat-lay collage, on both the Outfits page and Shopping outfit cards, only
+  when there is one attachment, or two for a look with a warm garment, and the
+  signature is current: v3 when Shopping picks is non-empty, otherwise the v2/v1 check above. Show each available valid image; do not hide a warm-layer
   look's single valid image. Warm-layer variant precedes base-only. No placeholder when prerequisites
-  are missing. Record batch outcome and skipped reasons in Decisions (Note),
+  are missing. Shopping cards use the same square collage, AI badge and dots as Outfits. Record batch outcome and skipped reasons in Decisions (Note),
   and report counts with a link to the interface. Do not store private images in
   the decision itself.
 
@@ -145,8 +148,8 @@ verification was possible. No placeholder or dummy portrait in live records.
 ### Direct API helper (private execution environment)
 
 `setup/upload_tryon.py` provides the direct, single-look upload and verifies
-the resulting attachment and metadata. It currently supports **one attachment
-only**: use it for single-image looks, including Warm-layer looks when one
+the resulting attachment and metadata. It accepts a live look or a shopping look. A shopping look must keep its Shopping picks, and each pick must be in scope, still a visible candidate, and have a product photo. The signature passed in must be v3 when picks are present and v2 otherwise. It currently supports **one attachment
+only**: use it for single-image looks, including warm-layer looks when one
 image is intended. For two-image looks, use a supported private route that
 can upload and verify the complete ordered set;
 do not run the singleton helper twice. Use Python 3.10+ (standard library).
@@ -167,7 +170,7 @@ One-time setup:
    A success proves read access, schema and reference attachment count, not
    write permission; verify the photo content independently.
 4. Run a single **quality-approved** look. Pass the current `--user USER_RECORD_ID`, exact look record ID, reviewed
-   v2 signature (including the note), occasion, all currently reviewed reference attachment IDs
+   current signature (v2, or v3 when the look has Shopping picks, including the note), occasion, all currently reviewed reference attachment IDs
    (repeat `--reference-id`), agent attribution, local PNG/JPEG filename and
    `--quality-and-rules-reviewed`. Consult `--help` for flags. The agent
    must check practical constraints, note and scope before attesting. Only
