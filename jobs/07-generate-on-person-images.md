@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `START_HERE.md`, `jobs/00-session-start.md`,
+**Reads:** model/execution-contract.md, model/styling-preferences.md, model/gaps.md, `model/piece-images.md`, `START_HERE.md`, `jobs/00-session-start.md`,
 `jobs/02-build-outfits-for-scenario.md` Step 0, practical constraints applicable
 to the selected looks, and this job. Base: Config `person_reference_photos`,
 `Outfits`, `My Wardrobe`, `Shopping Shortlist`, `Decisions`, `Questions`.

@@ -1,6 +1,6 @@
 # Taste: one shared learning method
 
-Read this for every job that builds or evaluates outfits. Taste is computed dynamically for the resolved current User from Airtable; never cache it as rules, numbers or personal preferences in the repo.
+Read this for every job that builds or evaluates outfits. Taste is computed dynamically for the resolved current User from Airtable; never cache it as rules, numbers or personal preferences in the repo. Read the current user's Styling Preferences per model/styling-preferences.md: expressed contextual evidence matched by scenario, category relationship and weather; incomplete scopes stay source-local. Count the source note and extracted context once.
 
 - Positive evidence: every solely owned outfit with Locked=true, Reject=false (including tentative, promoted, retired history), its exact pieces and its single contextual note, stored in `Reject reason` for compatibility with the existing editor and try-on v2.
 - Negative evidence: every solely owned outfit with Reject=true, Locked=false, exact pieces, Rejection reasons and the same note. A note can clarify why it failed or how the person would like it styled. Never interpret an unreviewed outfit or item as approval or rejection.
@@ -11,7 +11,7 @@ Read this for every job that builds or evaluates outfits. Taste is computed dyna
 - Do not repeat exact rejected combinations or cosmetic near-duplicates that ignore the note. A real revision that addresses the reason may be proposed as a new pending outfit; never modify/relabel the history.
 - Resolve a promoted garment through its `Watchlist source` link, so the same product in earlier watchlist history and the wardrobe is recognized as the same piece. Deduplicate exact physical combinations by source-aware IDs/layers; a different occasion/name alone is not a new outfit. Count each distinct physical composition once; if duplicate historical records share a composition, explicit Locked evidence counts once (never multiply by names/occasions), preserve negative notes for learning.
 - Apply practical eligibility gates (scope, ownership, budget, fit/size, weather, scenario, explicit Must/Limit requirements). These are not taste signals. Rank eligible outfits by likely user approval based on the evidence above, not by gap coverage, raw quantity, brand familiarity or a count of Prefer rules. Coverage/variety is a tie-breaker only. Explicit user contextual notes win over generic taste preferences, but do not override factual or hard constraints.
-- Never promote an outfit note or inferred taste into a lasting Rule. A separate explicit instruction that is genuinely a lasting practical constraint may be recorded through job 5. Keep existing Rule history intact, but inferred/Prefer styling rules are no longer a taste ranking input.
+- Never promote an outfit note or inferred taste into a lasting Rule. Store directly expressed styling direction as scoped context per model/styling-preferences.md; a confirmed scoped preference is still soft. A separate explicit instruction that is genuinely a lasting practical constraint may be recorded through job 5. Keep existing Rule history intact, but inferred/Prefer styling rules are no longer a taste ranking input.
 
 ## Product discovery (jobs 3 and 8)
 

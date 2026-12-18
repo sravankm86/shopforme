@@ -10,6 +10,7 @@ which limits) live in the person's base; this file is only the method.
 | Taxonomy | Which words are allowed? (occasions, weather bands, layers, statuses) | `Terms` table; examples in `taxonomy.md` |
 | Ontology | Which things exist and how do they relate? (piece, look, scenario, gap, pick, rule, decision) | `ontology.md`, `schema/wardrobe-base.schema.json` |
 | Rules | What must, may or should be true of those things? | `Rules` table; shared defaults in `rules.md` |
+| Styling preferences | What styling does the person prefer in a scenario, garment-category relationship and weather mode? | `Styling Preferences` table; `styling-preferences.md` |
 
 Keeping them apart means a new word (say a new occasion) is one Terms record,
 not a code change, and a rule can point at a term without restating it.
@@ -46,7 +47,7 @@ Ties: a narrower rule (linked to a piece or scenario) beats a broader one; a
 newer rule beats an older one of the same strength. A person's rule beats a
 shared default in `rules.md` when it is stricter or more specific.
 
-Never create inferred taste Rules. Contextual preferences and feedback remain on the outfit or piece. Preserve existing Proposed rules without applying them as style preferences.
+Never create inferred taste Rules. Contextual preferences and feedback remain on the original outfit, piece or pick; clearly expressed styling preferences are also captured as scoped evidence in Styling Preferences, never a hard rule. Preserve existing Proposed rules without applying them as style preferences.
 
 ## Checking a look
 

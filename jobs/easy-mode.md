@@ -24,7 +24,7 @@ Read, in that user's scope only:
 - `Sizes` for the usual size (`Current size` per category). There is no Config key for size; do not invent one.
 - `Dressing Scenarios` and Occasion terms for scenario norms.
 - `Brands` with Favourite set for approved brands.
-- Taste notes already stored on the person: outfit `Reject reason`, `My Wardrobe.Notes`, and `Shopping Shortlist.Notes`. Rank with `model/taste.md`. Do not write inferred taste into Rules.
+- Taste notes already stored on the person: outfit `Reject reason`, `My Wardrobe.Notes`, and `Shopping Shortlist.Notes`. Rank with `model/taste.md`. Do not write inferred taste into Rules. Read and apply model/styling-preferences.md: scoped context from clear person-expressed notes, matched by scenario, category and weather. Capture any new explicit styling note in the same job without changing judgment or inventing scope.
 - `Out of style` negative signals: Status `Out of style`, plus Rejection reasons and Reject reason (`model/taxonomy.md` §6 and §10, `model/taste.md`). A Kept piece with Reject set is the older, narrower signal.
 
 Config supplies `home_location`, `person_reference_photos`, and the other keys in `jobs/setup-base.md`. It does not hold taste.

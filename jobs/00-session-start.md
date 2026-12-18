@@ -1,6 +1,6 @@
 # Job 0: start of every session
 
-**Reads:** `model/execution-contract.md`, `model/user-scope.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs; `model/gaps.md` for all jobs reading My Wardrobe.
+**Reads:** `model/execution-contract.md`, `model/user-scope.md`, `model/styling-preferences.md`, `schema/CHANGES.md`, `model/taste.md` for outfit jobs; `model/gaps.md` for all jobs reading My Wardrobe.
 
 1. Resolve the shared family base from the **exact base ID in this agent's
    deployment configuration** (the user supplies it once). Do not choose a
@@ -17,7 +17,7 @@
 3. Load Terms in scope (Users contains the current user OR blank, not Retired),
    grouped by Facet (garment Category is the closed shared nine-value taxonomy, never extended by scoped Terms), resolving scoped overrides and conflicts as specified in
    model/user-scope.md. Load only Rules with Users exactly [current user ID] and Status Active or
-   Proposed (never blank/shared). Outfits and Budget Rules also require exactly
+   Proposed (never blank/shared). Outfits, Budget Rules and Styling Preferences also require exactly
    the current user.
    Use active practical Must/Limit requirements; normalize legacy Pleasant/Cool to Cold, never use them as additional modes; taste is learned dynamically per model/taste.md, never inferred from stored Prefer styling rules. All limits,
    repeat counts, look numbers, locked checks and rejection histories are
@@ -29,10 +29,12 @@
    authorized. Re-read ownership and Locked before writes. Never alter a
    global or multi-user row incidentally. See model/user-scope.md.
 
-Capture lasting instructions in scoped Rule/Term/Config/Size/Decision or the shared repo before use, with exact words/date and supersession. Check conflicting rules and unknown statuses, and apply execution-contract.md preflight and audit. An unknown nonblank status is ineligible. When the person gives feedback, follow job 5 in the same turn. Use
+Capture lasting instructions in scoped Rule/Styling Preference/Term/Config/Size/Decision or the shared repo before use, with exact words/date and supersession. Check conflicting rules and unknown statuses, and apply execution-contract.md preflight and audit. An unknown nonblank status is ineligible. When the person gives feedback, follow job 5 in the same turn. Use
 their in-scope terms; #N is person-local and an ambiguous lookup must stop.
 
-6. Whenever a job reads My Wardrobe, read model/gaps.md and relevant scoped Gaps, Sizes, Outfits, Terms, Dressing Scenarios, Rules, Decisions and Questions. Observe supported needs, deduplicate, preserve user edits and rejected/closed history, and write evidence and batch Decisions as specified. Recheck active insights after confirmed acquisitions, including manual UI additions discovered on the next run. Do not manufacture an insight or block otherwise valid work for unknown evidence.
+6. Reconcile directly expressed, solely owned styling notes into Styling Preferences per model/styling-preferences.md. Preserve exact source notes and judgments, leave unknown scope blank, deduplicate and audit; read active scoped context before using taste. Do not convert notes into Must/Limit.
+
+7. Whenever a job reads My Wardrobe, read model/gaps.md and relevant scoped Gaps, Sizes, Outfits, Terms, Dressing Scenarios, Rules, Decisions and Questions. Observe supported needs, deduplicate, preserve user edits and rejected/closed history, and write evidence and batch Decisions as specified. Recheck active insights after confirmed acquisitions, including manual UI additions discovered on the next run. Do not manufacture an insight or block otherwise valid work for unknown evidence.
 
 ## Verify before reporting
 Mandatory: apply the Job 0 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

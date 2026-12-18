@@ -44,6 +44,7 @@ Everything personal goes in the base, never in this repo:
   (Terms, field Range).
 - **Limits**: how often a piece may repeat and how many looks per occasion
   (Rules, Strength Limit). Other rules come up as they talk (job 5).
+- **Styling preferences** (scenario × category × weather, original words and source links), per model/styling-preferences.md.
 - **Sizes**, favourite **Brands**, **Budget Rules**.
 - **Config** keys, one per row: `person_name`, `relationship` (self, child,
   partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
@@ -63,6 +64,8 @@ agent with interface tools: follow `interface/outfits-v2-spec.md`.
 Never top up a v3 per-person base to 4.0 in place. Make a fresh staging base,
 follow `setup/migrate_family.py`, validate each person and get cutover approval.
 For an already-initialized v4 base only, use --base for additive schema setup. For 4.2 and 4.3, apply the scoped migrations in schema/CHANGES.md before verifying and advancing the version. Preserve all existing data and choices; verify new fields and link targets, build/publish the interface (4.4 has no schema migration; configure both entry points per the spec) and only then set global schema_version (script `--interface-published` on a verified existing base). Legacy blank watchlist status is interpreted without rewriting records. For 4.17 the script adds the missing `My Wardrobe.Status` choice `Out of style` and the Piece status term when they are absent. If it prints that the choice must be added by hand, add it before publishing. Do not rewrite existing wardrobe rows.
+
+For 4.23 create Styling Preferences (including reciprocal links) and verify exact owner/scope/choices; backfill clear notes only for a person who authorizes it and reconcile future notes per the model. No UI rebuild required or source record changes. Verify before version advancement.
 
 ## Verify before reporting
 Mandatory: apply the Job setup checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

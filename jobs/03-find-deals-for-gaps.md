@@ -2,8 +2,10 @@
 
 **Mandatory scope:** Complete job 0; follow model/user-scope.md. Never buy or send messages.
 
-**Reads:** model/execution-contract.md, model/taste.md (product discovery), model/watchlist.md, model/rules.md (practical gates), model/gaps.md, jobs/04-judge-a-possible-buy.md.
+**Reads:** model/execution-contract.md, model/styling-preferences.md, model/taste.md (product discovery), model/watchlist.md, model/rules.md (practical gates), model/gaps.md, jobs/04-judge-a-possible-buy.md.
 Base: current user's applicable Brands, Budget Rules, Sizes, My Wardrobe, Shopping Shortlist including history, all scoped Outfits with feedback and notes, Gaps, Dressing Scenarios, Terms, Decisions, Questions, Config.
+
+Read solely owned Styling Preferences (scenario × category × weather), reconciled by job 0; apply source-specific soft context only to relevant candidates, never as hard eligibility or double-counted taste.
 
 When asked to find products/deals, search relevant brand sites, sale pages and deal mail if connected. Use taste.md's pass/fail practical gates and product discovery score; price is not a quality input. Refresh and read active Insights per gaps.md; weigh Accepted and Manual insights above merely Open ones, but never let a gap force a weak piece. Do not limit discovery to favourite brands unless explicitly required; favourite-brand scanning is job 8.
 

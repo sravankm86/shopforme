@@ -2,12 +2,12 @@
 One family-only Airtable base. Users is the identity table: immutable unique
 User key, display Name, Active. Settings are canonical in Config, not duplicated
 on Users. Each other table has Users (link field). For shareable tables, empty = global; one =
-personal; several = shared by listed members. **Outfits, Rules, Budget Rules and Gaps must
+personal; several = shared by listed members. **Outfits, Rules, Budget Rules, Styling Preferences and Gaps must
 have exactly one User**; neither blank nor multiple is valid. This is application filtering,
 not row-level authorization. Never share the base with outsiders.
 
 ## Reads and writes
-Resolve one active user before any job. For Outfits, Rules, Budget Rules and Gaps,
+Resolve one active user before any job. For Outfits, Rules, Budget Rules, Styling Preferences and Gaps,
 include only rows with Users exactly [current user ID]; exclude and report any
 invalid owner count, never silently repair. For other tables include only rows
 with blank Users or the current user's record ID. Resolve links against that same scope before use;
@@ -22,7 +22,7 @@ writes (explicit [] means everyone). Updates preserve existing scope, including
 derived media updates. Before modifying multi-user/global data, ask for explicit
 authorization for that scope; do not silently convert it to personal. Read
 Locked again immediately before modifying a look. Never modify another user's
-row. Outfits, Rules, Budget Rules and Gaps (Insights) always have one exact owner; do not create,
+row. Outfits, Rules, Budget Rules, Styling Preferences and Gaps (Insights) always have one exact owner; do not create,
 share, or reassign these records as a normal edit. If identical content is needed
 for another person, create a distinct row for that person. Shared garments or
 scenarios can still be linked if applicable. Do not generate a try-on for a row

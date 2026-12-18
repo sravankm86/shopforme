@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.22",
+  "version": "4.23",
   "tables": [
     {
       "name": "Users",
@@ -1510,6 +1510,134 @@
           "name": "Migration key",
           "type": "singleLineText",
           "description": "Private source base/table/record identity for resumable migration. Empty for new records."
+        }
+      ]
+    },
+    {
+      "name": "Styling Preferences",
+      "description": "Person-specific styling context scoped by scenario, garment category and weather. Evidence is soft, never a hard eligibility rule.",
+      "fields": [
+        {
+          "name": "Preference",
+          "type": "singleLineText",
+          "description": "Concise interpretation of the person's styling preference; never a hard rule."
+        },
+        {
+          "name": "Category",
+          "type": "multipleSelects",
+          "choices": [
+            "Shirts",
+            "Sweaters",
+            "Pants",
+            "Shorts",
+            "Outerwear",
+            "One-pieces",
+            "Sets",
+            "Shoes",
+            "Accessories"
+          ],
+          "description": "Canonical garment categories involved in the preference; multiple categories describe the relationship, not independent restrictions."
+        },
+        {
+          "name": "Weather",
+          "type": "singleSelect",
+          "choices": [
+            "Hot",
+            "Cold"
+          ],
+          "description": "Exact dress-for mode; blank is unknown, never all-weather."
+        },
+        {
+          "name": "Context",
+          "type": "multilineText",
+          "description": "Exact person's words from the source note or stated preference."
+        },
+        {
+          "name": "Status",
+          "type": "singleSelect",
+          "choices": [
+            "Context",
+            "Confirmed",
+            "Superseded"
+          ],
+          "description": "Context is local evidence; Confirmed is explicitly approved scoped soft preference; Superseded is historical."
+        },
+        {
+          "name": "Source",
+          "type": "singleSelect",
+          "choices": [
+            "Note",
+            "Person stated"
+          ]
+        },
+        {
+          "name": "Source field",
+          "type": "singleLineText",
+          "description": "Exact original field or Chat."
+        },
+        {
+          "name": "Source key",
+          "type": "singleLineText",
+          "description": "Idempotency key: JSON [user key, source table, source record ID, field, exact quote, scenario ID or empty, sorted categories, weather or empty]."
+        },
+        {
+          "name": "Captured on",
+          "type": "date"
+        },
+        {
+          "name": "Scoped key",
+          "type": "singleLineText",
+          "description": "Portable JSON [sorted stable user keys, exact primary value]."
+        },
+        {
+          "name": "Migration key",
+          "type": "singleLineText",
+          "description": "Private source identity for resumable migration; blank for new rows."
+        },
+        {
+          "name": "Scenario",
+          "type": "multipleRecordLinks",
+          "links_to": "Dressing Scenarios",
+          "inverse_name": "Styling Preferences",
+          "max_links": 1,
+          "description": "Exact scoped scenario; blank means unknown, not universal."
+        },
+        {
+          "name": "Looks",
+          "type": "multipleRecordLinks",
+          "links_to": "Outfits",
+          "inverse_name": "Styling Preferences",
+          "description": "Original Outfits evidence or linked audit decision."
+        },
+        {
+          "name": "Pieces",
+          "type": "multipleRecordLinks",
+          "links_to": "My Wardrobe",
+          "inverse_name": "Styling Preferences",
+          "description": "Original My Wardrobe evidence or linked audit decision."
+        },
+        {
+          "name": "Picks",
+          "type": "multipleRecordLinks",
+          "links_to": "Shopping Shortlist",
+          "inverse_name": "Styling Preferences",
+          "description": "Original Shopping Shortlist evidence or linked audit decision."
+        },
+        {
+          "name": "Decisions",
+          "type": "multipleRecordLinks",
+          "links_to": "Decisions",
+          "inverse_name": "Styling Preferences",
+          "description": "Original Decisions evidence or linked audit decision."
+        },
+        {
+          "name": "Users",
+          "type": "multipleRecordLinks",
+          "links_to": "Users",
+          "inverse_name": "Scope - Styling Preferences",
+          "min_links": 1,
+          "max_links": 1,
+          "description": "Exactly one owner, never blank or shared."
         }
       ]
     }

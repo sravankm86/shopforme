@@ -2,7 +2,7 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
+**Reads:** model/execution-contract.md, model/styling-preferences.md, model/gaps.md, `model/piece-images.md`, `model/taxonomy.md` sections 1-3 (Layer, Category, Weather mode).
 Also read `model/watchlist.md` for a purchase or manual move. Base: `Shopping Shortlist`, `Outfits`, `My Wardrobe`, `Decisions` (Kind Item removed), `Sizes`, `Brands`.
 
 The person shares a product link (or a photo and details) for something they
@@ -43,6 +43,8 @@ The person shares a product link (or a photo and details) for something they
 Fact precedence: person-stated value > matching wearer order > exact product page > resale/demo listing lead. Preserve stated Sizes, note both conflicting values, ask. Unknown colorway stays blank/no guessed gallery. Verify image/source per execution-contract.md.
 
 Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+
+If the person provides a clearly expressed styling note while adding a garment, preserve their wording and capture scoped Styling Preferences per model/styling-preferences.md in the same job. Do not infer styling preferences from product descriptions.
 
 ## Verify before reporting
 Mandatory: apply the Job 1 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

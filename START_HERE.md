@@ -1,7 +1,7 @@
 # Start here (any agent)
 
 This repo tells an AI agent how to run one family’s shared wardrobe. It holds only
-the **method**. Everything **about the person** (pieces, looks, rules,
+the **method**. Everything **about the person** (pieces, looks, rules, styling preferences,
 decisions, open questions) lives in the shared family Airtable base, scoped by Users. Any agent that
 can read this repo and read and write that base should behave the same way.
 
@@ -46,6 +46,7 @@ model/
   taxonomy.md        the words: layers, weather bands, occasions, statuses
   rules.md           practical shared constraints
   taste.md           taste, outfit ranking and product discovery
+  styling-preferences.md  scoped context and note reconciliation
   watchlist.md       shopping, recommendation and purchase lifecycle
   piece-images.md    exact-product gallery acquisition and image readiness
   gaps.md            wardrobe Insights, observation and resolution
@@ -75,10 +76,10 @@ interface/           family interface: specs and code
 - **Nothing important lives only in your chat.** Generic method, schema,
   guardrails and interface design go here in the repo. Person-specific decisions,
   reasons, rules, reference photos and open questions go into the shared base, scoped to the person
-  (Decisions, Rules, Questions, Config) before or as part of executing any lasting instruction. See model/execution-contract.md. The next agent starts
+  (Decisions, Rules, Styling Preferences, Questions, Config) before or as part of executing any lasting instruction. See model/execution-contract.md. The next agent starts
   with only this repo and the base. Never put a person's photos in GitHub.
 - **Hard constraints beat quotas.** Apply the precedence, pre-flight and post-flight protocol in model/execution-contract.md. State infeasibility before writing; never relax a Must/Limit to hit a quantity. Fresh-read and report the audit before saying done.
-- **The person's words win.** Quote them. Infer taste dynamically from the person's Locked/Rejected outfits and notes; never turn this inference into a persistent Rule.
+- **The person's words win.** Quote them. Infer taste dynamically from the person's Locked/Rejected outfits and notes; never turn this inference into a persistent Rule. Capture clearly expressed styling preferences as scoped context in Styling Preferences (scenario × category × weather); preserve the source.
 - **A look the person Locked (loves and freezes) is never changed by an agent.** Exceptions: job 7's independently attributed derived image metadata, and the explicitly authorized purchase transfer in `model/watchlist.md` which substitutes the exact purchased watchlist piece with its wardrobe equivalent, never redesigning the outfit. `Last updated by` is audit-only; `Reject` is negative feedback.
 - **Ask before** you buy, pay, return, message anyone, delete records or
   remove anything from the base. Adding what the schema needs (job 0) is fine.

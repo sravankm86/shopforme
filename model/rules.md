@@ -6,7 +6,7 @@ scoped Rules and Terms tables ([rule-framework.md](rule-framework.md)); they
 add to these and win where stricter or more specific. This file holds no
 numbers or preferences of any one person.
 
-Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively `model/watchlist.md`. These practical constraints do not supply taste.
+Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively `model/watchlist.md`. These practical constraints do not supply taste. Styling Preferences are contextual soft evidence scoped by scenario, category and weather (model/styling-preferences.md); they never waive these gates.
 
 ## Pieces
 

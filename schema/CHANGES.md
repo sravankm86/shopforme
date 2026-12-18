@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.22
+Current version: 4.23
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification. Any shared method or interface change other agents must follow requires a repo commit and CHANGES/schema version in the same change. Publisher owns verification and version bump; report exact mismatch and stop.
+
+## 4.23
+- Add `Styling Preferences` context table: exactly one owner, exact Scenario link, nine canonical Category choices (multiple for combinations), Hot/Cold Weather; blanks unknown, never global. Preserve original Context quote and linked source, source key, status and capture date; Confirmed remains soft. Rules retain practical constraints and legacy history.
+- Capture direct styling feedback with job 5 and reconcile scoped UI/manual notes at the next job 0. Jobs 2/3/4/7/8 use relevant context without double-counting evidence, violating rules or changing source judgments. Authorize historical backfill per member; verify notes, ownership, links and dedupe, record scoped Decision, then advance applied/mirror versions. No UI or background automation change.
+
 
 ## 4.22
 - Method only. No new table, field, choice, record migration, or interface rebuild. Easy Mode chat playbooks: `jobs/easy-mode.md` and jobs 9–11. Agents file a photo or link through chat. Manual Mode stays the interface.

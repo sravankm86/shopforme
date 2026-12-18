@@ -13,7 +13,8 @@ classes, relationships and constraints so it can be implemented in any store
 | Look | A combination of pieces for one scenario (also called outfit) | combination |
 | Scenario | A reason to dress, with its own constraints | scenario per person |
 | WeatherBand | A feels-like temperature range | band (configuration, not data) |
-| Rule | A rule or standing preference, stated or inferred (see rule-framework.md) | rule |
+| Rule | A practical constraint or historical rule record (see rule-framework.md) | rule |
+| StylingPreference | Person-expressed soft styling context scoped by Scenario × canonical garment Category × Weather; exact source retained | expressed preference and scope |
 | Decision | Something the person decided, with their reason (append-only log) | decision |
 | RejectionFeedback | A person's explicit negative judgment of exactly one Piece, Look, or ShoppingPick, with one or more shared reason labels and optional contextual note | current feedback on target; historical events in Decision |
 | RejectionReason | Fixed vocabulary: Fit, Fabric, Color, Style, Matching, Other; meanings depend on the target (taxonomy.md §10) | reason label |
@@ -33,6 +34,8 @@ erDiagram
     PERSON ||--o{ PIECE : owns
     PERSON ||--o{ SCENARIO : dresses-for
     PERSON ||--o{ RULE : states
+    PERSON ||--o{ STYLING_PREFERENCE : expresses
+    STYLING_PREFERENCE }o--o| SCENARIO : contextualized-for
     PERSON ||--o{ SETTING : configures
     LOOK }o--|{ PIECE : "base pieces + shoes"
     LOOK }o--o{ PIECE : "warm layer"
@@ -55,7 +58,7 @@ As triples:
 | Look | hasInsulation | Piece (Layer Insulation) | 0..n, usually 0..1 |
 | Look | hasOccasion | Scenario | exactly 1 |
 | Look | needsPick | ShoppingPick | 0..n |
-| Piece | preferredFor | Scenario | 0..n (empty = any) |
+| Piece | preferredFor | Scenario | 0..n (empty = untagged; see R-S1) |
 | Piece | hasLayer | Layer | exactly 1 |
 | Piece | hasWeatherMode | Hot, Cold or All | exactly 1 |
 | Piece | hasStatus | Status | exactly 1 |
@@ -69,6 +72,12 @@ As triples:
 | Gap | hasPick | ShoppingPick | 0..n (optional) |
 | ShoppingPick | unlocks | Look (tentative) | 0..n |
 | Rule | appliesTo | Scenario | 0..n (empty = all) |
+| StylingPreference | expressedBy | Person | exactly 1 |
+| StylingPreference | forScenario | Scenario | 0..1 (blank unknown) |
+| StylingPreference | concernsCategory | canonical garment Category | 0..n (multiple = relational context) |
+| StylingPreference | forWeather | Hot or Cold | 0..1 (blank unknown) |
+| StylingPreference | groundedIn | source note or scoped Decision | exactly 1 evidence event |
+| StylingPreference | hasContext | exact quote | exactly 1 |
 | Scenario | hasConstraints | text | 0..1 |
 | Scenario | hasOutfitTarget | positive integer | 0..1; solely owned active Standing scenario |
 
@@ -111,7 +120,7 @@ name, collage crop and cutout, Occasion of a new look, gap rows, picks.
 
 Must not infer as fact: Weather mode from a product photo, fit, size, whether a
 piece was kept or returned, or any style preference. Ask, or read it from mail
-or the product page and say where it came from.
+or the product page and say where it came from. Explicit styling notes can be recorded as StylingPreference context, not inferred facts, hard Rules or global taste. See styling-preferences.md.
 
 ## Scenario = occasion x Hot/Cold mode(s), optionally a trip
 
@@ -152,7 +161,7 @@ what a value means and whether it is still in use (`Retired`, `Maps to`).
 
 ## Multi-user scope
 
-A Users link on every non-Users table determines applicability. For Outfits, Rules and Budget Rules it is exactly one owner; blank and multiple are invalid. For other tables, blank is global and multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
+A Users link on every non-Users table determines applicability. For Outfits, Rules, Budget Rules, Gaps and Styling Preferences it is exactly one owner; blank and multiple are invalid. For other tables, blank is global and multiple is explicitly shared. The portable edge is User ↔ record; Airtable IDs are storage-specific. All business constraints are evaluated for one resolved user, not the whole family. See `user-scope.md`.
 
 
 ## Watchlist provenance

@@ -2,13 +2,15 @@
 
 **Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
 
-**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
+**Reads:** model/execution-contract.md, model/styling-preferences.md, model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
 `model/rule-framework.md` section Checking a look. For a trip with no
 forecast, `model/taxonomy.md` section 4 (Weather band).
 Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
 all rejected looks (including retired/tentative history) and their reasons,
 `Gaps`, `Decisions`, Config `home_location`. If AI try-on images are also requested, read
 and run `jobs/07-generate-on-person-images.md` after saving the looks.
+
+Read solely owned Styling Preferences (scenario × category × weather), reconciled by job 0; apply source-specific soft context only to relevant candidates, never as hard eligibility or double-counted taste.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
