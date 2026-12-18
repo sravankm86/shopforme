@@ -100,6 +100,7 @@ For Shopping picks, also apply the exact-product gate in Step 1 below.
   edits and clearing a previously hashed note trigger regeneration, as do
   wardrobe-component edits and Shopping picks edits. An explicit request to refresh a valid image remains
   supported; never regenerate unaffected looks merely because a batch runs.
+  A look whose Accept look Decision says the On-person image is the person's authentic worn photo (Easy Mode job 10) is not a refresh candidate. Do not replace that photo with an AI try-on unless the person asks for one.
 - Re-read the record and verify the recomputed signature (v3 when Shopping picks is non-empty, otherwise v2, including the note)
   and eligibility immediately before writing; if it changed since the
   rendering was generated, do not save a stale rendering. On-person image holds one attachment (full ensemble), or optionally two

@@ -14,16 +14,21 @@ changing the repo.
 
 | The person says | Job |
 | --- | --- |
+| Chat: a photo, link, receipt, or order screenshot of a piece they have | `jobs/09-easy-add-wardrobe-piece.md` (contract: `jobs/easy-mode.md`) |
+| Chat: a photo of an outfit they wore, or a short list of those pieces | `jobs/10-easy-add-existing-outfit.md` |
+| Chat: "watch this" / a product URL, screenshot, or brand and item to track | `jobs/11-easy-add-shopping-watchlist.md` |
 | "Scan my email for what I bought" / "Import my retailer order history" | `jobs/06-build-wardrobe-from-orders.md` |
-| "Add this" + a link or photo of something they own | `jobs/01-add-item-from-link.md` |
+| "Add this, and confirm each field" / a careful one-piece add | `jobs/01-add-item-from-link.md` |
 | "Outfits for our trip to X", "looks for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
 | "Generate try-on images for my outfits" | `jobs/07-generate-on-person-images.md` |
 | "Find shopping opportunities that suit my taste" / "Check deals" | `jobs/03-find-deals-for-gaps.md` |
 | "Check my favourite brands" / "Find new pieces from brands I like" | `jobs/08-discover-from-favourite-brands.md` |
 | "Show my insights", "Accept/reject/edit/add an insight" | `jobs/05-record-feedback.md` (with model/gaps.md) |
-| "Add this to my watchlist", "Should I buy this?", "Evaluate my watchlist" | `jobs/04-judge-a-possible-buy.md` |
+| "Should I buy this?" / "Evaluate my watchlist" | `jobs/04-judge-a-possible-buy.md` |
 | "I don't like #12 because...", any rule in their words | `jobs/05-record-feedback.md` |
 | "Set up a new base" | `jobs/setup-base.md` |
+
+The interface forms are Manual Mode. A chat add with almost no fields filled in is Easy Mode: read `jobs/easy-mode.md`, then the one playbook in the table. Easy Mode follows jobs 1, 2, 4 and 7 except for the three exceptions in that contract. A bare "add this" in chat is job 9, not job 1. "Should I buy this?" stays job 4.
 
 Two words every job uses:
 
@@ -36,6 +41,7 @@ Two words every job uses:
 ```
 START_HERE.md        this page
 jobs/                one file per thing the person asks for
+                     easy-mode.md is the chat contract; 09–11 are its playbooks
 model/
   taxonomy.md        the words: layers, weather bands, occasions, statuses
   rules.md           practical shared constraints
@@ -45,8 +51,8 @@ model/
   gaps.md            wardrobe Insights, observation and resolution
   rule-framework.md  how the person's rules are stored and which one wins
   execution-contract.md  mandatory capture, feasibility, identity and verification
-validation/          normalized-snapshot audit (no credentials)
   ontology.md        background: the things and how they relate
+validation/          normalized-snapshot audit (no credentials)
 schema/              every table and field a base needs; CHANGES.md = version
 setup/build_base.py  builds or tops up a base from the schema
 interface/           family interface: specs and code
@@ -60,9 +66,9 @@ interface/           family interface: specs and code
   current User (Name or immutable User key). Never use a legacy per-person base
   for operational jobs. Always read the current default branch, not a cached
   copy, old branch, or earlier agent instructions.
-- For jobs 3 and 6: the person's mail, if connected; job 6 may alternatively read an explicitly authorized signed-in retailer account. For jobs 1, 3, 4 and 8:
+- For jobs 3 and 6: the person's mail, if connected; job 6 may alternatively read an explicitly authorized signed-in retailer account. For jobs 1, 3, 4, 8 and Easy Mode (jobs 9–11):
   web pages and photos. Jobs 2 and 7 also need product pages/photos when
-  preparing missing wardrobe images per `model/piece-images.md`.
+  preparing missing wardrobe images per `model/piece-images.md`. Job 9 may generate a studio image only as `jobs/easy-mode.md` allows.
 
 ## The non-negotiables
 
