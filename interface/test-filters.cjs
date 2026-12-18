@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('assert/strict'),vm=require('vm');
 const source=fs.readFileSync(__dirname+'/filters.tsx','utf8');
-const src=source.slice(source.indexOf('export function filtered'),source.indexOf('const paths=')).replaceAll('export function','function');
+const src=source.slice(source.indexOf('export function filtered'),source.indexOf('const paths=')).replaceAll('export function','function').replaceAll('export const','const');
 const {filtered,facetCount,toggleFacet,activeFacetCount,matchesSearch}=vm.runInNewContext(src+';({filtered,facetCount,toggleFacet,activeFacetCount,matchesSearch})');
 const rows=[{weather:'Hot',occ:'Home',locked:true},{weather:'Cold',occ:'Home',locked:false},{weather:'Cold',occ:'Event',locked:true},{weather:'Cold',occ:'Event',locked:false}];
 const groups=[{key:'weather',required:true,match:(r,k)=>r.weather===k},{key:'occ',match:(r,k)=>r.occ===k},{key:'lock',match:(r,k)=>r.locked===(k==='Locked')}];

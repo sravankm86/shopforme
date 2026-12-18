@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.10
+Current version: 4.11
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.11
+- Shopping Details can accept or reject the watchlist item itself, using existing Shopping Shortlist fields only. Accept writes Decision Liked, clears Pass reason, sets Decided on, and sets Status to Watchlisted unless the row is already Watchlisted, Promoting, or a purchase status (Purchased, bought, owned, moved, or kept). Reject writes Decision Passed, an optional Pass reason, and Decided on, and sets Status to Archived unless the row is Promoting or a purchase status. Undo clears Decision, Pass reason, and Decided on, and restores Watchlisted only when undoing a pass from Archived, Passed, or Removed.
+- Liked and Passed are the person's item decision. They do not change outfit Locked or Reject, Recommendation, or outfit progress. Progress stays `<accepted>/<total> outfits accepted`. Move to wardrobe still works for an active item. Do not overwrite the person's item decision or revive a passed row. No new fields and no record migration.
+- Rebuild and verify both interface entry points, then advance global schema_version and the repo_version mirror.
 
 ## 4.10
 - Interface only: Wardrobe thumbnails prioritize actual Scenario preference icons, with accessible labels, muted category beside the item name, and unchanged outfit usage count. Untagged pieces visibly say No scenarios; retain Ordered status, hide Layer and photo count from cards, preserve carousel and editable fields.

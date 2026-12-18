@@ -147,9 +147,9 @@ Locked and Rejected are mutually exclusive; both true is invalid and requires us
 | Insight status (Gaps table) | Open, Accepted, Rejected, Closed; legacy Status retained for history |
 | Insight source | Agent-identified, Manual; blank only for unknown legacy source |
 | Gap priority | High, Medium, Low |
-| Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed |
-| Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject. A blank value is not a third verdict. Shopping progress is accepted/total outfits accepted only. |
-| Legacy Pick decision | Preserve Liked/Passed history; not a taste signal |
+| Watchlist status (Shopping Shortlist.Status) | Watchlisted, Promoting, Purchased, Archived; blank legacy rows are Watchlisted unless Passed. A new pass sets Archived unless the row is Promoting or a purchase status (Purchased, bought, owned, moved, kept) |
+| Agent Recommendation | Buy, No buy. Reason starts with a one- or two-sentence Value line and is independent of outfit Lock/Reject and of the item decision. A blank value is not a third verdict. Shopping progress is accepted/total outfits accepted only. |
+| Item decision (Shopping Shortlist.Decision) | Liked or Passed, set by the person in Shopping, with optional Pass reason and Decided on. Not an outfit judgment. Preserve existing rows; do not overwrite them |
 
 ## 9. Look kinds (derived, never stored)
 

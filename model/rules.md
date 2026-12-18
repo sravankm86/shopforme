@@ -96,7 +96,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 - **R-G1 Insights.** Evidence-backed observations, not missing-piece shopping quotas; follow model/gaps.md on every wardrobe-reading job.
 - **R-G2 Lifecycle.** One owner; preserve evidence, user edits and history. Open/Accepted feed product discovery; rejected suppression and actual-resolution closure follow gaps.md.
 - **R-G3 Product discovery.** Jobs 3/8 use practical pass/fail gates and taste.md ranking, incorporating active insights as coverage. No forced weak picks.
-- **R-G4 Recommendation and transfer.** Follow model/watchlist.md. Recommendation is the concise wardrobe-value line and does not depend on outfit Lock/Reject. Shopping shows that line on Details and outfit progress only as accepted/total outfits accepted. Only Locked outfits transfer on purchase. Never purchase without explicit authorization. Check insights after confirmed addition.
+- **R-G4 Recommendation and transfer.** Follow model/watchlist.md. Recommendation is the concise wardrobe-value line and does not depend on outfit Lock/Reject or on the item's Liked/Passed decision. Shopping shows that line on Details and outfit progress only as accepted/total outfits accepted. Item Accept/Reject writes Decision, Pass reason, Decided on, and Status as watchlist.md specifies. Only Locked outfits transfer on purchase. Never purchase without explicit authorization. Check insights after confirmed addition.
 
 ## Agent behavior
 
