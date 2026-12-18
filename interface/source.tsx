@@ -125,6 +125,7 @@ const ICONS: Record<string, React.ReactNode> = {
     bot: <><rect x="4" y="7" width="16" height="13" rx="4" /><path d="M12 3v4M9 12v1m6-1v1M9 17h6" /><circle cx="12" cy="3" r="1" /></>,
     person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,
+    hanger: <><path d="M12 7a2 2 0 1 0-2-2" /><path d="M10 7 4.5 11.2A2 2 0 0 0 6 15h12a2 2 0 0 0 1.5-3.8L14 7" /></>,
     filter: <><path d="M4 7h16M7 12h10m-7 5h4" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
     search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></>,
@@ -540,7 +541,7 @@ function LookTitle({num, pieces, sc, ink, sub}: {num: number; pieces: Piece[]; s
         </div>
     );
 }
-function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, collageLabel}: any) {
+function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, collageLabel, quiet}: any) {
     const [names, setNames] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
@@ -564,20 +565,17 @@ function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, 
     return (
         <div className="relative">
             <div ref={mediaRef} aria-label={images.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (images.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(images.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={images.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
-              {images.map((url, i) => <div key={i} style={{flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', aspectRatio: '1 / 1', borderRadius: 24, background: surface, position: 'relative', overflow: 'hidden'}}>
-                  <img src={url} alt={i === 1 ? "AI-generated try-on without the warm layer" : "AI-generated try-on of the complete outfit, all layers"} draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
-                  <span role="img" aria-label="AI-generated image" title="AI-generated image" className={CLASS_4} style={{position: 'absolute', top: 12, left: 12, gap: 4, background: COLOR_16, color: COLOR_1, borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: COLOR_17}}><Icon name="sparkles" size={14} />AI</span>
-              </div>)}
+              {images.map((url, i) => <PhotoFrame key={i} url={url} alt={i === 1 ? "AI-generated try-on without the warm layer" : "AI-generated try-on of the complete outfit, all layers"} surface={surface} snap badge />)}
               <div style={images.length ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>
             <div
-                onClick={() => setNames(n => !n)}
+                onClick={quiet ? undefined : () => setNames(n => !n)}
                 aria-label={collageLabel || (mergedWarm ? "Wardrobe collage including warm layer" : "Wardrobe collage")}
                 className="relative select-none overflow-hidden"
                 style={{
                     borderRadius: 24,
                     background: surface,
                     aspectRatio: '1 / 1',
-                    cursor: 'pointer',
+                    cursor: quiet ? 'default' : 'pointer',
                     boxShadow: dark
                         ? '0 16px 32px rgba(0,0,0,0.5)'
                         : '0 1px 2px rgba(0,0,0,0.04), 0 16px 32px -16px rgba(60,40,20,0.24)',
@@ -611,7 +609,7 @@ function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, 
                         </div>
                     )}
                 </div>
-                {names && (
+                {!quiet && names && (
                     <div
                         className="absolute rounded-2xl"
                         style={{
@@ -1275,6 +1273,9 @@ function money(price: string, cur: string) {
 
 
 
+function attachmentUrls(value: any): string[] {
+    return ((value || []) as any[]).map((a: any) => a?.thumbnails?.large?.url || a?.url).filter(Boolean);
+}
 function watchlistActive(status: string, legacy: string) {
     return status === 'Promoting' || status === 'Watchlisted' || (!['purchased','archived','passed','removed','bought','owned','moved','kept'].includes(status.toLowerCase()) && legacy !== 'Passed');
 }
@@ -1304,6 +1305,15 @@ function itemListMark(status: string, decision: string, active: boolean) {
     if (decision === 'Liked') bits.push('Liked');
     else if (decision === 'Passed' && active) bits.push('Passed');
     return bits.length ? ' · ' + bits.join(' · ') : '';
+}
+function watchSlidePlan(photoCount: number, tryOnCounts: number[]) {
+    const slides: {kind: string; look: number; index: number}[] = [];
+    for (let i = 0; i < photoCount; i++) slides.push({kind: 'photo', look: -1, index: i});
+    tryOnCounts.forEach((n, look) => {
+        slides.push({kind: 'collage', look, index: 0});
+        for (let i = 0; i < n; i++) slides.push({kind: 'tryon', look, index: i});
+    });
+    return slides;
 }
 function itemDecisionNote(status: string, decision: string, active: boolean) {
     if (decision === 'Passed' && status === 'Promoting') return 'Passed. The wardrobe move is still pending.';
@@ -1474,12 +1484,12 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
     const t={dark,ink,sub,track,pill:dark?COLOR_8:COLOR_9,pageBg};
     const sf=(n:string)=>fieldIn(shop,n), of=(n:string)=>fieldIn(outfits,n), wf=(n:string)=>fieldIn(wardrobe,n);
     const pickRecords=useScopedRecords(shop), outfitRecords=useScopedRecords(outfits), wardrobeRecords=useScopedRecords(wardrobe);
-    const [openId,setOpenId]=useState<string|null>(null), [adding,setAdding]=useState(false), [message,setMessage]=useState('');
+    const [openId,setOpenId]=useState<string|null>(null), [openTab,setOpenTab]=useState('outfits'), [adding,setAdding]=useState(false), [message,setMessage]=useState('');
     const [query,setQuery]=useState(''),[values,setValues]=useState<any>({status:['Watchlist']});
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
     for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
-    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:str(r,sf(F.passReason)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
+    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:money(str(r,sf(F.price)),str(r,sf(F.currency)))||str(r,sf('Legacy Price')),notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:str(r,sf(F.passReason)),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
     const imageField=of('On-person image'), sigField=of('On-person image signature');
     const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
@@ -1538,29 +1548,156 @@ function Shop({shop, outfits, wardrobe, activeTab}: any) {
         if(file&&sf('Images')){if(!shop.hasPermissionToUploadAttachmentBlobs(id,sf('Images'))) {setMessage('Item saved; photo upload is not permitted.');return id;} try {await shop.uploadAttachmentBlobsToRecordAsync(id,sf('Images'),[{blob:file,filename:file.name}]);}catch{setMessage('Item saved, but photo upload failed. Add it to the existing item rather than creating a duplicate.');}}
         return id;
     };
+    const applyDecision=async(p:any,action:string,reason:string)=>{
+        if(!sf('Decision')) throw new Error('Decision field is missing.');
+        const patch=itemDecisionPatch(action,p.status,reason||'',today(),p.decision);
+        const fields:any={Decision:patch.Decision};
+        if(patch.Status){if(!sf('Status')) throw new Error('Status field is missing.');fields.Status=patch.Status;}
+        if(sf(F.passReason)) fields['Pass reason']=patch['Pass reason'];
+        if(sf(F.decidedOn)) fields['Decided on']=patch['Decided on'];
+        await scopedUpdate(family,shop,p.record,fields);
+    };
+    const canUpdate=(p:any)=>shop.hasPermissionToUpdateRecords()&&owns(shop,p.record,family.user.id);
     return <div style={shell} className="pb-12"><div className={CLASS_13} style={{maxWidth:440,gap:14,paddingTop:10}}>
         {message&&<div role="status" style={{background:track,padding:12,borderRadius:12}}>{message}<button style={{...btn,minHeight:30,marginLeft:8}} onClick={()=>setMessage('')}>Dismiss</button></div>}
-        {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
-        open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} onBack={back}
-            canEdit={open.active&&shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
-            canDecide={shop.hasPermissionToUpdateRecords()&&owns(shop,open.record,family.user.id)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
-            onDecide={async(action:string,reason:string)=>{
-                if(!sf('Decision')) throw new Error('Decision field is missing.');
-                const patch=itemDecisionPatch(action,open.status,reason||'',today(),open.decision);
-                const fields:any={Decision:patch.Decision};
-                if(patch.Status){if(!sf('Status')) throw new Error('Status field is missing.');fields.Status=patch.Status;}
-                if(sf(F.passReason)) fields['Pass reason']=patch['Pass reason'];
-                if(sf(F.decidedOn)) fields['Decided on']=patch['Decided on'];
-                await scopedUpdate(family,shop,open.record,fields);
-            }}
+        {adding?<WatchAdd t={t} onBack={back} onSave={async(v:any,file:File|null)=>{const id=await saveNew(v,file);setAdding(false);setOpenTab('details');setOpenId(id);setMessage(prev=>prev||'Added to watchlist. Outfit suggestions will be built on the next agent watchlist run.');}} typeChoices={sf('Type')?.options?.choices||[{name:'Base'},{name:'Warm'},{name:'Insulation'},{name:'Shoes'}]}/>:
+        open?<WatchDetail key={open.record.id} p={open} looks={looksFor(open.record.id)} t={t} initialTab={openTab} onBack={back}
+            canEdit={open.active&&canUpdate(open)} canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&open.active}
+            canDecide={canUpdate(open)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
+            onDecide={(action:string,reason:string)=>applyDecision(open,action,reason)}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
             onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,open.record.id,received);setOpenId(null);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
             onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
-        {active.map(({p,ls})=>{const n=watchlistCounts(ls), v=watchlistVerdict(p,n);return <button key={p.record.id} onClick={()=>setOpenId(p.record.id)} className={CLASS_11} style={{gap:12,padding:10,borderRadius:20,background:dark?COLOR_18:COLOR_9,color:ink,border:0}}>
-            <WatchTile p={p.piece} size={86}/><div className="flex-1 min-w-0"><div style={{fontWeight:650}}>{p.piece.short||p.record.name}</div><div style={{fontSize:13,color:sub}}>{p.price||'Price not recorded'}{itemListMark(p.status,p.decision,p.active)}</div><div style={{fontSize:13,marginTop:5,fontWeight:600}}>{v.label&&<div style={{color:v.label==='Buy'?COLOR_22:ink}}>{v.label}</div>}<div style={{color:sub}}>{outfitProgress(n)}</div></div></div><Icon name="chevron" size={18}/>
-        </button>})}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</>}
+        <div className="flex flex-col" style={{gap:24}}>{active.map(({p,ls,counts})=><WatchCard key={p.record.id} p={p} looks={ls} counts={counts} t={t}
+            canDecide={canUpdate(p)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)}
+            canNote={p.active&&canUpdate(p)&&!!sf('Notes')}
+            canMove={wardrobe.hasPermissionToCreateRecords()&&outfits.hasPermissionToUpdateRecords()&&p.active}
+            onOpen={()=>{setOpenTab('outfits');setOpenId(p.record.id);}}
+            onDecide={(action:string,reason:string)=>applyDecision(p,action,reason)}
+            onNote={(note:string)=>scopedUpdate(family,shop,p.record,{Notes:note})}
+            onMove={async(received:boolean)=>{const n=await moveWatchlistItem(family,shop,outfits,wardrobe,p.record.id,received);setMessage('Moved to wardrobe. '+n+' locked outfit(s) updated; mixed looks remain in Shopping until all pieces are purchased.');}}
+        />)}{!active.length&&<div style={{padding:'50px 12px',textAlign:'center',color:sub}}>No matching shopping items.</div>}</div></>}
     </div></div>;
+}
+function PhotoFrame({url, alt, surface, snap, shadow, dark, badge}: any) {
+    return <div style={{...(snap ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : {}), borderRadius: 24, background: surface, aspectRatio: '1 / 1', position: 'relative', overflow: 'hidden', boxShadow: shadow ? (dark ? '0 16px 32px rgba(0,0,0,0.5)' : '0 1px 2px rgba(0,0,0,0.04), 0 16px 32px -16px rgba(60,40,20,0.24)') : undefined}}>
+        <img src={url} alt={alt} draggable={false} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+        {badge && <span role="img" aria-label="AI-generated image" title="AI-generated image" className={CLASS_4} style={{position: 'absolute', top: 12, left: 12, gap: 4, background: COLOR_16, color: COLOR_1, borderRadius: 999, padding: '5px 9px', fontSize: 12, fontWeight: 600, boxShadow: COLOR_17}}><Icon name="sparkles" size={14} />AI</span>}
+    </div>;
+}
+function ImageCarousel({slides, mediaKey}: {slides: any[]; mediaKey: string}) {
+    const [index, setIndex] = useState(0);
+    const ref = useRef<HTMLDivElement>(null);
+    const drag = useRef<any>(null);
+    const n = slides.length;
+    useEffect(() => {setIndex(0); if (ref.current) ref.current.scrollLeft = 0;}, [mediaKey]);
+    const go = (i: number) => {
+        const el = ref.current;
+        if (!el || n < 2) return;
+        const next = Math.max(0, Math.min(n - 1, i));
+        el.scrollTo({left: next * el.clientWidth, behavior: 'smooth'});
+        setIndex(next);
+    };
+    const down = (e: any) => {
+        if (e.pointerType && e.pointerType !== 'mouse' || e.button) return;
+        const el = ref.current;
+        if (!el || n < 2) return;
+        drag.current = {x: e.clientX, y: e.clientY, left: el.scrollLeft};
+    };
+    const move = (e: any) => {
+        const d = drag.current, el = ref.current;
+        if (!d || !el) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.on && Math.abs(dx) < 8) {if (Math.abs(dy) > 8) drag.current = null; return;}
+        d.on = 1;
+        el.style.scrollSnapType = 'none';
+        el.setPointerCapture?.(e.pointerId);
+        el.scrollLeft = d.left - dx;
+    };
+    const up = (e: any) => {
+        const d = drag.current, el = ref.current;
+        drag.current = null;
+        if (!el) return;
+        el.style.scrollSnapType = '';
+        if (!d?.on) return;
+        go(Math.round((d.left - (e.clientX - d.x)) / (el.clientWidth || 1)));
+    };
+    const chev = (side: 'left' | 'right', off: boolean): any => ({position: 'absolute', top: '50%', [side]: 8, transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: 999, border: 0, padding: 0, zIndex: 2, background: 'rgba(255,255,255,0.72)', color: COLOR_1, boxShadow: COLOR_17, opacity: off ? 0.35 : 1});
+    return <div className="relative" aria-label="Images">
+        <div ref={ref} onScroll={e => {const el = e.currentTarget; if (n > 1 && el.clientWidth) setIndex(Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth))));}} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={n > 1 ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y'} as any : undefined}>
+            {slides.map((node, i) => <div key={node?.key || i} style={n > 1 ? {flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start'} : undefined}>{node}</div>)}
+        </div>
+        {n > 1 && <>
+            <button type="button" aria-label="Previous image" disabled={index <= 0} onClick={() => go(index - 1)} className={CLASS_2} style={chev('left', index <= 0)}><span style={{display: 'flex', transform: 'rotate(90deg)'}}><Icon name="chevron" size={18} /></span></button>
+            <button type="button" aria-label="Next image" disabled={index >= n - 1} onClick={() => go(index + 1)} className={CLASS_2} style={chev('right', index >= n - 1)}><span style={{display: 'flex', transform: 'rotate(-90deg)'}}><Icon name="chevron" size={18} /></span></button>
+            <div className="absolute flex justify-center" style={{left: 0, right: 0, bottom: 10, gap: 5, zIndex: 2}}>
+                {slides.map((_, i) => <button type="button" key={i} aria-label={`Image ${i + 1}`} onClick={() => go(i)} style={{width: 6, height: 6, borderRadius: 999, border: 0, padding: 0, background: index === i ? 'rgba(29,29,31,0.75)' : 'rgba(29,29,31,0.22)'}} />)}
+            </div>
+        </>}
+    </div>;
+}
+function WatchSlides({p, looks, dark}: any) {
+    const plan = watchSlidePlan((p.photos || []).length, looks.map((l: any) => (l.aiImages || []).length));
+    const surfaceOf = (pieces: Piece[]) => mix((pieces.filter(p => p.slot < 3)[0] || pieces[0] || p.piece)?.accent || '#B8B0A4', SURFACE, 0.1);
+    const photo = (url: string, alt: string, key: string, surface: string, badge = false) => <PhotoFrame key={key} url={url} alt={alt} surface={surface} shadow dark={dark} badge={badge} />;
+    const arranged = (look: any) => {
+        const base = [...look.pieces, ...(look.otherPieces || []).map((x: Piece) => ({...x, slot: 9, unclassified: true}))];
+        const pieces = collagePieces(base, look.warmPieces || [], (look.warmPieces || []).length > 0);
+        return {pieces: pieces.length ? pieces : [p.piece], merged: pieces.length > base.length};
+    };
+    const slides = plan.length ? plan.map(s => {
+        if (s.kind === 'photo') return photo(p.photos[s.index], p.piece.short || p.record.name, 'photo-' + s.index, surfaceOf([p.piece]));
+        const look = looks[s.look];
+        const view = arranged(look);
+        if (s.kind === 'tryon') return photo(look.aiImages[s.index], s.index === 1 ? 'AI-generated try-on without the warm layer' : 'AI-generated try-on of the complete outfit, all layers', 'try-' + look.record.id + '-' + s.index, surfaceOf(view.pieces), true);
+        return <LookCollage key={look.record.id} pieces={view.pieces} aiImages={[]} dark={dark} mediaKey={look.record.id} mergedWarm={view.merged} quiet collageLabel={view.merged ? 'Outfit collage including warm layer' : 'Outfit collage'} />;
+    }) : [<LookCollage key={p.record.id} pieces={[p.piece]} aiImages={[]} dark={dark} mediaKey={p.record.id} mergedWarm={false} quiet collageLabel="Product photo" />];
+    return <ImageCarousel slides={slides} mediaKey={`${p.record.id}|${plan.map(s => s.kind + s.look + s.index).join(',')}`} />;
+}
+function WatchCard({p, looks, counts, t, canDecide, canReason, canNote, canMove, onOpen, onDecide, onNote, onMove}: any) {
+    const [mode, setMode] = useState<null | 'pass' | 'note' | 'move'>(null);
+    const [text, setText] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const liked = p.decision === 'Liked', passed = p.decision === 'Passed';
+    const name = p.piece.short || p.record.name;
+    const sub = t.sub, ink = t.ink, dark = t.dark;
+    const red = dark ? COLOR_13 : COLOR_14, blue = dark ? COLOR_12 : COLOR_15;
+    const meta = [p.price, outfitProgress(counts), p.status === 'Promoting' ? 'Move pending' : ''].filter(Boolean).join(' · ');
+    const iconBtn = (on: boolean, tint: string) => ({width: 44, height: 44, borderRadius: 999, color: on ? tint : sub, background: 'transparent', transition: 'color 160ms ease'});
+    const run = async (fn: () => Promise<any>) => {setBusy(true); setError(''); try {await fn();} catch (e: any) {setError(e?.message || 'Unable to save. Retry after checking the record.');} finally {setBusy(false);}};
+    const open = (next: 'pass' | 'note' | 'move') => {setText(next === 'note' ? (p.notes || '') : (p.passReason || '')); setMode(mode === next ? null : next);};
+    const editor = (placeholder: string, saveLabel: string, onSave: () => Promise<any>) => mode && mode !== 'move' ? <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
+        <textarea autoFocus value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} rows={3} aria-label={mode === 'pass' ? 'Pass reason' : 'Item note'} className="rounded-2xl" style={{padding: 12, background: dark ? COLOR_18 : COLOR_9, color: ink, border: `1px solid ${dark ? COLOR_19 : COLOR_20}`, outline: 'none', fontSize: 16, fontFamily: UI_FONT}} />
+        <div className="flex" style={{gap: 8}}>
+            <button type="button" disabled={busy} className="flex-1 rounded-full" style={{height: 44, fontSize: 15, fontWeight: 600, color: dark ? COLOR_1 : COLOR_9, background: mode === 'pass' ? red : ink, opacity: busy ? 0.6 : 1}} onClick={() => run(async () => {await onSave(); setMode(null);})}>{saveLabel}</button>
+            <button type="button" className="rounded-full" style={{height: 44, padding: '0 20px', fontSize: 15, fontWeight: 500, background: dark ? COLOR_7 : COLOR_2, color: ink}} onClick={() => setMode(null)}>Cancel</button>
+        </div>
+    </div> : null;
+    return <article>
+        <WatchSlides p={p} looks={looks} dark={dark} />
+        <button type="button" onClick={onOpen} aria-label={`Open outfits for ${name}`} className="flex w-full items-start text-left" style={{padding: '8px 4px 0', gap: 8, background: 'none', border: 0, color: ink, cursor: 'pointer'}}>
+            <div className="min-w-0 flex-1" style={{fontSize: 16, fontWeight: 600, lineHeight: '21px', letterSpacing: '-0.01em', overflowWrap: 'anywhere'}}>{name}</div>
+            <span aria-hidden="true" className={CLASS_2} style={{width: 21, height: 21, color: sub, transform: 'rotate(-90deg)'}}><Icon name="chevron" size={16} /></span>
+        </button>
+        <div className="relative flex items-center justify-between" style={{marginTop: 0, gap: 6, padding: '0 4px'}}>
+            <span className={CLASS_8} style={{gap: 6, minHeight: 44, color: sub, fontSize: 13, fontWeight: 500, flex: 1}}><span className="truncate">{meta}</span></span>
+            <div className="flex shrink-0 items-center" style={{gap: 2}}>
+                {canNote && <button type="button" aria-label={p.notes ? 'Edit item note' : 'Add an item note'} title={p.notes ? 'Edit item note' : 'Add an item note'} aria-expanded={mode === 'note'} disabled={busy || mode === 'pass'} onClick={() => open('note')} className={CLASS_2} style={iconBtn(mode === 'note' || !!p.notes, ink)}><Icon name="note" size={19} filled={!!p.notes} /></button>}
+                {canDecide && <button type="button" aria-label={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} title={passed && mode !== 'pass' ? 'Passed. Tap to undo' : 'Reject item'} aria-pressed={passed} aria-expanded={mode === 'pass'} disabled={busy || mode === 'note'} onClick={() => {if (passed && mode !== 'pass') {run(() => onDecide('clear', '')); return;} if (!canReason) {run(() => onDecide('pass', '')); return;} open('pass');}} className={CLASS_2} style={iconBtn(mode === 'pass' || passed, red)}><Icon name="down" /></button>}
+                {canMove && <button type="button" aria-label={p.status === 'Promoting' ? 'Resume wardrobe move' : 'Move to wardrobe'} title={p.status === 'Promoting' ? 'Resume wardrobe move' : 'Move to wardrobe'} aria-expanded={mode === 'move'} disabled={busy || mode === 'pass' || mode === 'note'} onClick={() => open('move')} className={CLASS_2} style={iconBtn(mode === 'move' || p.status === 'Promoting', ink)}><Icon name="hanger" /></button>}
+                {canDecide && <button type="button" aria-label={liked ? 'Liked. Tap to undo' : 'Accept item'} title={liked ? 'Liked. Tap to undo' : 'Accept item'} aria-pressed={liked} disabled={busy || !!mode} onClick={() => run(() => onDecide(liked ? 'clear' : 'like', ''))} className={CLASS_2} style={iconBtn(liked, blue)}><Icon name="up" filled={liked} /></button>}
+            </div>
+        </div>
+        {editor(mode === 'pass' ? 'Optional pass reason' : 'Your note on this item', mode === 'pass' ? 'Save' : 'Save note', () => mode === 'pass' ? onDecide('pass', text) : onNote(text))}
+        {mode === 'move' && <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
+            <button type="button" disabled={busy} className="rounded-full" style={{height: 44, border: 0, fontWeight: 600, background: t.pageBg, color: ink}} onClick={() => run(async () => {await onMove(false); setMode(null);})}>I have ordered this</button>
+            <button type="button" disabled={busy} className="rounded-full" style={{height: 44, border: 0, fontWeight: 600, background: t.pageBg, color: ink}} onClick={() => run(async () => {await onMove(true); setMode(null);})}>I already own this</button>
+            <button type="button" className="rounded-full" style={{height: 44, border: 0, fontWeight: 500, background: dark ? COLOR_7 : COLOR_2, color: ink}} onClick={() => setMode(null)}>Cancel</button>
+        </div>}
+        {error && <div role="alert" style={{color: COLOR_23, fontSize: 13}}>{error}</div>}
+    </article>;
 }
 function ItemDecision({p,t,busy,canDecide,canReason,run,onDecide}:any) {
     const [passing,setPassing]=useState(false),[text,setText]=useState(p.passReason||'');
@@ -1601,9 +1738,9 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
         {error&&<div role="alert" style={{color:COLOR_23}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
     </form>;
 }
-function WatchDetail({p,looks,t,onBack,canEdit,canMove,canDecide,canReason,onDecide,onSaveNote,onMove,onSaveLook,canJudge}:any) {
+function WatchDetail({p,looks,t,initialTab,onBack,canEdit,canMove,canDecide,canReason,onDecide,onSaveNote,onMove,onSaveLook,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [tab,setTab]=useState('details'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const [tab,setTab]=useState(initialTab==='outfits'?'outfits':'details'),[editing,setEditing]=useState(false),[note,setNote]=useState(p.notes),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock','Accepted'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
     const searched=looks.filter((o:any)=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map((x:Piece)=>x.short||x.name),...o.warmPieces.map((x:Piece)=>x.short||x.name),...o.insulPieces.map((x:Piece)=>x.short||x.name),...(o.otherPieces||[]).map((x:Piece)=>x.short||x.name)].join(' '),query));
     const shown=filtered(searched,groups,values);

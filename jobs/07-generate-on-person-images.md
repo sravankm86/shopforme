@@ -122,7 +122,7 @@ For Shopping picks, also apply the exact-product gate in Step 1 below.
   when there is one attachment, or two for a look with a warm garment, and the
   signature is current: v3 when Shopping picks is non-empty, otherwise the v2/v1 check above. Show each available valid image; do not hide a warm-layer
   look's single valid image. Warm-layer variant precedes base-only. No placeholder when prerequisites
-  are missing. Shopping cards use the same square collage, AI badge and dots as Outfits. Record batch outcome and skipped reasons in Decisions (Note),
+  are missing. Shopping list cards use that same square: product photos, then each suggestion's warm-integrated collage, then that outfit's try-on, with chevrons and dots and no caption under the slides. Outfit cards on the Outfits tab still show the AI try-on first, then the flat-lay, with the same AI badge. Record batch outcome and skipped reasons in Decisions (Note),
   and report counts with a link to the interface. Do not store private images in
   the decision itself.
 
