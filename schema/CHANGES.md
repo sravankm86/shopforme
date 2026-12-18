@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.21
+Current version: 4.22
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification. Any shared method or interface change other agents must follow requires a repo commit and CHANGES/schema version in the same change. Publisher owns verification and version bump; report exact mismatch and stop.
+
+## 4.22
+- Method only. No new table, field, choice, record migration, or interface rebuild. Easy Mode chat playbooks: `jobs/easy-mode.md` and jobs 9–11. Agents file a photo or link through chat. Manual Mode stays the interface.
+- Three Easy Mode exceptions, none of which waive `model/execution-contract.md`: a job 9 studio image may be generated from the person's own photo when no exact listing exists, with that photo kept second; job 10 sets Locked on an outfit the person presents as one they wore; a piece missing from that outfit is added through job 9.
+- Owned Scenario preference stays R-S1. Easy Mode may propose tags in chat. It writes an owned tag only from the person's words or from the occasion of a worn outfit they just presented. Watchlist scenario tags stay on the shopping row.
 
 ## 4.21
 - Instruction-only plus field-description update; no new fields, choices, outfit/wardrobe migration or UI rebuild. Mandatory execution-contract.md for instruction capture, hard-rule precedence, preflight capacity/shortfall, numerical fresh audit, individually approved preference guesses, exact fact evidence and cross-source identity, mixed orders/UPC returns, exhaustive status eligibility, fresh advice and minimal single-UX design. Include executable normalized-snapshot outfit validator and synthetic tests.

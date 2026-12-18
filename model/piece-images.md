@@ -40,8 +40,9 @@ known facts and authentic photos to identify the exact style and color; use
 the same search steps on any identified product page. Before attaching an
 image, verify the style/ID and color against the piece and its source. Never
 silently use another color, a visually similar style, a generic substitute,
-or a generated representation. Respect access limitations; do not claim an
-image was fetched or uploaded if it was not accessible.
+or a generated representation. Job 9's studio fallback, below, is the only
+exception. Respect access limitations; do not claim an image was fetched or
+uploaded if it was not accessible.
 
 Attach all distinct verified gallery images, standalone views first. Re-read
 the Airtable record and verify that every intended attachment was saved, is
@@ -73,3 +74,15 @@ judgments, or the user's styling notes.
 
 ## Fact and colorway verification
 Use person-stated variant, exact wearer/order, exact product page, then resale/demo as a lead. Preserve confirmed fact conflicts and notes. If the style has multiple colorways and the source does not confirm which, leave Color blank and no guessed gallery. Authentic photo can establish color; alternate retailer's exact verified style/color gallery is allowed only with documented source. Flag placeholders; no claims from unverified images or values. See execution-contract.md.
+
+## Easy Mode studio image
+
+Job 9 may attach a generated studio-white flat-lay or ghost mannequin made from
+the person's own photo when no exact official colorway image exists, and must
+keep that phone photo (or the outfit crop) as the next `Photos` attachment.
+Generate only after color is established by that photo or by an exact listing.
+See `jobs/easy-mode.md` and `jobs/09-easy-add-wardrobe-piece.md`. Notes record
+that the primary was generated. It is not a verified retailer gallery image.
+Do not drop it, do not drop the original, and do not swap in a different color.
+That pair counts as image-ready for an Easy Mode collage: standalone primary
+first. Jobs 1, 2, 6 and 7 still do not generate a product image.

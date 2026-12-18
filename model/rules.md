@@ -36,7 +36,11 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
   Agents never edit, replace, rebuild or retire it. Only the person unlocks it.
   Job 7 may attach/update only its three independently attributed derived-image
   fields on a locked look; never alter composition, feedback, lock, status or
-  original `Last updated by`. The only other exception is the exact purchased-source substitution in watchlist.md.
+  original `Last updated by`. Purchase transfer may substitute the exact purchased
+  source, per watchlist.md, and still must not redesign the look.
+  Easy Mode job 10 may set Locked when the person presents an outfit they already
+  wore. That records their accept of that look. It does not let an agent lock a
+  look the agent composed. Job 11 leaves suggestions unlocked.
 - **R-L6 Reject.** Reject is the thumbs-down feedback signal: the person does
   not like the look. Require at least one of the six Rejection reasons for new rejection (taxonomy.md §10), with an optional contextual note. Keep the reason, hide it from active looks, and avoid
   repeating the rejected combination, irrespective of occasion, name or retirement.
