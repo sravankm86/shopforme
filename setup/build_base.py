@@ -283,7 +283,7 @@ def main():
     print("\nDone with the API part. By hand:")
     for tname, f in manual:
         print(f"  - {tname}: add field '{f['name']}' ({f['type']}). {f.get('description', '')}")
-    print("  - Person-defined choices (Occasion, Scenario preference): set them to the")
+    print("  - Person-defined choices (Occasion, Scenario preference, Scenarios): set them to the")
     print("    person's own terms in Terms, then in each select field.")
     print("  - Interface: follow interface/outfits-v2-spec.md (custom element on Outfits).")
     print(f"\nBase id: {base_id}. Give an agent this id and the repo; it starts at START_HERE.md.")

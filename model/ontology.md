@@ -92,7 +92,7 @@ A look is valid when all of these hold. The ids point to [rules.md](rules.md).
 | Broken look | a linked piece is no longer Kept |
 | Piece usage | number of live looks that use the piece, per scenario and overall |
 | Layer coverage | For each Cold look, report linked Warm and Insulation individually; either may be absent without a gap. |
-| Pick value | distinct Locked outfits a watchlist item enables. Shopping shows that only as accepted/total outfits accepted. Pending and rejected stay in the total and in taste scoring, and are not shown as their own counts. Multi-pick looks are conditional. Item Liked/Passed is a separate product decision on the watchlist row and is not this count |
+| Pick value | distinct Locked outfits a watchlist item enables. Shopping shows only the count of available outfits (Locked + Pending), for example `2 outfits`. Rejected outfits are omitted from that count and from the card carousel. Pending stays in the available count and in taste scoring, and is not shown as its own count. Multi-pick looks are conditional. Item Liked/Passed is a separate product decision on the watchlist row and is not this count |
 | Gap | evidence-backed repeat/size/coverage/layer/condition need, not an absent optional layer; see model/gaps.md |
 
 ## Inference the agent may make, and what it may not

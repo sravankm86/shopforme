@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.12
+Current version: 4.13
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,13 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.13
+- Add Shopping Shortlist.Scenarios, a person-defined multiple select of occasion terms (examples: Home, Office, Casual outing, School). Show those scenarios on each Shopping card and on item Details, with the same icons as a wardrobe piece. When the field is missing or blank, show the distinct scenarios of the item's linked non-rejected outfits, so existing rows display before any backfill. No record migration. No new table. No new My Wardrobe field. Scenario preference is unchanged.
+- Shopping card actions are Note, Thumbs-down, and Lock, in that order, matching the Outfits icon set. Lock writes Decision Liked, clears Pass reason, sets Decided on, and keeps the item on the Watchlist; tap again to undo. Thumbs-down writes Decision Passed, an optional Pass reason, and Status Archived unless the row is Promoting or a purchase status; tap again under Archived to undo. Note writes Notes. Card buttons act on the watchlist item. Opening the item still lands on its Outfits tab. Remove Move to wardrobe from the card and from Details. Jobs 1 and 6 still perform a confirmed purchase; the interface does not start one.
+- Shopping prices use a currency symbol. A sale shows the current price and the original price with strikethrough, not a currency code or "Sale · was".
+- Replace `<accepted>/<total> outfits accepted` with the count of available outfits (distinct Locked + Pending). For example, `2 outfits` or `1 outfit`. Rejected outfits leave that count and the card carousel. Accepted and pending stay. No Assessment.
+- Rebuild and verify both interface entry points. Both bundles stay under 98 KB. Then advance global schema_version and the repo_version mirror.
 
 ## 4.12
 - Interface: the Shopping list uses full-width cards in the Outfits card layout. Each image frame is one carousel — every Shopping Shortlist.Images attachment, then each suggested outfit as the warm-integrated collage, then that outfit's valid try-on — with swipe, chevrons and dots, and no caption under the slides. Round icon buttons on the card write the item only: Accept and Reject use the existing Decision, Pass reason, Decided on and Status rules; the note button writes the existing Notes field; the hanger runs the existing wardrobe move. Accept never creates a wardrobe record. Outfit Accept, Reject and note stay on the item's Outfits tab. Progress stays `<accepted>/<total> outfits accepted`. No Assessment. No new tables or fields.

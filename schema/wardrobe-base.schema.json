@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.12",
+  "version": "4.13",
   "tables": [
     {
       "name": "Users",
@@ -550,7 +550,7 @@
     },
     {
       "name": "Shopping Shortlist",
-      "description": "Candidate products. The person sets Decision (Liked or Passed) from Shopping Details.",
+      "description": "Candidate products. The person sets Decision (Liked or Passed) from Shopping. Liked means they are considering this item.",
       "fields": [
         {
           "name": "Product",
@@ -682,6 +682,23 @@
           ],
           "person_defined": true,
           "note": "Choices are the person's own terms (Terms table). The list is an example."
+        },
+        {
+          "name": "Scenarios",
+          "type": "multipleSelects",
+          "choices": [
+            "Home",
+            "Office",
+            "Casual outing",
+            "Formal outing",
+            "Event",
+            "School",
+            "Workout",
+            "Outdoor activity"
+          ],
+          "person_defined": true,
+          "note": "Choices are the person's own terms (Terms table). The list is an example.",
+          "description": "Proposed occasions for this watchlist piece. When blank, the interface shows the distinct scenarios of linked non-rejected outfits. Do not mass-backfill."
         },
         {
           "name": "Users",
