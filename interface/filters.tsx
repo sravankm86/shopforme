@@ -35,7 +35,7 @@ function Tile({o,n,on,dark,tap,unit}){
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  return <div style={{flex:'1 0 64px',minWidth:0,position:'relative'}}><button type="button" title={o.label+' · '+n+' '+unit} aria-label={o.label+', '+n+' '+unit} aria-pressed={on} onPointerDown={()=>{held.current=false;setTip(false);timer.current=setTimeout(()=>{held.current=true;setTip(true);},500);}} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onBlur={()=>setTip(false)} onClick={()=>{if(held.current){held.current=false;setTip(false);return;}setTip(false);tap();}} style={{...center,width:'100%',height:50,border:0,borderRadius:13,position:'relative',background:on?(dark?'#F5F5F7':'#E8E0FF'):(dark?'#323235':'#FFF'),color:on?'#222':dark?'#F5F5F7':'#222',boxShadow:on?'0 0 0 2px #AD8AFB,0 4px 9px #0004':'0 2px 6px #0003',cursor:'pointer'}}><Glyph name={o.icon} size={24}/><span style={{position:'absolute',top:3,right:3,fontSize:11,lineHeight:'17px',minWidth:18,borderRadius:12,padding:'0 4px',fontWeight:700,background:on?'#CFB8FF':dark?'#D2D2D5':'#E6E4E8',color:'#222'}}>{n}</span></button>{tip&&<span role="tooltip" style={{position:'absolute',left:0,right:0,top:'100%',zIndex:4,whiteSpace:'normal',textAlign:'center',background:dark?'#eee':'#333',color:dark?'#222':'white',fontSize:11,padding:4,borderRadius:6}}>{o.label}</span>}</div>;
 }
-export function CompactFilters({dark,rows,groups,values,defaults={},onChange,query,setQuery,unit,add,addLabel='Add',active=true,shownCount}){
+export function CompactFilters({dark,rows,groups,values,defaults={},onChange,query,setQuery,unit,add,addLabel='Add',active=true,shownCount,explore}){
  const [draft,setDraft]=useState(null),[search,setSearch]=useState(false);
  const ink=dark?'#F5F5F7':'#1D1D1F',bg=dark?'#111113':'#FAFAF8',card=dark?'#242426':'#FFF';
  useEffect(()=>{if(!active){setDraft(null);}},[active]);
@@ -49,6 +49,7 @@ export function CompactFilters({dark,rows,groups,values,defaults={},onChange,que
    <div style={{display:'flex',gap:9}}>
     <button type="button" aria-label="Search" aria-expanded={search} style={button} onClick={()=>{if(search)setQuery('');setSearch(!search);}}><Glyph name="search"/></button>
     <button type="button" aria-label={'Filters, '+badge+' active'} aria-expanded={!!draft} style={button} onClick={()=>setDraft({...values})}><Glyph name="filter"/>{badge>0&&<span style={{position:'absolute',top:-4,right:-3,background:'#CEB8FF',color:'#222',borderRadius:99,minWidth:17,fontSize:11,fontWeight:700,padding:'1px 4px'}}>{badge}</span>}</button>
+    {explore&&<button type="button" style={{...button,width:'auto',padding:'0 12px',fontWeight:650,fontSize:13}} onClick={explore}>Explore</button>}
     {add&&<button type="button" aria-label={addLabel} style={{...button,background:ink,color:bg}} onClick={add}><Glyph name="plus"/></button>}
    </div>
   </div>

@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.15
+Current version: 4.16
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,10 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.16
+- Interface-only Explore entry point beside search/filter/add icons on Outfits; no new tab, table, field, record migration, or Insights change. Opens an occasion-focused view (initially current browse occasion, otherwise All occasions), counts active scoped outfits once across weather, and provides three clickable routes: Unlocked outfits (existing non-retired/non-rejected owned looks with Locked=false), Shopping watchlist (existing active non-passed non-promoting items matching selected occasion tags, with actual non-rejected non-retired linked look fallback when blank), Most repeated pieces (actual distinct same-scope outfit usage across layer links; show counts, not judgments).
+- Reuse OutfitCard and Shopping cards/details/feedback; links back to Explore and normal Browse, retaining browse filters. Do not generate outfits/products, assert purchase impact, invent a target, or interpret repetition as bad style. Member switches clear Explore state. Rebuild and verify both existing interface elements before advancing schema_version and repo_version.
 
 ## 4.15
 - Interface only, on top of 4.14. No new field and no record migration. Shopping cards and the item deep-dive use the Wardrobe and Outfits carousel. Horizontal scroll-snap and passive dots only. No previous or next arrows. The item title has no chevron.
