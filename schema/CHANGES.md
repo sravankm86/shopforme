@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.11
+Current version: 4.12
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,10 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.12
+- Interface: the Shopping list uses full-width cards in the Outfits card layout. Each image frame is one carousel — every Shopping Shortlist.Images attachment, then each suggested outfit as the warm-integrated collage, then that outfit's valid try-on — with swipe, chevrons and dots, and no caption under the slides. Round icon buttons on the card write the item only: Accept and Reject use the existing Decision, Pass reason, Decided on and Status rules; the note button writes the existing Notes field; the hanger runs the existing wardrobe move. Accept never creates a wardrobe record. Outfit Accept, Reject and note stay on the item's Outfits tab. Progress stays `<accepted>/<total> outfits accepted`. No Assessment. No new tables or fields.
+- Rebuild and verify both interface entry points, then advance global schema_version and the repo_version mirror. No record migration.
 
 ## 4.11
 - Shopping Details can accept or reject the watchlist item itself, using existing Shopping Shortlist fields only. Accept writes Decision Liked, clears Pass reason, sets Decided on, and sets Status to Watchlisted unless the row is already Watchlisted, Promoting, or a purchase status (Purchased, bought, owned, moved, or kept). Reject writes Decision Passed, an optional Pass reason, and Decided on, and sets Status to Archived unless the row is Promoting or a purchase status. Undo clears Decision, Pass reason, and Decided on, and restores Watchlisted only when undoing a pass from Archived, Passed, or Removed.
