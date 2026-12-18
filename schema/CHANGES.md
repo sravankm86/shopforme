@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.18
+Current version: 4.19
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,11 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification.
+
+## 4.19
+- Explore's Repeated pieces section includes only pieces appearing in more than two distinct active owned outfits for the selected occasion. Count all three garment-link fields once per outfit, across both weather modes, regardless of lock state. Exclude rejected, retired and watchlist looks.
+- Group by the nine canonical garment categories; provide All and clickable nonempty category filters, each showing the number of qualifying pieces. Keep inline photo tiles, outfit counts and the exact outfit drill-down; preserve the selected category on return, reset on scenario/member/tab changes. Missing/invalid classification is labeled Needs category for correction, not a taxonomy value.
+- Treat repetition as neutral evidence, not a universal problem or an automatic buying signal. A category/occasion's acceptability depends on the person's context and explicit scoped rules; never equate the Explore threshold with styling repeat limits. No changes to generation, Insights, taxonomy or records. Rebuild and publish both custom elements.
 
 ## 4.18
 - Explore is scenario-first. Tap a standing occasion card (locked owned outfits / target across weather once); open Reimagine your outfits (existing unlocked owned outfits), Expand your wardrobe (existing relevant watchlist), and inline Repeated pieces (tap any piece for the exact active outfits containing it). No new analytics or speculative look counts. Existing outfit and shopping cards and actions are reused; back returns through the scenario grid. Both interface entry points share the implementation.

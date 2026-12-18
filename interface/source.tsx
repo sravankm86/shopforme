@@ -87,6 +87,7 @@ type Piece = {
     short: string | null;
     mode: string;
     isShorts: boolean;
+    garmentCategory?: string;
     source?: 'Wardrobe' | 'Watchlist';
     ordered?: boolean;
 };
@@ -261,6 +262,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
             photo: url,
             w: th?.width || first?.width || 1000,
             h: th?.height || first?.height || 1000,
+            garmentCategory: canonicalCategory(cat),
             slot: wtype && r.getCellValueAsString(wtype) === 'Dress Jacket' ? 1 : SLOT[cat] ?? 9,
             ...c,
             cut: cutout ? r.getCellValueAsString(cutout).trim() || null : null,
@@ -341,9 +343,9 @@ function Deck(props: any) {
     const outfitRecords = useScopedRecords(outfits);
     const wardrobeRecords = useScopedRecords(wardrobe);
     const shoppingRecords=useScopedRecords(props.shop);
-    const [explore,setExplore]=useState(''),[exploreOcc,setExploreOcc]=useState(''),[repeatId,setRepeatId]=useState('');
+    const [explore,setExplore]=useState(''),[exploreOcc,setExploreOcc]=useState(''),[repeatId,setRepeatId]=useState(''),[repeatCategory,setRepeatCategory]=useState('');
     const [targetDraft,setTargetDraft]=useState<string|null>(null),[targetBusy,setTargetBusy]=useState(false),[targetError,setTargetError]=useState('');
-    useEffect(()=>{if(props.active===false){setExplore('');setExploreOcc('');setRepeatId('');setTargetDraft(null);setTargetError('');}},[props.active]);
+    useEffect(()=>{if(props.active===false){setExplore('');setExploreOcc('');setRepeatId('');setRepeatCategory('');setTargetDraft(null);setTargetError('');}},[props.active]);
     // Tapping the selected chip again clears it; no chip selected means no filter.
     // Both choices are remembered on the device.
     const [scenario, setScenarioRaw] = useState<string>(() => {
@@ -483,7 +485,9 @@ function Deck(props: any) {
     };
     const exploreLooks=rows.filter(o=>!exploreOcc||o.sc.includes(exploreOcc));
     const unlockedLooks=exploreLooks.filter(o=>!o.isLocked);
-    const repeated=Object.entries(usageOf(exploreLooks)).filter(([,ls])=>ls.length>1).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+    const repeated=Object.entries(usageOf(exploreLooks)).filter(([,ls])=>ls.length>2).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+    const repeatGroups=[...GARMENT_CATEGORIES,'Needs category'].map(n=>({name:n,pieces:repeated.filter(([id])=>(byId[id]?.garmentCategory||'Needs category')===n)})).filter(g=>g.pieces.length);
+    const repeatSelection=repeatGroups.some(g=>g.name===repeatCategory)?repeatCategory:'';
     const sp=props.shop;
     const sf=(n:string)=>fieldIn(sp,n);
     const shopItems=shoppingRecords.filter(r=>{
@@ -528,7 +532,7 @@ function Deck(props: any) {
                 <h2 style={{fontSize:24,fontWeight:700,marginBottom:12}}>{exploreTitle}</h2>
                 {explore==='home'?<div style={tileGrid}>{scenarioOptions.map(n=>{
                     const count=lockedCount(n),t=goal(targetFor(n));
-                    return <button type="button" key={n} onClick={()=>{setExploreOcc(n);goExplore('scenario')}} style={{...tileStyle,aspectRatio:'1/1',display:'flex',flexDirection:'column',justifyContent:'space-between'}}>
+                    return <button type="button" key={n} onClick={()=>{setExploreOcc(n);setRepeatCategory('');goExplore('scenario')}} style={{...tileStyle,aspectRatio:'1/1',display:'flex',flexDirection:'column',justifyContent:'space-between'}}>
                         <Glyph name={occIcon(n)||'help'} size={24}/><strong style={{fontSize:17}}>{n}</strong>
                         <div><strong style={{fontSize:24}}>{count}{t?' / '+t:''}</strong><div style={{color:sub,fontSize:13}}>{t?'Locked outfits':'Locked · No target'}</div>{progress(count,t)}</div>
                     </button>
@@ -542,10 +546,11 @@ function Deck(props: any) {
                     {exploreTile('Reimagine your outfits',unlockedLooks.length+' unlocked outfits',()=>goExplore('unlocked'),unlockedLooks[0]?.aiImages[0]||unlockedLooks[0]?.pieces[0]?.photo)}
                     {exploreTile('Expand your wardrobe',shopItems.length+' watchlist '+(shopItems.length===1?'item':'items'),()=>goExplore('watch'),pickPhoto)}
                     <h3 style={{fontSize:19,fontWeight:700,marginTop:6}}>Repeated pieces</h3>
-                    <div style={tileGrid}>{repeated.map(([id,ls])=><button type="button" key={id} onClick={()=>{setRepeatId(id);goExplore('piece')}} style={tileStyle}>
+                    {repeatGroups.length>0&&<div className="flex flex-wrap gap-2">{[{name:'',pieces:repeated},...repeatGroups].map(g=><button key={g.name} type="button" aria-pressed={repeatSelection===g.name} onClick={()=>setRepeatCategory(g.name)} style={{borderRadius:18,padding:'8px 12px',background:repeatSelection===g.name?ink:track,color:repeatSelection===g.name?pageBg:ink}}>{g.name||'All'} · {g.pieces.length}</button>)}</div>}
+                    {repeatGroups.filter(g=>!repeatSelection||g.name===repeatSelection).map(g=><React.Fragment key={g.name}><strong>{g.name}</strong><div style={tileGrid}>{g.pieces.map(([id,ls])=><button type="button" key={id} onClick={()=>{setRepeatId(id);goExplore('piece')}} style={tileStyle}>
                         {byId[id]?.photo?<img src={byId[id].photo!} alt="" style={{width:'100%',aspectRatio:'1/1',objectFit:'contain',borderRadius:10,background:SURFACE}}/>:<div style={{aspectRatio:'1/1',background:track,borderRadius:10}}/>}
                         <strong style={{display:'block',marginTop:8}}>{byId[id]?.short||byId[id]?.name||'Piece'}</strong><span style={{color:sub}}>{ls.length} outfits</span>
-                    </button>)}</div>{!repeated.length&&<p style={{color:sub}}>No repeated pieces.</p>}
+                    </button>)}</div></React.Fragment>)}{!repeated.length&&<p style={{color:sub}}>No pieces in 3 or more outfits.</p>}
                 </div>:explore==='watch'?<Shop shop={sp} outfits={outfits} wardrobe={wardrobe} terms={props.terms} activeTab={props.active} exploreIds={exploreIds}/>:<div style={{display:'flex',flexDirection:'column',gap:24}}><p style={{color:sub}}>{drill.length} {drill.length===1?'outfit':'outfits'}</p>{drill.map(o=>card(o,true))}{!drill.length&&<p style={{color:sub}}>No outfits to review.</p>}</div>}
             </div>:<>
             <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:pageBg}}>
