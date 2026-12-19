@@ -1,0 +1,136 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { getDb } from '@/db';
+import { activityLog, outfitItems, outfits } from '@/db/schema';
+import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
+
+const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
+
+const PatchOutfitSchema = z.object({
+  isLocked: z.boolean().optional(),
+  isRejected: z.boolean().optional(),
+  isRetired: z.boolean().optional(),
+  rejectReason: z.string().max(1000).optional(),
+  rejectionReasons: z.array(z.enum(REJECTION_REASONS)).optional(),
+  name: z.string().max(120).optional(),
+  scenarioId: z.string().uuid().optional(),
+  items: z
+    .array(
+      z.object({
+        itemId: z.string().uuid(),
+        role: z.enum(['base', 'warm', 'insulation']),
+      }),
+    )
+    .min(1)
+    .optional(),
+});
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const session = await requireAppSession();
+  if (!session) return unauthorized();
+
+  const { id } = await context.params;
+  const parsed = PatchOutfitSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid update payload');
+  }
+  const patch = parsed.data;
+  const db = getDb();
+
+  const [existing] = await db
+    .select()
+    .from(outfits)
+    .where(and(eq(outfits.id, id), eq(outfits.householdId, session.householdId)))
+    .limit(1);
+
+  if (!existing) {
+    return NextResponse.json({ error: 'Outfit not found' }, { status: 404 });
+  }
+
+  // Enforce Locked composition protection
+  const isCompositionEdit =
+    patch.items !== undefined || patch.scenarioId !== undefined || patch.name !== undefined;
+  if (existing.isLocked && isCompositionEdit && patch.isLocked !== false) {
+    return NextResponse.json(
+      { error: 'Unlock this outfit before editing its pieces or occasion.' },
+      { status: 409 },
+    );
+  }
+
+  const nextUpdate: Partial<typeof outfits.$inferInsert> = {
+    updatedAt: new Date(),
+  };
+
+  // Enforce mutual exclusivity between Locked and Rejected while preserving contextual notes
+  if (patch.isLocked !== undefined) {
+    nextUpdate.isLocked = patch.isLocked;
+    if (patch.isLocked) {
+      nextUpdate.isRejected = false;
+      nextUpdate.rejectionReasons = [];
+    }
+  }
+  if (patch.isRejected !== undefined) {
+    nextUpdate.isRejected = patch.isRejected;
+    if (patch.isRejected) {
+      nextUpdate.isLocked = false;
+    } else if (patch.rejectionReasons === undefined) {
+      nextUpdate.rejectionReasons = [];
+    }
+  }
+  if (patch.isRetired !== undefined) nextUpdate.isRetired = patch.isRetired;
+  if (patch.rejectReason !== undefined) nextUpdate.rejectReason = patch.rejectReason;
+  if (patch.rejectionReasons !== undefined) nextUpdate.rejectionReasons = patch.rejectionReasons;
+  if (patch.name !== undefined) nextUpdate.name = patch.name.trim();
+  if (patch.scenarioId !== undefined) nextUpdate.scenarioId = patch.scenarioId;
+  if (isCompositionEdit) {
+    nextUpdate.lastUpdatedBy = 'Manual';
+  }
+
+  const [updated] = await db
+    .update(outfits)
+    .set(nextUpdate)
+    .where(and(eq(outfits.id, id), eq(outfits.householdId, session.householdId)))
+    .returning();
+
+  if (patch.items) {
+    const uniqueEdges = new Map<string, { itemId: string; role: 'base' | 'warm' | 'insulation' }>();
+    for (const e of patch.items) uniqueEdges.set(`${e.role}:${e.itemId}`, e);
+    await db.delete(outfitItems).where(eq(outfitItems.outfitId, id));
+    await db.insert(outfitItems).values(
+      [...uniqueEdges.values()].map((e) => ({
+        outfitId: id,
+        itemId: e.itemId,
+        role: e.role,
+      })),
+    );
+  }
+
+  // Record decision event for feedback / judgment changes
+  const summaryParts: string[] = [];
+  if (patch.isLocked === true) summaryParts.push('Locked');
+  if (patch.isLocked === false) summaryParts.push('Unlocked');
+  if (patch.isRejected === true) summaryParts.push('Rejected');
+  if (patch.isRejected === false) summaryParts.push('Restored');
+  if (patch.rejectReason !== undefined && !summaryParts.length) summaryParts.push('Updated note');
+  if (isCompositionEdit) summaryParts.push('Edited composition');
+
+  if (summaryParts.length) {
+    await db.insert(activityLog).values({
+      householdId: session.householdId,
+      userId: existing.userId,
+      kind: 'decision',
+      status: 'logged',
+      title: `Outfit #${existing.outfitNumber}: ${summaryParts.join(', ')}`,
+      body: patch.rejectReason ?? existing.rejectReason ?? '',
+      outfitId: id,
+      triggerSource: 'pwa',
+      payload: { patch },
+    });
+  }
+
+  return NextResponse.json({ outfit: updated });
+}

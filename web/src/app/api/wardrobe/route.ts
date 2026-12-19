@@ -1,0 +1,233 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import {
+  activityLog,
+  insightResolvers,
+  insights,
+  itemOwners,
+  itemScenarios,
+  items,
+  mediaAssets,
+  outfitItems,
+  outfits,
+  policies,
+  scenarios,
+} from '@/db/schema';
+import { requireAppSession, unauthorized } from '@/lib/session';
+
+export async function GET(req: NextRequest) {
+  const session = await requireAppSession();
+  if (!session) return unauthorized();
+
+  const activeMembers = session.members.filter((m) => m.isActive);
+  const requestedUserId = req.nextUrl.searchParams.get('userId');
+  const activeUser =
+    activeMembers.find((m) => m.id === requestedUserId) ??
+    session.members.find((m) => m.id === requestedUserId) ??
+    activeMembers[0] ??
+    session.members[0];
+
+  if (!activeUser) {
+    return NextResponse.json({ error: 'No household users found' }, { status: 404 });
+  }
+
+  const db = getDb();
+  const hhId = session.householdId;
+  const uid = activeUser.id;
+
+  const [
+    userScenarios,
+    sharedOwnerRows,
+    allHouseholdItems,
+    userOutfitsRaw,
+    userPolicies,
+    userInsights,
+    userActivity,
+    householdMedia,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(scenarios)
+      .where(
+        and(
+          eq(scenarios.householdId, hhId),
+          or(eq(scenarios.userId, uid), isNull(scenarios.userId)),
+        ),
+      )
+      .orderBy(asc(scenarios.sortOrder), asc(scenarios.name)),
+    db.select().from(itemOwners).where(eq(itemOwners.userId, uid)),
+    db
+      .select()
+      .from(items)
+      .where(eq(items.householdId, hhId))
+      .orderBy(desc(items.updatedAt)),
+    db.execute(sql`
+      SELECT
+        id, household_id, user_id, scenario_id, outfit_number, name,
+        is_locked, is_rejected, reject_reason, rejection_reasons, is_retired,
+        tryon_signature, tryon_generated_by, last_updated_by,
+        is_tentative, is_broken, is_live, created_at, updated_at
+      FROM v_outfits_classified
+      WHERE household_id = ${hhId}::uuid AND user_id = ${uid}::uuid
+      ORDER BY outfit_number ASC
+    `),
+    db
+      .select()
+      .from(policies)
+      .where(and(eq(policies.householdId, hhId), eq(policies.userId, uid)))
+      .orderBy(asc(policies.kind), desc(policies.updatedAt)),
+    db
+      .select()
+      .from(insights)
+      .where(and(eq(insights.householdId, hhId), eq(insights.userId, uid)))
+      .orderBy(desc(insights.updatedAt)),
+    db
+      .select()
+      .from(activityLog)
+      .where(
+        and(
+          eq(activityLog.householdId, hhId),
+          eq(activityLog.userId, uid),
+          inArray(activityLog.kind, ['question', 'agent_run']),
+        ),
+      )
+      .orderBy(desc(activityLog.createdAt))
+      .limit(80),
+    db
+      .select({
+        id: mediaAssets.id,
+        entityType: mediaAssets.entityType,
+        entityId: mediaAssets.entityId,
+        sortOrder: mediaAssets.sortOrder,
+        isPrimary: mediaAssets.isPrimary,
+        isGenerated: mediaAssets.isGenerated,
+        mimeType: mediaAssets.mimeType,
+      })
+      .from(mediaAssets)
+      .where(eq(mediaAssets.householdId, hhId))
+      .orderBy(asc(mediaAssets.sortOrder)),
+  ]);
+
+  const sharedItemIds = new Set(sharedOwnerRows.map((r) => r.itemId));
+  const scopedItems = allHouseholdItems.filter(
+    (it) => it.userId === uid || it.userId === null || sharedItemIds.has(it.id),
+  );
+  const scopedItemIds = scopedItems.map((i) => i.id);
+
+  const outfitRows = (userOutfitsRaw.rows as Record<string, unknown>[]) ?? [];
+  const outfitIds = outfitRows.map((r) => String(r.id));
+  const insightIds = userInsights.map((g) => g.id);
+
+  const [itemScRows, outfitItemRows, resolverRows] = await Promise.all([
+    scopedItemIds.length
+      ? db.select().from(itemScenarios).where(inArray(itemScenarios.itemId, scopedItemIds))
+      : Promise.resolve([]),
+    outfitIds.length
+      ? db.select().from(outfitItems).where(inArray(outfitItems.outfitId, outfitIds))
+      : Promise.resolve([]),
+    insightIds.length
+      ? db.select().from(insightResolvers).where(inArray(insightResolvers.insightId, insightIds))
+      : Promise.resolve([]),
+  ]);
+
+  // Index relationships cleanly
+  const scenariosByItem = new Map<string, string[]>();
+  for (const row of itemScRows) {
+    const arr = scenariosByItem.get(row.itemId) ?? [];
+    arr.push(row.scenarioId);
+    scenariosByItem.set(row.itemId, arr);
+  }
+
+  const edgesByOutfit = new Map<string, { itemId: string; role: 'base' | 'warm' | 'insulation' }[]>();
+  for (const row of outfitItemRows) {
+    const arr = edgesByOutfit.get(row.outfitId) ?? [];
+    arr.push({ itemId: row.itemId, role: row.role });
+    edgesByOutfit.set(row.outfitId, arr);
+  }
+
+  const resolversByInsight = new Map<string, string[]>();
+  for (const row of resolverRows) {
+    const arr = resolversByInsight.get(row.insightId) ?? [];
+    arr.push(row.itemId);
+    resolversByInsight.set(row.insightId, arr);
+  }
+
+  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean }[]>();
+  for (const m of householdMedia) {
+    const key = `${m.entityType}:${m.entityId}`;
+    const arr = mediaByEntity.get(key) ?? [];
+    arr.push({ id: m.id, isPrimary: m.isPrimary, isGenerated: m.isGenerated });
+    mediaByEntity.set(key, arr);
+  }
+
+  // Compute live outfit usage count per item (counting each distinct live outfit ID once)
+  const liveUsage = new Map<string, Set<string>>();
+  const formattedOutfits = outfitRows.map((o) => {
+    const id = String(o.id);
+    const edges = edgesByOutfit.get(id) ?? [];
+    const isLive = Boolean(o.is_live);
+    if (isLive) {
+      for (const e of edges) {
+        const set = liveUsage.get(e.itemId) ?? new Set<string>();
+        set.add(id);
+        liveUsage.set(e.itemId, set);
+      }
+    }
+    const rawReasons = o.rejection_reasons;
+    const reasons = Array.isArray(rawReasons)
+      ? rawReasons.map(String)
+      : typeof rawReasons === 'string' && rawReasons.startsWith('{')
+        ? rawReasons.slice(1, -1).split(',').map((s) => s.replace(/^"|"$/g, '')).filter(Boolean)
+        : [];
+    return {
+      id,
+      userId: String(o.user_id),
+      scenarioId: String(o.scenario_id),
+      outfitNumber: Number(o.outfit_number),
+      name: String(o.name ?? ''),
+      isLocked: Boolean(o.is_locked),
+      isRejected: Boolean(o.is_rejected),
+      rejectReason: String(o.reject_reason ?? ''),
+      rejectionReasons: reasons,
+      isRetired: Boolean(o.is_retired),
+      isTentative: Boolean(o.is_tentative),
+      isBroken: Boolean(o.is_broken),
+      isLive,
+      tryonSignature: o.tryon_signature ? String(o.tryon_signature) : null,
+      tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,
+      lastUpdatedBy: String(o.last_updated_by ?? ''),
+      items: edges,
+      media: mediaByEntity.get(`outfit_tryon:${id}`) ?? [],
+    };
+  });
+
+  const formattedItems = scopedItems.map((it) => ({
+    ...it,
+    scenarioIds: scenariosByItem.get(it.id) ?? [],
+    media: mediaByEntity.get(`item:${it.id}`) ?? [],
+    liveUsageCount: liveUsage.get(it.id)?.size ?? 0,
+  }));
+
+  const formattedInsights = userInsights.map((g) => ({
+    ...g,
+    resolverItemIds: resolversByInsight.get(g.id) ?? [],
+  }));
+
+  return NextResponse.json({
+    household: { id: hhId, name: session.householdName },
+    authEmail: session.email,
+    members: session.members.map((m) => ({
+      ...m,
+      referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
+    })),
+    activeUserId: uid,
+    scenarios: userScenarios,
+    items: formattedItems,
+    outfits: formattedOutfits,
+    policies: userPolicies,
+    insights: formattedInsights,
+    questions: userActivity.filter((a) => a.kind === 'question'),
+    agentRuns: userActivity.filter((a) => a.kind === 'agent_run'),
+  });
+}

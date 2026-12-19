@@ -1,72 +1,48 @@
-import { auth, signIn, signOut } from '@/lib/auth';
+import { signIn, signOut } from '@/lib/auth';
+import { requireAppSession } from '@/lib/session';
+import { WardrobeApp } from '@/components/WardrobeApp';
+
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const session = await auth();
+  const session = await requireAppSession();
 
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-between px-4 py-6">
-      <section className="space-y-4">
-        <header className="flex items-center justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-60">ShopForMe PWA</p>
+  if (!session) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
+        <div className="space-y-6 rounded-3xl border border-[#E8E6E1] bg-white p-7 shadow-xs dark:border-[#27272A] dark:bg-[#18181B]">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#6E6E73] dark:text-[#A1A1AA]">
+              ShopForMe
+            </p>
             <h1 className="text-2xl font-semibold tracking-tight">Family Wardrobe</h1>
-          </div>
-          {session?.user && (
-            <form
-              action={async () => {
-                'use server';
-                await signOut();
-              }}
-            >
-              <button
-                type="submit"
-                className="rounded-full border border-current/20 px-3 py-1.5 text-xs font-medium"
-              >
-                Sign out
-              </button>
-            </form>
-          )}
-        </header>
-
-        {!session?.user ? (
-          <div className="rounded-2xl border border-current/10 p-5 space-y-4">
-            <p className="text-sm opacity-80">
-              Private family wardrobe app. Sign in with an allowlisted Google account to continue.
-            </p>
-            <form
-              action={async () => {
-                'use server';
-                await signIn('google');
-              }}
-            >
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-[#1D1D1F] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F5F5F7] dark:text-[#111113]"
-              >
-                Sign in with Google
-              </button>
-            </form>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-current/10 p-5 space-y-2">
-            <p className="text-sm font-medium">Signed in as {session.user.email}</p>
-            <p className="text-xs opacity-70">
-              Phase 1 foundation is live. Next: run the Airtable → Neon ETL and enable the Outfits,
-              Wardrobe, Shopping, Inbox, and Settings screens.
+            <p className="text-sm leading-relaxed text-[#6E6E73] dark:text-[#A1A1AA]">
+              Private family wardrobe studio, shopping watchlist, and managed AI stylist. Sign in with an allowlisted Google account to continue.
             </p>
           </div>
-        )}
-      </section>
 
-      <nav
-        aria-label="Primary navigation"
-        className="mt-8 grid grid-cols-4 gap-2 rounded-2xl border border-current/10 p-2 text-center text-xs font-medium"
-      >
-        <span className="rounded-xl py-2 opacity-90">Outfits</span>
-        <span className="rounded-xl py-2 opacity-60">Wardrobe</span>
-        <span className="rounded-xl py-2 opacity-60">Shopping</span>
-        <span className="rounded-xl py-2 opacity-60">Profile</span>
-      </nav>
-    </main>
-  );
+          <form
+            action={async () => {
+              'use server';
+              await signIn('google');
+            }}
+          >
+            <button
+              type="submit"
+              className="h-12 w-full rounded-2xl bg-[#1D1D1F] px-4 text-sm font-semibold text-white transition active:scale-[0.99] dark:bg-[#F5F5F7] dark:text-[#111113]"
+            >
+              Sign in with Google
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  async function handleSignOut() {
+    'use server';
+    await signOut();
+  }
+
+  return <WardrobeApp onSignOut={handleSignOut} />;
 }

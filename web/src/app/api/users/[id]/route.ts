@@ -1,0 +1,66 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { getDb } from '@/db';
+import { users } from '@/db/schema';
+import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
+
+const GARMENT_CATEGORIES = [
+  'Shirts', 'Sweaters', 'Pants', 'Shorts', 'Outerwear',
+  'One-pieces', 'Sets', 'Shoes', 'Accessories',
+] as const;
+
+const PatchUserSchema = z.object({
+  displayName: z.string().min(1).max(80).optional(),
+  isActive: z.boolean().optional(),
+  defaultCurrency: z.string().length(3).optional(),
+  repeatCapOverall: z.number().int().min(1).max(30).optional(),
+  repeatExemptCats: z.array(z.enum(GARMENT_CATEGORIES)).optional(),
+  tryonMode: z.enum(['off', 'on_demand', 'auto']).optional(),
+  homeLocation: z.string().max(120).optional(),
+  sizes: z.array(z.record(z.unknown())).optional(),
+  brands: z.array(z.record(z.unknown())).optional(),
+  budgetRules: z.array(z.record(z.unknown())).optional(),
+});
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const session = await requireAppSession();
+  if (!session) return unauthorized();
+
+  const { id } = await context.params;
+  const parsed = PatchUserSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid settings update');
+  }
+  const patch = parsed.data;
+  const db = getDb();
+
+  const nextUpdate: Partial<typeof users.$inferInsert> = {
+    updatedAt: new Date(),
+  };
+  if (patch.displayName !== undefined) nextUpdate.displayName = patch.displayName.trim();
+  if (patch.isActive !== undefined) nextUpdate.isActive = patch.isActive;
+  if (patch.defaultCurrency !== undefined) nextUpdate.defaultCurrency = patch.defaultCurrency.toUpperCase();
+  if (patch.repeatCapOverall !== undefined) nextUpdate.repeatCapOverall = patch.repeatCapOverall;
+  if (patch.repeatExemptCats !== undefined) nextUpdate.repeatExemptCats = patch.repeatExemptCats;
+  if (patch.tryonMode !== undefined) nextUpdate.tryonMode = patch.tryonMode;
+  if (patch.homeLocation !== undefined) nextUpdate.homeLocation = patch.homeLocation.trim();
+  if (patch.sizes !== undefined) nextUpdate.sizes = patch.sizes;
+  if (patch.brands !== undefined) nextUpdate.brands = patch.brands;
+  if (patch.budgetRules !== undefined) nextUpdate.budgetRules = patch.budgetRules;
+
+  const [updated] = await db
+    .update(users)
+    .set(nextUpdate)
+    .where(and(eq(users.id, id), eq(users.householdId, session.householdId)))
+    .returning();
+
+  if (!updated) {
+    return NextResponse.json({ error: 'Member not found' }, { status: 404 });
+  }
+
+  return NextResponse.json({ user: updated });
+}

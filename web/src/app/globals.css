@@ -1,20 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light dark;
-}
-
-body {
-  background: #FAFAF8;
-  color: #1D1D1F;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  --bg: #FAFAF8;
+  --fg: #1D1D1F;
+  --surface: #FFFFFF;
+  --collage: #F3F0EB;
+  --border: #E8E6E1;
+  --muted: #6E6E73;
 }
 
 @media (prefers-color-scheme: dark) {
-  body {
-    background: #111113;
-    color: #F5F5F7;
+  :root {
+    --bg: #111113;
+    --fg: #F5F5F7;
+    --surface: #18181B;
+    --collage: #1E1E22;
+    --border: #27272A;
+    --muted: #A1A1AA;
   }
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.safe-pt {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
 }

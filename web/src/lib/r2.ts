@@ -45,3 +45,33 @@ export async function signUploadUrl(
     { expiresIn: expiresInSeconds },
   );
 }
+
+/** Server-side download of a private R2 object (used by Inngest try-on agent). */
+export async function getObjectBuffer(objectKey: string): Promise<{ buffer: Buffer; mimeType: string }> {
+  const res = await getR2Client().send(
+    new GetObjectCommand({ Bucket: getBucket(), Key: objectKey }),
+  );
+  if (!res.Body) throw new Error(`Empty R2 object: ${objectKey}`);
+  const bytes = await res.Body.transformToByteArray();
+  return {
+    buffer: Buffer.from(bytes),
+    mimeType: res.ContentType || 'image/jpeg',
+  };
+}
+
+/** Server-side upload of generated media directly into private R2. */
+export async function putObjectBuffer(
+  objectKey: string,
+  body: Buffer,
+  contentType: string,
+): Promise<void> {
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: getBucket(),
+      Key: objectKey,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}
+

@@ -1,0 +1,209 @@
+export type GarmentCategory =
+  | 'Shirts'
+  | 'Sweaters'
+  | 'Pants'
+  | 'Shorts'
+  | 'Outerwear'
+  | 'One-pieces'
+  | 'Sets'
+  | 'Shoes'
+  | 'Accessories';
+
+export type GarmentLayer = 'Base' | 'Shoes' | 'Dress Jacket' | 'Warm' | 'Insulation';
+export type WeatherMode = 'Hot' | 'Cold' | 'All';
+export type ScenarioWeatherBand = 'Hot' | 'Cold' | 'Both';
+export type ScenarioKind = 'Standing' | 'Trip' | 'One-off';
+export type ItemStage = 'watchlist' | 'ordered' | 'owned' | 'archived';
+export type PieceStatus =
+  | 'Unconfirmed'
+  | 'Kept'
+  | 'Return started'
+  | 'Returned'
+  | 'Worn out'
+  | 'Outgrown'
+  | 'Passed on'
+  | 'Out of style';
+export type RejectionReason = 'Fit' | 'Fabric' | 'Color' | 'Style' | 'Matching' | 'Other';
+export type InsightStatus = 'Open' | 'Accepted' | 'Rejected' | 'Closed';
+
+export const GARMENT_CATEGORIES: GarmentCategory[] = [
+  'Shirts',
+  'Sweaters',
+  'Pants',
+  'Shorts',
+  'Outerwear',
+  'One-pieces',
+  'Sets',
+  'Shoes',
+  'Accessories',
+];
+
+export const GARMENT_LAYERS: GarmentLayer[] = [
+  'Base',
+  'Shoes',
+  'Dress Jacket',
+  'Warm',
+  'Insulation',
+];
+
+export const REJECTION_REASONS: RejectionReason[] = [
+  'Fit',
+  'Fabric',
+  'Color',
+  'Style',
+  'Matching',
+  'Other',
+];
+
+export interface MediaThumb {
+  id: string;
+  isPrimary: boolean;
+  isGenerated: boolean;
+}
+
+export interface MemberRecord {
+  id: string;
+  userKey: string;
+  displayName: string;
+  isActive: boolean;
+  defaultCurrency: string;
+  repeatCapOverall: number;
+  repeatExemptCats: GarmentCategory[];
+  tryonMode: string;
+  homeLocation: string;
+  sizes: Record<string, unknown>[];
+  brands: Record<string, unknown>[];
+  budgetRules: Record<string, unknown>[];
+  referenceMedia: MediaThumb[];
+}
+
+export interface ScenarioRecord {
+  id: string;
+  userId: string | null;
+  name: string;
+  slug: string;
+  icon: string;
+  brief: string;
+  kind: ScenarioKind;
+  weatherBand: ScenarioWeatherBand;
+  targetOutfits: number;
+  repeatCap: number;
+  sortOrder: number;
+  startDate: string | null;
+  endDate: string | null;
+  location: string | null;
+  isActive: boolean;
+}
+
+export interface ItemRecord {
+  id: string;
+  userId: string | null;
+  stage: ItemStage;
+  status: PieceStatus;
+  wasWatchlisted: boolean;
+  brandName: string;
+  name: string;
+  shortName: string;
+  category: GarmentCategory;
+  layer: GarmentLayer;
+  color: string;
+  sizeLabel: string;
+  weatherMode: WeatherMode;
+  priceCents: number | null;
+  originalPriceCents: number | null;
+  currency: string;
+  purchasedOn: string | null;
+  productUrl: string | null;
+  orderRef: string | null;
+  sku: string | null;
+  decision: 'Liked' | 'Passed' | null;
+  recommendation: 'Buy' | 'No buy' | null;
+  reason: string;
+  isRejected: boolean;
+  rejectReason: string;
+  rejectionReasons: RejectionReason[];
+  notes: string;
+  scenarioIds: string[];
+  media: MediaThumb[];
+  liveUsageCount: number;
+}
+
+export interface OutfitEdge {
+  itemId: string;
+  role: 'base' | 'warm' | 'insulation';
+}
+
+export interface OutfitRecord {
+  id: string;
+  userId: string;
+  scenarioId: string;
+  outfitNumber: number;
+  name: string;
+  isLocked: boolean;
+  isRejected: boolean;
+  rejectReason: string;
+  rejectionReasons: RejectionReason[];
+  isRetired: boolean;
+  isTentative: boolean;
+  isBroken: boolean;
+  isLive: boolean;
+  tryonSignature: string | null;
+  tryonGeneratedBy: string | null;
+  lastUpdatedBy: string;
+  items: OutfitEdge[];
+  media: MediaThumb[];
+}
+
+export interface PolicyRecord {
+  id: string;
+  kind: 'must' | 'limit' | 'preference';
+  status: string;
+  title: string;
+  statement: string;
+}
+
+export interface InsightRecord {
+  id: string;
+  userId: string;
+  scenarioId: string | null;
+  category: GarmentCategory | null;
+  layer: GarmentLayer | null;
+  weatherBand: ScenarioWeatherBand | null;
+  problem: string;
+  solution: string;
+  evidence: string;
+  status: InsightStatus;
+  resolverItemIds: string[];
+}
+
+export interface ActivityRecord {
+  id: string;
+  kind: 'decision' | 'question' | 'agent_run';
+  status: string;
+  title: string;
+  body: string;
+  answerText: string | null;
+  jobName: string | null;
+  triggerSource: string | null;
+  modelName: string | null;
+  itemId: string | null;
+  outfitId: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface WardrobePayload {
+  household: { id: string; name: string };
+  authEmail: string;
+  members: MemberRecord[];
+  activeUserId: string;
+  scenarios: ScenarioRecord[];
+  items: ItemRecord[];
+  outfits: OutfitRecord[];
+  policies: PolicyRecord[];
+  insights: InsightRecord[];
+  questions: ActivityRecord[];
+  agentRuns: ActivityRecord[];
+}
