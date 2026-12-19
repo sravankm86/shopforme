@@ -11,6 +11,7 @@ function allowedEmails(): Set<string> {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   providers: [Google],
   session: {
     strategy: 'jwt',
