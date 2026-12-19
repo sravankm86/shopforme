@@ -3,7 +3,7 @@
 How a person's rules are stored, read and applied. The values (which rules,
 which limits) live in the person's base; this file is only the method.
 
-## Three layers of knowledge, and why
+## Four layers of knowledge, and why
 
 | Layer | Question it answers | Where it lives |
 | --- | --- | --- |

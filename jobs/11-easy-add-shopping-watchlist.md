@@ -1,8 +1,7 @@
 # Job 11: Easy Mode — add a shopping watchlist item
 
-**Mandatory scope:** Complete job 0 and follow `jobs/easy-mode.md` and `model/user-scope.md` for every read, link, lookup, aggregate, and write. Never buy, pay, or order. The new outfit rows have exactly one owner, the current user.
-
-**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/04-judge-a-possible-buy.md`, `jobs/02-build-outfits-for-scenario.md` (composition, `No.`, collage), `jobs/07-generate-on-person-images.md`, `model/watchlist.md`, `model/taste.md`, `model/piece-images.md`, `model/taxonomy.md` (Layer, Category, Weather mode, Occasion), `model/rules.md`, `model/gaps.md`, `validation/audit.py` when Python is available. Base: `Shopping Shortlist`, `My Wardrobe`, `Outfits`, `Sizes`, `Brands`, `Budget Rules`, `Terms`, `Dressing Scenarios`, `Decisions`, `Questions`, Config `person_reference_photos`.
+Scope: job 0 + `jobs/easy-mode.md` + `model/user-scope.md`. Never buy, pay, or order.
+**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/04-judge-a-possible-buy.md`, `jobs/02-build-outfits-for-scenario.md` (composition, `No.`, collage), `jobs/07-generate-on-person-images.md` (only if generating try-ons), `model/watchlist.md`, `model/taste.md`, `model/styling-preferences.md`, `model/piece-images.md`, `model/taxonomy.md` (§1–5), `model/rules.md`, `model/gaps.md`, `validation/audit.py` when Python is available. Base: `Shopping Shortlist`, `My Wardrobe`, `Outfits`, `Sizes`, `Brands`, `Budget Rules`, `Terms`, `Dressing Scenarios`, `Decisions`, `Questions`, Config `person_reference_photos`.
 
 Use this when the person wants something watched: a product URL, a screenshot or photo (including one from a friend), or a brand and an item name. "Considering for X" is optional. A full "should I buy this?" evaluation or a sweep of the existing list is job 4; this playbook still saves outfits and the recommendation the way job 4 does.
 
@@ -54,6 +53,4 @@ A short verdict in chat, not a memo:
 
 Do not describe the pending outfits as accepted, and do not describe No buy as "no outfits yet". If you saved one outfit instead of two, give the cap arithmetic in the same reply.
 
-## Verify before reporting
-
-Apply the Job 4 checklist in `model/execution-contract.md`. Fresh-read the shopping row and the outfit rows. Report planned, written, and verified counts, the audit result, stock date and source, and that nothing was purchased. A failed or skipped check is not done.
+Verify: Job 11 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, stock date/source, and Decisions).

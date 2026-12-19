@@ -1,6 +1,6 @@
 # Wardrobe Insights (physical table: Gaps)
 
-An insight is an evidence-backed observation about a need, not a shopping list item. Read this whenever a job reads My Wardrobe (including jobs 1–8); follow job 0 and user-scope.md. Only one exact current User owns each insight. Do not infer a gap from another person, or treat an existing recommendation as evidence of need. Styling Preferences (model/styling-preferences.md) are soft evidence, never eligibility constraints or proof of an inventory gap.
+An insight is an evidence-backed observation about a need, not a shopping list item. Read this whenever a job reads My Wardrobe (including jobs 1–11); follow job 0 and user-scope.md. Only one exact current User owns each insight. Do not infer a gap from another person, or treat an existing recommendation as evidence of need. Styling Preferences (model/styling-preferences.md) are soft evidence, never eligibility constraints or proof of an inventory gap.
 
 ## Observe and persist
 

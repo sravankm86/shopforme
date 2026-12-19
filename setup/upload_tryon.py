@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 ROLES = ("Wardrobe Items", "Warm layer", "Insulation")
 PICKS = "Shopping picks"

@@ -36,5 +36,4 @@ their in-scope terms; #N is person-local and an ambiguous lookup must stop.
 
 7. Whenever a job reads My Wardrobe, read model/gaps.md and relevant scoped Gaps, Sizes, Outfits, Terms, Dressing Scenarios, Rules, Decisions and Questions. Observe supported needs, deduplicate, preserve user edits and rejected/closed history, and write evidence and batch Decisions as specified. Recheck active insights after confirmed acquisitions, including manual UI additions discovered on the next run. Do not manufacture an insight or block otherwise valid work for unknown evidence.
 
-## Verify before reporting
-Mandatory: apply the Job 0 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.
+Verify: Job 0 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, and Decisions).

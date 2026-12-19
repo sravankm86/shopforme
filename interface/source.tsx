@@ -1,4 +1,4 @@
-import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useContext, useEffect, useRef, useState} from 'react';
 import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/blocks/interface/ui';
 import {FieldType} from '@airtable/blocks/interface/models';
 import {CompactFilters,filtered,option,categoryGlyph,canonicalCategory,GARMENT_CATEGORIES,matchesSearch,Glyph} from './filters';
@@ -7,9 +7,7 @@ import {Insights} from './insights';
 // Short JSX factory for the compiled Airtable deployment payload (build.sh).
 const h = React.createElement, Fragment = React.Fragment;
 const CLASS_0 = 'flex items-center justify-between';
-const CLASS_1 = 'mx-auto flex flex-col';
 const CLASS_2 = 'flex items-center justify-center';
-const CLASS_3 = 'flex flex-1 items-center justify-center';
 const CLASS_4 = 'flex items-center';
 const CLASS_5 = 'mt-16 flex flex-col items-center text-center';
 const CLASS_6 = 'flex min-w-0 flex-col';
@@ -22,7 +20,6 @@ const CLASS_12 = 'mx-auto flex items-center justify-between px-4';
 const CLASS_13 = 'mx-auto flex flex-col px-4';
 const CLASS_14 = 'flex items-baseline justify-between';
 const CLASS_15 = 'grid grid-cols-2';
-const CLASS_16 = 'relative min-w-0';
 const COLOR_0 = '#F5F5F7';
 const COLOR_1 = '#1D1D1F';
 const COLOR_2 = '#EEEDEA';
@@ -47,8 +44,6 @@ const COLOR_20 = '#E5E5EA';
 const COLOR_21 = 'rgba(255,255,255,0.22)';
 const COLOR_22 = '#16A34A';
 const COLOR_23 = '#DC2626';
-const COLOR_24 = '#404044';
-const COLOR_25 = '#DAD8D3';
 
 const SLOT: Record<string, number> = {outerwear:0,sweaters:1,shirts:2,'one-pieces':2,sets:2,pants:3,shorts:3,shoes:4,accessories:5};
 
@@ -96,12 +91,8 @@ const ICONS: Record<string, React.ReactNode> = {
     ),
     note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
     sparkles: <><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0l1.58 6.13a2 2 0 0 0 1.44 1.44l6.13 1.58a.5.5 0 0 1 0 .96l-6.13 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0Z" /><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" /></>,
-    bot: <><rect x="4" y="7" width="16" height="13" rx="4" /><path d="M12 3v4M9 12v1m6-1v1M9 17h6" /><circle cx="12" cy="3" r="1" /></>,
     person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
     chevron: <path d="m6 9 6 6 6-6" />,
-    filter: <><path d="M4 7h16M7 12h10m-7 5h4" /></>,
-    plus: <path d="M12 5v14M5 12h14" />,
-    search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></>,
     edit: (
         <>
             <path d="M12 20h9" />
@@ -512,7 +503,7 @@ function LookTitle({num, pieces, sc, ink, sub}: {num: number; pieces: Piece[]; s
         </div>
     );
 }
-function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, collageLabel, quiet}: any) {
+function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, collageLabel, quiet}: any) {
     const [names, setNames] = useState(false);
     const [mediaIndex, setMediaIndex] = useState(0);
     const mediaRef = useRef<HTMLDivElement>(null);
@@ -528,11 +519,7 @@ function LookCollage({pieces, aiImages, dark, mediaKey, mergedWarm, showSource, 
     const leftCol = uppers.length ? uppers : lowers;
     const rightTop = uppers.length ? lowers : [];
     const layerFlex = (i: number, n: number) => (mergedWarm || n === 1 ? 1 : i === 0 ? 3 : 1.7);
-    const overlay = (p: Piece) => {
-        if (!showSource) return p.name;
-        const where = p.source === 'Watchlist' ? 'Watchlist' : p.ordered ? 'Ordered' : 'Wardrobe';
-        return `${p.name} · ${where}${(p as any).unclassified ? ' · unclassified' : ''}`;
-    };
+    const overlay = (p: Piece) => p.name;
     return (
         <div className="relative">
             <div ref={mediaRef} aria-label={images.length ? 'Outfit images, swipe for all AI try-ons and wardrobe collage' : undefined} onScroll={e => {const el = e.currentTarget; if (images.length && el.clientWidth) setMediaIndex(Math.max(0, Math.min(images.length, Math.round(el.scrollLeft / el.clientWidth))));}} style={images.length ? {display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch'} as any : undefined}>
@@ -1176,7 +1163,6 @@ const F = {
     // Shopping Shortlist
     decision: 'Decision',
     passReason: 'Pass reason',
-    decidedOn: 'Decided on',
     images: 'Images',
     brand: 'Brand',
     price: 'Price',
@@ -1198,16 +1184,7 @@ const F = {
     picks: 'Shopping picks',
     retired: 'Retired',
     reject: 'Reject',
-    // My Wardrobe
-    wPhotos: 'Photos',
-    wCategory: 'Category',
-    wCrop: 'Collage crop',
-    wCutout: 'Collage cutout',
-    wShort: 'Short name',
-    wMode: 'Weather mode',
 };
-const SC_ORDER = ['Home', 'Office', 'Casual outing', 'Formal outing', 'Event', 'Workout', 'Outdoor activity'];
-const STATES = ['To decide', 'Liked', 'Passed'];
 
 function today() {
     const d = new Date();
@@ -2116,7 +2093,7 @@ function ItemForm({table, record, onClose, embedded}: any) {
                 </Row>
 
                 {scChoices.length > 0 && (
-                    <Row label="Only for" hint="Leave empty for any scenario" t={t}>
+                    <Row label="Scenarios" hint="Tag occasions where worn (blank = untagged)" t={t}>
                         <Chips
                             items={scChoices.map(c => ({key: c, label: c, icon: occIcon(c) || undefined}))}
                             value={v.scenarios}
@@ -2721,7 +2698,7 @@ function FamilyPicker({tables}:any) {
       </div></nav>
     </div>;
 }
-function MemberApp({tables,tab,setTab}:any) {
+function MemberApp({tables,tab}:any) {
     const {outfits,wardrobe,shop,terms,scenarioTable}=tables;
     const {colorScheme}=useColorScheme();
     const dark=colorScheme==='dark';
@@ -2760,8 +2737,6 @@ function MemberApp({tables,tab,setTab}:any) {
         active:tab==='outfits',
     };
 
-    const ink = dark ? COLOR_0 : COLOR_1;
-    const sub = dark ? '#8E8E93' : '#8A8A8E';
     return (
         <div style={{background: dark ? COLOR_3 : COLOR_4, minHeight: '100vh'}}>
             <div style={{display: tab === 'outfits' ? 'block' : 'none', paddingBottom: TAB_H}}>

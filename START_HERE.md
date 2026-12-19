@@ -15,15 +15,15 @@ changing the repo.
 | The person says | Job |
 | --- | --- |
 | Chat: a photo, link, receipt, or order screenshot of a piece they have | `jobs/09-easy-add-wardrobe-piece.md` (contract: `jobs/easy-mode.md`) |
-| Chat: a photo of an outfit they wore, or a short list of those pieces | `jobs/10-easy-add-existing-outfit.md` |
-| Chat: "watch this" / a product URL, screenshot, or brand and item to track | `jobs/11-easy-add-shopping-watchlist.md` |
+| Chat: a photo of an outfit they wore, or a short list of those pieces | `jobs/10-easy-add-existing-outfit.md` (contract: `jobs/easy-mode.md`) |
+| Chat: "watch this" / a product URL, screenshot, or brand and item to track | `jobs/11-easy-add-shopping-watchlist.md` (contract: `jobs/easy-mode.md`) |
 | "Scan my email for what I bought" / "Import my retailer order history" | `jobs/06-build-wardrobe-from-orders.md` |
 | "Add this, and confirm each field" / a careful one-piece add | `jobs/01-add-item-from-link.md` |
 | "Outfits for our trip to X", "looks for a wedding" | `jobs/02-build-outfits-for-scenario.md` |
 | "Generate try-on images for my outfits" | `jobs/07-generate-on-person-images.md` |
 | "Find shopping opportunities that suit my taste" / "Check deals" | `jobs/03-find-deals-for-gaps.md` |
 | "Check my favourite brands" / "Find new pieces from brands I like" | `jobs/08-discover-from-favourite-brands.md` |
-| "Show my insights", "Accept/reject/edit/add an insight" | `jobs/05-record-feedback.md` (with model/gaps.md) |
+| "Show my insights", "Accept/reject/edit/add an insight" | `jobs/05-record-feedback.md` (with `model/gaps.md`) |
 | "Should I buy this?" / "Evaluate my watchlist" | `jobs/04-judge-a-possible-buy.md` |
 | "I don't like #12 because...", any rule in their words | `jobs/05-record-feedback.md` |
 | "Set up a new base" | `jobs/setup-base.md` |
@@ -31,7 +31,7 @@ changing the repo.
 
 The interface forms are Manual Mode. A chat add with almost no fields filled in is Easy Mode: read `jobs/easy-mode.md`, then the one playbook in the table. Easy Mode follows jobs 1, 2, 4 and 7 except for the three exceptions in that contract. A bare "add this" in chat is job 9, not job 1. "Should I buy this?" stays job 4.
 
-Two words every job uses:
+Three terms every job uses:
 
 - **Owned pieces**: `My Wardrobe` records with Status Kept (or empty). `Out of style` is still owned, but it is negative taste and is not styled.
 - **Live looks**: `Outfits` with Reject and Retired unticked and Shopping picks empty; confirmed Ordered items can be shown as planned wardrobe pieces.
@@ -44,19 +44,20 @@ START_HERE.md        this page
 jobs/                one file per thing the person asks for
                      easy-mode.md is the chat contract; 09–11 are its playbooks
 model/
+  user-scope.md      multi-user scoping, ownership and identity contract
   taxonomy.md        the words: layers, weather bands, occasions, statuses
   rules.md           practical shared constraints
   taste.md           taste, outfit ranking and product discovery
   styling-preferences.md  scoped context and note reconciliation
   watchlist.md       shopping, recommendation and purchase lifecycle
-  piece-images.md    exact-product gallery acquisition and image readiness
+  piece-images.md    exact-product gallery acquisition, image readiness & try-on signatures
   gaps.md            wardrobe Insights, observation and resolution
   rule-framework.md  how the person's rules are stored and which one wins
   execution-contract.md  mandatory capture, feasibility, identity and verification
   ontology.md        background: the things and how they relate
 validation/          normalized-snapshot audit (no credentials)
 schema/              every table and field a base needs; CHANGES.md = version
-setup/build_base.py  builds or tops up a base from the schema
+setup/               base provisioning, migration, and private upload helpers (see setup/README.md)
 interface/           family interface: specs and code
   design-principles.md  one entity, one shared card and action contract
 ```

@@ -55,8 +55,7 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
   record a Gap instead of building a weak look.
 - **R-L11 Locked looks count first.** A Locked look's pieces count first
   toward limits and rules, and machine looks fit around them. If a Locked look
-  breaks a rule, keep it and tell the person. Bases from before 3.3 may have a
-  `Human override` field: it no longer protects a look, so leave it as is.
+  breaks a rule, keep it and tell the person.
 
 ## Weather
 
@@ -96,9 +95,9 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
   repeat cap. No category is exempt unless it is on that list. Insulation is
   an optional layer, not a repeat-cap exemption.
 - **R-R3 Picks are alternatives.** Tentative watchlist suggestions do not consume live outfit caps; check practical feasibility of their eventual combined transfer. Count physical compositions once.
+- **R-R4 Over-repeated is a gap.** Before writing, calculate eligible per-role remaining per-occasion/overall capacity and live uses including Locked. State shortfall and its arithmetic before writing, build only compliant looks and record a supported Gap instead of breaking a limit. See execution-contract.md.
 - **R-R5 Balanced coverage.** Rank by taste.md first; underused eligible pieces are a tie-breaker in coverage runs. Count distinct live
   looks across all three garment link fields; not rejected, retired or tentative.
-- **R-R4 Over-repeated is a gap.** Before writing, calculate eligible per-role remaining per-occasion/overall capacity and live uses including Locked. State shortfall and its arithmetic before writing, build only compliant looks and record a supported Gap instead of breaking a limit. See execution-contract.md.
 
 ## Insights and shopping
 

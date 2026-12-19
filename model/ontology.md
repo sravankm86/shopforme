@@ -79,7 +79,8 @@ As triples:
 | StylingPreference | groundedIn | source note or scoped Decision | exactly 1 evidence event |
 | StylingPreference | hasContext | exact quote | exactly 1 |
 | Scenario | hasConstraints | text | 0..1 |
-| Scenario | hasOutfitTarget | positive integer | 0..1; solely owned active Standing scenario |
+| Scenario | hasTargetOutfits | positive integer (default 15) | 0..1; solely owned active Standing scenario |
+| Scenario | hasRepeatCap | positive integer (default 3) | 0..1; per-scenario repeat limit |
 
 ## Constraints (what makes a valid look)
 
@@ -124,15 +125,14 @@ or the product page and say where it came from. Explicit styling notes can be re
 
 ## Scenario = occasion x Hot/Cold mode(s), optionally a trip
 
-`Outfit target` is an optional positive whole-number goal on the person's own active Standing scenario. Explore compares it with distinct active owned Locked looks across weather modes. It is neither an outfit-generation quota nor a hard cap. Never infer it from a rule, another member, or a shared scenario; store and change it only on the person’s instruction. Blank means no target.
+`Target outfits` (legacy alias: `Outfit target`) is an optional positive whole-number goal (default 15 when unset) on the person's active Standing scenario; `Repeat cap` (default 3) is its per-scenario piece repeat limit. Explore compares `Target outfits` with distinct active owned Locked looks across weather modes. It is neither an outfit-generation quota nor a hard cap.
 
-A Scenario is:
+A Scenario has:
 
-- one **Occasion** (a Term: what the person is doing),
-- one or more **Weather bands** (Terms: the temperature they dress for),
-- a **Kind**: `Standing` (everyday, always live), `Trip` or `One-off` (a
-  custom request), and for the last two a **Start**, **End** and **Location**,
-- a **Scenario status**: `Active`, `Planned` or `Past`.
+- **Occasion** (a Term), **Icon**, **Brief** (plus legacy Goals/Constraints), and **Sort order**,
+- **Weather band** (`Hot`, `Cold`, or `Both`; plus legacy multi-select `Weather bands`),
+- **Kind**: `Standing` (everyday), `Trip`, or `One-off` (with **Start**, **End**, and **Location** for trips/one-offs),
+- Lifecycle: **Active**, **Archived** (archive only, never delete), and **Scenario status** (`Active`, `Planned`, `Past`).
 
 So "our trip to the coast next week" becomes a Trip scenario with an occasion,
 the bands the forecast gives, the dates and the place. Its looks are built

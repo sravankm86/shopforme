@@ -4,7 +4,7 @@ import {initializeBlock, useBase, useRecords, useColorScheme} from '@airtable/bl
 
 const h = React.createElement, Fragment = React.Fragment;
 const ICONS = ['🏠','💼','⚽','🎩','🎉','🏋️','🥾','✈️','👪','🎊','🎈','🧸','🛝','🚶','🎒','👔','👟','🧥'];
-const CATS = ['Shirts','Sweaters','Pants','Shorts','Outerwear','One-pieces','Sets','Shoes','Accessories','Bags','Belts'];
+const CATS = ['Shirts','Sweaters','Pants','Shorts','Outerwear','One-pieces','Sets','Shoes','Accessories'];
 const SIZE_ROWS = [['Shirts','Tops'],['Pants','Bottoms'],['Shoes','Shoes']];
 const STORE = 'family.wardrobe.currentUser';
 
@@ -122,7 +122,7 @@ function PersonSettings({tables, user, dark, members, pick, setPick}) {
             {!exempt.length && <p>exempt: none</p>}
             <p style={{fontSize:13, color:sub}}>Scenario preference is strict — generation builds fewer and reports the shortfall rather than break a tag or cap.</p>
         </Fold>
-        <Fold title="Budget" summary={budget.filter(r=>owners(tables.budget,r)[0]===user.id).map(r=>str(r,fieldIn(tables.budget,'Scope'))+' '+(val(r,fieldIn(tables.budget,'Limit'))??'default')).join(' · ') || 'default'} open={!!open.budget} onToggle={()=>toggle('budget')} card={card}>
+        <Fold title="Budget" summary={budget.filter(r=>{const o=owners(tables.budget,r);return o.length===1&&o[0]===user.id;}).map(r=>str(r,fieldIn(tables.budget,'Scope'))+' '+(val(r,fieldIn(tables.budget,'Limit'))??'default')).join(' · ') || 'default'} open={!!open.budget} onToggle={()=>toggle('budget')} card={card}>
             <BudgetRows {...{tables,user,budget}} />
             <p style={{fontSize:13,color:sub}}>Price stays a pass/fail gate in discovery, never a quality factor.</p>
         </Fold>

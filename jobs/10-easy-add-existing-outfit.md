@@ -1,8 +1,8 @@
 # Job 10: Easy Mode — add an existing outfit
 
-**Mandatory scope:** Complete job 0 and follow `jobs/easy-mode.md` and `model/user-scope.md` for every read, link, lookup, aggregate, and write. The outfit has exactly one owner, the current user. Never modify a shared row or another member's data.
-
-**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/09-easy-add-wardrobe-piece.md`, `jobs/02-build-outfits-for-scenario.md` (image readiness, collage, `No.`), `jobs/07-generate-on-person-images.md` (signature only), `model/piece-images.md`, `model/taxonomy.md` §4–7, `model/rules.md` (Looks, Weather), `model/taste.md`, `model/gaps.md`, `validation/audit.py` when Python is available. Base: `My Wardrobe`, `Outfits`, `Dressing Scenarios`, `Terms`, `Decisions`, Config `home_location`.
+Scope: job 0 + `jobs/easy-mode.md` + `model/user-scope.md`.
+**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/09-easy-add-wardrobe-piece.md`, `jobs/02-build-outfits-for-scenario.md` (image readiness, collage, `No.`), `model/piece-images.md` (incl. try-on signature), `model/taxonomy.md` §4–7, `model/rules.md` (Looks, Weather), `model/taste.md`, `model/styling-preferences.md`, `model/gaps.md`, `validation/audit.py` when Python is available.
+Base: `My Wardrobe`, `Outfits`, `Dressing Scenarios`, `Terms`, `Decisions`, Config `home_location`.
 
 Use this when the person sends a photo of themselves wearing an outfit, or a short list of pieces they wore. Scenario is optional. This is a look they already wore, not a request to invent looks (that is job 2).
 
@@ -50,6 +50,4 @@ One `Outfits` row, owned by this user, linked to every piece in the outfit, incl
 
 Confirm the saved outfit as `#N` and Locked. List the matched pieces by Short name, then the inferred Occasion and Hot or Cold in one line. In the same reply, name every piece job 9 added to `My Wardrobe`, the tag written on it (this outfit's Occasion), and that the studio photo and the original or crop are both attached. Name any existing piece left untagged, and the one proposed tag, so one reply from them writes it. If their worn photo is the try-on, say that. Name any default they might correct in one line, including a cap this look exceeds. Do not call a pending suggestion a locked look, and do not claim an AI try-on when the attachment is their photo.
 
-## Verify before reporting
-
-Apply the Job 2 checklist in `model/execution-contract.md`. Fresh-read the outfit, the new pieces, and the Locked baseline of every other look (unchanged). Report planned, written, and verified counts, audit violations (zero or the exact list, including pre-existing untagged pieces), and where the Accept look Decision was written. A failed or skipped audit is not a clean done.
+Verify: Job 10 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, and Decisions).

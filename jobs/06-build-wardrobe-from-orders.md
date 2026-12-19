@@ -1,11 +1,8 @@
 # Job 6: build the wardrobe from order emails or retailer order history
 
-**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
-
-**Reads:** model/execution-contract.md, model/gaps.md, `model/piece-images.md`, `model/watchlist.md`, `model/taxonomy.md` sections 1-3 and 6 (Piece status); job 1
-step 3 (filling fields).
-Base: current user's `Shopping Shortlist`, `Outfits`, every applicable `My Wardrobe` record, `Decisions` (Item removed), Config,
-`Sizes`, `Brands`, `Questions`.
+Scope: job 0 + `model/user-scope.md`.
+**Reads:** `model/execution-contract.md`, `model/gaps.md`, `model/piece-images.md`, `model/watchlist.md`, `model/taxonomy.md` (§1–3, §6), `jobs/01-add-item-from-link.md` (step 3).
+Base: `Shopping Shortlist`, `Outfits`, every applicable `My Wardrobe` record, `Decisions` (Item removed), `Config`, `Sizes`, `Brands`, `Questions`.
 
 The person says something like "scan my email for what I bought" or "build the
 wardrobe from my orders". Goal: every piece the wearer bought and still has is
@@ -129,7 +126,6 @@ For a clear same-user confirmed order that matches a watchlist item, run the ide
 Orders that never reach this mailbox (bought in a store without an e-receipt,
 or by someone else) come in through job 1.
 
-Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+Follow `model/gaps.md` for Insights.
 
-## Verify before reporting
-Mandatory: apply the Job 6 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.
+Verify: Job 6 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, and Decisions).

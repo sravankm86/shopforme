@@ -1,16 +1,10 @@
 # Job 2: build looks for a scenario (everyday or custom)
 
-**Mandatory scope:** Complete job 0 and follow `model/user-scope.md` for every read, link, lookup, aggregate and write. All new personal rows carry the current Users link; updates preserve scope. Never modify a shared row or another member’s data without explicit authorization.
+Scope: job 0 + `model/user-scope.md`.
+**Reads:** `model/execution-contract.md`, `model/styling-preferences.md`, `model/gaps.md`, `model/piece-images.md`, `model/taste.md`, `model/rules.md` (Looks, Weather, Occasions, Limits), `model/rule-framework.md` (Checking a look); `model/watchlist.md` for watchlist looks; `model/taxonomy.md` §4 for trips without forecast; `jobs/07-generate-on-person-images.md` only if try-on images are requested.
+Base: `Dressing Scenarios`, owned pieces, live looks across all occasions, all rejected looks (incl. retired/tentative) and reasons, `Gaps`, `Decisions`, Config `home_location`.
 
-**Reads:** model/execution-contract.md, model/styling-preferences.md, model/gaps.md, `model/piece-images.md`, `model/taste.md`, `model/watchlist.md` for watchlist suggestions, `model/rules.md` sections Looks, Weather, Occasions, Limits;
-`model/rule-framework.md` section Checking a look. For a trip with no
-forecast, `model/taxonomy.md` section 4 (Weather band).
-Base: `Dressing Scenarios`, owned pieces, live looks across all occasions,
-all rejected looks (including retired/tentative history) and their reasons,
-`Gaps`, `Decisions`, Config `home_location`. If AI try-on images are also requested, read
-and run `jobs/07-generate-on-person-images.md` after saving the looks.
-
-Read solely owned Styling Preferences (scenario × category × weather), reconciled by job 0; apply source-specific soft context only to relevant candidates, never as hard eligibility or double-counted taste.
+Apply solely owned `Styling Preferences` as soft context per `model/styling-preferences.md`.
 
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
@@ -102,22 +96,20 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
 
 ## 4. Save and show
 
-- Before changing an existing look, skip it if `Locked` is ticked, and never
-  untick it. `Last updated by` (even `Manual`) and the legacy `Human override`
-  field are a record only: they don't protect a look.
+- Before changing an existing look, skip it if `Locked` is ticked, and never untick it. `Last updated by` (even `Manual`) is audit-only and does not protect a look.
 - Save each new look in `Outfits`: name `<Occasion> <n>` (or the trip name),
   pieces in Wardrobe Items, Warm layer, Insulation as the layer says, Occasion,
   Dressing Scenarios link. For watchlist looks set Shopping picks and Watchlist origins for each candidate piece. When Shopping Shortlist.Scenario preference is blank, set it to the distinct occasions of that item's non-rejected outfits. Set `Last updated by` to your exact agent name/ID
   (not a generic value such as "Agent"). Leave Reject and Locked unticked.
 - Whenever an agent changes an existing, unprotected look, set `Last updated by`
   to that agent's exact name/ID in the same Airtable update.
-- A person edit is attributed as `Manual` by Outfits v2. `Manual` is audit-only.
+- A person edit is attributed as `Manual` by the interface. `Manual` is audit-only.
   If `Locked` is ticked, no agent may modify, retire, rebuild or overwrite that
   look. Only the person may unlock it. `Reject` is feedback, not a lock.
 - For a trip, also give a packing list: each piece once, with how many looks
   it is in.
 - Show the looks by `#N` with one line each, and point the person to the
-  Outfits v2 page. Mention any gaps, flag text-only looks, and include the
+  Family wardrobe page. Mention any gaps, flag text-only looks, and include the
   Step 0 image preparation coverage report.
 - If requested as part of outfit generation, run job 7 on the saved live looks;
   with fewer than 3 usable authentic reference photos, skip images without
@@ -129,7 +121,6 @@ can't be filled well, record or update a `Gaps` record instead of forcing it.
 Set Scenario status to `Past`. Keep its looks (tick Retired if the person
 wants them off the page).
 
-Follow job 0 and model/gaps.md for evidence-backed wardrobe Insights; read active/history Gaps, update evidence without overwriting user edits and check actual resolution after confirmed acquisitions.
+Follow `model/gaps.md` for Insights.
 
-## Verify before reporting
-Mandatory: apply the Job 2 checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.
+Verify: Job 2 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, and Decisions).

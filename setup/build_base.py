@@ -23,7 +23,6 @@ What it does:
 Standard library only.
 """
 import argparse, json, os, sys, time, urllib.request, urllib.error
-from urllib.parse import urlencode
 
 API = "https://api.airtable.com/v0"
 HERE = os.path.dirname(os.path.abspath(__file__))

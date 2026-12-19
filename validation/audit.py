@@ -9,7 +9,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from repeat_caps import category_exempt, resolve_repeat_caps
 
 LAYERS = ("base", "warm", "insulation")
-INELIGIBLE = {"Return started", "Returned", "Worn out", "Outgrown", "Passed on", "Out of style"}
 
 
 def audit(snapshot):

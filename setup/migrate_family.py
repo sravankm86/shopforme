@@ -12,7 +12,7 @@ import argparse, json, os, sys, time
 from datetime import date
 from pathlib import Path
 from urllib.request import Request, urlopen
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode
 from urllib.error import HTTPError
 
 API = "https://api.airtable.com/v0"

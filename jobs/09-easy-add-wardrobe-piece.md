@@ -1,8 +1,7 @@
 # Job 9: Easy Mode — add a wardrobe piece
 
-**Mandatory scope:** Complete job 0 and follow `jobs/easy-mode.md` and `model/user-scope.md` for every read, link, lookup, aggregate, and write. All new personal rows carry the current Users link. Never modify a shared row or another member's data.
-
-**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/01-add-item-from-link.md`, `model/piece-images.md`, `model/taxonomy.md` §1–3 and §6, `model/gaps.md`. Base: `My Wardrobe`, `Outfits`, `Shopping Shortlist`, `Decisions`, `Sizes`, `Brands`, `Terms`, `Dressing Scenarios`, Config.
+Scope: job 0 + `jobs/easy-mode.md` + `model/user-scope.md`.
+**Reads:** `jobs/easy-mode.md`, `model/execution-contract.md`, `jobs/01-add-item-from-link.md`, `model/piece-images.md`, `model/taxonomy.md` §1–3 & §6, `model/styling-preferences.md`, `model/gaps.md`; `model/watchlist.md` for confirmed purchases. Base: `My Wardrobe`, `Outfits`, `Shopping Shortlist`, `Decisions`, `Sizes`, `Brands`, `Terms`, `Dressing Scenarios`, `Config`.
 
 Use this when the person is chatting and sends a piece they have: a phone photo, a product URL, a receipt, or an order screenshot. Brand, price, and size are optional. If they are only considering it, run job 11 instead. If they ask to confirm every field, run job 1. Follow job 1 except where this playbook says otherwise.
 
@@ -55,6 +54,4 @@ Do not run job 2 unless they ask for looks.
 
 Confirm the piece is on `My Wardrobe`, by Short name. Say that the studio or official photo is first and their original photo is attached behind it (or that no original was sent). One line for Layer and Category. One line for Scenario preference: either the tag you wrote and why, or `untagged` plus the proposed occasions and the evidence, so one reply from them writes it. Name any other default they might correct (missing brand, Weather mode left unset, Status Unconfirmed because it has not arrived). Do not ask a follow-up question unless the Never assume list is still unresolved.
 
-## Verify before reporting
-
-Apply the Job 1 checklist in `model/execution-contract.md`, plus both photos in order when they sent one, the generated-primary note when you generated, and the tag written or the blank-plus-proposal. Fresh-read the row. Report planned, written, and verified counts. A failed check is not done.
+Verify: Job 9 checklist in `model/execution-contract.md` (fresh-read; report counts, violations, and Decisions).
