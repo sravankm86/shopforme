@@ -70,54 +70,8 @@ const SURFACE = '#F3F0EB';
 const UI_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif';
 const TITLE_FONT = 'ui-serif, "New York", "Iowan Old Style", "Charter", Georgia, serif';
 
-const ICONS: Record<string, React.ReactNode> = {
-    down: (
-        <>
-            <path d="M17 14V2" />
-            <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
-        </>
-    ),
-    lock: (
-        <>
-            <rect x="4" y="11" width="16" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </>
-    ),
-    unlock: (
-        <>
-            <rect x="4" y="11" width="16" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 7.75-1.4" />
-        </>
-    ),
-    note: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
-    sparkles: <><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0l1.58 6.13a2 2 0 0 0 1.44 1.44l6.13 1.58a.5.5 0 0 1 0 .96l-6.13 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0Z" /><path d="M20 3v4M22 5h-4M4 17v2M5 18H3" /></>,
-    person: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" /></>,
-    chevron: <path d="m6 9 6 6 6-6" />,
-    edit: (
-        <>
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-        </>
-    ),
-};
-
 function Icon({name, size = 20, filled = false}: {name: string; size?: number; filled?: boolean}) {
-    return (
-        <svg
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill={filled ? 'currentColor' : 'none'}
-            fillOpacity={filled ? 0.18 : 0}
-            stroke="currentColor"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            {ICONS[name]}
-        </svg>
-    );
+    return <Glyph name={name} size={size} filled={filled} />;
 }
 // Occasions come from the base, not the code: Terms records with Facet
 // Occasion. Active terms (Retired unticked) are the chips, in Order; a retired
@@ -1225,7 +1179,7 @@ function toPiece(r: any, f: {photos: any; category: any; crop: any; cutout: any;
 function attachmentUrls(value: any): string[] {
     return ((value || []) as any[]).map((a: any) => a?.thumbnails?.large?.url || a?.url).filter(Boolean);
 }
-function formatPrice(price: string, currency: string) {
+function formatPrice(price: string, currency: string, originalPrice = '') {
     const symbols: Record<string, string> = {USD:'$',GBP:'£',EUR:'€',JPY:'¥',CNY:'¥',INR:'₹',KRW:'₩',CHF:'Fr',SEK:'kr',NOK:'kr',DKK:'kr',AUD:'A$',CAD:'C$',NZD:'NZ$',SGD:'S$',HKD:'HK$',MXN:'MX$',BRL:'R$',ZAR:'R',PLN:'zł',TRY:'₺',THB:'฿',RUB:'₽',ILS:'₪',PHP:'₱',CZK:'Kč',HUF:'Ft'};
     const symbolFrom = (text: string, code: string) => {
         const named = symbols[(code || '').trim().toUpperCase()];
@@ -1250,10 +1204,13 @@ function formatPrice(price: string, currency: string) {
     if (sale) {
         wasText = (sale[1] || sale[2] || sale[3] || '').trim();
         text = text.slice(0, sale.index).replace(/[\s·|,]+$/g, '').trim();
+    } else if (String(originalPrice || '').trim()) {
+        wasText = String(originalPrice).replace(/\s+/g, ' ').trim();
     }
     const base = symbolFrom(`${text} ${wasText}`, currency) || '$';
     const now = amount(text, symbolFrom(text, currency) || base);
-    const was = wasText ? amount(wasText, symbolFrom(wasText, currency) || base) : '';
+    const parsedWas = wasText ? amount(wasText, symbolFrom(wasText, currency) || base) : '';
+    const was = parsedWas && parsedWas !== now ? parsedWas : '';
     return now ? {now, was} : null;
 }
 function watchlistActive(status: string, legacy: string) {
@@ -1453,7 +1410,7 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
     for(const r of wardrobeRecords) wById[r.id]=ownedPiece(r,wardrobe);
-    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:formatPrice(str(r,sf(F.price)),str(r,sf(F.currency)))||formatPrice(str(r,sf('Legacy Price')),str(r,sf(F.currency))),storedScenarios:sf('Scenario preference')?((r.getCellValue(sf('Scenario preference'))||[]) as any[]).map(c=>occAlias[c.name]||c.name):[],notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:sf(F.passReason)?r.getCellValue(sf(F.passReason))||'':'',rejectionReasons:readRejections(r,sf('Rejection reasons')),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
+    const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:formatPrice(str(r,sf(F.price)),str(r,sf(F.currency)),str(r,sf('Original price')))||formatPrice(str(r,sf('Legacy Price')),str(r,sf(F.currency))),storedScenarios:sf('Scenario preference')?((r.getCellValue(sf('Scenario preference'))||[]) as any[]).map(c=>occAlias[c.name]||c.name):[],notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:sf(F.passReason)?r.getCellValue(sf(F.passReason))||'':'',rejectionReasons:readRejections(r,sf('Rejection reasons')),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
     const imageField=of('On-person image'), sigField=of('On-person image signature');
     const looks=outfitRecords.filter(r=>idsOf(r,of(F.picks)).length || idsOf(r,of('Watchlist origins')).length).map(r=>{
@@ -2763,7 +2720,7 @@ function MemberApp({tables,tab}:any) {
 function InsightsPanel({tables,dark,active}:any){
  const family=useContext(FamilyContext);
  const p={bg:dark?COLOR_3:COLOR_4,card:dark?COLOR_18:COLOR_9,ink:dark?COLOR_0:COLOR_1,muted:dark?COLOR_5:COLOR_6,accent:dark?'#A8C5A6':'#35654A',shadow:'0 3px 9px #0003'};
- return <div className="mx-auto px-4" style={{maxWidth:440}}><Insights t={{gaps:tables.gaps,ward:tables.wardrobe,decisions:tables.decisions}} user={family.user} selected={family.selected} p={p} button={{...raised(dark),padding:'10px 14px',minHeight:44,fontWeight:600}} activeTab={active} scopedWard={family.records['My Wardrobe']}/></div>;
+ return <div className="mx-auto px-4" style={{maxWidth:440}}><Insights t={{gaps:tables.gaps,ward:tables.wardrobe,decisions:tables.decisions}} user={family.user} selected={family.selected} p={p} button={{...raised(dark),padding:'10px 14px',minHeight:44,fontWeight:600}} activeTab={active} scopedWard={family.records['My Wardrobe']} scopedGaps={family.records.Gaps}/></div>;
 }
 function ShoppingHome({tables,shop,outfits,wardrobe,terms,active,dark}:any){
  const family=useContext(FamilyContext);
@@ -2772,7 +2729,7 @@ function ShoppingHome({tables,shop,outfits,wardrobe,terms,active,dark}:any){
  const [pane,setPane]=useState('insights');
  const st=fieldIn(tables.gaps,'Insight status');
  const open=gaps.filter((r:any)=>['Open','Accepted'].includes(st?r.getCellValueAsString(st):'')).length;
- const discovered=picks.filter((r:any)=>/Discovery \(Job 8\)/.test(fieldIn(shop,'Reason')?r.getCellValueAsString(fieldIn(shop,'Reason')):''));
+ const discovered=picks.filter((r:any)=>/Discovery \(Job [38]\)/.test(fieldIn(shop,'Reason')?r.getCellValueAsString(fieldIn(shop,'Reason')):''));
  const ink=dark?COLOR_0:COLOR_1, track=dark?COLOR_7:COLOR_2;
  const tabBtn=(k:string,label:string)=><button type="button" role="tab" aria-selected={pane===k} onClick={()=>setPane(k)} style={{flex:1,minHeight:44,border:0,borderRadius:10,fontWeight:650,background:pane===k?(dark?COLOR_18:COLOR_9):'transparent',color:ink}}>{label}</button>;
  return <div>

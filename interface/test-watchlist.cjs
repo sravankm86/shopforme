@@ -39,6 +39,8 @@ assert.deepEqual(formatPrice('£58 · Sale · was 105 GBP',''),{now:'£58',was:'
 assert.deepEqual(formatPrice('58 GBP · was 105 GBP',''),{now:'£58',was:'£105'});
 assert.deepEqual(formatPrice('$44.99 (sale, was $59.99)',''),{now:'$44.99',was:'$59.99'});
 assert.deepEqual(formatPrice('10 EUR',''),{now:'€10',was:''});
+assert.deepEqual(formatPrice('58','GBP','105'),{now:'£58',was:'£105'});
+assert.deepEqual(formatPrice('58','GBP','58'),{now:'£58',was:''});
 assert.equal(formatPrice('', 'USD'),null);
 assert.doesNotMatch(source,/Not assessed|Assessment|rejected ·|\{n\.Rejected\}|\{counts\.Rejected\}|outfits accepted|Move to wardrobe|Accept item|Previous image|Next image|Accept outfit|Reject outfit|function WatchLook|function ScenarioMarks|function ItemDecision|availableOutfitLabel|>Add note<|>Reject<|>Accept</);
 assert.match(source,/Lock as considering/);

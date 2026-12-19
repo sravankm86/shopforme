@@ -22,9 +22,9 @@ What it does:
      interface steps (interface/outfits-v2-spec.md), which are done by hand.
 Standard library only.
 """
-import argparse, json, os, sys, time, urllib.request, urllib.error
+import argparse, json, os, sys
+from _airtable import API, AirtableError, call_json, fetch_all
 
-API = "https://api.airtable.com/v0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA = os.path.join(HERE, "..", "schema", "wardrobe-base.schema.json")
 COLORS = ["blueLight2", "cyanLight2", "tealLight2", "greenLight2", "yellowLight2",
@@ -63,21 +63,18 @@ class Api:
         if self.dry and method != "GET":
             print(f"  [dry-run] {method} {path}")
             return {}
-        req = urllib.request.Request(API + path, method=method,
-                                     data=json.dumps(body).encode() if body is not None else None,
-                                     headers={"Authorization": f"Bearer {self.token}",
-                                              "Content-Type": "application/json"})
-        for attempt in range(5):
-            try:
-                with urllib.request.urlopen(req) as r:
-                    time.sleep(0.25)  # stay under 5 requests a second
-                    return json.loads(r.read() or b"{}")
-            except urllib.error.HTTPError as e:
-                if e.code == 429:
-                    time.sleep(30)
-                    continue
-                sys.exit(f"Airtable said {e.code} on {method} {path}: {e.read().decode()[:500]}")
-        sys.exit("Airtable kept rate-limiting; try again later.")
+        try:
+            return call_json(self.token, API + path, method=method, body=body, retry_429=True)
+        except AirtableError as e:
+            detail = f": {e.__cause__}" if e.__cause__ else ""
+            sys.exit(f"{e} on {method} {path}{detail}")
+
+    def records(self, base_id, table_id):
+        try:
+            return fetch_all(self.token, f"{API}/{base_id}/{table_id}", retry_429=True)
+        except AirtableError as e:
+            detail = f": {e.__cause__}" if e.__cause__ else ""
+            sys.exit(f"{e} on GET /{base_id}/{table_id}{detail}")
 
 
 def field_body(f):
@@ -203,16 +200,9 @@ def main():
     if not a.no_seed and "Terms" in existing:
         have_terms = set()
         if token and not base_id.endswith("DRYRUN"):
-            offset = None
-            while True:
-                q = f"/{base_id}/{existing['Terms']['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
-                page = api.call("GET", q)
-                for r in page.get("records", []):
-                    if not r["fields"].get("Users"):
-                        have_terms.add((r["fields"].get("Facet"), r["fields"].get("Term")))
-                offset = page.get("offset")
-                if not offset:
-                    break
+            for r in api.records(base_id, existing["Terms"]["id"]):
+                if not r["fields"].get("Users"):
+                    have_terms.add((r["fields"].get("Facet"), r["fields"].get("Term")))
         new = [dict(t, **{"Scoped key":json.dumps([[],t["Facet"],t["Term"]],ensure_ascii=False,separators=(",",":"))}) for t in schema["seed"]["Terms"] if (t["Facet"], t["Term"]) not in have_terms]
         print(f"+ {len(new)} terms")
         for i in range(0, len(new), 10):
@@ -222,15 +212,7 @@ def main():
     # 5. record the schema version; list what the schema no longer has
     if "Config" in existing and token and not base_id.endswith("DRYRUN"):
         cfg = existing["Config"]["id"]
-        rows = []
-        offset = None
-        while True:
-            q = f"/{base_id}/{cfg}?pageSize=100" + (f"&offset={offset}" if offset else "")
-            page = api.call("GET", q)
-            rows.extend(page.get("records", []))
-            offset = page.get("offset")
-            if not offset:
-                break
+        rows = api.records(base_id, cfg)
         have_keys = {r["fields"].get("Key") for r in rows}
         missing_config = [r for r in schema["seed"].get("Config", []) if r["Key"] not in have_keys]
         if missing_config:
@@ -243,33 +225,21 @@ def main():
             # Additive setup does not perform a person's scoped weather migration.
             # Refuse version advancement while old active terms or tags remain.
             for name in ("Terms", "Rules", "Dressing Scenarios"):
-                offset = None
-                while True:
-                    q = f"/{base_id}/{existing[name]['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
-                    page = api.call("GET", q)
-                    for record in page.get("records", []):
-                        f = record["fields"]
-                        if name == "Terms":
-                            invalid = f.get("Facet") == "Weather band" and f.get("Term") in ("Pleasant", "Cool") and (not f.get("Retired") or f.get("Maps to") != "Cold")
-                        else:
-                            invalid = bool(set(f.get("Weather bands", [])) & {"Pleasant", "Cool"})
-                        if invalid:
-                            sys.exit("4.2 weather migration incomplete; follow schema/CHANGES.md before advancing schema_version.")
-                    offset = page.get("offset")
-                    if not offset:
-                        break
-        if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 3):
-            offset = None
-            while True:
-                q = f"/{base_id}/{existing['Gaps']['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
-                page = api.call("GET", q)
-                for record in page.get("records", []):
+                if name != "Terms" and "Weather bands" not in existing[name]["fields"]:
+                    continue
+                for record in api.records(base_id, existing[name]["id"]):
                     f = record["fields"]
-                    if len(f.get("Users", [])) != 1 or f.get("Insight status") not in ("Open", "Accepted", "Rejected", "Closed"):
-                        sys.exit("4.3 Insights migration incomplete; follow schema/CHANGES.md.")
-                offset = page.get("offset")
-                if not offset:
-                    break
+                    if name == "Terms":
+                        invalid = f.get("Facet") == "Weather band" and f.get("Term") in ("Pleasant", "Cool") and (not f.get("Retired") or f.get("Maps to") != "Cold")
+                    else:
+                        invalid = bool(set(f.get("Weather bands", [])) & {"Pleasant", "Cool"})
+                    if invalid:
+                        sys.exit("4.2 weather migration incomplete; follow schema/CHANGES.md before advancing schema_version.")
+        if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 3):
+            for record in api.records(base_id, existing["Gaps"]["id"]):
+                f = record["fields"]
+                if len(f.get("Users", [])) != 1 or f.get("Insight status") not in ("Open", "Accepted", "Rejected", "Closed"):
+                    sys.exit("4.3 Insights migration incomplete; follow schema/CHANGES.md.")
         if a.base and a.interface_published and tuple(map(int, schema["version"].split("."))) >= (4, 9):
             canonical = set(next(f["choices"] for t in tables if t["name"] == "My Wardrobe" for f in t["fields"] if f["name"] == "Category"))
             metadata = api.call("GET", f"/meta/bases/{base_id}/tables")
@@ -278,17 +248,10 @@ def main():
             if len(choices) != len(canonical) or {c["name"] for c in choices} != canonical:
                 sys.exit("4.9 Category dropdown not canonical; follow schema/CHANGES.md.")
             for name in ("My Wardrobe", "Shopping Shortlist", "Gaps", "Sizes", "Budget Rules"):
-                offset = None
-                while True:
-                    q = f"/{base_id}/{existing[name]['id']}?pageSize=100" + (f"&offset={offset}" if offset else "")
-                    page = api.call("GET", q)
-                    for record in page.get("records", []):
-                        category = record["fields"].get("Category")
-                        if category and category not in canonical:
-                            sys.exit(f"4.9 noncanonical Category in {name}: {record['id']}.")
-                    offset = page.get("offset")
-                    if not offset:
-                        break
+                for record in api.records(base_id, existing[name]["id"]):
+                    category = record["fields"].get("Category")
+                    if category and category not in canonical:
+                        sys.exit(f"4.9 noncanonical Category in {name}: {record['id']}.")
             mirrors = [r for r in rows if r["fields"].get("Key") == "repo_version" and not r["fields"].get("Users")]
             if len(mirrors) > 1:
                 sys.exit("Ambiguous global repo_version.")

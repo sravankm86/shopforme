@@ -1,7 +1,7 @@
 # Job 2: build looks for a scenario (everyday or custom)
 
 Scope: job 0 + `model/user-scope.md`.
-**Reads:** `model/execution-contract.md`, `model/styling-preferences.md`, `model/gaps.md`, `model/piece-images.md`, `model/taste.md`, `model/rules.md` (Looks, Weather, Occasions, Limits), `model/rule-framework.md` (Checking a look); `model/watchlist.md` for watchlist looks; `model/taxonomy.md` §4 for trips without forecast; `jobs/07-generate-on-person-images.md` only if try-on images are requested.
+**Reads:** `model/execution-contract.md`, `model/styling-preferences.md`, `model/gaps.md`, `model/piece-images.md`, `model/taste.md`, `model/rules.md`; `model/watchlist.md` for watchlist looks; `model/taxonomy.md` §4 for trips without forecast; `jobs/07-generate-on-person-images.md` only if try-on images are requested.
 Base: `Dressing Scenarios`, owned pieces, live looks across all occasions, all rejected looks (incl. retired/tentative) and reasons, `Gaps`, `Decisions`, Config `home_location`.
 
 Apply solely owned `Styling Preferences` as soft context per `model/styling-preferences.md`.

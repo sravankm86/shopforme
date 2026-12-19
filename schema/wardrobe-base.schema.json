@@ -94,11 +94,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -252,11 +247,6 @@
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
         },
         {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
           "name": "Fabric Composition",
           "type": "multilineText",
           "description": "Preserved legacy value; not a new business rule."
@@ -264,11 +254,6 @@
         {
           "name": "Care Instructions",
           "type": "multilineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Legacy Purchase Date",
-          "type": "singleLineText",
           "description": "Preserved legacy value; not a new business rule."
         },
         {
@@ -319,18 +304,6 @@
         {
           "name": "Scenario",
           "type": "singleLineText"
-        },
-        {
-          "name": "Goals",
-          "type": "multilineText"
-        },
-        {
-          "name": "Outfit target",
-          "type": "number",
-          "description": "Legacy alias of Target outfits. Prefer Target outfits. Blank falls back to Target outfits, then the labeled default 15.",
-          "options": {
-            "precision": 0
-          }
         },
         {
           "name": "Icon",
@@ -387,11 +360,6 @@
           "description": "Archive only; never delete. Archived scenarios leave the Outfits header. Locked history and outfits survive. Unarchive is supported."
         },
         {
-          "name": "Constraints",
-          "type": "multilineText",
-          "description": "The person's own words for this scenario."
-        },
-        {
           "name": "Occasion",
           "type": "singleSelect",
           "choices": [
@@ -401,15 +369,6 @@
           ],
           "person_defined": true,
           "note": "Choices are the person's own terms (Terms table). The list is an example."
-        },
-        {
-          "name": "Weather bands",
-          "type": "multipleSelects",
-          "choices": [
-            "Hot",
-            "Cold"
-          ],
-          "description": "Dress-for modes: Hot or Cold. Empty means unrestricted/unspecified as appropriate. Legacy Pleasant and Cool normalize to Cold."
         },
         {
           "name": "Kind",
@@ -434,15 +393,6 @@
           "description": "Where, for a trip or one-off, so the agent can check the forecast."
         },
         {
-          "name": "Scenario status",
-          "type": "singleSelect",
-          "choices": [
-            "Active",
-            "Planned",
-            "Past"
-          ]
-        },
-        {
           "name": "Users",
           "type": "multipleRecordLinks",
           "links_to": "Users",
@@ -453,31 +403,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
-          "name": "Frequency",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Climate",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Formality",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Style DNA",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
         }
       ]
     },
@@ -501,14 +426,6 @@
           "inverse_name": "Gaps"
         },
         {
-          "name": "Missing piece",
-          "type": "multilineText"
-        },
-        {
-          "name": "Size needed",
-          "type": "singleLineText"
-        },
-        {
           "name": "Priority",
           "type": "singleSelect",
           "choices": [
@@ -516,17 +433,6 @@
             "Medium",
             "Low"
           ]
-        },
-        {
-          "name": "Status",
-          "type": "singleSelect",
-          "choices": [
-            "Open",
-            "Picks ready",
-            "Filled",
-            "Dropped"
-          ],
-          "description": "Legacy gap lifecycle; read only for history. Use Insight status."
         },
         {
           "name": "Notes",
@@ -543,11 +449,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         },
         {
           "name": "Evidence",
@@ -679,6 +580,20 @@
           }
         },
         {
+          "name": "Original price",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "$"
+          },
+          "description": "Pre-sale price when the item is on sale; replaces Legacy Price text hacks."
+        },
+        {
+          "name": "Currency",
+          "type": "singleLineText",
+          "description": "ISO currency code (e.g. USD, GBP, EUR). Blank defaults to $."
+        },
+        {
           "name": "Product URL",
           "type": "url"
         },
@@ -783,21 +698,6 @@
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
         },
         {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
-          "name": "Legacy Price",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Legacy Last Checked",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
           "name": "Notes",
           "type": "multilineText",
           "description": "Exact user preferences and context for this watchlisted piece; not agent rationale."
@@ -851,11 +751,6 @@
           "type": "multipleRecordLinks",
           "links_to": "Dressing Scenarios",
           "inverse_name": "Outfits"
-        },
-        {
-          "name": "Notes",
-          "type": "multilineText",
-          "description": "Legacy separate notes, preserved; not the current editable outfit note."
         },
         {
           "name": "Reject",
@@ -918,20 +813,9 @@
           "note": "Choices are the person's own terms (Terms table). The list is an example."
         },
         {
-          "name": "Human override",
-          "type": "checkbox",
-          "description": "Legacy (before 3.3). No longer a lock: leave it as is. Only Locked protects a look."
-        },
-        {
           "name": "Last updated by",
           "type": "singleLineText",
           "description": "Audit attribution only: exact agent name/ID for agent writes; Manual for person edits. This field records who last changed the outfit and is not a feedback or lock signal."
-        },
-        {
-          "name": "Look",
-          "type": "multipleLookupValues",
-          "manual": true,
-          "description": "Lookup of Wardrobe Items > Photos. Add by hand."
         },
         {
           "name": "On-person image",
@@ -963,36 +847,6 @@
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
         },
         {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
-          "name": "Images",
-          "type": "multipleAttachments",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Rating",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Good",
-          "type": "checkbox",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Warm layer (old text)",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
-          "name": "Insulation (old text)",
-          "type": "singleLineText",
-          "description": "Preserved legacy value; not a new business rule."
-        },
-        {
           "name": "Watchlist origins",
           "type": "multipleRecordLinks",
           "links_to": "Shopping Shortlist",
@@ -1016,7 +870,7 @@
     },
     {
       "name": "Rules",
-      "description": "Every rule and standing preference, one per record. Precedence: Locked look > Must > Limit > Prefer. See model/rule-framework.md.",
+      "description": "Every practical rule, one per record. Precedence: Protection > Explicit > Must > Limit > Prefer. See model/rules.md.",
       "fields": [
         {
           "name": "Rule ID",
@@ -1161,11 +1015,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -1253,11 +1102,6 @@
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
         },
         {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
           "name": "Insights",
           "type": "multipleRecordLinks",
           "links_to": "Gaps",
@@ -1321,11 +1165,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -1380,11 +1219,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -1446,11 +1280,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -1472,7 +1301,7 @@
             "Shoes",
             "Accessories"
           ],
-          "description": "Shared closed garment vocabulary: Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories. Blank for broader fit profiles; use Size scope."
+          "description": "Canonical garment category (taxonomy.md) or broad fit scope (e.g. Tops, Bottoms, General)."
         },
         {
           "name": "Current size",
@@ -1486,14 +1315,6 @@
             "Inferred",
             "Measured"
           ]
-        },
-        {
-          "name": "Measured on",
-          "type": "date"
-        },
-        {
-          "name": "Size up when",
-          "type": "multilineText"
         },
         {
           "name": "Notes",
@@ -1510,16 +1331,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
-        },
-        {
-          "name": "Size scope",
-          "type": "singleLineText",
-          "description": "Non-category sizing scope (e.g. general clothing or sleepwear); leave Category blank for broad profiles."
         }
       ]
     },
@@ -1559,11 +1370,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON key of sorted stable user keys and exact primary value; Terms also include Facet. Maintained on writes; collisions require record ID, never choose arbitrarily."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source base/table/record identity for resumable migration. Empty for new records."
         }
       ]
     },
@@ -1642,11 +1448,6 @@
           "name": "Scoped key",
           "type": "singleLineText",
           "description": "Portable JSON [sorted stable user keys, exact primary value]."
-        },
-        {
-          "name": "Migration key",
-          "type": "singleLineText",
-          "description": "Private source identity for resumable migration; blank for new rows."
         },
         {
           "name": "Scenario",

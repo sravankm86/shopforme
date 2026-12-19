@@ -34,7 +34,7 @@ Airtable's API cannot create interfaces; install manually or via interface tools
 
 ## Existing base upgrades
 
-- Never top up a v3 per-person base to v4 in place; provision a fresh staging base and follow `setup/family-migration.md`.
+- Never top up a legacy v3 per-person base to v4 in place; provision a fresh shared family base.
 - For an existing v4 base, run `setup/build_base.py --base appXXXX` (additive only; never renames or deletes), apply any version-specific migration steps in `schema/CHANGES.md` (or `schema/CHANGELOG_ARCHIVE.md` for bases older than 4.25), verify schema/choices/interface, and only then advance global `schema_version` (and `repo_version` mirror) via `--interface-published`.
 - For method-only releases with unchanged UI, verify the deployed interface matches intent and skip needless rebuilds.
 

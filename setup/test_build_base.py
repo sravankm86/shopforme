@@ -38,6 +38,19 @@ class SelectChoices(unittest.TestCase):
         names = [f["name"] for f in scenario["fields"]]
         for field in ("Icon", "Brief", "Weather band", "Target outfits", "Repeat cap", "Active", "Sort order", "Archived"):
             self.assertIn(field, names)
+        for dead in ("Outfit target", "Weather bands", "Frequency", "Climate", "Formality", "Style DNA"):
+            self.assertNotIn(dead, names)
+        shop = next(t for t in schema["tables"] if t["name"] == "Shopping Shortlist")
+        shop_names = [f["name"] for f in shop["fields"]]
+        self.assertIn("Currency", shop_names)
+        self.assertIn("Original price", shop_names)
+        self.assertNotIn("Legacy Price", shop_names)
+        outfits = next(t for t in schema["tables"] if t["name"] == "Outfits")
+        outfit_names = [f["name"] for f in outfits["fields"]]
+        for dead in ("Look", "Good", "Rating", "Human override", "Images", "Warm layer (old text)", "Insulation (old text)"):
+            self.assertNotIn(dead, outfit_names)
+        all_field_names = {f["name"] for t in schema["tables"] for f in t["fields"]}
+        self.assertNotIn("Migration key", all_field_names)
         self.assertNotIn("Rejection archive", json.dumps(schema))
 
 if __name__ == "__main__":

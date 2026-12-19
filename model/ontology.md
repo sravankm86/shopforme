@@ -13,7 +13,7 @@ classes, relationships and constraints so it can be implemented in any store
 | Look | A combination of pieces for one scenario (also called outfit) | combination |
 | Scenario | A reason to dress, with its own constraints | scenario per person |
 | WeatherBand | A feels-like temperature range | band (configuration, not data) |
-| Rule | A practical constraint or historical rule record (see rule-framework.md) | rule |
+| Rule | A practical constraint or historical rule record (see rules.md) | rule |
 | StylingPreference | Person-expressed soft styling context scoped by Scenario × canonical garment Category × Weather; exact source retained | expressed preference and scope |
 | Decision | Something the person decided, with their reason (append-only log) | decision |
 | RejectionFeedback | A person's explicit negative judgment of exactly one Piece, Look, or ShoppingPick, with one or more shared reason labels and optional contextual note | current feedback on target; historical events in Decision |

@@ -1,6 +1,5 @@
 // @ts-nocheck
 import React,{useState,useRef,useEffect} from 'react';
-import {useRecords} from '@airtable/blocks/interface/ui';
 import {Glyph,canonicalCategory,GARMENT_CATEGORIES} from './filters';
 const h=React.createElement,Fragment=React.Fragment;
 const storage='family.wardrobe.currentUser'; // slice
@@ -10,13 +9,14 @@ function owns(r,t,id){const a=val(r,t,'Users')||[];return a.length===1&&a[0].id=
 function applies(r,t,id){const a=val(r,t,'Users')||[];return a.length===0||a.some(x=>x.id===id);}
 function history(status){return status==='Rejected'||status==='Closed';}
 function scopedKey(key,name){return JSON.stringify([[key],name]);}
-const priorities=['High','Medium','Low','Unprioritized'];
+const priorities=['High','Medium','Low'];
+const layers=['Base','Dress Jacket','Warm','Insulation','Shoes'];
 const fresh=()=>({title:'',solution:'',category:'',layer:'',occasions:[],weather:[],priority:'Medium',notes:''});
 function formFrom(r,t){return {title:str(r,t,'Gap'),solution:str(r,t,'Suggested solution'),category:canonicalCategory(str(r,t,'Category')),layer:str(r,t,'Layer'),occasions:(val(r,t,'Occasions')||[]).map(x=>x.name),weather:(val(r,t,'Weather bands')||[]).map(x=>x.name),priority:str(r,t,'Priority'),notes:str(r,t,'Notes')};}
 function keptWardrobe(w,t,id){return applies(w,t,id)&&str(w,t,'Status')!=='Out of style'&&(!str(w,t,'Status')||str(w,t,'Status')==='Kept'||(str(w,t,'Status')==='Unconfirmed'&&str(w,t,'Acquisition status')==='Ordered'));}
-export function Insights({t,user,selected,p,button,activeTab,scopedWard}){
- const all=useRecords(t.gaps),ward=scopedWard;
- const records=all.filter(r=>owns(r,t.gaps,user.id)), latest=useRef(records);latest.current=records;
+export function Insights({t,user,selected,p,button,activeTab,scopedWard,scopedGaps}){
+ const records=(scopedGaps||[]).filter(r=>owns(r,t.gaps,user.id)), ward=scopedWard||[];
+ const latest=useRef(records);latest.current=records;
  const [hist,setHist]=useState(false),[editor,setEditor]=useState(null),[form,setForm]=useState(fresh),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const status=r=>str(r,t.gaps,'Insight status');
  const card={background:p.card,borderRadius:20,padding:16,boxShadow:p.shadow,marginBottom:12};
@@ -54,9 +54,7 @@ export function Insights({t,user,selected,p,button,activeTab,scopedWard}){
   if(!activeTab)return;
   const kept=ward.filter(w=>keptWardrobe(w,t.ward,user.id));
   records.filter(r=>['Open','Accepted'].includes(status(r))).forEach(async r=>{
-   const linked=(val(r,t.gaps,'Resolver pieces')||[]).map(x=>kept.find(w=>w.id===x.id)).filter(Boolean);
-   const cat=canonicalCategory(str(r,t.gaps,'Category'));
-   const match=linked[0]||(cat?kept.find(w=>canonicalCategory(str(w,t.ward,'Category'))===cat):null);
+   const match=(val(r,t.gaps,'Resolver pieces')||[]).map(x=>kept.find(w=>w.id===x.id)).find(Boolean);
    if(!match||selected.current!==user.id)return;
    try{
     const fields={'Insight status':{name:'Closed'},'Resolver pieces':[{id:match.id}],Evidence:[str(r,t.gaps,'Evidence'),'Closed: '+str(match,t.ward,'Item')].filter(Boolean).join('\n')};
@@ -74,7 +72,7 @@ export function Insights({t,user,selected,p,button,activeTab,scopedWard}){
  {message&&<p role="status" style={card}>{message}</p>}
  {editor&&<section style={card} role="dialog">
  {editor.mode==='reject'?<>{label('Reason (optional)','notes','textarea')}<button disabled={busy} style={button} onClick={()=>{const r=latest.current.find(x=>x.id===editor.id);if(r)decide(r,'Rejected',form.notes);}}>Reject</button></>:<>
- {label('Insight','title','textarea')}{label('Suggested solution','solution')}{select('Category','category',GARMENT_CATEGORIES)}{select('Priority','priority',priorities.slice(0,3))}{label('Notes','notes','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
+ {label('Insight','title','textarea')}{label('Suggested solution','solution')}{select('Category','category',GARMENT_CATEGORIES)}{select('Layer','layer',layers)}{select('Priority','priority',priorities)}{label('Notes','notes','textarea')}<button disabled={busy} style={button} onClick={save}>Save</button></>}
  <button disabled={busy} style={{...button,marginLeft:8}} onClick={()=>setEditor(null)}>Cancel</button></section>}
  {!visible.length&&<p style={{...muted,textAlign:'center'}}>None.</p>}
  {visible.map(r=>{
@@ -83,7 +81,7 @@ export function Insights({t,user,selected,p,button,activeTab,scopedWard}){
  return <article key={r.id} style={card}><h3 style={{fontSize:16,lineHeight:1.35,margin:0,fontWeight:600,overflowWrap:'anywhere'}}>{str(r,t.gaps,'Gap')}</h3>
  {solution&&<p style={{fontSize:14,lineHeight:1.4,margin:'8px 0 0',color:p.muted}}>{solution}</p>}
  {str(r,t.gaps,'Evidence')&&<p style={{fontSize:13,lineHeight:1.4,margin:'8px 0 0',color:p.muted}}>{str(r,t.gaps,'Evidence')}</p>}
- {st==='Closed'&&resolvers.length>0&&<p style={{fontSize:13,color:p.accent}}>{resolvers.map(w=>str(w,t.ward,'Item')).join(', ')}</p>}
+ {st==='Closed'&&resolvers.length>0&&<p style={{fontSize:13,color:p.accent}}>{resolvers.map(w=>{const name=str(w,t.ward,'Item');return str(w,t.ward,'Status')==='Out of style'?name+' (Out of style)':name;}).join(', ')}</p>}
  <div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',gap:8,marginTop:12}}><span style={{...muted,marginRight:'auto',fontWeight:600,color:p.accent}}>{st||'Unmigrated'}</span>
  {st==='Open'&&<button type="button" title="Accept" aria-label="Accept insight" disabled={busy} style={{...iconBtn,color:p.accent}} onClick={()=>decide(r,'Accepted')}><Glyph name="check" size={22}/></button>}
  {!history(st)&&<button type="button" title="Reject" aria-label="Reject insight" disabled={busy} style={iconBtn} onClick={()=>{setForm({...fresh(),notes:''});setEditor({id:r.id,mode:'reject'});}}><Glyph name="close" size={22}/></button>}

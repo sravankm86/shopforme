@@ -1,7 +1,7 @@
 # Job 5: record feedback and contextual notes
 
 Scope: job 0 + `model/user-scope.md`.
-**Reads:** `model/execution-contract.md`, `model/styling-preferences.md`, `model/taxonomy.md` §10, `model/gaps.md`, `model/taste.md`, `model/watchlist.md`, `model/rule-framework.md` (explicit practical constraints only).
+**Reads:** `model/execution-contract.md`, `model/styling-preferences.md`, `model/taxonomy.md` §10, `model/gaps.md`, `model/taste.md`, `model/watchlist.md`, `model/rules.md` (explicit practical constraints only).
 Base: `Outfits`, `Shopping Shortlist`, `My Wardrobe`, `Decisions`, `Questions`, `Rules`, `Styling Preferences`.
 
 For every outfit (owned or watchlist), store one optional judgment and one optional contextual note in `Reject reason` (`Locked=true, Reject=false` = positive; `Reject=true, Locked=false` = negative; both false = pending; never both true). A note alone is context, not a judgment; preserve it across judgment-only changes and edits. Only the person unlocks or changes judgment (unlocking before rejecting requires explicit authorization; Easy Mode job 10 may set `Locked` only on a worn look the person just presented).
