@@ -42,7 +42,9 @@ model/
   gaps.md               wardrobe Insights observation and resolution
   ontology.md           storage-agnostic domain ontology (entities, invariants, lifecycles)
 validation/             deterministic audit.py and backend-agnostic ops.py (capacity, preflight, dedupe, export-check)
-schema/                 postgres.sql (canonical 3NF), airtable-mapping.md, wardrobe-base.schema.json (v4.25), CHANGES.md
-setup/                  Airtable provisioning, shared _airtable.py client, and try-on upload helper
+schema/                 postgres.sql (canonical 7-table 3NF), airtable-mapping.md, wardrobe-base.schema.json (v4.25), CHANGES.md
+setup/                  Airtable provisioning, _airtable.py, try-on upload, and migrate_to_postgres.py ETL
 interface/              Airtable custom elements (source.tsx, settings.tsx), shared lib/domain.ts DTOs, and tests
+web/                    Next.js App Router PWA + Drizzle (Neon) + R2 + Auth.js + Inngest + Gemini harness
+docs/                   MIGRATION_ADR.md (locked architecture) and MIGRATION_PREREQUISITES.md (account setup)
 ```

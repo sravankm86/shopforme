@@ -79,4 +79,12 @@ for (const retired of ['CREATE TABLE terms', 'CREATE TABLE wardrobe_items', 'CRE
   assert(!sql.toLowerCase().includes(retired.toLowerCase()), `Unexpected retired table in postgres.sql: ${retired}`);
 }
 
-console.log(`Domain contract check passed: all ${pairs.length} SQL ENUMs and 7-core-table invariants match interface/lib/domain.ts and filters.tsx.`);
+// Verify Drizzle schema (web/src/db/schema.ts) declares all 17 pgEnums matching postgres.sql
+const drizzlePath = path.join(root, 'web', 'src', 'db', 'schema.ts');
+if (fs.existsSync(drizzlePath)) {
+  const drizzle = fs.readFileSync(drizzlePath, 'utf8');
+  const drizzleEnums = [...drizzle.matchAll(/pgEnum\('(\w+)'/g)].map(m => m[1]).sort();
+  assert.deepEqual(drizzleEnums, allSqlEnums.sort(), 'Drizzle pgEnum mismatch vs schema/postgres.sql');
+}
+
+console.log(`Domain contract check passed: all ${pairs.length} SQL ENUMs and 7-core-table invariants match interface/lib/domain.ts, filters.tsx, and web/src/db/schema.ts.`);
