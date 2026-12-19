@@ -9,7 +9,7 @@ import {
   FilterIcon,
   GridIcon,
   PlusIcon,
-  SlidersIcon,
+  SettingsGearIcon,
   SparklesIcon,
 } from './Icons';
 import { OutfitCard } from './OutfitCard';
@@ -267,7 +267,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
               onClick={() => setShowSettings(true)}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
             >
-              <SlidersIcon size={18} />
+              <SettingsGearIcon size={18} />
             </button>
             <button
               type="button"
@@ -286,49 +286,18 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       <main className="flex-1 px-4 pb-28 pt-4">
         {tab === 'outfits' && (
           <div className="space-y-4">
-            {/* Horizontal Scenario Chips */}
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-              <button
-                type="button"
-                onClick={() => setScenarioFilter('all')}
-                className={`tabular-nums h-9 shrink-0 rounded-full px-3.5 text-[12px] font-semibold transition ${
-                  scenarioFilter === 'all'
-                    ? 'bg-[var(--ink)] text-[var(--bg)]'
-                    : 'border border-[var(--line-strong)] text-[var(--muted)]'
-                }`}
-              >
-                All · {liveCount}
-              </button>
-              {activeScenarios.map((sc) => {
-                const count = data.outfits.filter((o) => o.isLive && o.scenarioId === sc.id).length;
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => setScenarioFilter(sc.id)}
-                    className={`tabular-nums h-9 shrink-0 rounded-full px-3.5 text-[12px] font-semibold transition ${
-                      scenarioFilter === sc.id
-                        ? 'bg-[var(--ink)] text-[var(--bg)]'
-                        : 'border border-[var(--line-strong)] text-[var(--muted)]'
-                    }`}
-                  >
-                    {sc.name} · {count}
-                  </button>
-                );
-              })}
-            </div>
-
             {/* Compact Action Row */}
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
+                aria-label="Filters"
+                title="Filters"
                 onClick={() => setShowFilterSheet(true)}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--line-strong)] px-3.5 text-[12px] font-semibold transition hover:bg-[var(--surface)]"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
               >
-                <FilterIcon size={14} />
-                <span>{statusFilter}</span>
-                {weatherFilter !== 'All' && (
-                  <span className="text-[var(--muted)]">· {weatherFilter}</span>
+                <FilterIcon size={16} />
+                {(scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'all') && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent)]" />
                 )}
               </button>
 
@@ -474,10 +443,18 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       {/* Sheets & Modals */}
       {showFilterSheet && (
         <FilterSheet
+          scenarios={activeScenarios}
+          scenario={scenarioFilter}
           weather={weatherFilter}
           status={statusFilter}
+          onChangeScenario={setScenarioFilter}
           onChangeWeather={setWeatherFilter}
           onChangeStatus={setStatusFilter}
+          onClearAll={() => {
+            setScenarioFilter('all');
+            setWeatherFilter('All');
+            setStatusFilter('all');
+          }}
           onClose={() => setShowFilterSheet(false)}
         />
       )}

@@ -2,6 +2,14 @@
 
 import { useState } from 'react';
 import {
+  BagIcon,
+  LockIcon,
+  ScenarioIcon,
+  SnowflakeIcon,
+  SunIcon,
+  ThumbsDownIcon,
+} from './Icons';
+import {
   categoryGlyph,
   estimateGeminiCostUsd,
   scenarioGlyph,
@@ -145,28 +153,74 @@ export function RejectionSheet({
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// 2. Filter Sheet (Weather + Outfit Status)
+// 2. Filter Sheet (Separate Occasion + Weather + Look Status, optional Clear)
 // ───────────────────────────────────────────────────────────────────────────
 export type OutfitStatusFilter = 'live' | 'locked' | 'tentative' | 'rejected' | 'all';
 
 export function FilterSheet({
+  scenarios,
+  scenario,
   weather,
   status,
+  onChangeScenario,
   onChangeWeather,
   onChangeStatus,
+  onClearAll,
   onClose,
 }: {
+  scenarios: ScenarioRecord[];
+  scenario: string;
   weather: 'All' | 'Hot' | 'Cold';
   status: OutfitStatusFilter;
+  onChangeScenario: (id: string) => void;
   onChangeWeather: (w: 'All' | 'Hot' | 'Cold') => void;
   onChangeStatus: (s: OutfitStatusFilter) => void;
+  onClearAll: () => void;
   onClose: () => void;
 }) {
+  const hasAny = scenario !== 'all' || weather !== 'All' || status !== 'all';
+
   return (
-    <SheetShell title="Filter Outfits" onClose={onClose}>
+    <SheetShell title="Filters" onClose={onClose}>
       <div className="space-y-5">
+        {/* Occasion (Scenario) */}
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] dark:text-[var(--muted)]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Occasion
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onChangeScenario('all')}
+              className={`h-9 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                scenario === 'all'
+                  ? 'bg-[var(--ink)] text-[var(--bg)]'
+                  : 'border border-[var(--line-strong)] text-[var(--muted)]'
+              }`}
+            >
+              All
+            </button>
+            {scenarios.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => onChangeScenario(sc.id)}
+                className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                  scenario === sc.id
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'border border-[var(--line-strong)] text-[var(--muted)]'
+                }`}
+              >
+                <ScenarioIcon name={sc.name} slug={sc.slug} size={13} />
+                <span>{sc.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Weather Mode (separate property) */}
+        <div className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
             Weather
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -175,55 +229,70 @@ export function FilterSheet({
                 key={w}
                 type="button"
                 onClick={() => onChangeWeather(w)}
-                className={`h-11 rounded-xl border text-xs font-semibold ${
+                className={`flex h-10 items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition ${
                   weather === w
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
-                    : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'border border-[var(--line-strong)] text-[var(--muted)]'
                 }`}
               >
-                {w === 'Hot' ? '☀️ Hot' : w === 'Cold' ? '❄️ Cold' : 'All'}
+                {w === 'Hot' && <SunIcon size={14} />}
+                {w === 'Cold' && <SnowflakeIcon size={14} />}
+                <span>{w}</span>
               </button>
             ))}
           </div>
         </div>
 
+        {/* Status */}
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] dark:text-[var(--muted)]">
-            Look Status
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            Status
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             {(
               [
-                ['live', 'Live Outfits'],
-                ['locked', '🔒 Locked Only'],
-                ['tentative', '🛍️ Watchlist Looks'],
-                ['rejected', '👎 Rejected'],
-                ['all', 'Show Everything'],
+                ['all', 'All', null],
+                ['live', 'Live', null],
+                ['locked', 'Locked', LockIcon],
+                ['tentative', 'Watchlist', BagIcon],
+                ['rejected', 'Rejected', ThumbsDownIcon],
               ] as const
-            ).map(([val, label]) => (
+            ).map(([val, label, Icon]) => (
               <button
                 key={val}
                 type="button"
                 onClick={() => onChangeStatus(val)}
-                className={`h-11 rounded-xl border px-3 text-xs font-semibold ${
+                className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
                   status === val
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
-                    : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'border border-[var(--line-strong)] text-[var(--muted)]'
                 }`}
               >
-                {label}
+                {Icon && <Icon size={13} />}
+                <span>{label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
-        >
-          Done
-        </button>
+        <div className="flex gap-2 pt-1">
+          {hasAny && (
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="h-11 rounded-xl border border-[var(--line-strong)] px-4 text-[13px] font-semibold text-[var(--muted)]"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 flex-1 rounded-xl bg-[var(--ink)] text-[13px] font-semibold text-[var(--bg)]"
+          >
+            Done
+          </button>
+        </div>
       </div>
     </SheetShell>
   );

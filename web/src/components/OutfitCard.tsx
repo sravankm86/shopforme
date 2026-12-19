@@ -8,7 +8,10 @@ import {
   LockIcon,
   MessageIcon,
   PencilIcon,
+  ScenarioIcon,
+  SnowflakeIcon,
   SparklesIcon,
+  SunIcon,
   ThumbsDownIcon,
   UndoIcon,
   UnlockIcon,
@@ -79,6 +82,14 @@ export function OutfitCard({
     .slice(0, 4)
     .map((p) => shortPieceLabel(p.item))
     .join(' · ');
+
+  const baseModes = new Set(
+    collagePieces
+      .filter((p) => p.edge.role === 'base' && (p.item.weatherMode === 'Hot' || p.item.weatherMode === 'Cold'))
+      .map((p) => p.item.weatherMode),
+  );
+  const weatherKind: 'Hot' | 'Cold' | null =
+    baseModes.size === 1 ? ([...baseModes][0] as 'Hot' | 'Cold') : null;
 
   async function runAction(label: string, fn: () => Promise<void>) {
     setBusy(label);
@@ -189,8 +200,12 @@ export function OutfitCard({
         {(outfit.isLocked || outfit.isTentative || outfit.isRejected || outfit.isBroken) && (
           <div className="pointer-events-none absolute right-3 top-3 flex gap-1.5">
             {outfit.isLocked && (
-              <span className="rounded-full bg-[var(--positive)] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
-                Locked
+              <span
+                aria-label="Locked"
+                title="Locked"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--positive)] text-white shadow-sm"
+              >
+                <LockIcon size={14} />
               </span>
             )}
             {outfit.isTentative && (
@@ -232,13 +247,31 @@ export function OutfitCard({
       {/* Minimal Typography & Action Row */}
       <div className="space-y-2 px-0.5">
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1">
             <h3 className="truncate text-[14px] font-semibold leading-snug tracking-[-0.01em]">
-              {outfit.name || shortSummary || `Look #${outfit.outfitNumber}`}
+              {shortSummary || `#${outfit.outfitNumber}`}
             </h3>
-            <p className="tabular-nums truncate text-[13px] text-[var(--muted)]">
-              #{outfit.outfitNumber} · {scenario?.name ?? 'Occasion'} · {collagePieces.length} pieces
-            </p>
+            <div className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
+              <span className="tabular-nums font-medium">#{outfit.outfitNumber}</span>
+              {scenario && (
+                <span
+                  title={`Occasion: ${scenario.name}`}
+                  aria-label={`Occasion: ${scenario.name}`}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--fg)]"
+                >
+                  <ScenarioIcon name={scenario.name} slug={scenario.slug} size={13} />
+                </span>
+              )}
+              {weatherKind && (
+                <span
+                  title={`Weather: ${weatherKind}`}
+                  aria-label={`Weather: ${weatherKind}`}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--fg)]"
+                >
+                  {weatherKind === 'Hot' ? <SunIcon size={13} /> : <SnowflakeIcon size={13} />}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -340,10 +373,14 @@ export function OutfitCard({
             {onGenerateTryon && !outfit.isRejected && (
               <button
                 type="button"
-                aria-label="Try-on"
-                title="Try-on"
+                aria-label="Generate AI try-on"
+                title="Generate AI try-on"
                 disabled={busy !== null}
-                onClick={() => runAction('tryon', () => onGenerateTryon(outfit))}
+                onClick={() => {
+                  if (window.confirm(`Generate AI try-on image for #${outfit.outfitNumber}?`)) {
+                    runAction('tryon', () => onGenerateTryon(outfit));
+                  }
+                }}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-40"
               >
                 <SparklesIcon size={17} />
@@ -352,13 +389,13 @@ export function OutfitCard({
             <button
               type="button"
               aria-label="Note"
-              title="Note"
-              disabled={busy !== null}
+              title={outfit.isLocked ? 'Unlock to edit note' : 'Note'}
+              disabled={busy !== null || outfit.isLocked}
               onClick={() => {
                 setNoteDraft(outfit.rejectReason || '');
                 setEditingNote((v) => !v);
               }}
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[var(--surface)] ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[var(--surface)] disabled:opacity-25 ${
                 outfit.rejectReason ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
               }`}
             >
@@ -368,7 +405,7 @@ export function OutfitCard({
               <button
                 type="button"
                 aria-label="Edit"
-                title="Edit"
+                title={outfit.isLocked ? 'Unlock to edit' : 'Edit'}
                 disabled={!canEditComposition || busy !== null}
                 onClick={() => canEditComposition && onEdit(outfit)}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-25"
@@ -393,10 +430,10 @@ export function OutfitCard({
               <button
                 type="button"
                 aria-label="Reject"
-                title="Reject"
-                disabled={busy !== null}
+                title={outfit.isLocked ? 'Unlock to reject' : 'Reject'}
+                disabled={busy !== null || outfit.isLocked}
                 onClick={() => onOpenReject(outfit)}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--caution-soft)] hover:text-[var(--caution)] disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--caution-soft)] hover:text-[var(--caution)] disabled:opacity-25"
               >
                 <ThumbsDownIcon size={17} />
               </button>

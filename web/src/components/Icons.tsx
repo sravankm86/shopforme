@@ -201,3 +201,78 @@ export const LayersIcon = (p: IconProps) => (
   </Base>
 );
 
+export const SettingsGearIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+  </Base>
+);
+
+export const SunIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </Base>
+);
+
+export const SnowflakeIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+  </Base>
+);
+
+export const BriefcaseIcon = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </Base>
+);
+
+export const HomeIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+  </Base>
+);
+
+export const PlaneIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+  </Base>
+);
+
+export const CalendarIcon = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </Base>
+);
+
+export const ActivityIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M22 12h-4l-3 8-6-16-3 8H2" />
+  </Base>
+);
+
+export function ScenarioIcon({
+  name,
+  slug,
+  size = 14,
+  className = '',
+}: {
+  name?: string;
+  slug?: string;
+  size?: number;
+  className?: string;
+}) {
+  const s = `${slug ?? ''} ${name ?? ''}`.toLowerCase();
+  if (s.includes('work') || s.includes('office')) return <BriefcaseIcon size={size} className={className} />;
+  if (s.includes('home') || s.includes('lounge') || s.includes('casual')) return <HomeIcon size={size} className={className} />;
+  if (s.includes('trip') || s.includes('travel') || s.includes('vacation')) return <PlaneIcon size={size} className={className} />;
+  if (s.includes('gym') || s.includes('sport') || s.includes('active')) return <ActivityIcon size={size} className={className} />;
+  if (s.includes('event') || s.includes('party') || s.includes('wedding') || s.includes('date') || s.includes('dinner')) {
+    return <CalendarIcon size={size} className={className} />;
+  }
+  return <SparklesIcon size={size} className={className} />;
+}
+
+
