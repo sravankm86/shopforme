@@ -2,7 +2,8 @@
   "name": "ShopForMe Wardrobe",
   "short_name": "Wardrobe",
   "description": "Family wardrobe planner, outfit studio, and shopping watchlist.",
-  "start_url": "/",
+  "start_url": "/outfits",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#FAFAF8",
   "theme_color": "#1D1D1F",
@@ -14,6 +15,11 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    { "name": "Outfits", "url": "/outfits" },
+    { "name": "Quick Add", "url": "/intake" },
+    { "name": "Questions Inbox", "url": "/inbox" }
   ],
   "share_target": {
     "action": "/intake",
