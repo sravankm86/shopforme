@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.23
+Current version: 4.24
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,10 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification. Any shared method or interface change other agents must follow requires a repo commit and CHANGES/schema version in the same change. Publisher owns verification and version bump; report exact mismatch and stop.
+
+## 4.24
+- Interface-only and design-method release; no table, field or record migration. Add interface/design-principles.md and use SharedOutfitCard for Outfits/Explore, Wardrobe detail and Shopping outfit detail: same media, title, layer presentation, attribution, actions and note/rejection/error handling. Weather filters select looks rather than hide linked layers on one card. Watchlist product media mirrors canonical outfit preview order; product judgment remains independent.
+- Fix shopping outfit unlock writing additional rejection fields against the Locked protection gate; minimal shared judgment writes preserve notes and labels except actual rejection/undo. Watchlist item lock, pass and undo resolve live schema field/choice IDs and avoid unnecessary empty writes. Preserve ownership/permission gates and protected/retired history. Add synthetic regression checks, build both existing custom elements and publish together before applied/mirror version advancement.
 
 ## 4.23
 - Add `Styling Preferences` context table: exactly one owner, exact Scenario link, nine canonical Category choices (multiple for combinations), Hot/Cold Weather; blanks unknown, never global. Preserve original Context quote and linked source, source key, status and capture date; Confirmed remains soft. Rules retain practical constraints and legacy history.

@@ -1,0 +1,40 @@
+// Regression checks for the shared outfit card and watchlist writes (Node 24).
+// Run: node interface/card-contract.test.cjs
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {stripTypeScriptTypes}=require('node:module');
+const source=fs.readFileSync(require('node:path').join(__dirname,'source.tsx'),'utf8');
+const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const helpers=extract('function outfitFeedbackFields','function SharedOutfitCard')+extract('function itemDecisionPatch','function itemListMark')+extract('function watchSlidePlan','function itemDecisionNote')+extract('function outfitBasePieces','function watchlistJudgment')+extract('const REJECTION_LABELS','function RejectionSheet')+extract('async function scopedUpdate','async function scopedCreate');
+const fields=Object.fromEntries(['Locked','Reject','Reject reason','Rejection reasons','Decision','Status','Pass reason','Decided on'].map(n=>[n,{id:'id-'+n,name:n,options:{choices:[{name:'Liked',id:'sel-liked'},{name:'Passed',id:'sel-passed'}]}}]));
+const table={name:'Outfits',hasPermissionToUpdateRecords:()=>true,updateRecordAsync:async(r,p)=>p};
+const fieldIn=(_,n)=>fields[n];
+const r=(locked=false,rejected=false)=>({id:'rec-test',getCellValue:f=>f?.name==='Locked'?locked:f?.name==='Reject'?rejected:null});
+const latestFamily=ctx=>ctx,owns=()=>true,scopedFields=(_,__,p)=>p;
+const {outfitFeedbackFields,itemDecisionPatch,watchDecisionFields,outfitBasePieces,watchSlidePlan,scopedUpdate}=new Function('fieldIn','latestFamily','owns','scopedFields',stripTypeScriptTypes(helpers,{mode:'transform'})+';return {outfitFeedbackFields,itemDecisionPatch,watchDecisionFields,outfitBasePieces,watchSlidePlan,scopedUpdate}')(fieldIn,latestFamily,owns,scopedFields);
+(async()=>{
+const locked=r(true),pending=r(),rejected=r(false,true),ctx={user:{id:'u'},records:{Outfits:[locked]}};
+assert.deepEqual(outfitFeedbackFields(table,locked,'lock'),{'id-Locked':false});
+assert.deepEqual(await scopedUpdate(ctx,table,locked,outfitFeedbackFields(table,locked,'lock')),{'id-Locked':false});
+await assert.rejects(scopedUpdate(ctx,table,locked,{'id-Locked':false,'id-Rejection reasons':[]}),/Unlock/);
+assert.deepEqual(outfitFeedbackFields(table,pending,'lock'),{'id-Locked':true});
+assert.deepEqual(outfitFeedbackFields(table,rejected,'lock'),{'id-Locked':true,'id-Reject':false,'id-Rejection reasons':[]});
+assert.throws(()=>outfitFeedbackFields(table,locked,'reject','text',['Fit']),/Unlock/);
+assert.deepEqual(outfitFeedbackFields(table,pending,'reject','exact text',['Fabric']),{'id-Reject':true,'id-Rejection reasons':[{name:'Fabric'}],'id-Reject reason':'exact text'});
+assert.deepEqual(outfitFeedbackFields(table,rejected,'undo'),{'id-Reject':false,'id-Rejection reasons':[]});
+assert.deepEqual(outfitFeedbackFields(table,locked,'note','context'),{'id-Reject reason':'context'});
+const date='2026-01-01';
+const watch=(action,status,decision='',note='',labels=[])=>watchDecisionFields(table,itemDecisionPatch(action,status,'',date,decision),action,[],note,labels);
+assert.deepEqual(watch('like','Watchlisted'),{'id-Decision':{id:'sel-liked'},'id-Decided on':date});
+assert.deepEqual(watch('like','Suggested'),{'id-Decision':{id:'sel-liked'},'id-Status':'Watchlisted','id-Decided on':date});
+assert.deepEqual(watch('like','Archived','Passed','previous',['Fit']),{'id-Decision':{id:'sel-liked'},'id-Status':'Watchlisted','id-Pass reason':null,'id-Rejection reasons':[],'id-Decided on':date});
+assert.deepEqual(watch('clear','Watchlisted','Liked'),{'id-Decision':null,'id-Decided on':null});
+assert.equal(watch('like','Purchased')['id-Status'],undefined);
+assert.equal(watch('like','Promoting')['id-Status'],undefined);
+assert.deepEqual(outfitBasePieces({pieces:[{id:'base'}],otherPieces:[{id:'extra'}]}),[{id:'base'},{id:'extra',slot:9,unclassified:true}]);
+assert.equal((source.match(/<SharedOutfitCard\b/g)||[]).length,3);
+assert.equal((source.match(/<OutfitCard\b/g)||[]).length,1);
+assert.match(source,/for \(const r of wardrobeRecords\) byId\[r.id\]=ownedPiece\(r,props.wardrobe\)/);
+assert.match(source,/wById\[r.id\]=ownedPiece\(r,wardrobe\)/);
+assert.deepEqual(watchSlidePlan(1,[2,0]).map(x=>x.kind),['photo','tryon','tryon','collage','collage']);
+console.log('21 shared-card and judgment regression assertions passed');
+})().catch(err=>{console.error(err);process.exitCode=1;});

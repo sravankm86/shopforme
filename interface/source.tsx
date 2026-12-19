@@ -249,32 +249,7 @@ function tryOnUrls(stored: string, note: string, attachments: any[], hasWarm: bo
 function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], aliases: Record<string, string>) {
     const {items, scenarios, reason, rejectionReasons, photos, category, locked, purpose, warm, insul, wmode, crop, cutout, short, num, updatedBy, wtype, wstatus, acquisition, personImage, personSignature} = props;
     const byId: Record<string, Piece> = {};
-    for (const r of wardrobeRecords) {
-        const att = r.getCellValue(photos) as any[] | null;
-        const first = att && att.length ? att[0] : null;
-        const th = first?.thumbnails?.large;
-        const url = first ? th?.url || first.url : null;
-        const cat = r.getCellValueAsString(category).trim().toLowerCase();
-        const c = parseCrop(crop ? r.getCellValueAsString(crop) : '');
-        byId[r.id] = {
-            id: r.id,
-            name: r.name,
-            photo: url,
-            w: th?.width || first?.width || 1000,
-            h: th?.height || first?.height || 1000,
-            garmentCategory: canonicalCategory(cat),
-            slot: wtype && r.getCellValueAsString(wtype) === 'Dress Jacket' ? 1 : SLOT[cat] ?? 9,
-            ...c,
-            cut: cutout ? r.getCellValueAsString(cutout).trim() || null : null,
-            short: short ? r.getCellValueAsString(short).trim() || null : null,
-            mode: (wmode ? r.getCellValueAsString(wmode) : '') || 'All',
-            isShorts: isShortsPiece(cat, r.name, short ? r.getCellValueAsString(short) : ''),
-            type: wtype ? r.getCellValueAsString(wtype) : '',
-            kept: !wstatus || !r.getCellValueAsString(wstatus) || r.getCellValueAsString(wstatus) === 'Kept',
-            ordered: !!acquisition && r.getCellValueAsString(acquisition) === 'Ordered' && r.getCellValueAsString(wstatus) === 'Unconfirmed',
-            source: 'Wardrobe',
-        } as any;
-    }
+    for (const r of wardrobeRecords) byId[r.id]=ownedPiece(r,props.wardrobe);
     const toPieces = (r: any, f: any): Piece[] =>
         f
             ? ((r.getCellValue(f) as any[]) || [])
@@ -287,13 +262,7 @@ function liveLookRows(props: any, outfitRecords: any[], wardrobeRecords: any[], 
         .map(r => {
             const raw = purpose ? r.getCellValueAsString(purpose) : '';
             const pv = aliases[raw] || raw;
-            const sc = purpose
-                ? pv
-                    ? [pv]
-                    : []
-                : scenarios
-                  ? ((r.getCellValue(scenarios) as any[]) || []).map(s => s.name as string)
-                  : [];
+            const sc = pv ? [pv] : scenarios ? ((r.getCellValue(scenarios) as any[]) || []).map(s => s.name as string) : [];
             const pieces = toPieces(r, items);
             const warmPieces = toPieces(r, warm), insulPieces = toPieces(r, insul);
             // Use the actual links, not the subset resolved to visible wardrobe cards.
@@ -365,7 +334,7 @@ function Deck(props: any) {
     const [editing, setEditing] = useState<any>(null);
     const [lockFilter, setLockFilter] = useState('All');
     const [query,setQuery]=useState('');
-    const [undo, setUndo] = useState<{record: any; name: string; prev: string} | null>(null);
+
 
     const {rows, byId} = liveLookRows(props, outfitRecords, wardrobeRecords, aliases);
     const choiceNames = (f: any) => ((f?.options?.choices as any[]) || []).map(c => c.name as string);
@@ -395,45 +364,8 @@ function Deck(props: any) {
     const searched=rows.filter(x=>matchesSearch([x.name,'#'+x.num,x.num,x.note,x.sc.join(' '),...x.pieces.map(p=>p.short||p.name),...x.warmPieces.map(p=>p.short||p.name),...x.insulPieces.map(p=>p.short||p.name)].join(' '),query));
     const shown=filtered(searched,groups,values);
     const apply=(v:any)=>{setTemp(v.weather?.[0]||'Cold');const o=v.occasion?.[0]||'';setScenarioRaw(o);try{localStorage.setItem('outfits.scen2.'+family.user.id,o);}catch{}setLockFilter(v.lock?.[0]||'All');};
-    const layersFor=(x:any)=>weatherLayers(x,band);
 
-    const canEdit = !!reject && outfits.hasPermissionToUpdateRecords();
-    const canReject=canEdit&&!!props.rejectionReasons&&!!reason;
 
-    const doReject = async (o: any, why: string, labels:string[]) => {
-        const fields: any = {[reject.id]: true,[props.rejectionReasons.id]:rejectionCells(labels)};
-        if (reason && why !== o.note) fields[reason.id] = why;
-        await scopedUpdate(family, outfits, o.record, fields);
-        setUndo({record: o.record, name: o.num ? `#${o.num}` : o.name, prev: o.note});
-        await auditRejection(family,outfits,o.record,'Reject look',labels,why);
-    };
-    const saveNote = async (o: any, text: string) => {
-        if (!reason) return;
-        await scopedUpdate(family, outfits, o.record, {[reason.id]: text});
-    };
-    const doUndo = async () => {
-        if (!undo) return;
-        const fields: any = {[reject.id]: false,[props.rejectionReasons.id]:[]};
-        if (reason) fields[reason.id] = undo.prev || '';
-        await scopedUpdate(family, outfits, undo.record, fields);
-        await auditRejection(family,outfits,undo.record,'Undo rejection',[],undo.prev);
-        setUndo(null);
-    };
-    const toggleLock = async (o: any) => {
-        await scopedUpdate(family, outfits, o.record, {[locked.id]: !o.isLocked});
-    };
-    // Manual edits are attributed for audit; only Locked freezes an outfit.
-    const canOverride = !!updatedBy && outfits.hasPermissionToUpdateRecords();
-    const saveEdit = async (o: any, sel: any) => {
-        if (o.isLocked) return;
-        const fields: any = {};
-        if (items) fields[items.id] = sel.items.map((id: string) => ({id}));
-        if (warm) fields[warm.id] = sel.warm.map((id: string) => ({id}));
-        if (insul) fields[insul.id] = sel.insul.map((id: string) => ({id}));
-        if (purpose && sel.occ) fields[purpose.id] = {name: sel.occ};
-        if (updatedBy) fields[updatedBy.id] = 'Manual';
-        await scopedUpdate(family, outfits, o.record, fields);
-    };
     const canCreate = !!(items && purpose && updatedBy && scenarios && locked && reject && retired && outfits.hasPermissionToCreateRecords());
     const createManual = async (sel: any) => {
         const ids = [...sel.items, ...sel.warm, ...sel.insul];
@@ -450,12 +382,6 @@ function Deck(props: any) {
         setTemp(baseModes.includes('Hot')?'Hot':baseModes.includes('Cold')?'Cold':band);
         setLockFilter('All');setQuery('');
     };
-    useEffect(() => {
-        if (!undo) return;
-        const t = setTimeout(() => setUndo(null), 6000);
-        return () => clearTimeout(t);
-    }, [undo]);
-
     const pageBg = dark ? COLOR_3 : COLOR_4;
     const ink = dark ? COLOR_0 : COLOR_1;
     const sub = dark ? COLOR_5 : COLOR_6;
@@ -502,23 +428,7 @@ function Deck(props: any) {
     const firstPick=shopItems[0],pickPhoto=firstPick&&sf('Images')?attachmentUrls(firstPick.getCellValue(sf('Images')))[0]:null;
     const preview=(url:string|undefined|null)=>url?<img src={url} alt="" style={{width:70,height:82,objectFit:'contain',borderRadius:12,background:SURFACE}}/>:null;
     const exploreTile=(label:string,detail:string,onClick:()=>void,url?:string|null)=><button type="button" onClick={onClick} style={{display:'flex',alignItems:'center',gap:12,width:'100%',textAlign:'left',minHeight:74,borderRadius:18,background:pill,padding:12,color:ink}}>{preview(url)}<span style={{flex:1}}><strong style={{fontSize:17}}>{label}</strong><span style={{display:'block',fontSize:13,color:sub,marginTop:4}}>{detail}</span></span><span aria-hidden="true">›</span></button>;
-    const card=(o:any,exploring=false)=><OutfitCard
-                        key={o.record.id}
-                        o={o}
-                        dark={dark}
-                        ink={ink}
-                        sub={sub}
-                        canEdit={canEdit}
-                        hasLock={!!locked}
-                        hasNote={!!reason}
-                        onReject={canReject?(why:string,labels:string[])=>doReject(o,why,labels):undefined}
-                        onSaveNote={(t: string) => saveNote(o, t)}
-                        onLock={() => toggleLock(o)}
-                        onEdit={() => setEditing(o)}
-                        canOverride={canOverride}
-                        layers={exploring?weatherLayers(o,fitsWeather(o,'Cold')?'Cold':'Hot'):layersFor(o)}
-                        surfaceBg={pageBg}
-                    />;
+    const card=(o:any)=><SharedOutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub}/>;
 
     const drill=explore==='unlocked'?unlockedLooks:explore==='piece'?exploreLooks.filter(o=>[...o.pieces,...o.warmPieces,...o.insulPieces].some(p=>p.id===repeatId)):[];
     const backExplore=()=>goExplore(explore==='home'?'':explore==='scenario'?'home':'scenario');
@@ -551,7 +461,7 @@ function Deck(props: any) {
                         {byId[id]?.photo?<img src={byId[id].photo!} alt="" style={{width:'100%',aspectRatio:'1/1',objectFit:'contain',borderRadius:10,background:SURFACE}}/>:<div style={{aspectRatio:'1/1',background:track,borderRadius:10}}/>}
                         <strong style={{display:'block',marginTop:8}}>{byId[id]?.short||byId[id]?.name||'Piece'}</strong><span style={{color:sub}}>{ls.length} outfits</span>
                     </button>)}</div></React.Fragment>)}{!repeated.length&&<p style={{color:sub}}>No pieces in 3 or more outfits.</p>}
-                </div>:explore==='watch'?<Shop shop={sp} outfits={outfits} wardrobe={wardrobe} terms={props.terms} activeTab={props.active} exploreIds={exploreIds}/>:<div style={{display:'flex',flexDirection:'column',gap:24}}><p style={{color:sub}}>{drill.length} {drill.length===1?'outfit':'outfits'}</p>{drill.map(o=>card(o,true))}{!drill.length&&<p style={{color:sub}}>No outfits to review.</p>}</div>}
+                </div>:explore==='watch'?<Shop shop={sp} outfits={outfits} wardrobe={wardrobe} terms={props.terms} activeTab={props.active} exploreIds={exploreIds}/>:<div style={{display:'flex',flexDirection:'column',gap:24}}><p style={{color:sub}}>{drill.length} {drill.length===1?'outfit':'outfits'}</p>{drill.map(o=>card(o))}{!drill.length&&<p style={{color:sub}}>No outfits to review.</p>}</div>}
             </div>:<>
             <div className="mx-auto px-4" style={{maxWidth:440,position:'sticky',top:0,zIndex:20,background:pageBg}}>
                 <CompactFilters {...{dark,groups,values,defaults,query,setQuery}} rows={searched} onChange={apply} unit="looks" active={props.active!==false} explore={()=>{setExploreOcc('');goExplore('home')}} add={canCreate?()=>setEditing({isCreate:true,pieces:[],warmPieces:[],insulPieces:[],occ:occasion}):undefined} addLabel="Add outfit"/>
@@ -569,25 +479,6 @@ function Deck(props: any) {
                 )}
             </div>
             </>}
-            {undo && (
-                <div
-                    className="fixed left-1/2 flex items-center gap-3 rounded-full px-4"
-                    style={{
-                        bottom: TAB_H + 16,
-                        transform: 'translateX(-50%)',
-                        height: 44,
-                        background: dark ? COLOR_0 : COLOR_1,
-                        color: dark ? COLOR_1 : COLOR_9,
-                        boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-                        zIndex: 50,
-                    }}
-                >
-                    <span>Hid {undo.name}</span>
-                    <button onClick={doUndo} style={{fontWeight: 600, color: dark ? COLOR_12 : '#64D2FF'}}>
-                        Undo
-                    </button>
-                </div>
-            )}
             {editing && (
                 <EditSheet
                     look={editing}
@@ -598,13 +489,52 @@ function Deck(props: any) {
                     scenarioRecords={scenarioRecords || []}
                     dark={dark}
                     onClose={() => setEditing(null)}
-                    onSave={(sel: any) => editing.isCreate ? createManual(sel) : saveEdit(editing, sel)}
+                    onSave={createManual}
                 />
             )}
         </div>
     );
 }
 
+function outfitFeedbackFields(table:any,current:any,action:string,note?:string,labels:string[]=[]){
+    const fields:any={},f=(n:string)=>fieldIn(table,n),put=(n:string,v:any)=>{const field=f(n);if(!field)throw Error(n+' field is missing.');fields[field.id]=v;};
+    const locked=!!current.getCellValue(f('Locked')),rejected=!!current.getCellValue(f('Reject'));
+    if(action==='note'){put('Reject reason',note||'');return fields;}
+    if(action==='lock'){put('Locked',!locked);if(!locked&&rejected){put('Reject',false);put('Rejection reasons',[]);}return fields;}
+    if(locked)throw Error('Unlock the outfit before rejecting it.');
+    if(action==='reject'){put('Reject',true);put('Rejection reasons',rejectionCells(labels));if(note!==undefined)put('Reject reason',note);return fields;}
+    if(action==='undo'){put('Reject',false);put('Rejection reasons',[]);return fields;}
+    throw Error('Unknown outfit action.');
+}
+function SharedOutfitCard({o,dark,ink,sub,allowTentative=false}:any){
+    const family=useContext(FamilyContext),table=family.outfits;
+    const [editing,setEditing]=useState(false);
+    const f=(n:string)=>fieldIn(table,n), tentative=!!o.pickIds?.length, current=o.record;
+    const isLocked=!!current.getCellValue(f('Locked')), rejected=!!current.getCellValue(f('Reject'));
+    const writable=owns(table,current,family.user.id)&&!o.retired&&table.hasPermissionToUpdateRecords()&&(!tentative||allowTentative);
+    const canReject=writable&&!!f('Reject')&&!!f('Rejection reasons')&&!!f('Reject reason');
+    const canOverride=writable&&!tentative&&!rejected&&!!f('Last updated by');
+    const save=async(action:string,note?:string,labels:string[]=[])=>{
+        const ctx=latestFamily(family),r=(ctx.records.Outfits||[]).find((r:any)=>r.id===current.id);
+        if(!r||!owns(table,r,ctx.user.id)||!!r.getCellValue(f('Retired')))throw Error('This outfit is no longer available to edit.');
+        const wasRejected=!!r.getCellValue(f('Reject')),wasLocked=!!r.getCellValue(f('Locked'));
+        await scopedUpdate(ctx,table,r,outfitFeedbackFields(table,r,action,note,labels));
+        if(action==='reject'||action==='undo'||action==='lock'&&wasRejected&&!wasLocked){
+            await auditRejection(ctx,table,r,action==='reject'?'Reject look':'Undo rejection',action==='reject'?labels:[],note??o.note);
+            if(action==='reject'&&!wasRejected&&!tentative)ctx.setUndo({record:r,name:o.num?'#'+o.num:o.name});
+        }
+    };
+    const saveEdit=async(sel:any)=>{
+        const fields:any={};for(const [n,key] of [['Wardrobe Items','items'],['Warm layer','warm'],['Insulation','insul']]){const field=f(n);if(field)fields[field.id]=sel[key].map((id:string)=>({id}));}
+        if(f('Occasion')&&sel.occ)fields[f('Occasion').id]={name:sel.occ};
+        fields[f('Last updated by').id]='Manual';await scopedUpdate(family,table,current,fields);
+    };
+    const pieces=outfitBasePieces(o),view={...o,pieces,isLocked};
+    const layers={warm:!!o.warmPieces?.length,insul:!!o.insulPieces?.length};
+    return <><OutfitCard o={view} {...{dark,ink,sub}} canEdit={writable} hasNote={!!f('Reject reason')} hasLock={!!f('Locked')} canOverride={canOverride} layers={layers}
+      onReject={canReject?(note:string,labels:string[])=>save('reject',note,labels):undefined} onUndoReject={canReject&&rejected?()=>save('undo'):undefined} onSaveNote={(note:string)=>save('note',note)} onLock={()=>save('lock')} onEdit={()=>setEditing(true)}/>
+      {editing&&<EditSheet look={view} pool={(family.records['My Wardrobe']||[]).map((r:any)=>ownedPiece(r,family.wardrobe))} occs={readOccasionTerms(family.terms,family.records.Terms).active} hasWarm={!!f('Warm layer')} hasInsul={!!f('Insulation')} scenarioRecords={[]} dark={dark} onClose={()=>setEditing(false)} onSave={saveEdit}/>}</>;
+}
 function LookTitle({num, pieces, sc, ink, sub}: {num: number; pieces: Piece[]; sc: string[]; ink: string; sub: string}) {
     return (
         <div className="flex items-start" style={{padding: '8px 4px 0', gap: 8}}>
@@ -751,7 +681,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onU
     const aiImages: string[] = o.aiImages || [];
     const [mode, setMode] = useState<null | 'down' | 'note'>(null);
     const [text, setText] = useState('');
-    const [saving, setSaving] = useState(false);
+    const [saving, setSaving] = useState(false),[error,setError]=useState('');
     const rateable = canEdit && !!onReject && !o.isLocked;
 
     const pieces: Piece[] = collagePieces(o.pieces, o.warmPieces || [], !!layers.warm);
@@ -776,15 +706,8 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onU
         setMode(null);
         setText('');
     };
-    const submit = async () => {
-        setSaving(true);
-        try {
-            await onSaveNote(text);
-        } finally {
-            setSaving(false);
-            close();
-        }
-    };
+    const run=async(fn:()=>Promise<any>,done?:()=>void)=>{setSaving(true);setError('');try{await fn();done?.();}catch(e:any){setError(e?.message||'Unable to save. Please retry.');}finally{setSaving(false);}};
+    const submit=()=>run(()=>onSaveNote(text),close);
 
     return (
         <article>
@@ -831,7 +754,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onU
                                 </button>
                             )}
                             {hasLock && (
-                                <button aria-label={o.isLocked ? 'Unlock' : 'Lock as final'} title={o.isLocked ? 'Unlock' : 'Lock as final'} aria-pressed={o.isLocked} disabled={!!mode || saving} onClick={onLock} className={CLASS_2} style={iconBtn(o.isLocked, blue)}>
+                                <button aria-label={o.isLocked ? 'Unlock' : 'Lock as final'} title={o.isLocked ? 'Unlock' : 'Lock as final'} aria-pressed={o.isLocked} disabled={!!mode || saving} onClick={()=>run(onLock)} className={CLASS_2} style={iconBtn(o.isLocked, blue)}>
                                     <Icon name={o.isLocked ? 'lock' : 'unlock'} filled={o.isLocked} />
                                 </button>
                             )}
@@ -840,6 +763,7 @@ function OutfitCard({o, dark, ink, sub, canEdit, hasLock, hasNote, onReject, onU
                 </div>
             )}
 
+            {error&&<p role="alert" style={{color:red,fontSize:13}}>{error}</p>}
             {mode==='down'&&<RejectionSheet name={o.num?'Outfit #'+o.num:o.name} dark={dark} initial={o.rejectionReasons} note={o.note} onCancel={close} onSave={(labels:string[],n:string)=>onReject(n,labels)} onUndo={onUndoReject}/>}
             {mode==='note' && (
                 <div className="flex flex-col" style={{marginTop: 4, gap: 8}}>
@@ -1411,6 +1335,19 @@ function itemDecisionPatch(action: string, status: string, reason: string, date:
     if (decision === 'Passed' && /^(archived|passed|removed)$/i.test(current)) fields.Status = 'Watchlisted';
     return fields;
 }
+function watchDecisionFields(table:any,patch:any,action:string,labels:string[],oldNote:string,oldLabels:string[]){
+    const fields:any={},put=(name:string,value:any)=>{const f=fieldIn(table,name);if(!f)throw Error(name+' field is missing.');fields[f.id]=value;};
+    const decision=fieldIn(table,'Decision');
+    if(!decision)throw Error('Decision field is missing.');
+    const choice=patch.Decision&&decision.options?.choices?.find((x:any)=>x.name===patch.Decision.name);
+    if(patch.Decision&&!choice)throw Error('Decision option is missing: '+patch.Decision.name);
+    put('Decision',choice?{id:choice.id}:null);
+    if(patch.Status)put('Status',patch.Status);
+    if(action==='pass'||oldNote)put('Pass reason',patch['Pass reason']||null);
+    if(action==='pass'||oldLabels.length)put('Rejection reasons',rejectionCells(labels,action==='pass'));
+    put('Decided on',patch['Decided on']);
+    return fields;
+}
 function itemListMark(status: string, decision: string, active: boolean) {
     const bits: string[] = [];
     if (status === 'Promoting') bits.push('Move pending');
@@ -1423,8 +1360,8 @@ function watchSlidePlan(photoCount: number, tryOnCounts: number[]) {
     const slides: {kind: string; look: number; index: number}[] = [];
     for (let i = 0; i < photoCount; i++) slides.push({kind: 'photo', look: -1, index: i});
     tryOnCounts.forEach((n, look) => {
-        slides.push({kind: 'collage', look, index: 0});
         for (let i = 0; i < n; i++) slides.push({kind: 'tryon', look, index: i});
+        slides.push({kind: 'collage', look, index: 0});
     });
     return slides;
 }
@@ -1437,6 +1374,12 @@ function watchlistRole(type: string) {
     return type === 'Warm' ? 'Warm layer' : type === 'Insulation' ? 'Insulation' :
         ['Base','Dress Jacket','Shoes'].includes(type) ? 'Wardrobe Items' : '';
 }
+function ownedPiece(r:any,table:any):Piece{
+    const f=(n:string)=>fieldIn(table,n);
+    const type=str(r,f('Layer')||f('Type')),cat=str(r,f('Category')).toLowerCase(),status=str(r,f('Status'));
+    return {...toPiece(r,{photos:f('Photos'),category:f('Category'),crop:f('Collage crop'),cutout:f('Collage cutout'),short:f('Short name'),mode:f('Weather mode'),type:f('Layer')||f('Type')}),slot:type==='Dress Jacket'?1:SLOT[cat]??9,garmentCategory:canonicalCategory(cat),type,kept:!status||status==='Kept',ordered:status==='Unconfirmed'&&str(r,f('Acquisition status'))==='Ordered',source:'Wardrobe'} as any;
+}
+function outfitBasePieces(o:any):Piece[]{return [...o.pieces,...(o.otherPieces||[]).map((p:Piece)=>({...p,slot:9,unclassified:true}))];}
 function watchlistJudgment(locked: boolean, reject: boolean) {
     return locked && reject ? 'Invalid' : locked ? 'Locked' : reject ? 'Rejected' : 'Pending';
 }
@@ -1566,7 +1509,7 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
     const [query,setQuery]=useState(''),[values,setValues]=useState<any>({status:['Watchlist']});
     const wById:Record<string,Piece>={}, physicalById:Record<string,string>={};
     for(const r of wardrobeRecords){const from=purchaseSource(r,wardrobe);physicalById[r.id]=from.length===1?'p:'+from[0]:'w:'+r.id;}
-    for(const r of wardrobeRecords) wById[r.id]={...toPiece(r,{photos:wf(F.wPhotos),category:wf(F.wCategory),crop:wf(F.wCrop),cutout:wf(F.wCutout),short:wf(F.wShort),mode:wf(F.wMode),type:wf('Layer')}),source:'Wardrobe',ordered:str(r,wf('Acquisition status'))==='Ordered' && str(r,wf('Status'))==='Unconfirmed'};
+    for(const r of wardrobeRecords) wById[r.id]=ownedPiece(r,wardrobe);
     const picks=pickRecords.map(r=>({record:r,piece:{...toPiece(r,{photos:sf(F.images),category:sf(F.category),crop:sf(F.crop),cutout:sf(F.cutout),short:sf(F.short),mode:sf(F.wmode),type:sf(F.type)}),source:'Watchlist' as const},photos:attachmentUrls(sf(F.images)?r.getCellValue(sf(F.images)):[]),type:str(r,sf(F.type)),brand:str(r,sf(F.brand)),color:str(r,sf('Color')),size:str(r,sf('Size')),category:str(r,sf(F.category)),price:formatPrice(str(r,sf(F.price)),str(r,sf(F.currency)))||formatPrice(str(r,sf('Legacy Price')),str(r,sf(F.currency))),storedScenarios:sf('Scenario preference')?((r.getCellValue(sf('Scenario preference'))||[]) as any[]).map(c=>occAlias[c.name]||c.name):[],notes:sf('Notes')?r.getCellValueAsString(sf('Notes')):'',recommendation:str(r,sf('Recommendation')),reason:str(r,sf(F.reason)),url:str(r,sf(F.url)),decision:str(r,sf(F.decision)),passReason:sf(F.passReason)?r.getCellValue(sf(F.passReason))||'':'',rejectionReasons:readRejections(r,sf('Rejection reasons')),status:str(r,sf('Status')),active:watchlistActive(str(r,sf('Status')),str(r,sf(F.decision)))}));
     const pById:Record<string,any>=Object.fromEntries(picks.map(p=>[p.record.id,p]));
     const imageField=of('On-person image'), sigField=of('On-person image signature');
@@ -1576,7 +1519,7 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
         const fromW=(name:string)=>idsOf(r,of(name)).map(id=>wById[id]).filter(Boolean);
         const role=(name:string)=>pp.filter(p=>watchlistRole(p.type)===name).map(p=>p.piece);
         const pieces=[...fromW(F.items),...role(F.items)].sort((a,b)=>a.slot-b.slot);
-        const warmPieces=[...fromW(F.warm),...role(F.warm)], insulPieces=[...fromW(F.insul),...role(F.insul)];
+        const warmPieces=[...fromW(F.warm),...role(F.warm)].sort((a,b)=>a.slot-b.slot), insulPieces=[...fromW(F.insul),...role(F.insul)].sort((a,b)=>a.slot-b.slot);
         const otherPieces=pp.filter(p=>!watchlistRole(p.type)).map(p=>p.piece);
         const rawOcc=str(r,of(F.occasion)), occ=occAlias[rawOcc]||rawOcc;
         const linked=of('Dressing Scenarios')?((r.getCellValue(of('Dressing Scenarios'))||[]) as any[]).map((s:any)=>s.name).filter(Boolean):[];
@@ -1584,19 +1527,9 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
         const note=of('Reject reason')?(r.getCellValue(of('Reject reason')) as string)||'':'';
         const groups=[F.items,F.warm,F.insul].map(name=>idsOf(r,of(name)).map((id:string)=>({id})));
         const aiImages=imageField&&sigField?tryOnUrls(r.getCellValueAsString(sigField),note,(r.getCellValue(imageField) as any[])||[],warmPieces.length>0,...groups,pickIds.map((id:string)=>({id}))):[];
-        return {compositionKey,record:r,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:linked,pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,rejectionReasons:readRejections(r,of('Rejection reasons')),retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
+        return {compositionKey,record:r,name:r.name,occ,num:Number(r.getCellValue(of(F.num)))||0,sc:occ?[occ]:linked,pickIds,origins,pieces,warmPieces,insulPieces,otherPieces,aiImages,judgment:watchlistJudgment(!!r.getCellValue(of('Locked')),!!r.getCellValue(of(F.reject))),note,rejectionReasons:readRejections(r,of('Rejection reasons')),retired:!!r.getCellValue(of(F.retired)),updatedBy:of('Last updated by')?r.getCellValueAsString(of('Last updated by')).trim():''};
     }).sort((a,b)=>a.num-b.num);
     const looksFor=(id:string)=>looks.filter(l=>l.origins.includes(id) && (!l.retired || l.judgment==='Rejected'||l.judgment==='Locked'));
-    const saveLook=async(o:any,judgment:string,note:string,labels?:string[])=>{
-        const fields:any={};
-        if(judgment!==o.judgment){fields.Locked=judgment==='Locked';if(o.judgment!=='Locked') fields.Reject=judgment==='Rejected';}
-        if(note!==o.note) fields['Reject reason']=note;
-        if(labels)fields['Rejection reasons']=rejectionCells(labels);
-        else if(judgment!==o.judgment&&judgment!=='Rejected')fields['Rejection reasons']=[];
-        else if(judgment==='Rejected'&&judgment!==o.judgment)throw Error('Select at least one reason.');
-        if(Object.keys(fields).length) await scopedUpdate(family,outfits,o.record,fields);
-        if(labels||judgment!==o.judgment&&o.judgment==='Rejected')await auditRejection(family,outfits,o.record,labels?'Reject look':'Undo rejection',labels||[],note);
-    };
     const all=picks.map(p=>{const ls=looksFor(p.record.id);p.scenarios=proposedScenarios(p.storedScenarios,ls);p.scenarioCounts=scenarioOutfitCounts(p.storedScenarios,ls);const counts=watchlistCounts(ls),verdict=watchlistVerdict(p,counts);return {p,ls,counts,verdict,status:p.active?'Watchlist':/^(purchased|bought|owned|moved|kept)$/i.test(p.status)?'Purchased':'Archived',rec:verdict.label,category:canonicalCategory(p.category)};}).sort((a,b)=>b.counts.Locked-a.counts.Locked||a.p.record.name.localeCompare(b.p.record.name));
     const groups=[
       {key:'status',label:'Status',options:[option('Watchlist','bookmark'),option('Purchased','bag'),option('Archived','archive')],match:(x:any,k:string)=>x.status===k},
@@ -1628,15 +1561,14 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
         return id;
     };
     const applyDecision=async(p:any,action:string,reason:string,labels:string[]=[])=>{
-        if(!sf('Decision')) throw new Error('Decision field is missing.');
-        const patch=itemDecisionPatch(action,p.status,reason||'',today(),p.decision);
-        const fields:any={Decision:patch.Decision};
-        if(patch.Status){if(!sf('Status')) throw new Error('Status field is missing.');fields.Status=patch.Status;}
-        if(sf(F.passReason)) fields['Pass reason']=action==='pass'?reason:patch['Pass reason'];
-        if(sf('Rejection reasons'))fields['Rejection reasons']=rejectionCells(labels,action==='pass');else if(action==='pass')throw Error('Rejection reasons field is missing.');
-        if(sf(F.decidedOn)) fields['Decided on']=patch['Decided on'];
-        await scopedUpdate(family,shop,p.record,fields);
-        if(action==='pass'||p.decision==='Passed')await auditRejection(family,shop,p.record,action==='pass'?'Pick passed':'Undo rejection',action==='pass'?labels:p.rejectionReasons,action==='pass'?reason:p.passReason);
+        const current=latestFamily(family),r=(current.records[shop.name]||[]).find((x:any)=>x.id===p.record.id);
+        if(!r||!owns(shop,r,family.user.id))throw Error('Only this member’s own records can be edited here.');
+        const decision=str(r,sf('Decision')),status=str(r,sf('Status')),oldNote=str(r,sf(F.passReason)),oldLabels=readRejections(r,sf('Rejection reasons'));
+        const patch=itemDecisionPatch(action,status,reason||'',today(),decision);
+        if(action==='pass')patch['Pass reason']=reason;
+        const fields=watchDecisionFields(shop,patch,action,labels,oldNote,oldLabels);
+        await scopedUpdate(family,shop,r,fields);
+        if(action==='pass'||decision==='Passed')await auditRejection(family,shop,r,action==='pass'?'Pick passed':'Undo rejection',action==='pass'?labels:oldLabels,action==='pass'?reason:oldNote);
     };
     const canUpdate=(p:any)=>shop.hasPermissionToUpdateRecords()&&owns(shop,p.record,family.user.id);
     return <div style={shell} className="pb-12"><div className={CLASS_13} style={{maxWidth:440,gap:14,paddingTop:10}}>
@@ -1647,7 +1579,7 @@ function Shop({shop, outfits, wardrobe, terms, activeTab, exploreIds}: any) {
             canNote={open.active&&canUpdate(open)&&!!sf('Notes')}
             onDecide={(action:string,reason:string,labels:string[])=>applyDecision(open,action,reason,labels)}
             onSaveNote={async(note:string)=>scopedUpdate(family,shop,open.record,{'Notes':note})}
-            onSaveLook={saveLook} canJudge={open.active&&outfits.hasPermissionToUpdateRecords()&&!!of('Rejection reasons')}/>:
+            canJudge={open.active}/>:
         <><CompactFilters {...{dark,groups,values,query,setQuery}} defaults={{status:['Watchlist']}} rows={searched} onChange={setValues} unit="items" active={activeTab!==false} add={canAdd?()=>setAdding(true):undefined} addLabel="Add watchlist item"/>
         <div className="flex flex-col" style={{gap:24}}>{active.map(({p,ls})=><WatchCard key={p.record.id} p={p} looks={ls} t={t}
             canDecide={canUpdate(p)&&!!sf('Decision')&&!!sf('Status')} canReason={!!sf(F.passReason)&&!!sf('Rejection reasons')}
@@ -1683,8 +1615,8 @@ function WatchSlides({p, looks, dark}: any) {
     const surfaceOf = (pieces: Piece[]) => mix((pieces.filter(p => p.slot < 3)[0] || pieces[0] || p.piece)?.accent || '#B8B0A4', SURFACE, 0.1);
     const photo = (url: string, alt: string, key: string, surface: string, badge = false) => <PhotoFrame key={key} url={url} alt={alt} surface={surface} shadow dark={dark} badge={badge} />;
     const arranged = (look: any) => {
-        const base = [...look.pieces, ...(look.otherPieces || []).map((x: Piece) => ({...x, slot: 9, unclassified: true}))];
-        const pieces = collagePieces(base, look.warmPieces || [], (look.warmPieces || []).length > 0);
+        const base = outfitBasePieces(look);
+        const pieces = collagePieces(base, look.warmPieces || [], true);
         return {pieces: pieces.length ? pieces : [p.piece], merged: pieces.length > base.length};
     };
     const slides = plan.length ? plan.map(s => {
@@ -1778,13 +1710,12 @@ function WatchAdd({t,onBack,onSave,typeChoices}:any) {
         {error&&<div role="alert" style={{color:COLOR_23}}>{error}</div>}<button disabled={saving} type="submit" style={{...input,background:t.ink,color:t.pageBg,fontWeight:650}}>{saving?'Saving…':'Add item'}</button>
     </form>;
 }
-function WatchDetail({p,looks,t,initialTab,onBack,canDecide,canReason,canNote,onDecide,onSaveNote,onSaveLook,canJudge}:any) {
+function WatchDetail({p,looks,t,initialTab,onBack,canDecide,canReason,canNote,onDecide,onSaveNote,canJudge}:any) {
     const counts=watchlistCounts(looks),v=watchlistVerdict(p,counts);
-    const [tab,setTab]=useState(initialTab==='outfits'?'outfits':'details'),[error,setError]=useState(''),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
+    const [tab,setTab]=useState(initialTab==='outfits'?'outfits':'details'),[values,setValues]=useState<any>({}),[query,setQuery]=useState('');
     const groups=[{key:'judgment',label:'Outfit approval',options:[option('Locked','lock','Accepted'),option('Rejected','close'),option('Pending','clock')],match:(o:any,k:string)=>o.judgment===k}];
     const searched=looks.filter((o:any)=>matchesSearch([o.num,'#'+o.num,o.note,...o.pieces.map((x:Piece)=>x.short||x.name),...o.warmPieces.map((x:Piece)=>x.short||x.name),...o.insulPieces.map((x:Piece)=>x.short||x.name),...(o.otherPieces||[]).map((x:Piece)=>x.short||x.name)].join(' '),query));
     const shown=filtered(searched,groups,values);
-    const saveOutfit=async(o:any,judgment:string,note:string,labels?:string[])=>{setError('');try{await onSaveLook(o,judgment,note,labels);}catch(e:any){const message=e?.message||'Unable to save feedback.';setError(message);throw e instanceof Error?e:Error(message);}};
     const tabBtn=(k:string,label:string)=><button role="tab" id={'shop-tab-'+k} aria-selected={tab===k} aria-controls={'shop-panel-'+k} onClick={()=>setTab(k)} style={{flex:1,minHeight:44,border:0,borderRadius:10,fontWeight:650,background:tab===k?(t.dark?COLOR_18:COLOR_9):'transparent',color:t.ink}}>{label}</button>;
     return <>
         <button onClick={onBack} style={{textAlign:'left',minHeight:44,color:t.ink}}>‹ Watchlist</button>
@@ -1793,7 +1724,6 @@ function WatchDetail({p,looks,t,initialTab,onBack,canDecide,canReason,canNote,on
             <ScenarioCounts items={p.scenarioCounts||[]} ink={t.ink} sub={t.sub}/>
         </div>
         <div role="tablist" aria-label="Shopping item" className="flex" style={{gap:6,padding:4,borderRadius:14,background:t.track}}>{tabBtn('details','Details')}{tabBtn('outfits',`Outfits ${looks.length}`)}</div>
-        {error&&<div role="alert" style={{padding:10,borderRadius:10,color:COLOR_23,background:t.track}}>{error}</div>}
         {tab==='details'?<div role="tabpanel" id="shop-panel-details" aria-labelledby="shop-tab-details" className="flex flex-col" style={{gap:14}}>
             <ItemActions {...{p,t,canDecide,canReason,canNote,onDecide,onNote:onSaveNote}} showStatus/>
             <div className="flex flex-col items-center" style={{gap:10}}><WatchTile p={p.piece} size={240}/><h2 style={{fontSize:24,lineHeight:1.2,fontWeight:700,textAlign:'center'}}>{p.record.name}</h2><div style={{color:t.sub,textAlign:'center'}}>{[p.brand,p.color,p.size,p.category].filter(Boolean).join(' · ')}{[p.brand,p.color,p.size,p.category].some(Boolean)&&p.price?.now?' · ':''}{p.price?.now&&<PriceTag price={p.price}/>}</div>{p.url&&<a href={p.url} target="_blank" rel="noopener noreferrer" style={{color:'#3B82F6',fontWeight:600}}>View product</a>}</div>
@@ -1802,11 +1732,7 @@ function WatchDetail({p,looks,t,initialTab,onBack,canDecide,canReason,canNote,on
         </div>:<div role="tabpanel" id="shop-panel-outfits" aria-labelledby="shop-tab-outfits" className="flex flex-col" style={{gap:14}}>
             {counts.conditional>0&&<div style={{fontSize:13,color:t.sub}}>{counts.conditional===1?'1 accepted look still needs another watchlist item':`${counts.conditional} accepted looks still need other watchlist items`}</div>}
             <CompactFilters dark={t.dark} rows={searched} {...{groups,values,query,setQuery}} onChange={setValues} unit="looks"/>
-            <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=>{
-                const pieces=[...o.pieces,...(o.otherPieces||[]).map((piece:Piece)=>({...piece,slot:9}))];
-                const editable=!!(canJudge&&!o.retired&&o.pickIds.length);
-                return <OutfitCard key={o.record.id} o={{...o,pieces,isLocked:o.judgment==='Locked'}} dark={t.dark} ink={t.ink} sub={t.sub} canEdit={editable} hasLock hasNote onReject={(why:string,labels:string[])=>saveOutfit(o,'Rejected',why,labels)} onUndoReject={o.judgment==='Rejected'?()=>saveOutfit(o,'Pending',o.note):undefined} onSaveNote={(text:string)=>saveOutfit(o,o.judgment,text)} onLock={()=>saveOutfit(o,o.judgment==='Locked'?'Pending':'Locked',o.note)} layers={{warm:(o.warmPieces||[]).length>0,insul:(o.insulPieces||[]).length>0}}/>;
-            })}</div>
+            <div style={{display:'flex',flexDirection:'column',gap:24}}>{shown.map((o:any)=><SharedOutfitCard key={o.record.id} o={o} dark={t.dark} ink={t.ink} sub={t.sub} allowTentative={canJudge}/>)}</div>
             {!shown.length&&<p style={{textAlign:'center',color:t.sub,padding:18}}>No matching outfit suggestions.</p>}
         </div>}
     </>;
@@ -2462,7 +2388,7 @@ function PieceDetail({table, record, piece, looks, occTerms, onClose, t}: any) {
                     <CompactFilters {...{dark,values,query,setQuery}} groups={facets} rows={searched} onChange={setValues} unit="looks"/>
                     {order.filter(k=>byOcc[k].length).map(k=><section key={k} style={{marginBottom:28}}>
                         <h2 style={{fontSize:17,fontWeight:700,marginBottom:14}}>{k} ({byOcc[k].length})</h2>
-                        <div className="flex flex-col" style={{gap:28}}>{byOcc[k].slice().sort((a,b)=>a.num-b.num).map(o=><OutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub} canEdit={false} layers={{warm:o.warmPieces.length>0,insul:o.insulPieces.length>0}}/>)}</div>
+                        <div className="flex flex-col" style={{gap:24}}>{byOcc[k].slice().sort((a,b)=>a.num-b.num).map(o=><SharedOutfitCard key={o.record.id} o={o} dark={dark} ink={ink} sub={sub}/>)}</div>
                     </section>)}
                     {!shown.length&&<div style={{textAlign:'center',padding:24,color:sub}}>No matching looks.</div>}
                 </> : <div style={{textAlign: 'center', padding: '36px 12px', color: sub}}>Not part of any active outfits yet.</div>}
@@ -2769,7 +2695,8 @@ function selectTerms(table:any, records:any[], userId:string) {
 function FamilyData({tables, user, names, selected, tab, setTab}:any) {
     const wardrobe = useRecords(tables.wardrobe), rawLooks = useRecords(tables.outfits), picks = useRecords(tables.shop),
         scenarios = useRecords(tables.scenarioTable), terms = useRecords(tables.terms);
-    const latest=useRef<any>(null), reserved=useRef(0);
+    const latest=useRef<any>(null), reserved=useRef(0);const [undo,setUndo]=useState<any>(null),[undoError,setUndoError]=useState('');
+    useEffect(()=>{if(!undo)return;const timer=setTimeout(()=>{setUndo(null);setUndoError('')},6000);return()=>clearTimeout(timer)},[undo]);
     const visible=(t:any, rs:any[])=>rs.filter(r=>belongs(t,r,user.id));
     const records:Record<string,any[]> = {'My Wardrobe':visible(tables.wardrobe,wardrobe),'Shopping Shortlist':visible(tables.shop,picks),'Dressing Scenarios':visible(tables.scenarioTable,scenarios),'Terms':selectTerms(tables.terms,visible(tables.terms,terms),user.id)};
     const ownedOutfits=visible(tables.outfits,rawLooks);
@@ -2781,10 +2708,10 @@ function FamilyData({tables, user, names, selected, tab, setTab}:any) {
         return !!f && ((r.getCellValue(f)||[]) as any[]).every(l=>idsByTable[target].has(l.id||l));
     }));
     const invalid=rawLooks.filter(r=>{const ids=ownerIds(tables.outfits,r);return !ids || ids.length!==1 && (ids.length===0 || ids.includes(user.id));}).length + ownedOutfits.length-records.Outfits.length;
-    const ctx={records,ownedOutfits,user,names,latest,reserved,selected,decisions:tables.decisions};
+    const ctx={records,ownedOutfits,user,names,latest,reserved,selected,decisions:tables.decisions,outfits:tables.outfits,wardrobe:tables.wardrobe,terms:tables.terms,setUndo};
     latest.current=ctx;
     termIcons=readOccasionTerms(tables.terms,records.Terms).icons;
-    return <FamilyContext.Provider value={ctx}>{invalid>0 && <div role="status" className="px-4 py-2 text-sm" style={{color:'#D97706'}}>{invalid} outfit record(s) hidden because ownership or links need review.</div>}<MemberApp tables={tables} tab={tab} setTab={setTab}/></FamilyContext.Provider>;
+    return <FamilyContext.Provider value={ctx}>{invalid>0 && <div role="status" className="px-4 py-2 text-sm" style={{color:'#D97706'}}>{invalid} outfit record(s) hidden because ownership or links need review.</div>}<MemberApp tables={tables} tab={tab} setTab={setTab}/>{undo&&<div role="status" className="fixed left-1/2 flex items-center gap-3 rounded-full px-4" style={{bottom:TAB_H+16,transform:'translateX(-50%)',minHeight:44,background:'#222',color:'white',zIndex:90}}><span>{undoError||'Hid '+undo.name}</span><button onClick={async()=>{try{const r=latestFamily(ctx).records.Outfits.find((r:any)=>r.id===undo.record.id);if(!r)throw Error('Outfit unavailable.');await scopedUpdate(ctx,tables.outfits,r,outfitFeedbackFields(tables.outfits,r,'undo'));await auditRejection(ctx,tables.outfits,r,'Undo rejection',[],r.getCellValueAsString(fieldIn(tables.outfits,'Reject reason')));setUndo(null)}catch(e:any){setUndoError(e.message||'Unable to undo.')}}}>Undo</button></div>}</FamilyContext.Provider>;
 }
 
 function App() {
