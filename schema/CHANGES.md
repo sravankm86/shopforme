@@ -1,6 +1,6 @@
 # Schema changes
 
-Current version: 4.24
+Current version: 4.25
 
 Job 0 reads only this file to check a base. When you change the repo in a way
 existing bases must follow, raise the version here and in
@@ -12,6 +12,12 @@ schema version and the only compatibility gate. If an existing global
 `schema_version` when completing an upgrade; it is an informational mirror,
 not a separate version check. Preserve historical migration notes and do not
 advance either value before the required verification. Any shared method or interface change other agents must follow requires a repo commit and CHANGES/schema version in the same change. Publisher owns verification and version bump; report exact mismatch and stop.
+
+## 4.25
+- Settings is a dedicated Interface page (`dist/settings-element.tsx`). Family wardrobe (`dist/element.tsx`) keeps Outfits, Wardrobe and Shopping. Shopping tabs are Insights (open-count badge), Watchlist, Discovery. Insights leave the bottom tab bar. Do not bundle Settings into `dist/element.tsx`. Both bundles stay under 98 KB.
+- Dressing Scenarios gain Icon, Brief, Weather band (Hot/Cold/Both, default Both; Cool maps to Cold), Target outfits (default 15 until set), Repeat cap (default 3 until set), Active, Sort order, Archived. Archive only; never delete. Outfits header icons follow Sort order and hide inactive or archived scenarios. Outfit target remains a legacy alias.
+- Scoped Config keys `outfit_repeat_cap_overall` (default 5 when unset) and `outfit_repeat_cap_exempt_categories` (JSON list; default `["Shoes"]` only when unset; `[]` means nothing is exempt). Exempt categories ignore overall and per-scenario caps. Remove hard-coded shoe exemptions from generation and audit.
+- Existing Family - Wardrobe base: add the new Dressing Scenarios fields; seed each person's Config caps; seed Target outfits 15, Repeat cap 3, Active true and Sort order on existing scenarios when blank; publish Family wardrobe and the new Settings page. The old standalone Insights page (`pagYHsmA1zXm5GsZK`) can be retired or repurposed as Settings after Insights is verified inside Shopping. Advance applied/mirror versions only after verification.
 
 ## 4.24
 - Interface-only and design-method release; no table, field or record migration. Add interface/design-principles.md and use SharedOutfitCard for Outfits/Explore, Wardrobe detail and Shopping outfit detail: same media, title, layer presentation, attribution, actions and note/rejection/error handling. Weather filters select looks rather than hide linked layers on one card. Watchlist product media mirrors canonical outfit preview order; product judgment remains independent.

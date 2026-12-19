@@ -50,7 +50,10 @@ Everything personal goes in the base, never in this repo:
   partner), `managed_by`, `home_location`, `units` (F or C), `order_email`,
   `order_senders`, `last_order_scan`, `interface_url`, `schema_version`
   (set by the script; job 0 keeps it current), `person_reference_photos` (private
-  attachments on the Config row; at least 3 authentic pictures needed for job 7).
+  attachments on the Config row; at least 3 authentic pictures needed for job 7),
+  `outfit_repeat_cap_overall` (default 5 when unset),
+  `outfit_repeat_cap_exempt_categories` (JSON list; default `["Shoes"]` only when
+  unset; `[]` means nothing is exempt).
 
 Create Users records with distinct immutable User keys. Link each personal Config row and all new records to the selected user. Only shared framework Terms and system versions may be seeded blank. Then fill the wardrobe with job 6 (from order mail) or job 1 (one at a time).
 
@@ -68,6 +71,8 @@ For an already-initialized v4 base only, use --base for additive schema setup. F
 For 4.23 create Styling Preferences (including reciprocal links) and verify exact owner/scope/choices; backfill clear notes only for a person who authorizes it and reconcile future notes per the model. No UI rebuild required or source record changes. Verify before version advancement.
 
 For 4.24, no data migration: test the shared card/feedback regression suite, build and publish both existing custom-element entry points, verify permission configuration, then advance versions.
+
+For 4.25 add the new Dressing Scenarios fields, seed per-person repeat-cap Config and scenario defaults, build `dist/element.tsx` and `dist/settings-element.tsx`, publish Family wardrobe and the Settings page, then advance versions.
 
 ## Verify before reporting
 Mandatory: apply the Job setup checklist in [model/execution-contract.md](../model/execution-contract.md). Fresh-read affected scoped records and protected baseline, report actual planned/written/verified counts, violations (zero or exact list), unresolved exceptions and where lasting decisions were captured. Failed/unavailable checks are incomplete, never reported as done.

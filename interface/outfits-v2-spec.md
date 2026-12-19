@@ -1,7 +1,7 @@
 # Outfits v2: interface spec
 
 The main family screen. Follow [design-principles.md](design-principles.md): one entity, one component and action contract. One Airtable custom element ([source.tsx](source.tsx))
-with four tabs: Outfits, Wardrobe, Shopping, Insights and the member selector in the bottom navigation. Center the member name and avatar within its own navigation cell, aligning icon and label heights with the other tabs; position the chevron independently. This file says what it must do,
+with three tabs: Outfits, Wardrobe, Shopping and the member selector in the bottom navigation. Shopping contains Insights, Watchlist and Discovery. Settings is a separate custom element (`dist/settings-element.tsx`). Center the member name and avatar within its own navigation cell, aligning icon and label heights with the other tabs; position the chevron independently. This file says what it must do,
 so it can be rebuilt on a new base, or redone in another tool, and look the
 same.
 
@@ -12,9 +12,8 @@ same.
    element** bound to the **Outfits** table. Give it access to **Outfits**,
    **My Wardrobe** and **Shopping Shortlist**, with editing on, and to
    **Terms** (Term, Facet, Order, Icon, Maps to, Retired) and **Dressing Scenarios** (Scenario, Occasion, Scenario status), read only. Do not grant interface access to private reference photos in Config.
-3. Run `./build.sh` here and paste `dist/element.tsx` into the element (the
-   readable source is over the element's size limit).
-4. Add Gaps and Decisions access per [insights-spec.md](insights-spec.md), keeping existing permissions. The main element includes Insights. For an existing sibling Insights page, rebuild the same element with Insights as its initial tab (`bash build.sh dist/insights-element.tsx insights`) and the same table configuration; preserve its URL. Do not expose private Config/photos.
+3. Run `./build.sh` here and paste `dist/element.tsx` into the Family wardrobe element and `dist/settings-element.tsx` into the Settings element (the readable source is over the element's size limit). Each bundle stays under 98 KB.
+4. Add Gaps and Decisions access per [insights-spec.md](insights-spec.md), keeping existing permissions. Insights is the first Shopping tab. Settings needs Users, Config (including Reference photos), Dressing Scenarios, Terms, Sizes, Brands, Budget Rules, My Wardrobe and Outfits.
 
 An agent with the Airtable connector can do steps 2 and 3 with its
 custom-element tools; the API alone can't make interfaces.
@@ -30,14 +29,14 @@ so a half-migrated base still loads.
 | Outfits | Outfit, Dressing Scenarios, On-person image, On-person image signature, Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Rejection reasons, Locked, Retired, No., Last updated by, Watchlist origins. |
 | My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer, Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes, Acquisition status, Status evidence, Watchlist source, Reject, Reject reason, Rejection reasons |
 | Shopping Shortlist | Product, Short name, Brand, Category, Color, Size, Price, Legacy Price, Product URL, Images, Notes, Recommendation, Reason, Status, Decision, Rejection reasons, Pass reason, Decided on, Type, Weather mode, Scenario preference, Collage crop, Collage cutout. Currency is read when that field exists. |
-| Dressing Scenarios (read only) | Scenario, Occasion, Scenario status |
+| Dressing Scenarios (read only) | Scenario, Occasion, Scenario status, Kind, Icon, Target outfits, Outfit target, Active, Archived, Sort order |
 | Terms (read only, optional) | Term, Facet, Order, Icon, Maps to, Retired |
 
 ## Outfits tab
 
 **Shared shell and filters (4.4).** No app-controlled title/member header. Four tabs and explicit person selector form one bottom navigation; selector retains the circle/initial, member name and chevron, and clears state on change. Leave Airtable/host title bars alone. Every list screen has one compact count/search/filter/add toolbar; search expands only on request, and plus appears only with creation permission. A bottom sheet contains the filter groups, icon or numeric tiles without captions, live facet count badges, soft shadows and an accent selected ring. Accessible names include meaning/count; long press reveals the tile's meaning. No redundant All option: tap an optional selected tile again to clear it. Across groups use AND; multi-status selections use OR within their group. Counts reflect current search and all other draft groups, not the selected value of the same group. Draft selections apply only on Apply (matching count on button); closing cancels, Clear restores defaults in the draft. Toolbar badge shows the number of non-default groups. The outfit cards, edit actions, notes, image carousel, purchase and insight behaviors stay intact.
 
-**Outfits filters.** Exactly one weather required: Hot / Cold, default Cold and persist per person; compatible All-season pieces count in both. Occasion options from active scoped Terms, all available including extra occasions; deselect for all. Lock status optional Locked/Unlocked (neither = all), mutually exclusive. Search No., outfit name, linked piece names, occasion or contextual note. Use the result count in the toolbar. Cold still includes optional Warm/Insulation; no third outfit weather mode.
+**Outfits filters.** Exactly one weather required: Hot / Cold, default Cold and persist per person; compatible All-season pieces count in both. Occasion icon buttons follow Dressing Scenarios Sort order and hide inactive or archived scenarios; count badges stay on the icons. Lock status optional Locked/Unlocked (neither = all), mutually exclusive. Search No., outfit name, linked piece names, occasion or contextual note. Use the result count in the toolbar. Cold still includes optional Warm/Insulation; no third outfit weather mode. Scenario targets are edited in Settings.
 
 **Which looks show.** Hidden: Reject, Retired, and tentative looks (any look
 with Shopping picks; those live on the Shopping tab). Occasions retired in

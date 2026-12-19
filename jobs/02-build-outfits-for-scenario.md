@@ -15,7 +15,7 @@ Read solely owned Styling Preferences (scenario × category × weather), reconci
 The person asks for looks for an occasion, or for a custom scenario ("our trip
 to X from 3 to 9 March", "a wedding on Saturday").
 
-The optional `Dressing Scenarios.Outfit target` is the person's desired number of locked owned outfits, used by Explore. Read it as a goal, not a generation quota or hard cap; do not infer or change it or bypass the person's Rules and the requested quantity. Count each distinct active owned Locked outfit once across weather modes. Blank means no target.
+Read scoped Config `outfit_repeat_cap_overall` (default `5` when unset) and `outfit_repeat_cap_exempt_categories` (JSON list; default `["Shoes"]` only when the key is unset; `[]` means nothing is exempt). Exempt categories ignore both the overall cap and the scenario `Repeat cap`. Read each scenario's `Target outfits` (default `15` when unset), `Repeat cap` (default `3` when unset), `Brief`, `Active` and `Archived`. Skip inactive or archived scenarios. `Target outfits` is a goal, not permission to break a tag or cap. Count each distinct active owned Locked outfit once across weather modes.
 
 Allocate stable No. per current user (next unused integer across their full history, including rejected and retired looks). Recheck before writing; serialize creation per user. Never use base-wide autoNumber.
 
@@ -72,7 +72,7 @@ Load all solely owned locked and rejected looks (owned, tentative, transferred a
 
 - Rules that apply (see Checking a look): those for this
   occasion and these bands, those linked to the scenario or to pieces.
-- The scenario's Goals and Constraints text.
+- The scenario's Brief, Goals and Constraints text. The person's Brief wins.
 - Live looks for the same occasion (to reuse and to count repeats).
 - Locked looks: never change them; count them first.
 - Rejected looks and their reasons across all occasions and history: never
@@ -87,7 +87,7 @@ Before writing, capture lasting instructions; determine eligible per-role/occasi
 
 For each requested Hot/Cold mode, combine eligible wardrobe pieces into looks per `model/rules.md` (shape,
 base compatibility, no mixing Hot-only and Cold-only base pieces, optional suitable Warm and/or Insulation for Cold) and the person's practical constraints, ranking by model/taste.md. Job 4 may also use active watchlist pieces as tentative dependencies, with the source-aware link mapping in watchlist.md. Respect
-Limits (per piece, per occasion) after counting Locked looks. Trip and
+Limits (overall Config cap and scenario Repeat cap) after counting Locked looks. Categories on the exempt list skip both caps. Trip and
 One-off looks count toward a piece's repeat limits but not toward the
 Standing occasion caps, unless the person's Rules say otherwise. If a slot
 can't be filled well, record or update a `Gaps` record instead of forcing it.
