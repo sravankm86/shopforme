@@ -85,9 +85,16 @@ Taste ranking is exclusively `model/taste.md`; shopping lifecycle is exclusively
 ## Limits
 
 - **R-R1 Limits are the person's.** How often one piece may repeat, and how
-  many looks an occasion holds, come from the person's Limit rules. With none,
-  ask before a large build.
-- **R-R2 Shoes and insulation repeat freely** unless a rule says otherwise.
+  many looks an occasion holds, come from scoped Config and Dressing Scenarios.
+  Read `outfit_repeat_cap_overall` (default `5` when unset) and
+  `outfit_repeat_cap_exempt_categories` (JSON list; default `["Shoes"]` only
+  when that key is unset; `[]` means nothing is exempt). Per-scenario
+  `Repeat cap` defaults to `3` when unset. With none of these readable, ask
+  before a large build.
+- **R-R2 Exempt categories ignore caps.** A piece whose Category is in the
+  resolved exempt list ignores both the overall cap and the per-scenario
+  repeat cap. No category is exempt unless it is on that list. Insulation is
+  an optional layer, not a repeat-cap exemption.
 - **R-R3 Picks are alternatives.** Tentative watchlist suggestions do not consume live outfit caps; check practical feasibility of their eventual combined transfer. Count physical compositions once.
 - **R-R5 Balanced coverage.** Rank by taste.md first; underused eligible pieces are a tie-breaker in coverage runs. Count distinct live
   looks across all three garment link fields; not rejected, retired or tentative.

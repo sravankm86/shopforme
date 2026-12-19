@@ -27,6 +27,7 @@ changing the repo.
 | "Should I buy this?" / "Evaluate my watchlist" | `jobs/04-judge-a-possible-buy.md` |
 | "I don't like #12 because...", any rule in their words | `jobs/05-record-feedback.md` |
 | "Set up a new base" | `jobs/setup-base.md` |
+| "Add a family member" / Settings add person | `jobs/12-add-person.md` |
 
 The interface forms are Manual Mode. A chat add with almost no fields filled in is Easy Mode: read `jobs/easy-mode.md`, then the one playbook in the table. Easy Mode follows jobs 1, 2, 4 and 7 except for the three exceptions in that contract. A bare "add this" in chat is job 9, not job 1. "Should I buy this?" stays job 4.
 

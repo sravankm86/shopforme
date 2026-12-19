@@ -17,12 +17,15 @@ assert.equal(fresh().solution,'');
 const populated={getCellValue:()=>[],getCellValueAsString:n=>n==='Suggested solution'?'Example next step':''};
 assert.equal(formFrom(populated,t).solution,'Example next step');
 assert(s.includes("'Suggested solution':form.solution.trim()"));
-const card=s.slice(s.indexOf('return <article key={r.id}'),s.indexOf('})}</section>})}'));
+const card=s.slice(s.indexOf('return <article key={r.id}'));
 assert(card.includes('{solution}'));
-assert(!card.includes("'Evidence'")&&!card.includes("Legacy context")&&!card.includes("notes}"));
+assert(s.includes("'Evidence'"));
+assert(card.includes("'Evidence'"));assert(!card.includes("Legacy context")&&!card.includes("notes}"));
 for(const [label,glyph] of [['Accept','check'],['Reject','close'],['Edit','edit']]){
  assert(card.includes('aria-label="'+label+' insight"'));assert(card.includes('<Glyph name="'+glyph+'"'));
 }
 const shell=fs.readFileSync(__dirname+'/source.tsx','utf8');
 assert(shell.includes('avatar(member,24)'));assert(shell.includes("width:'100%',textAlign:'center',fontSize:10,lineHeight:'12px'"));
-console.log('Concise solution, icon-only actions, hidden evidence and consistent navigation alignment tests passed.');
+assert(shell.includes("tabBtn('insights','Insights'"));assert(shell.includes("['outfits','Outfits'],['wardrobe','Wardrobe'],['shop','Shopping']"));
+assert(!shell.includes("['insights','Insights']"));
+console.log('Concise solution, icon-only actions, evidence, Shopping Insights tab and consistent navigation alignment tests passed.');

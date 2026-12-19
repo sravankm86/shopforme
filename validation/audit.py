@@ -2,7 +2,11 @@
 import argparse
 import collections
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repeat_caps import category_exempt, resolve_repeat_caps
 
 LAYERS = ("base", "warm", "insulation")
 INELIGIBLE = {"Return started", "Returned", "Worn out", "Outgrown", "Passed on", "Out of style"}
@@ -15,6 +19,7 @@ def audit(snapshot):
     prior = {o["id"]: o for o in snapshot["before_looks"]}
     changed = set(snapshot["changed_ids"])
     limits = snapshot["limits"]  # resolved applicable limits, null means explicitly unlimited
+    repeat_caps = resolve_repeat_caps(snapshot)
     occasion_caps = snapshot["occasion_caps"]
     exceptions = snapshot["blank_exceptions"]  # piece ID -> recorded evidence ID
     targets = snapshot["targets"]
@@ -115,17 +120,19 @@ def audit(snapshot):
         if pid not in pieces or not applicable(pieces[pid]):
             continue
         role = pieces[pid]["layer"]
+        if category_exempt(pieces[pid], repeat_caps["exempt_categories"]):
+            continue
         if role not in limits:
             issue("limit_unknown", sorted(used), pid + " has no resolved limit or exemption")
             continue
         cap = limits[role]
         if cap is None:
-            continue
-        n = cap["overall"]
+            cap = {"overall": repeat_caps["overall"], "per_occasion": None}
+        n = cap["overall"] if cap.get("overall") is not None else repeat_caps["overall"]
         if n is not None and len(used) > n:
             issue("overall_cap", sorted(used), f"{pid}: {len(used)} > {n}")
         for (p, occ), subset in per_occasion.items():
-            m = cap.get("by_occasion", {}).get(occ, cap["per_occasion"])
+            m = cap.get("by_occasion", {}).get(occ, cap.get("per_occasion"))
             if p == pid and m is not None and len(subset) > m:
                 issue("occasion_repeat_cap", sorted(subset), f"{pid} / {occ}: {len(subset)} > {m}")
     for occ, cap in occasion_caps.items():
@@ -136,9 +143,16 @@ def audit(snapshot):
     # Per-piece usage/remaining capacity: upper bounds only; caller checks role combinations and other Musts.
     capacity = {}
     for pid, p in pieces.items():
-        if not applicable(p) or not eligible(p) or p["layer"] not in limits:
+        if not applicable(p) or not eligible(p):
             continue
-        cap = limits[p["layer"]]
+        if category_exempt(p, repeat_caps["exempt_categories"]):
+            cap = None
+        elif p["layer"] not in limits:
+            continue
+        else:
+            cap = limits[p["layer"]]
+            if cap is None:
+                cap = {"overall": repeat_caps["overall"], "per_occasion": None}
         tags = {aliases.get(t, t) for t in p["tags"]}
         if not tags and not exceptions.get(pid):
             continue
@@ -146,7 +160,7 @@ def audit(snapshot):
             if tags and occ not in tags:
                 continue
             overall = None if cap is None or cap["overall"] is None else max(0, cap["overall"] - len(usage[pid]))
-            per = None if cap is None else cap.get("by_occasion", {}).get(occ, cap["per_occasion"])
+            per = None if cap is None else cap.get("by_occasion", {}).get(occ, cap.get("per_occasion"))
             remaining = [v for v in (overall, None if per is None else max(0, per-len(per_occasion[pid, occ]))) if v is not None]
             capacity.setdefault(occ, {})[pid] = min(remaining) if remaining else None
     return {

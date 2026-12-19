@@ -52,27 +52,6 @@ const COLOR_25 = '#DAD8D3';
 
 const SLOT: Record<string, number> = {outerwear:0,sweaters:1,shirts:2,'one-pieces':2,sets:2,pants:3,shorts:3,shoes:4,accessories:5};
 
-const SCENARIO_ICON: Record<string, string> = {
-    Home: '🏠',
-    Office: '💼',
-    'Casual outing': '⚽',
-    'Formal outing': '🎩',
-    Event: '🎉',
-    Workout: '🏋️',
-    'Outdoor activity': '🥾',
-    // Common scenarios in other people's bases
-    Travel: '✈️',
-    Flight: '✈️',
-    'Family visit': '👪',
-    'Family event': '🎊',
-    'House party': '🎈',
-    'Play date': '🧸',
-    'Play at park': '🛝',
-    Outing: '🚶',
-    School: '🎒',
-};
-
-
 type Piece = {
     id: string;
     name: string;
@@ -149,10 +128,6 @@ function Icon({name, size = 20, filled = false}: {name: string; size?: number; f
         </svg>
     );
 }
-const WEATHERS = [
-    {key: 'Cold', icon: '❄️', label: 'Cold'},
-    {key: 'Hot', icon: '☀️', label: 'Hot'},
-];
 // Occasions come from the base, not the code: Terms records with Facet
 // Occasion. Active terms (Retired unticked) are the chips, in Order; a retired
 // term with Maps to shows its looks under that term. With no Terms table or no
@@ -160,7 +135,7 @@ const WEATHERS = [
 // looks or a known icon. termIcons holds each term's own Icon (set by App).
 type OccasionTerms = {active: string[]; aliases: Record<string, string>; icons: Record<string, string>};
 let termIcons: Record<string, string> = {};
-const occIcon = (n: string) => termIcons[n] || SCENARIO_ICON[n] || '';
+const occIcon = (n: string) => termIcons[n] || '';
 
 
 // Shorts: a Shorts category, or a bottoms piece whose name says short(s) (not "short sleeve").
@@ -313,8 +288,7 @@ function Deck(props: any) {
     const wardrobeRecords = useScopedRecords(wardrobe);
     const shoppingRecords=useScopedRecords(props.shop);
     const [explore,setExplore]=useState(''),[exploreOcc,setExploreOcc]=useState(''),[repeatId,setRepeatId]=useState(''),[repeatCategory,setRepeatCategory]=useState('');
-    const [targetDraft,setTargetDraft]=useState<string|null>(null),[targetBusy,setTargetBusy]=useState(false),[targetError,setTargetError]=useState('');
-    useEffect(()=>{if(props.active===false){setExplore('');setExploreOcc('');setRepeatId('');setRepeatCategory('');setTargetDraft(null);setTargetError('');}},[props.active]);
+    useEffect(()=>{if(props.active===false){setExplore('');setExploreOcc('');setRepeatId('');setRepeatCategory('');}},[props.active]);
     // Tapping the selected chip again clears it; no chip selected means no filter.
     // Both choices are remembered on the device.
     const [scenario, setScenarioRaw] = useState<string>(() => {
@@ -341,11 +315,15 @@ function Deck(props: any) {
     rows.sort((a, b) => (a.num && b.num ? a.num - b.num : a.name.localeCompare(b.name, undefined, {numeric: true})));
     const used = new Set<string>();
     rows.forEach(x => x.sc.forEach((n: string) => used.add(n)));
-    const scenarioOptions = terms
+    const headerScenarios = (scenarioRecords||[]).filter((s:any)=>s.header).sort((a:any,b:any)=>(a.sort||0)-(b.sort||0)||String(a.name).localeCompare(String(b.name)));
+    const scenarioOptions = headerScenarios.length
+        ? Array.from(new Set(headerScenarios.map((s:any)=>s.occ||s.name).filter(Boolean)))
+        : terms
         ? terms.active
         : purpose
           ? choiceNames(purpose).filter(n => used.has(n) || (scenarioRecords||[]).some((s:any)=>s.occ===n))
           : Array.from(used).sort();
+    headerScenarios.forEach((s:any)=>{ if(s.icon) termIcons[s.occ||s.name]=s.icon; });
     // Occasion order, then Hot before All before Cold, then No. Each look keeps its own No.
     const MODE_ORDER: Record<string, number> = {Hot: 0, All: 1, Cold: 2};
     const occIndex = (x: any) => {
@@ -389,26 +367,15 @@ function Deck(props: any) {
     const pill = dark ? COLOR_8 : COLOR_9;
 
 
-    const goExplore=(view:string)=>{setTargetDraft(null);setTargetError('');setExplore(view);try{window.scrollTo(0,0)}catch{}};
-    const targetField=fieldIn(props.scenarioTable,'Outfit target');
+    const goExplore=(view:string)=>{setExplore(view);try{window.scrollTo(0,0)}catch{}};
     const targetFor=(occ:string)=>{
         const matching=(scenarioRecords||[]).filter((r:any)=>r.occ===occ&&r.standing&&owns(props.scenarioTable,r.record,family.user.id));
         return matching.length===1?matching[0]:null;
     };
-    const targetRow=targetFor(exploreOcc);
     const goal=(r:any)=>Number.isSafeInteger(r?.target)&&r.target>0?r.target:null;
-    const target=goal(targetRow);
     const lockedCount=(occ:string)=>rows.filter(o=>o.isLocked&&o.sc.includes(occ)).length;
     const progress=(count:number,n:number|null)=>n?<div style={{height:4,background:track,borderRadius:4,overflow:'hidden'}}><div style={{height:'100%',background:ink,width:Math.min(100,count/n*100)+'%'}}/></div>:null;
-    const saveTarget=async()=>{
-        const v=targetDraft?.trim(),n=v?Number(v):null;
-        if(n!==null&&(!Number.isSafeInteger(n)||n<1)){setTargetError('Enter a positive whole number.');return}
-        if(!targetRow||!targetField)return;
-        setTargetBusy(true);setTargetError('');
-        try{await scopedUpdate(family,props.scenarioTable,targetRow.record,{[targetField.id]:n});setTargetDraft(null)}
-        catch(e:any){setTargetError(e?.message||'Unable to save target.')}
-        finally{setTargetBusy(false)}
-    };
+    const target=goal(targetFor(exploreOcc));
     const exploreLooks=rows.filter(o=>!exploreOcc||o.sc.includes(exploreOcc));
     const unlockedLooks=exploreLooks.filter(o=>!o.isLocked);
     const repeated=Object.entries(usageOf(exploreLooks)).filter(([,ls])=>ls.length>2).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
@@ -438,20 +405,19 @@ function Deck(props: any) {
     return (
         <div style={{minHeight: '100vh', background: pageBg, color: ink, fontFamily: UI_FONT, fontSize: 15, WebkitFontSmoothing: 'antialiased'}} className="pb-12">
             {explore?<div className="mx-auto px-4 pt-2" style={{maxWidth:440}}>
-                <button type="button" onClick={backExplore} disabled={targetBusy} style={{color:ink,minHeight:44}}>‹ {explore==='home'?'Outfits':explore==='scenario'?'Explore':exploreOcc}</button>
+                <button type="button" onClick={backExplore} style={{color:ink,minHeight:44}}>‹ {explore==='home'?'Outfits':explore==='scenario'?'Explore':exploreOcc}</button>
                 <h2 style={{fontSize:24,fontWeight:700,marginBottom:12}}>{exploreTitle}</h2>
                 {explore==='home'?<div style={tileGrid}>{scenarioOptions.map(n=>{
                     const count=lockedCount(n),t=goal(targetFor(n));
                     return <button type="button" key={n} onClick={()=>{setExploreOcc(n);setRepeatCategory('');goExplore('scenario')}} style={{...tileStyle,aspectRatio:'1/1',display:'flex',flexDirection:'column',justifyContent:'space-between'}}>
                         <Glyph name={occIcon(n)||'help'} size={24}/><strong style={{fontSize:17}}>{n}</strong>
-                        <div><strong style={{fontSize:24}}>{count}{t?' / '+t:''}</strong><div style={{color:sub,fontSize:13}}>{t?'Locked outfits':'Locked · No target'}</div>{progress(count,t)}</div>
+                        <div><strong style={{fontSize:24}}>{count}{t?' / '+t:''}</strong><div style={{color:sub,fontSize:13}}>{t?'Locked outfits':'Locked'}</div>{progress(count,t)}</div>
                     </button>
                 })}</div>:explore==='scenario'?<div style={{display:'flex',flexDirection:'column',gap:14}}>
                     <div style={{...tileStyle,background:track}}>
                         <div className="flex items-center justify-between"><div><strong style={{fontSize:25}}>{lockedCount(exploreOcc)}{target?' / '+target:''}</strong><div style={{color:sub,fontSize:13}}>Locked outfits</div></div>
-                        {targetRow&&targetField?<button type="button" onClick={()=>{setTargetDraft(target?String(target):'');setTargetError('')}} className="px-3 py-2" style={{color:ink}}>{target?'Edit target':'Set target'}</button>:<span style={{color:sub}}>No target set</span>}</div>
+                        <span style={{color:sub}}>{target?'Settings target':'No target'}</span></div>
                         {progress(lockedCount(exploreOcc),target)}
-                        {targetDraft!==null&&<div className="mt-3 flex flex-col gap-2"><input aria-label="Outfit target" type="number" min={1} step={1} placeholder="No target" value={targetDraft} disabled={targetBusy} onChange={e=>setTargetDraft(e.target.value)} style={{color:ink,background:pageBg,borderRadius:8,padding:10}}/><div className="flex gap-3"><button type="button" disabled={targetBusy} onClick={saveTarget}>Save</button><button type="button" disabled={targetBusy} onClick={()=>{setTargetDraft(null);setTargetError('')}}>Cancel</button></div>{targetError&&<p role="alert">{targetError}</p>}</div>}
                     </div>
                     {exploreTile('Reimagine your outfits',unlockedLooks.length+' unlocked outfits',()=>goExplore('unlocked'),unlockedLooks[0]?.aiImages[0]||unlockedLooks[0]?.pieces[0]?.photo)}
                     {exploreTile('Expand your wardrobe',shopItems.length+' watchlist '+(shopItems.length===1?'item':'items'),()=>goExplore('watch'),pickPhoto)}
@@ -2575,8 +2541,12 @@ function DeckWithScenarios(props: any) {
 function ScenarioReader(props: any) {
     const table = props.scenarioTable;
     const records = useScopedRecords(table);
-    const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status'),kind=fieldIn(table,'Kind'),target=fieldIn(table,'Outfit target');
-    const scenarioRecords = records.filter(r => occasion && status && ['Active','Planned'].includes(r.getCellValueAsString(status))).map(r => {const raw = r.getCellValueAsString(occasion); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw,record:r,standing:kind&&r.getCellValueAsString(kind)==='Standing'&&r.getCellValueAsString(status)==='Active',target:target?r.getCellValue(target):null};});
+    const occasion = fieldIn(table, 'Occasion'), status = fieldIn(table, 'Scenario status'),kind=fieldIn(table,'Kind'),target=fieldIn(table,'Target outfits')||fieldIn(table,'Outfit target'), activeF=fieldIn(table,'Active'), archivedF=fieldIn(table,'Archived'), sortF=fieldIn(table,'Sort order'), iconF=fieldIn(table,'Icon');
+    const scenarioRecords = records.filter(r => {
+        if (archivedF && r.getCellValue(archivedF)) return false;
+        if (activeF && r.getCellValue(activeF) === false) return false;
+        return !status || ['Active','Planned'].includes(r.getCellValueAsString(status)) || (activeF && r.getCellValue(activeF));
+    }).map(r => {const raw = occasion ? r.getCellValueAsString(occasion) : r.name; const standing = kind&&r.getCellValueAsString(kind)==='Standing'&&(!status||r.getCellValueAsString(status)==='Active')&&!(activeF&&r.getCellValue(activeF)===false); return {id:r.id,name:r.name,occ:props.occTerms?.aliases?.[raw] || raw,record:r,standing,header:standing||(!kind&&!status),sort:sortF?Number(r.getCellValue(sortF))||0:0,icon:iconF?r.getCellValueAsString(iconF):'',target:target?r.getCellValue(target):null};});
     return <Deck {...props} scenarioRecords={scenarioRecords} />;
 }
 function WardrobeWithTerms({terms, deckProps, table, activeTab}: any) {
@@ -2694,11 +2664,11 @@ function selectTerms(table:any, records:any[], userId:string) {
 }
 function FamilyData({tables, user, names, selected, tab, setTab}:any) {
     const wardrobe = useRecords(tables.wardrobe), rawLooks = useRecords(tables.outfits), picks = useRecords(tables.shop),
-        scenarios = useRecords(tables.scenarioTable), terms = useRecords(tables.terms);
+        scenarios = useRecords(tables.scenarioTable), terms = useRecords(tables.terms), gaps = useRecords(tables.gaps);
     const latest=useRef<any>(null), reserved=useRef(0);const [undo,setUndo]=useState<any>(null),[undoError,setUndoError]=useState('');
     useEffect(()=>{if(!undo)return;const timer=setTimeout(()=>{setUndo(null);setUndoError('')},6000);return()=>clearTimeout(timer)},[undo]);
     const visible=(t:any, rs:any[])=>rs.filter(r=>belongs(t,r,user.id));
-    const records:Record<string,any[]> = {'My Wardrobe':visible(tables.wardrobe,wardrobe),'Shopping Shortlist':visible(tables.shop,picks),'Dressing Scenarios':visible(tables.scenarioTable,scenarios),'Terms':selectTerms(tables.terms,visible(tables.terms,terms),user.id)};
+    const records:Record<string,any[]> = {'My Wardrobe':visible(tables.wardrobe,wardrobe),'Shopping Shortlist':visible(tables.shop,picks),'Dressing Scenarios':visible(tables.scenarioTable,scenarios),'Terms':selectTerms(tables.terms,visible(tables.terms,terms),user.id),'Gaps':visible(tables.gaps,gaps)};
     const ownedOutfits=visible(tables.outfits,rawLooks);
     const linkSpecs=[['Wardrobe Items','My Wardrobe'],['Warm layer','My Wardrobe'],['Insulation','My Wardrobe'],['Dressing Scenarios','Dressing Scenarios'],['Shopping picks','Shopping Shortlist'],['Watchlist origins','Shopping Shortlist']].filter(([name])=>!!fieldIn(tables.outfits,name));
     const idsByTable:Record<string,Set<string>>={};
@@ -2739,12 +2709,12 @@ function FamilyPicker({tables}:any) {
     selected.current=member?.id||'';
     const choose=(v:string)=>{selected.current=v;setId(v);setOpen(false);try{window.localStorage.setItem(storage,v);window.scrollTo(0,0);}catch{}};
     const setTab=(k:string)=>{setTabRaw(k);setOpen(false);try{window.scrollTo(0,0);}catch{}};
-    const tabs=[['outfits','Outfits'],['wardrobe','Wardrobe'],['shop','Shopping'],['insights','Insights']];
+    const tabs=[['outfits','Outfits'],['wardrobe','Wardrobe'],['shop','Shopping']];
     return <div style={{background:bg,color:ink,minHeight:'100vh',fontFamily:UI_FONT}}>
       <div className="family-main">{member?<FamilyData key={member.id} tables={tables} user={member} names={names} selected={selected} tab={tab} setTab={setTab}/>:<div className="mx-auto px-4 py-10 text-center" style={{maxWidth:440}}>{members.length?'Choose a family member below to see their wardrobe.':'No family member has been activated yet.'}</div>}</div>
       <nav aria-label="Pages" className="fixed left-0 right-0 flex justify-center" style={{bottom:0,height:TAB_H,zIndex:80,background:dark?'#1C1C1E':'#FFF',boxShadow:'0 -3px 10px #0002',paddingBottom:'env(safe-area-inset-bottom)'}}>
       <div className="flex w-full" style={{maxWidth:440}}>
-       {tabs.map(([k,label])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>setTab(k)} className="flex flex-1 flex-col items-center justify-center" style={{gap:3,color:tab===k?ink:dark?COLOR_5:COLOR_6,border:0,background:'none',minWidth:0,minHeight:44}}>{k==='insights'?<Glyph name="bulb"/>:<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[k]}</svg>}<span style={{fontSize:10,lineHeight: '12px',fontWeight:tab===k?650:500,textAlign:'center'}}>{label}</span></button>)}
+       {tabs.map(([k,label])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>setTab(k)} className="flex flex-1 flex-col items-center justify-center" style={{gap:3,color:tab===k?ink:dark?COLOR_5:COLOR_6,border:0,background:'none',minWidth:0,minHeight:44}}><svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[k]}</svg><span style={{fontSize:10,lineHeight: '12px',fontWeight:tab===k?650:500,textAlign:'center'}}>{label}</span></button>)}
        <div style={{flex:1,minWidth:0,position:'relative',display:'flex',justifyContent:'center'}}><button aria-label="Choose family member" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(!open)} className="flex flex-col items-center justify-center" style={{border:0,background:'none',color:ink,gap:3,width:'100%',minWidth:0,minHeight:44,padding:0,boxSizing:'border-box',overflow:'hidden'}}><span style={{position:'relative',display:'flex',alignItems:'center',justifyContent:'center',width:24,height:24,flexShrink:0}}>{avatar(member,24)}<span style={{position:'absolute',left:'100%',top:5}}><Icon name="chevron" size={13}/></span></span><span style={{display:'block',width:'100%',textAlign:'center',fontSize:10,lineHeight:'12px',fontWeight:500,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{member?.name||'Person'}</span></button>
         {open&&<div role="listbox" aria-label="Family members" style={{position:'absolute',right:0,bottom:'100%',minWidth:170,borderRadius:14,padding:8,background:dark?'#242426':'#FFF',boxShadow:'0 5px 24px #0005'}}>{members.map(u=><button key={u.id} role="option" aria-selected={u.id===id} onClick={()=>choose(u.id)} className={CLASS_0} style={{...raised(dark,u.id===id),width:'100%',minHeight:44,padding:'0 8px',gap:6,marginBottom:5}}>{avatar(u)}<span style={{flex:1,textAlign:'left'}}>{u.name}</span>{u.id===id&&'✓'}</button>)}</div>}
        </div>
@@ -2806,14 +2776,10 @@ function MemberApp({tables,tab,setTab}:any) {
                 )}
             </div>
             <div style={{display: tab === 'shop' ? 'block' : 'none', paddingBottom: TAB_H}}>
-                <Shop shop={shop} outfits={outfits} wardrobe={wardrobe} terms={terms} activeTab={tab==='shop'} />
+                <ShoppingHome tables={tables} shop={shop} outfits={outfits} wardrobe={wardrobe} terms={terms} active={tab==='shop'} dark={dark} />
             </div>
             <div style={{display: tab === 'wardrobe' ? 'block' : 'none', paddingBottom: TAB_H}}>
                 {terms && fieldIn(terms, 'Term') && fieldIn(terms, 'Facet') ? <WardrobeWithTerms table={wardrobe} deckProps={deckProps} terms={terms} activeTab={tab==='wardrobe'} /> : <Wardrobe table={wardrobe} deckProps={deckProps} occTerms={null} activeTab={tab==='wardrobe'} />}
-            </div>
-
-            <div style={{display:tab==='insights'?'block':'none',paddingBottom:TAB_H}}>
-              <InsightsPanel tables={tables} active={tab==='insights'} dark={dark}/>
             </div>
         </div>
     );
@@ -2822,8 +2788,24 @@ function MemberApp({tables,tab,setTab}:any) {
 function InsightsPanel({tables,dark,active}:any){
  const family=useContext(FamilyContext);
  const p={bg:dark?COLOR_3:COLOR_4,card:dark?COLOR_18:COLOR_9,ink:dark?COLOR_0:COLOR_1,muted:dark?COLOR_5:COLOR_6,accent:dark?'#A8C5A6':'#35654A',shadow:'0 3px 9px #0003'};
- const button={...raised(dark),padding:'10px 14px',minHeight:44,fontWeight:600};
- return <div className="mx-auto px-4" style={{maxWidth:440}}><Insights t={{gaps:tables.gaps,ward:tables.wardrobe,terms:tables.terms,decisions:tables.decisions}} user={family.user} selected={family.selected} p={p} button={button} dark={dark} activeTab={active} scopedTermsRecords={family.records.Terms} scopedWard={family.records['My Wardrobe']}/></div>;
+ return <div className="mx-auto px-4" style={{maxWidth:440}}><Insights t={{gaps:tables.gaps,ward:tables.wardrobe,decisions:tables.decisions}} user={family.user} selected={family.selected} p={p} button={{...raised(dark),padding:'10px 14px',minHeight:44,fontWeight:600}} activeTab={active} scopedWard={family.records['My Wardrobe']}/></div>;
+}
+function ShoppingHome({tables,shop,outfits,wardrobe,terms,active,dark}:any){
+ const family=useContext(FamilyContext);
+ const gaps=family.records.Gaps||[];
+ const picks=useScopedRecords(shop);
+ const [pane,setPane]=useState('insights');
+ const st=fieldIn(tables.gaps,'Insight status');
+ const open=gaps.filter((r:any)=>['Open','Accepted'].includes(st?r.getCellValueAsString(st):'')).length;
+ const discovered=picks.filter((r:any)=>/Discovery \(Job 8\)/.test(fieldIn(shop,'Reason')?r.getCellValueAsString(fieldIn(shop,'Reason')):''));
+ const ink=dark?COLOR_0:COLOR_1, track=dark?COLOR_7:COLOR_2;
+ const tabBtn=(k:string,label:string)=><button type="button" role="tab" aria-selected={pane===k} onClick={()=>setPane(k)} style={{flex:1,minHeight:44,border:0,borderRadius:10,fontWeight:650,background:pane===k?(dark?COLOR_18:COLOR_9):'transparent',color:ink}}>{label}</button>;
+ return <div>
+  <div className="mx-auto px-4" style={{maxWidth:440,paddingTop:8}}><div role="tablist" aria-label="Shopping" className="flex" style={{gap:6,padding:4,borderRadius:14,background:track}}>{tabBtn('insights','Insights'+(open?' '+open:''))}{tabBtn('watch','Watchlist')}{tabBtn('discovery','Discovery')}</div></div>
+  {pane==='insights'&&<InsightsPanel tables={tables} active={active&&pane==='insights'} dark={dark}/>}
+  {pane==='watch'&&<Shop shop={shop} outfits={outfits} wardrobe={wardrobe} terms={terms} activeTab={active&&pane==='watch'} />}
+  {pane==='discovery'&&<div className="mx-auto px-4" style={{maxWidth:440,paddingTop:12}}>{discovered.length?discovered.map((r:any)=><article key={r.id} style={{...raised(dark),padding:14,marginBottom:12}}><strong>{r.name}</strong><div>{fieldIn(shop,'Recommendation')?r.getCellValueAsString(fieldIn(shop,'Recommendation')):''}</div></article>):<p style={{textAlign:'center'}}>None yet.</p>}</div>}
+ </div>;
 }
 
 initializeBlock({interface: () => <App />});

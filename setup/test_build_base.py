@@ -25,7 +25,7 @@ class SelectChoices(unittest.TestCase):
     def test_schema_keeps_out_of_style(self):
         with open(SCHEMA) as f:
             schema = json.load(f)
-        self.assertEqual(schema["version"], "4.22")
+        self.assertEqual(schema["version"], "4.25")
         status = next(f for t in schema["tables"] if t["name"] == "My Wardrobe" for f in t["fields"] if f["name"] == "Status")
         self.assertIn("Out of style", status["choices"])
         self.assertEqual(status["choices"], ["Unconfirmed", "Kept", "Return started", "Returned", "Outgrown", "Passed on", "Out of style"])
@@ -33,7 +33,11 @@ class SelectChoices(unittest.TestCase):
         self.assertEqual(len(terms), 1)
         with open(os.path.join(HERE, "..", "schema", "CHANGES.md")) as f:
             changes = f.read()
-        self.assertIn("Current version: 4.22", changes)
+        self.assertIn("Current version: 4.25", changes)
+        scenario = next(t for t in schema["tables"] if t["name"] == "Dressing Scenarios")
+        names = [f["name"] for f in scenario["fields"]]
+        for field in ("Icon", "Brief", "Weather band", "Target outfits", "Repeat cap", "Active", "Sort order", "Archived"):
+            self.assertIn(field, names)
         self.assertNotIn("Rejection archive", json.dumps(schema))
 
 if __name__ == "__main__":

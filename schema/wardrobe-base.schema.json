@@ -1,6 +1,6 @@
 {
   "$comment": "Shared family wardrobe schema. All business rules live in the repo. Users links define scope; empty means shared by all except Outfits, Rules and Budget Rules, which require exactly one owner. User key is stable; Scoped key is maintained by application code. Choices marked person_defined are examples and must include the union needed by the family.",
-  "version": "4.24",
+  "version": "4.25",
   "tables": [
     {
       "name": "Users",
@@ -327,10 +327,64 @@
         {
           "name": "Outfit target",
           "type": "number",
-          "description": "Person-set positive whole-number goal for locked owned outfits in this standing occasion. Blank means no target set. Not a generation quota or hard cap.",
+          "description": "Legacy alias of Target outfits. Prefer Target outfits. Blank falls back to Target outfits, then the labeled default 15.",
           "options": {
             "precision": 0
           }
+        },
+        {
+          "name": "Icon",
+          "type": "singleLineText",
+          "description": "Scenario icon shown on the Outfits header and Settings. Chosen from the curated picker."
+        },
+        {
+          "name": "Brief",
+          "type": "multilineText",
+          "description": "Plain-language brief in the person's words. Job 2 reads this; the person's words win."
+        },
+        {
+          "name": "Weather band",
+          "type": "singleSelect",
+          "choices": [
+            "Hot",
+            "Cold",
+            "Both"
+          ],
+          "description": "Dress-for modes this scenario covers. Default Both. Legacy Cool maps to Cold."
+        },
+        {
+          "name": "Target outfits",
+          "type": "number",
+          "description": "Desired owned outfit count for this scenario. Blank means the labeled default 15 until the person sets a value.",
+          "options": {
+            "precision": 0
+          }
+        },
+        {
+          "name": "Repeat cap",
+          "type": "number",
+          "description": "How many live looks in this scenario may reuse one non-exempt piece. Blank means the labeled default 3.",
+          "options": {
+            "precision": 0
+          }
+        },
+        {
+          "name": "Active",
+          "type": "checkbox",
+          "description": "When unticked, hide from the Outfits header and skip generation. Existing looks stay. Default on when unset."
+        },
+        {
+          "name": "Sort order",
+          "type": "number",
+          "description": "Outfits header icon order. Lower numbers appear first.",
+          "options": {
+            "precision": 0
+          }
+        },
+        {
+          "name": "Archived",
+          "type": "checkbox",
+          "description": "Archive only; never delete. Archived scenarios leave the Outfits header. Locked history and outfits survive. Unarchive is supported."
         },
         {
           "name": "Constraints",
@@ -1816,6 +1870,7 @@
       }
     ],
     "Terms_note": "Occasion and Category terms, and each weather band's Range, come from the person during setup.",
-    "Config": []
+    "Config": [],
+    "Config_note": "Per-person keys include outfit_repeat_cap_overall (default 5 when unset) and outfit_repeat_cap_exempt_categories (JSON list; default [\"Shoes\"] only when the key is unset; [] means nothing is exempt)."
   }
 }
