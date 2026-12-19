@@ -4,7 +4,7 @@ import Google from 'next-auth/providers/google';
 function allowedEmails(): Set<string> {
   return new Set(
     (process.env.ALLOWED_EMAILS ?? '')
-      .split(',')
+      .split(/[,;\s]+/)
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
   );
