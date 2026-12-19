@@ -15,6 +15,8 @@
     "@ai-sdk/google": "^1.2.0",
     "@aws-sdk/client-s3": "^3.750.0",
     "@aws-sdk/s3-request-presigner": "^3.750.0",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
     "@neondatabase/serverless": "^0.10.4",
     "ai": "^4.2.0",
     "drizzle-orm": "^0.40.0",
