@@ -1,8 +1,8 @@
-# Domain Ontology (Storage-Agnostic)
+# Domain Ontology (Storage-Agnostic, 7-Entity Core)
 
 Canonical entities, relationships, invariants, and lifecycles for ShopForMe — independent of storage engine.
-- **Canonical SQL implementation (3NF + RLS + managed agents):** [`../schema/postgres.sql`](../schema/postgres.sql)
-- **Live Airtable v4.25 adapter & legacy field mapping:** [`../schema/airtable-mapping.md`](../schema/airtable-mapping.md)
+- **Canonical 7-table SQL implementation (3NF + RLS + managed agents):** [`../schema/postgres.sql`](../schema/postgres.sql)
+- **Live Airtable v4.25 adapter & 15→7 migration map:** [`../schema/airtable-mapping.md`](../schema/airtable-mapping.md)
 - **Shared TypeScript domain DTOs:** [`../interface/lib/domain.ts`](../interface/lib/domain.ts)
 
 ---
@@ -11,31 +11,24 @@ Canonical entities, relationships, invariants, and lifecycles for ShopForMe — 
 
 | Boundary | Owned by | Examples |
 | --- | --- | --- |
-| **App-level (Repo / SQL Enums)** | Application code & migrations | 9 `garment_category` values, 5 `garment_layer` values, `weather_mode` (`Hot`/`Cold`/`All`), `piece_status`, `acquisition_status`, `watchlist_status`, `rejection_reason` (§10), `rule_kind`, `insight_status`, shared styling/validation logic (`model/*.md`, `validation/`). |
-| **Household-level (Tenant DB)** | Household (`household_id`) | `users`, explicitly shared `scenarios`, `brands`, and `wardrobe_items`. |
-| **User-level (Strictly single-owner)** | Individual (`user_id`) | `user_settings`, `outfits`, `rules`, `styling_preferences`, `insights`, `watchlist_items`, `sizes`, `budget_rules`, `decisions`, `questions`, `media_assets` (reference photos / try-ons), `agent_runs`. |
+| **App-level (Repo / SQL Enums)** | Application code & migrations | 9 `garment_category` values, 5 `garment_layer` values, `weather_mode`, `item_stage`, `piece_status`, `outfit_role`, `rejection_reason` (§10), `policy_kind`, `insight_status`, `activity_kind`, shared rules/validation (`model/*.md`, `validation/`). |
+| **Household-level (Tenant DB)** | Household (`household_id`) | `users`, explicitly shared `scenarios` and `items`. |
+| **User-level (Strictly single-owner)** | Individual (`user_id`) | User settings/profile (`sizes`, `brands`, `budget_rules`, repeat caps), `outfits`, `policies`, `insights`, `activity_log` (decisions, questions, managed agent runs), personal `items`, `media_assets`. |
 
 ---
 
-## 2. Core Entities
+## 2. The 7 Core Entities (+ `MediaAsset`)
 
-| Entity | One record per | Ownership |
-| --- | --- | --- |
-| **Household** | Family / tenant workspace | Tenant root |
-| **User** | Person with immutable `user_key`, `display_name`, `is_active` | Household |
-| **UserSettings** | Typed per-user configuration (currency, repeat caps, exemptions, try-on mode, sync cursors) | Single user |
-| **Scenario** | Reason to dress (`Standing`, `Trip`, `One-off`) with `icon`, `brief`, `weather_band` (`Hot`/`Cold`/`Both`), `target_outfits` (default 15), `repeat_cap` (default 3), `sort_order`, `is_active`, `archived_at`, optional retired alias redirect | Personal or shared |
-| **WardrobeItem** | Physical garment or pair of shoes owned/ordered/historical, with `category`, `layer`, `weather_mode`, `status`, `acquisition_status`, `price_cents`, `currency`, `order_ref`, optional `source_watchlist_id`, and scenario tags | Personal or explicitly shared |
-| **WatchlistItem** | Candidate product (brand + style + color + size) with `price_cents`, `original_price_cents`, `currency`, `status`, `decision`, `recommendation`, `reason`, `rejection_reasons`, and preferred scenarios | Single user |
-| **Outfit** | Numbered (`outfit_number`, person-local) combination for exactly one `Scenario`, with exclusive `is_locked` / `is_rejected` flags, `reject_reason` (contextual note on live looks), `is_retired`, and `tryon_signature` | Single user |
-| **OutfitPiece** | Normalized edge linking an `Outfit` to either a `WardrobeItem` (`role`: `base`, `warm`, `insulation`) or a `WatchlistItem` (`role`: `pick`) | Inherited from Outfit |
-| **Rule** | Hard practical constraint (`Must` or `Limit`) with structured `params`, `source_quote`, `status`, and optional `supersedes_rule_id` | Single user |
-| **StylingPreference** | Expressed soft aesthetic context scoped by Scenario × canonical Categories × Weather, grounded in exact quote + `source_key` (never conflated with hard `Rules`) | Single user |
-| **Insight** | Evidence-backed wardrobe need/risk (`Open`/`Accepted`/`Rejected`/`Closed`) with `problem`, `solution`, `evidence`, and explicit `resolver` WardrobeItems (Airtable name: `Gaps`) | Single user |
-| **Brand / Size / BudgetRule** | User-scoped brand preferences (`is_favourite`), category/brand fit sizes, and spending limits (`max_price_cents`) | Brand shared/personal; Size & Budget single user |
-| **Decision / Question** | Append-only decision audit log (with target entity refs) and open/answered clarifying questions | Single user |
-| **MediaAsset** | Decoupled image record (`user_reference`, `wardrobe_item`, `watchlist_item`, `outfit_tryon`) with `storage_url`, `sort_order`, `is_primary` | Matches parent entity |
-| **AgentRun** | Hosted managed-agent execution record (`job_name`, `trigger_source`, `status`, `input_payload`, `output_summary`, `audit_result`, token usage) | Single user |
+| # | Entity | What it represents | Ownership |
+| --- | --- | --- | --- |
+| 1 | **User** *(in `Household`)* | Person with immutable `user_key`, `display_name`, `is_active`, typed settings (`default_currency`, `repeat_cap_overall`, `repeat_exempt_cats`, `tryon_mode`, `home_location`), and structured profile collections (`sizes`, `brands`, `budget_rules`). | Household |
+| 2 | **Scenario** | Reason to dress (`Standing`, `Trip`, `One-off`) with `name`, `slug`, `icon`, `brief`, `weather_band` (`Hot`/`Cold`/`Both`), `target_outfits` (default 15), `repeat_cap` (default 3), `sort_order`, `is_active`, `archived_at`, and optional retired alias redirect (`maps_to_id`). | Personal or shared |
+| 3 | **Item** | Unified garment or pair of shoes across its full lifecycle via **`stage`**: `watchlist` → `ordered` → `owned` → `archived`. Carries identity (`brand_name`, `name`, `category`, `layer`, `color`, `size_label`, `weather_mode`), pricing (`price_cents`, `original_price_cents`, `currency`), acquisition (`purchased_on`, `order_ref`, `status`), watchlist judgment (`decision`, `recommendation`, `reason`, `was_watchlisted`), rejection feedback, and scenario tags. | Personal or explicitly shared |
+| 4 | **Outfit** *(+ `OutfitItem`)* | Numbered (`outfit_number`, person-local) combination for exactly one `Scenario`, composed via `OutfitItem(role: base \| warm \| insulation)` links to `Item`. Carries exclusive `is_locked` / `is_rejected` flags, `reject_reason` (contextual note on live looks), `is_retired`, and `tryon_signature`. | Single user |
+| 5 | **Policy** | Scoped styling directive partitioned strictly by **`kind`**: hard practical constraints (`must`, `limit` with structured `params` and `supersedes_policy_id`) vs. soft expressed aesthetic context (`preference` with `source_quote` and `source_key`). Hard constraints and soft preferences are never conflated. | Single user |
+| 6 | **Insight** | Evidence-backed wardrobe need/risk (`Open`/`Accepted`/`Rejected`/`Closed`) with `problem`, `solution`, `evidence`, optional scenario/category/layer/weather scope, and explicit `resolver` Item links (Airtable name: `Gaps`). | Single user |
+| 7 | **Activity** | Unified append-only record partitioned by **`kind`**: `decision` (audit log), `question` (actionable user inbox item), and `agent_run` (hosted managed-agent execution, audit output, and token COGS). Never loaded wholesale into agent prompts. | Single user |
+| + | **MediaAsset** | Decoupled image record (`user_reference`, `item`, `outfit_tryon`) with `storage_url`, `thumbnail_url`, `sort_order`, `is_primary`, `is_generated` — keeps row queries lightweight. | Matches parent entity |
 
 ---
 
@@ -44,25 +37,19 @@ Canonical entities, relationships, invariants, and lifecycles for ShopForMe — 
 ```mermaid
 erDiagram
     HOUSEHOLD ||--o{ USER : contains
-    USER ||--|| USER_SETTINGS : configures
     USER ||--o{ SCENARIO : defines
-    USER ||--o{ WARDROBE_ITEM : owns
-    USER ||--o{ WATCHLIST_ITEM : tracks
+    USER ||--o{ ITEM : owns_or_tracks
     USER ||--o{ OUTFIT : wears
-    USER ||--o{ RULE : states
-    USER ||--o{ STYLING_PREFERENCE : expresses
+    USER ||--o{ POLICY : states
     USER ||--o{ INSIGHT : reviews
-    USER ||--o{ AGENT_RUN : triggers
+    USER ||--o{ ACTIVITY : logs
 
     OUTFIT }o--|| SCENARIO : occasion
-    OUTFIT ||--|{ OUTFIT_PIECE : composed_of
-    OUTFIT_PIECE }o--o| WARDROBE_ITEM : "base | warm | insulation"
-    OUTFIT_PIECE }o--o| WATCHLIST_ITEM : pick
-    WARDROBE_ITEM }o--o| WATCHLIST_ITEM : promoted_from
-    WARDROBE_ITEM }o--o{ SCENARIO : preferred_for
-    WATCHLIST_ITEM }o--o{ SCENARIO : preferred_for
-    INSIGHT }o--o{ WARDROBE_ITEM : resolved_by
-    RULE |o--o| RULE : supersedes
+    OUTFIT ||--|{ OUTFIT_ITEM : composed_of
+    OUTFIT_ITEM }o--|| ITEM : "base | warm | insulation"
+    ITEM }o--o{ SCENARIO : preferred_for
+    INSIGHT }o--o{ ITEM : resolved_by
+    POLICY |o--o| POLICY : supersedes
 ```
 
 ---
@@ -70,22 +57,21 @@ erDiagram
 ## 4. Validity Invariants (What Makes a Valid Outfit)
 
 Every live or tentative outfit must satisfy all rules in [`rules.md`](rules.md):
-1. **Required base:** ≥1 `Base` piece and ≥1 `Shoes` piece, except `Home` looks which need no shoes (`R-L1`).
-2. **Role alignment:** `base` role holds `Base`/`Shoes`/`Dress Jacket`; `warm` holds `Warm`; `insulation` holds `Insulation`; `pick` holds active `WatchlistItem` (`R-L2`).
+1. **Required base:** ≥1 `Base` item and ≥1 `Shoes` item, except `Home` looks which need no shoes (`R-L1`).
+2. **Role alignment:** `base` holds `Base`/`Shoes`/`Dress Jacket`; `warm` holds `Warm`; `insulation` holds `Insulation` (`R-L2`).
 3. **Weather compatibility:** Base and shoes match the target `Hot` or `Cold` mode (`All` fits both; mixed `Hot`+`Cold` exclusive bases are invalid, `R-W3`). Optional `warm`/`insulation` layers are checked independently.
-4. **Scenario eligibility:** Every linked piece allows the outfit's `Scenario` via its scenario tags (`R-S1`; blank = untagged, ineligible without an explicit documented exception).
-5. **Status eligibility:** Every owned piece is `Kept` (or confirmed `Unconfirmed`+`Ordered`); `Out of style` and non-owned statuses are ineligible (`R-L4`).
-6. **Repeat caps & hard rules:** No non-exempt piece exceeds per-scenario or overall limits (`R-R1`–`R-R3`), and every active scoped `Must` rule passes (`R-S2`).
-7. **Exclusive judgment:** `is_locked` and `is_rejected` are mutually exclusive (`NOT (is_locked AND is_rejected)`).
+4. **Scenario eligibility:** Every linked `Item` allows the outfit's `Scenario` via `item_scenarios` (`R-S1`; empty = untagged, ineligible without an explicitly recorded exception).
+5. **Lifecycle & status eligibility:** Every non-watchlist item is `stage IN ('owned', 'ordered')`, `NOT is_rejected`, and `status IN ('Kept', 'Unconfirmed')` (confirmed `ordered` only); `Out of style` and `archived` items are never styled (`R-L4`).
+6. **Repeat caps & hard policies:** No non-exempt item exceeds per-scenario or overall limits (`R-R1`–`R-R3`), and every active scoped `Policy(kind = 'must')` passes (`R-S2`).
+7. **Exclusive judgment:** `NOT (is_locked AND is_rejected)`.
 
 ---
 
 ## 5. Derived Concepts & Lifecycles
 
-- **Live look:** `NOT is_rejected AND NOT is_retired` and zero `pick` pieces in `OutfitPiece`.
-- **Tentative (watchlist) look:** ≥1 active `pick` piece. Upon confirmed purchase, the promoted `WardrobeItem` links `source_watchlist_id`, the `pick` edge swaps to its owned `role` edge, and `outfit_watchlist_origins` retains immutable provenance (`model/watchlist.md`).
-- **Broken look:** A linked piece leaves `Kept` (e.g., `Out of style`, `Returned`, `Outgrown`). Preserve history; never restyle that piece into new looks.
-- **Physical composition key:** Canonical identity of an outfit normalizes promoted `WardrobeItem`s to their `source_watchlist_id` (if any) across `{base, warm, insulation, pick}` so duplicate and rejected combinations are detected across purchase promotion.
-- **Piece usage:** Count of distinct live outfit IDs per user referencing a `WardrobeItem` across all roles (`base`/`warm`/`insulation` counted once per outfit).
-- **Rejection boundaries:** Rejecting an outfit never rejects its pieces; rejecting a piece or watchlist item never rejects or unlocks an outfit. Only explicit user judgment sets/clears rejection feedback (`model/taxonomy.md` §10).
-- **Allowed vs forbidden inference:** Agents may propose/derive `layer` (from category), `short_name`, collage crop/cutout, `insights`, and watchlist candidates. Agents must **never** infer as fact: `weather_mode` from a photo, size/fit, kept-vs-returned status, or hard `Rules` from taste.
+- **Tentative (watchlist) look:** Any outfit linked to ≥1 `Item` with `stage = 'watchlist'`. Buying that item updates `items.stage` (`watchlist` → `ordered` or `owned`) in place — every locked outfit graduates automatically into live Outfits with zero record copying. *(In Airtable v4.25, this transition uses `model/watchlist.md`'s two-table purchase transfer.)*
+- **Live look:** `NOT is_rejected AND NOT is_retired AND NOT is_tentative`.
+- **Broken look:** Links any `Item` that is `archived`, `is_rejected`, or leaves `Kept` (e.g., `Out of style`, `Returned`, `Worn out`). Preserve history; never restyle that item into new looks.
+- **Piece usage:** Count of distinct live outfit IDs per user referencing an `Item` across all roles (`base`/`warm`/`insulation` counted once per outfit).
+- **Rejection boundaries:** Rejecting an outfit never rejects its items; rejecting an item never rejects or unlocks an outfit. Only explicit user judgment sets or clears rejection feedback (`model/taxonomy.md` §10).
+- **Allowed vs forbidden inference:** Agents may propose/derive `layer` (from category), `short_name`, collage crop/cutout, `insights`, and watchlist candidates. Agents must **never** infer as fact: `weather_mode` from a photo, size/fit, kept-vs-returned status, or hard `Policy(kind IN ('must','limit'))` from taste.

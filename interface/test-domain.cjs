@@ -27,16 +27,18 @@ const pairs = [
   ['weather_mode', 'WEATHER_MODES'],
   ['scenario_weather_band', 'SCENARIO_WEATHER_BANDS'],
   ['scenario_kind', 'SCENARIO_KINDS'],
+  ['item_stage', 'ITEM_STAGES'],
   ['piece_status', 'PIECE_STATUSES'],
-  ['acquisition_status', 'ACQUISITION_STATUSES'],
-  ['watchlist_status', 'WATCHLIST_STATUSES'],
   ['watchlist_decision', 'WATCHLIST_DECISIONS'],
   ['watchlist_recommendation', 'WATCHLIST_RECOMMENDATIONS'],
-  ['outfit_piece_role', 'OUTFIT_PIECE_ROLES'],
+  ['outfit_role', 'OUTFIT_ROLES'],
   ['rejection_reason', 'REJECTION_REASONS'],
-  ['rule_kind', 'RULE_KINDS'],
-  ['rule_status', 'RULE_STATUSES'],
+  ['policy_kind', 'POLICY_KINDS'],
+  ['policy_status', 'POLICY_STATUSES'],
   ['insight_status', 'INSIGHT_STATUSES'],
+  ['activity_kind', 'ACTIVITY_KINDS'],
+  ['activity_status', 'ACTIVITY_STATUSES'],
+  ['media_entity_type', 'MEDIA_ENTITY_TYPES'],
 ];
 
 for (const [sqlEnum, tsConst] of pairs) {
@@ -47,14 +49,34 @@ for (const [sqlEnum, tsConst] of pairs) {
   );
 }
 
+// Verify every SQL ENUM in postgres.sql is covered by the lockstep list
+const allSqlEnums = [...sql.matchAll(/CREATE TYPE (\w+) AS ENUM/g)].map(m => m[1]);
+assert.deepEqual(allSqlEnums.sort(), pairs.map(p => p[0]).sort(), 'Uncovered SQL ENUM in postgres.sql');
+
 // Verify filters.tsx GARMENT_CATEGORIES matches canonical SQL enum too
 const filterCats = [...filters.match(/GARMENT_CATEGORIES=\[(.*?)\]/)[1].matchAll(/"([^"]+)"/g)].map(x => x[1]);
 assert.deepEqual(filterCats, extractSqlEnum('garment_category'));
 
-// Verify schema/postgres.sql has RLS enabled and agent_runs table
-assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
-assert.match(sql, /CREATE TABLE agent_runs/);
-assert.match(sql, /CREATE TABLE outfit_pieces/);
-assert.match(sql, /CREATE TABLE media_assets/);
+// Verify 7-core-table architecture invariants in schema/postgres.sql
+for (const pattern of [
+  /ENABLE ROW LEVEL SECURITY/,
+  /CREATE TABLE users/,
+  /CREATE TABLE scenarios/,
+  /CREATE TABLE items/,
+  /CREATE TABLE outfits/,
+  /CREATE TABLE outfit_items/,
+  /CREATE VIEW v_outfits_classified/,
+  /CREATE TABLE policies/,
+  /CREATE TABLE insights/,
+  /CREATE TABLE activity_log/,
+  /CREATE TABLE media_assets/,
+]) {
+  assert.match(sql, pattern, `Missing expected DDL construct: ${pattern}`);
+}
 
-console.log(`Domain contract check passed: ${pairs.length} SQL ENUMs match interface/lib/domain.ts and filters.tsx.`);
+// Verify retired tables stay absent from schema/postgres.sql
+for (const retired of ['CREATE TABLE terms', 'CREATE TABLE wardrobe_items', 'CREATE TABLE watchlist_items', 'CREATE TABLE config']) {
+  assert(!sql.toLowerCase().includes(retired.toLowerCase()), `Unexpected retired table in postgres.sql: ${retired}`);
+}
+
+console.log(`Domain contract check passed: all ${pairs.length} SQL ENUMs and 7-core-table invariants match interface/lib/domain.ts and filters.tsx.`);

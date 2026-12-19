@@ -1,54 +1,44 @@
-# Airtable v4.25 ↔ Postgres Canonical Mapping
+# Airtable v4.25 ↔ Postgres (7-Table Unified) Mapping
 
-This document is the bijective adapter specification linking the live Airtable base (`schema/wardrobe-base.schema.json`, v4.25) to the canonical PostgreSQL schema (`schema/postgres.sql`).
+Bijective migration and adapter map linking the live 15-table Airtable base (`schema/wardrobe-base.schema.json`, v4.25) to the ultra-lean 7-core-table PostgreSQL schema (`schema/postgres.sql`).
 
-**Non-breaking guarantee:** Existing Airtable bases and custom interface elements (`interface/source.tsx`, `interface/settings.tsx`) stay 100% operational. Every Airtable table, link array, and `Scoped key` workaround is isolated here so `model/ontology.md` and future hosted-app / managed-agent code remain storage-agnostic.
+**Non-breaking guarantee:** Existing Airtable bases and custom interface elements (`interface/source.tsx`, `interface/settings.tsx`) stay 100% operational. All Airtable workarounds stay isolated here until cutover to the hosted Postgres app.
 
 ---
 
-## 1. Table-Level Mapping
+## 1. 15 Airtable Tables → 7 Core Postgres Tables (+ `media_assets`)
 
-| Airtable Table (v4.25) | Postgres Target Table(s) | Migration Notes |
+| Airtable Table(s) (v4.25) | Postgres Target | Consolidation & Migration Rules |
 | --- | --- | --- |
-| *(base itself)* | `households` | 1 row per Airtable base (`airtable_base_id = app...`). |
-| `Users` | `users` | `User key` → `user_key`, `Name` → `display_name`, `Active` → `is_active`. Inverse link columns on Airtable `Users` are dropped. |
-| `Config` | `user_settings` + `media_assets` | Typed columns replace KV rows (`repeat_cap_overall`, `repeat_exempt_cats`, `tryon_mode`, `email_sync_cursor`). `Reference photos` attachments move to `media_assets(entity_type='user_reference')`. Global `schema_version` / `repo_version` move to app/DB migrations. |
-| `Terms` | SQL `ENUM`s + `scenarios` | ~52 fixed framework rows (`Category`, `Layer`, `Weather band`, `Piece status`, `Rejection reason`) become Postgres `ENUM`s. User `Occasion` rows merge into `scenarios` (`icon`, `sort_order`, `maps_to_id`). |
-| `Dressing Scenarios` | `scenarios` | Merged with user `Occasion` `Terms`. `Target outfits` (fallback `Outfit target`) → `target_outfits`; `Repeat cap` → `repeat_cap`; `Weather band` → `weather_band`; `Active` + `Archived` → `is_active`, `archived_at`. |
-| `My Wardrobe` | `wardrobe_items` + `wardrobe_item_scenarios` + `wardrobe_item_owners` + `media_assets` | `Price` → `price_cents` (`ROUND(price * 100)`). `Scenario preference` strings → FK rows in `wardrobe_item_scenarios`. `Photos` attachments → `media_assets(entity_type='wardrobe_item')`. Multi-user `Users` links → `wardrobe_item_owners`. |
-| `Shopping Shortlist` | `watchlist_items` + `watchlist_item_scenarios` + `media_assets` | `Price` → `price_cents`, `Original price` → `original_price_cents`, `Currency` → `currency` (fallback: parse `Legacy Price` if present). `Images` → `media_assets(entity_type='watchlist_item')`. |
-| `Outfits` | `outfits` + `outfit_pieces` + `outfit_watchlist_origins` + `media_assets` | `No.` → `outfit_number`. 4 link arrays (`Wardrobe Items`, `Warm layer`, `Insulation`, `Shopping picks`) normalize into `outfit_pieces(role)` (`base`, `warm`, `insulation`, `pick`). `Watchlist origins` → `outfit_watchlist_origins`. `On-person image` → `media_assets(entity_type='outfit_tryon')`. |
-| `Rules` | `rules` | Structured JSON parameters move to `params JSONB`. `Supersedes` self-link → `supersedes_rule_id`. Sole owner enforced by `NOT NULL user_id` + RLS. |
-| `Styling Preferences` | `styling_preferences` | Kept separate from `rules` so soft aesthetic context never conflates with hard `Must`/`Limit` constraints. |
-| `Gaps` | `insights` + `insight_resolvers` | Renamed cleanly to `insights`. `Insight status` → `status`; `Resolver pieces` link array → `insight_resolvers`. |
-| `Sizes` | `sizes` | `Category` + optional `Brand` FK + `Size` → `size_value`. |
-| `Brands` | `brands` | `Favourite` → `is_favourite`. |
-| `Budget Rules` | `budget_rules` | Limit amount → `max_price_cents` + `currency`. |
-| `Decisions` | `decisions` | Append-only audit log with nullable FKs to target entities (`wardrobe_item_id`, `watchlist_item_id`, `outfit_id`, `rule_id`, `insight_id`). |
-| `Questions` | `questions` | Open/answered clarifying questions with optional target FKs. |
-| *(new in Postgres)* | `agent_runs` | Tracks managed-agent job executions, payloads, deterministic audit outputs, and token COGS inside the hosted app. |
+| *(base itself)* | `households` | 1 row per base (`airtable_base_id = app...`). |
+| `Users` + `Config` + `Sizes` + `Brands` + `Budget Rules` *(5 tables)* | **`users`** (+ `media_assets`) | `User key` → `user_key`, `Name` → `display_name`, `Active` → `is_active`. Core `Config` keys (`outfit_repeat_cap_overall`, `outfit_repeat_cap_exempt_categories`, `person_reference_photos` mode, `home_location`) become typed columns; `Sizes`, `Brands`, and `Budget Rules` pack into validated `sizes`, `brands`, `budget_rules` JSONB arrays on `users`. `Config.Reference photos` → `media_assets(entity_type='user_reference')`. Dead legacy `Config` keys (`legacy.*`, `migration_validation`, `Swipe page`, `Dress layer`, `Repeat limits`) are dropped. |
+| `Dressing Scenarios` + `Terms` *(2 tables)* | **`scenarios`** (+ SQL `ENUM`s) | ~52 framework `Terms` rows (`Category`, `Layer`, `Weather`, `Piece status`, `Rejection reason`, etc.) become native Postgres `ENUM`s — **`Terms` table disappears completely**. User `Occasion` `Terms` merge into `scenarios` (`icon`, `sort_order`, `maps_to_id`). Legacy scenario fields (`Goals`, `Constraints`, `Climate`, `Formality`, `Style DNA`, `Outfit target`, `Weather bands`) fold into `brief`, `target_outfits`, `weather_band`. |
+| `My Wardrobe` + `Shopping Shortlist` *(2 tables)* | **`items`** + `item_scenarios` + `item_owners` + `media_assets` | **Unified garment entity:**<br>• `My Wardrobe` rows → `stage = 'ordered'` (if `Status = Unconfirmed` & `Acquisition status = Ordered`), `'archived'` (if `Returned`/`Outgrown`/`Passed on`/`Worn out`), else `'owned'`; `airtable_wardrobe_id = rec...`.<br>• `Shopping Shortlist` rows not yet promoted → `stage = 'archived'` (if `Status = Archived` or `Decision = Passed`), else `'watchlist'`, `was_watchlisted = true`; `airtable_watchlist_id = rec...`.<br>• **Promoted pairs** (where `My Wardrobe.Watchlist source` links a `Shopping Shortlist` row) collapse into **one single `items` row** with `was_watchlisted = true` and both `airtable_wardrobe_id` + `airtable_watchlist_id` set!<br>• `Photos`/`Images` → `media_assets(entity_type='item')`. `Price`/`Original price` → `price_cents`/`original_price_cents`. |
+| `Outfits` *(1 table, 4 link arrays)* | **`outfits`** + `outfit_items` + `media_assets` | `No.` → `outfit_number`. `Wardrobe Items`, `Warm layer`, `Insulation`, and `Shopping picks` all normalize into `outfit_items(outfit_id, item_id, role)` (`base`\|`warm`\|`insulation`). Watchlist vs. live vs. broken outfit status is computed dynamically by `v_outfits_classified` from `items.stage`. `Watchlist origins` is retired (retained via `items.was_watchlisted`). `On-person image` → `media_assets(entity_type='outfit_tryon')`. Unrendered `Outfits.Notes` is dropped or archived cleanly. |
+| `Rules` + `Styling Preferences` *(2 tables)* | **`policies`** | `Rules` (`Must` → `kind='must'`, `Limit` → `kind='limit'`; legacy `Prefer` → `kind='preference'`) and `Styling Preferences` (`kind='preference'`, preserving `source_quote` + `source_key`) unify into `policies`. Hard constraints are strictly filtered via `WHERE kind IN ('must','limit')`. |
+| `Gaps` *(1 table, 21 cols)* | **`insights`** + `insight_resolvers` | Lean 9-attribute table; `Resolver pieces` → `insight_resolvers(insight_id, item_id)`. |
+| `Decisions` + `Questions` *(2 tables)* + *(new managed agents)* | **`activity_log`** | `Decisions` → `kind='decision', status='logged'`; `Questions` → `kind='question', status='open'|'answered'|'dismissed'`; hosted managed-agent runs → `kind='agent_run'` with `job_name`, `payload`, and `input_tokens`/`output_tokens`. **Never loaded into agent prompts by default.** |
 
 ---
 
-## 2. Airtable-Specific Workarounds Retired in Postgres
+## 2. Eliminated Complexity & Airtable Workarounds
 
-| Airtable v4.25 Mechanism | Why Airtable Needed It | Postgres Replacement |
-| --- | --- | --- |
-| `Users` link array on all 14 tables | Airtable lacks row-level tenancy | `household_id` + `user_id` + PostgreSQL RLS policies |
-| `Scoped key` JSON text (`[["u"],"key"]`) | Airtable lacks composite unique indexes | Native `UNIQUE` indexes + foreign keys |
-| 4 parallel link fields on `Outfits` | Airtable has no edge attributes on links | `outfit_pieces(outfit_id, role, wardrobe_item_id \| watchlist_item_id)` |
-| `Terms` table with 52 framework rows | Airtable lacks reusable typed enums | Postgres `CREATE TYPE ... AS ENUM` |
-| Multi-select `Scenario preference` strings | Avoids extra join tables in Airtable UI | `wardrobe_item_scenarios` & `watchlist_item_scenarios` FK join tables |
-| Inline attachment JSON on rows | Airtable stores media inside record fields | `media_assets` table (lightweight row queries; zero MB bloat) |
-| `Legacy Price` text parsing | Airtable lacked `Original price` + `Currency` | `price_cents`, `original_price_cents`, `currency` (`CHAR(3)`) |
+| Airtable v4.25 Complexity | Eliminated in 7-Table Postgres |
+| --- | --- |
+| 20 duplicated columns across `My Wardrobe` & `Shopping Shortlist` | Single `items` table with `item_stage` |
+| `Promoting` state machine, `Watchlist source`, `Watchlist origins`, `physicalById` dedupe, `v2` vs `v3` try-on signatures | Purchasing a watchlisted item is 1 `UPDATE items SET stage = 'ordered'`; outfits auto-graduate via `v_outfits_classified` |
+| 1.03 MB of inline attachment JSON (`Photos`, `Images`, `On-person image`) | Decoupled `media_assets` table (>90% smaller agent queries) |
+| `Scoped key` JSON strings (~95 KB) & `Users` inverse link columns (~45 KB) | Native `UNIQUE` indexes + PostgreSQL Row-Level Security (`RLS`) |
+| `Terms` table (92 rows of duplicated framework enums & Occasion metadata) | Postgres `ENUM` types + `scenarios` |
+| 4 tiny config tables (`Config`, `Sizes`, `Brands`, `Budget Rules`) | Typed columns + validated JSONB collections on `users` |
+| Unread `Decisions` (113 KB) & orphaned `Questions` (31 open, no UI) | Unified `activity_log` with indexed UI inbox for open questions & managed `agent_runs` |
 
 ---
 
-## 3. Airtable Ownership & Scoping Rules (Live Bases Only)
+## 3. Live Airtable v4.25 Scoping Rules (Active Until Cutover)
 
 While running on Airtable v4.25:
-- **Strictly single-owner tables** (`Users` must have length `1`, matching the resolved active user; blank or multi-user is an invalid-scope error): `Outfits`, `Rules`, `Budget Rules`, `Styling Preferences`, `Gaps`.
+- **Strictly single-owner tables** (`Users` must have length `1`, matching resolved active user): `Outfits`, `Rules`, `Budget Rules`, `Styling Preferences`, `Gaps`.
 - **Shareable tables** (`Users` empty = global, `[current]` = personal, `[current, ...]` = shared): `My Wardrobe`, `Dressing Scenarios`, `Shopping Shortlist`, `Sizes`, `Brands`, `Decisions`, `Questions`, `Terms`, `Config`.
-- **Identity & `Scoped key`:** Compact JSON `[sorted User keys, primary value]` (`[sorted User keys, Facet, Term]` for `Terms`). Refresh on create, rename, or scope change.
-- **API token hygiene (`fields[]` projection):** Agents reading Airtable REST endpoints should pass `fields[]` to fetch only columns needed by the job and never read unreferenced attachment fields or inverse `Users` link arrays.
-- **`validation/ops.py export-check`:** Runs deterministic migration-readiness checks against a live Airtable base (single-owner invariants, canonical 9 categories, non-empty required fields, mutually exclusive `Locked`/`Reject`, and orphaned links) before cutting over to Postgres.
+- **`Scoped key`:** Compact JSON `[sorted User keys, primary value]` (`[sorted User keys, Facet, Term]` for `Terms`). Refresh on create, rename, or scope change.
+- **Token hygiene:** Pass `fields[]` projections on Airtable REST reads (`validation/ops.py`) to skip attachment fields, `Decisions`, and inverse links. Run `validation/ops.py export-check --base <BASE_ID>` before cutover.
