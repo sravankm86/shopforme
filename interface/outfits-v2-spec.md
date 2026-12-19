@@ -29,7 +29,7 @@ so a half-migrated base still loads.
 | Users | Name, User key, Active |
 | Outfits | Outfit, Dressing Scenarios, On-person image, On-person image signature, Wardrobe Items, Warm layer, Insulation, Shopping picks, Occasion, Reject, Reject reason, Rejection reasons, Locked, Retired, No., Last updated by, Watchlist origins, Users, Scoped key |
 | My Wardrobe | Item, Short name, Brand, Category, Color, Size, Status, Layer (legacy fallback Type), Weather mode, Scenario preference, Photos, Collage crop, Collage cutout, Purchase Date, Product URL, Notes, Acquisition status, Watchlist source, Reject, Reject reason, Rejection reasons, Users, Scoped key |
-| Shopping Shortlist | Product, Short name, Brand, Category, Color, Size, Price, Legacy Price, Product URL, Images, Notes, Recommendation, Reason, Status, Decision, Rejection reasons, Pass reason, Decided on, Type, Weather mode, Scenario preference, Collage crop, Collage cutout, Users, Scoped key (plus optional Currency if present) |
+| Shopping Shortlist | Product, Short name, Brand, Category, Color, Size, Price, Original price, Currency, Legacy Price (fallback), Product URL, Images, Notes, Recommendation, Reason, Status, Decision, Rejection reasons, Pass reason, Decided on, Type, Weather mode, Scenario preference, Collage crop, Collage cutout, Users, Scoped key |
 | Dressing Scenarios (read only) | Scenario, Occasion, Scenario status, Kind, Icon, Target outfits (legacy alias Outfit target), Active, Archived, Sort order, Users |
 | Terms (read only, optional) | Term, Facet, Order, Icon, Maps to, Retired, Users |
 | Gaps & Decisions | See [insights-spec.md](insights-spec.md) |

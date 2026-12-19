@@ -55,10 +55,11 @@ def call_json(token, url, method="GET", body=None, *, timeout=60, retry_429=Fals
 
 def fetch_all(token, table_url, *, params=None, retry_429=False):
     rows, offset = [], None
+    base_params = list(params.items()) if isinstance(params, dict) else list(params or [])
     while True:
-        q = dict(params or {}, pageSize=100)
+        q = list(base_params) + [("pageSize", 100)]
         if offset:
-            q["offset"] = offset
+            q.append(("offset", offset))
         page = call_json(token, f"{table_url}?{urlencode(q)}", retry_429=retry_429)
         rows.extend(page.get("records", []))
         offset = page.get("offset")
