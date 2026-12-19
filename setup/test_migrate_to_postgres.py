@@ -22,7 +22,8 @@ class MigrateToPostgresTests(unittest.TestCase):
             ],
             "Terms": [{"id": "recT1", "fields": {"Facet": "Occasion", "Term": "Office", "Icon": "💼", "Order": 1, "Users": ["recU1"]}}],
             "Dressing Scenarios": [
-                {"id": "recS1", "fields": {"Scenario": "Office", "Occasion": "Office", "Target outfits": 12, "Repeat cap": 3, "Active": True, "Users": ["recU1"]}}
+                {"id": "recS1", "fields": {"Scenario": "Office", "Occasion": "Office", "Kind": "Standing", "Target outfits": 12, "Repeat cap": 3, "Active": True, "Users": ["recU1"]}},
+                {"id": "recS2", "fields": {"Scenario": "Offsite Trip", "Occasion": "Office", "Kind": "Trip", "Target outfits": 5, "Repeat cap": 3, "Active": True, "Users": ["recU1"]}},
             ],
             "Shopping Shortlist": [
                 {"id": "recWL1", "fields": {"Product": "Navy Blazer", "Brand": "Cos", "Category": "Outerwear", "Status": "Purchased", "Decision": "Liked", "Price": 150, "Currency": "USD", "Users": ["recU1"]}},
@@ -48,6 +49,7 @@ class MigrateToPostgresTests(unittest.TestCase):
         self.assertEqual(b["diagnostics"]["dead_config_rows_skipped"], 1)
         self.assertEqual(b["users"][0]["repeat_cap_overall"], 6)
         self.assertEqual(b["scenarios"][0]["icon"], "💼")
+        self.assertEqual([s["slug"] for s in b["scenarios"]], ["office", "offsite-trip"])
         # Out of style item enforces is_rejected=True
         out_item = next(i for i in b["items"] if i["airtable_wardrobe_id"] == "recW2")
         self.assertTrue(out_item["is_rejected"])

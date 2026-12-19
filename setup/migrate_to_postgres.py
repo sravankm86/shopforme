@@ -257,6 +257,7 @@ def transform_base(base_id, base_name, tables_by_name):
     scenarios = []
     scenario_by_airtable = {}
     scenario_lookup = {}  # (uid_or_None, lower_name) -> scenario_id
+    used_slugs = set()
     for r in tables_by_name.get("Dressing Scenarios", []):
         f = r.get("fields", {})
         uid = _single_owner(f, user_map)
@@ -275,15 +276,23 @@ def transform_base(base_id, base_name, tables_by_name):
         active_val = f.get("Active")
         is_active = bool(active_val) if active_val is not None else (f.get("Scenario status") != "Past")
         archived = bool(f.get("Archived")) or bool(meta.get("Retired"))
+        kind = f.get("Kind") if f.get("Kind") in ("Standing", "Trip", "One-off") else "Standing"
+        base_slug = slugify(name)
+        slug = base_slug
+        suffix = 2
+        while (uid, slug) in used_slugs:
+            slug = f"{base_slug}-{suffix}"
+            suffix += 1
+        used_slugs.add((uid, slug))
         scenarios.append({
             "id": sid,
             "household_id": household_id,
             "user_id": uid,
             "name": name,
-            "slug": slugify(occ),
+            "slug": slug,
             "icon": str(f.get("Icon") or meta.get("Icon") or "").strip(),
             "brief": brief,
-            "kind": f.get("Kind") if f.get("Kind") in ("Standing", "Trip", "One-off") else "Standing",
+            "kind": kind,
             "weather_band": _pick_weather_band(f.get("Weather band") or f.get("Weather bands")),
             "target_outfits": max(1, int(target)),
             "repeat_cap": max(1, int(cap)),
@@ -296,7 +305,8 @@ def transform_base(base_id, base_name, tables_by_name):
             "airtable_id": r["id"],
         })
         scenario_by_airtable[r["id"]] = sid
-        scenario_lookup[(uid, occ.lower())] = sid
+        if (uid, occ.lower()) not in scenario_lookup or (kind == "Standing" and is_active and not archived):
+            scenario_lookup[(uid, occ.lower())] = sid
         scenario_lookup[(uid, name.lower())] = sid
 
     def resolve_scenario(uid, occ_name):
