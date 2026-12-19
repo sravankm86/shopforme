@@ -1,3 +1,4 @@
+import { SparklesIcon } from '@/components/Icons';
 import { signIn, signOut } from '@/lib/auth';
 import { requireAppSession } from '@/lib/session';
 import { WardrobeApp } from '@/components/WardrobeApp';
@@ -9,16 +10,16 @@ export default async function HomePage() {
 
   if (!session) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
-        <div className="space-y-6 rounded-3xl border border-[#E8E6E1] bg-white p-7 shadow-xs dark:border-[#27272A] dark:bg-[#18181B]">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#6E6E73] dark:text-[#A1A1AA]">
-              ShopForMe
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight">Family Wardrobe</h1>
-            <p className="text-sm leading-relaxed text-[#6E6E73] dark:text-[#A1A1AA]">
-              Private family wardrobe studio, shopping watchlist, and managed AI stylist. Sign in with an allowlisted Google account to continue.
-            </p>
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center bg-[var(--bg)] px-6 py-10 text-[var(--fg)]">
+        <div className="space-y-8">
+          <div className="space-y-3">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <SparklesIcon size={24} />
+            </div>
+            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em]">
+              Wardrobe
+            </h1>
+            <p className="text-[14px] text-[var(--muted)]">Private family closet & outfits.</p>
           </div>
 
           <form
@@ -29,9 +30,9 @@ export default async function HomePage() {
           >
             <button
               type="submit"
-              className="h-12 w-full rounded-2xl bg-[#1D1D1F] px-4 text-sm font-semibold text-white transition active:scale-[0.99] dark:bg-[#F5F5F7] dark:text-[#111113]"
+              className="h-12 w-full rounded-xl bg-[var(--accent)] px-4 text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] active:scale-[0.99]"
             >
-              Sign in with Google
+              Continue with Google
             </button>
           </form>
         </div>

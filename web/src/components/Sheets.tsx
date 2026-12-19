@@ -39,9 +39,9 @@ function SheetShell({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[#FAFAF8] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
       >
-        <div className="flex items-center justify-between border-b border-[#E8E6E1] px-5 py-3.5 dark:border-[#27272A]">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 dark:border-[var(--border)]">
           <h2 className="text-base font-semibold tracking-tight">{title}</h2>
           <button
             type="button"
@@ -101,7 +101,7 @@ export function RejectionSheet({
   return (
     <SheetShell title={title} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
+        <p className="text-xs text-[var(--muted)] dark:text-[var(--muted)]">
           Why didn&apos;t this work? Your feedback teaches the styling agent what to avoid.
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -114,8 +114,8 @@ export function RejectionSheet({
                 onClick={() => toggle(r)}
                 className={`h-11 rounded-xl border text-xs font-semibold transition ${
                   active
-                    ? 'border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-white dark:bg-white dark:text-[#111113]'
-                    : 'border-[#E8E6E1] bg-white dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
+                    : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
                 }`}
               >
                 {r}
@@ -128,7 +128,7 @@ export function RejectionSheet({
           onChange={(e) => setNote(e.target.value)}
           rows={3}
           placeholder="Optional note (e.g. sleeves felt boxy, clash with navy trousers)..."
-          className="w-full rounded-2xl border border-[#E8E6E1] bg-white p-3 text-sm outline-none focus:border-[#1D1D1F] dark:border-[#3F3F46] dark:bg-[#1E1E22] dark:focus:border-white"
+          className="w-full rounded-2xl border border-[var(--border)] bg-white p-3 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--line-strong)] dark:bg-[var(--surface)] dark:focus:border-white"
         />
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         <button
@@ -166,7 +166,7 @@ export function FilterSheet({
     <SheetShell title="Filter Outfits" onClose={onClose}>
       <div className="space-y-5">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] dark:text-[var(--muted)]">
             Weather
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -177,8 +177,8 @@ export function FilterSheet({
                 onClick={() => onChangeWeather(w)}
                 className={`h-11 rounded-xl border text-xs font-semibold ${
                   weather === w
-                    ? 'border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-white dark:bg-white dark:text-[#111113]'
-                    : 'border-[#E8E6E1] bg-white dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
+                    : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
                 }`}
               >
                 {w === 'Hot' ? '☀️ Hot' : w === 'Cold' ? '❄️ Cold' : 'All'}
@@ -188,7 +188,7 @@ export function FilterSheet({
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] dark:text-[var(--muted)]">
             Look Status
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -207,8 +207,8 @@ export function FilterSheet({
                 onClick={() => onChangeStatus(val)}
                 className={`h-11 rounded-xl border px-3 text-xs font-semibold ${
                   status === val
-                    ? 'border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-white dark:bg-white dark:text-[#111113]'
-                    : 'border-[#E8E6E1] bg-white dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
+                    : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
                 }`}
               >
                 {label}
@@ -220,7 +220,7 @@ export function FilterSheet({
         <button
           type="button"
           onClick={onClose}
-          className="h-12 w-full rounded-2xl bg-[#1D1D1F] text-sm font-semibold text-white dark:bg-white dark:text-[#111113]"
+          className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
         >
           Done
         </button>
@@ -321,7 +321,7 @@ export function OutfitEditorSheet({
             <select
               value={scenarioId}
               onChange={(e) => setScenarioId(e.target.value)}
-              className="h-11 w-full rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
               {activeScenarios.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -336,7 +336,7 @@ export function OutfitEditorSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Navy Linen Workday"
-              className="h-11 w-full rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
           </label>
         </div>
@@ -350,10 +350,10 @@ export function OutfitEditorSheet({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search closet..."
-              className="h-9 w-44 rounded-lg border border-[#E8E6E1] bg-white px-2.5 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-9 w-44 rounded-lg border border-[var(--border)] bg-white px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
           </div>
-          <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-[#E8E6E1] bg-white p-2 dark:border-[#27272A] dark:bg-[#1E1E22]">
+          <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-2 dark:border-[var(--border)] dark:bg-[var(--surface)]">
             {filtered.slice(0, 80).map((it) => {
               const checked = selectedSet.has(it.id);
               return (
@@ -363,7 +363,7 @@ export function OutfitEditorSheet({
                   onClick={() => toggleItem(it)}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                     checked
-                      ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
+                      ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
                       : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
@@ -384,7 +384,7 @@ export function OutfitEditorSheet({
           type="button"
           disabled={busy}
           onClick={handleSave}
-          className="h-12 w-full rounded-2xl bg-[#1D1D1F] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#111113]"
+          className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
         >
           {busy ? 'Saving...' : existing ? 'Save Changes' : 'Create Outfit'}
         </button>
@@ -504,13 +504,13 @@ export function AddItemSheet({
   return (
     <SheetShell title="Add to Wardrobe or Watchlist" onClose={onClose}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#EFECE6] p-1 dark:bg-[#27272A]">
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[var(--border)]">
           <button
             type="button"
             onClick={() => setMode('easy')}
             className={`h-10 rounded-xl text-xs font-semibold transition ${
               mode === 'easy'
-                ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
                 : 'opacity-70'
             }`}
           >
@@ -521,7 +521,7 @@ export function AddItemSheet({
             onClick={() => setMode('manual')}
             className={`h-10 rounded-xl text-xs font-semibold transition ${
               mode === 'manual'
-                ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
                 : 'opacity-70'
             }`}
           >
@@ -537,8 +537,8 @@ export function AddItemSheet({
               onClick={() => setStage(st)}
               className={`h-10 rounded-xl border text-xs font-semibold ${
                 stage === st
-                  ? 'border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-white dark:bg-white dark:text-[#111113]'
-                  : 'border-[#E8E6E1] bg-white dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
+                  : 'border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
               }`}
             >
               {st === 'watchlist' ? '🛍️ Shopping Watchlist' : '👕 Owned Wardrobe'}
@@ -548,7 +548,7 @@ export function AddItemSheet({
 
         {mode === 'easy' ? (
           <div className="space-y-3">
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
+            <p className="text-xs text-[var(--muted)] dark:text-[var(--muted)]">
               Paste any store URL (Zara, Uniqlo, Banana Republic, etc.) or quick description. Gemini Flash extracts brand, category, layer, color, and price automatically.
             </p>
             <textarea
@@ -556,7 +556,7 @@ export function AddItemSheet({
               onChange={(e) => setRawInput(e.target.value)}
               rows={4}
               placeholder="https://... or 'Uniqlo navy linen relaxed shirt size M $49.90'"
-              className="w-full rounded-2xl border border-[#E8E6E1] bg-white p-3 text-sm outline-none dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="w-full rounded-2xl border border-[var(--border)] bg-white p-3 text-sm outline-none dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             {message && <p className="text-xs font-medium text-emerald-600">{message}</p>}
             {error && <p className="text-xs font-medium text-red-600">{error}</p>}
@@ -564,7 +564,7 @@ export function AddItemSheet({
               type="button"
               disabled={busy}
               onClick={handleEasyAdd}
-              className="h-12 w-full rounded-2xl bg-[#1D1D1F] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#111113]"
+              className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
             >
               {busy ? 'Dispatching...' : '✨ Add with AI'}
             </button>
@@ -576,18 +576,18 @@ export function AddItemSheet({
                 value={brandName}
                 onChange={(e) => setBrandName(e.target.value)}
                 placeholder="Brand (e.g. Zara)"
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Item name *"
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as GarmentCategory)}
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               >
                 {GARMENT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -598,7 +598,7 @@ export function AddItemSheet({
               <select
                 value={layer}
                 onChange={(e) => setLayer(e.target.value as GarmentLayer)}
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               >
                 {GARMENT_LAYERS.map((l) => (
                   <option key={l} value={l}>
@@ -610,18 +610,18 @@ export function AddItemSheet({
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
                 placeholder="Color"
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <input
                 value={sizeLabel}
                 onChange={(e) => setSizeLabel(e.target.value)}
                 placeholder="Size"
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <select
                 value={weatherMode}
                 onChange={(e) => setWeatherMode(e.target.value as WeatherMode)}
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               >
                 <option value="All">All Weather</option>
                 <option value="Hot">Hot Only</option>
@@ -633,7 +633,7 @@ export function AddItemSheet({
                 type="number"
                 step="0.01"
                 placeholder="Price ($)"
-                className="h-11 rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
             </div>
 
@@ -641,10 +641,10 @@ export function AddItemSheet({
               value={productUrl}
               onChange={(e) => setProductUrl(e.target.value)}
               placeholder="Product URL (optional)"
-              className="h-11 w-full rounded-xl border border-[#E8E6E1] bg-white px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] bg-white px-3.5 py-3 text-xs font-medium dark:border-[#3F3F46] dark:bg-[#1E1E22]">
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] bg-white px-3.5 py-3 text-xs font-medium dark:border-[var(--line-strong)] dark:bg-[var(--surface)]">
               <span>{photoFile ? `📷 ${photoFile.name}` : '📷 Upload photo (Camera / Library → R2)'}</span>
               <input
                 type="file"
@@ -671,8 +671,8 @@ export function AddItemSheet({
                         }
                         className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                           on
-                            ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                            : 'border border-[#E8E6E1] bg-white dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                            ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+                            : 'border border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
                         }`}
                       >
                         {scenarioGlyph(sc)} {sc.name}
@@ -689,7 +689,7 @@ export function AddItemSheet({
               type="button"
               disabled={busy}
               onClick={handleManualAdd}
-              className="h-12 w-full rounded-2xl bg-[#1D1D1F] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#111113]"
+              className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
             >
               {busy ? 'Saving...' : 'Save Item'}
             </button>
@@ -764,13 +764,13 @@ export function InboxAgentsSheet({
   return (
     <SheetShell title="Inbox & Managed Agents" onClose={onClose}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#EFECE6] p-1 dark:bg-[#27272A]">
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[var(--border)]">
           <button
             type="button"
             onClick={() => setTab('questions')}
             className={`h-10 rounded-xl text-xs font-semibold ${
               tab === 'questions'
-                ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
                 : 'opacity-70'
             }`}
           >
@@ -781,7 +781,7 @@ export function InboxAgentsSheet({
             onClick={() => setTab('agents')}
             className={`h-10 rounded-xl text-xs font-semibold ${
               tab === 'agents'
-                ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
                 : 'opacity-70'
             }`}
           >
@@ -798,19 +798,19 @@ export function InboxAgentsSheet({
         {tab === 'questions' ? (
           <div className="space-y-3">
             {openQuestions.length === 0 ? (
-              <div className="rounded-2xl border border-[#E8E6E1] bg-white p-6 text-center text-xs opacity-70 dark:border-[#27272A] dark:bg-[#1E1E22]">
+              <div className="rounded-2xl border border-[var(--border)] bg-white p-6 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--surface)]">
                 All caught up — no open questions for this wardrobe.
               </div>
             ) : (
               openQuestions.map((q) => (
                 <div
                   key={q.id}
-                  className="space-y-2.5 rounded-2xl border border-[#E8E6E1] bg-white p-3.5 dark:border-[#27272A] dark:bg-[#1E1E22]"
+                  className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-white p-3.5 dark:border-[var(--border)] dark:bg-[var(--surface)]"
                 >
                   <div className="space-y-1">
                     <h3 className="text-sm font-semibold leading-snug">{q.title || 'Clarification needed'}</h3>
                     {q.body && (
-                      <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#A1A1AA]">
+                      <p className="text-xs leading-relaxed text-[var(--muted)] dark:text-[var(--muted)]">
                         {q.body}
                       </p>
                     )}
@@ -820,13 +820,13 @@ export function InboxAgentsSheet({
                       value={drafts[q.id] ?? ''}
                       onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))}
                       placeholder="Type your answer..."
-                      className="h-10 min-w-0 flex-1 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-xs outline-none dark:border-[#3F3F46] dark:bg-[#161618]"
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs outline-none dark:border-[var(--line-strong)] dark:bg-[#161618]"
                     />
                     <button
                       type="button"
                       disabled={busyId === q.id}
                       onClick={() => respondQuestion(q.id, 'answered')}
-                      className="h-10 shrink-0 rounded-xl bg-[#1D1D1F] px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#111113]"
+                      className="h-10 shrink-0 rounded-xl bg-[var(--ink)] px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[var(--bg)]"
                     >
                       Answer
                     </button>
@@ -834,7 +834,7 @@ export function InboxAgentsSheet({
                       type="button"
                       disabled={busyId === q.id}
                       onClick={() => respondQuestion(q.id, 'dismissed')}
-                      className="h-10 shrink-0 rounded-xl border border-[#E8E6E1] px-2.5 text-xs opacity-75 dark:border-[#3F3F46]"
+                      className="h-10 shrink-0 rounded-xl border border-[var(--border)] px-2.5 text-xs opacity-75 dark:border-[var(--line-strong)]"
                     >
                       Skip
                     </button>
@@ -850,7 +850,7 @@ export function InboxAgentsSheet({
                 type="button"
                 disabled={busyId !== null}
                 onClick={() => runJob('build_outfits')}
-                className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[#1D1D1F] text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#111113]"
+                className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[var(--bg)]"
               >
                 <span>{busyId === 'build_outfits' ? '⏳' : '✨'}</span>
                 <span>Build Outfits</span>
@@ -859,14 +859,14 @@ export function InboxAgentsSheet({
                 type="button"
                 disabled={busyId !== null}
                 onClick={() => runJob('discover_shopping')}
-                className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-[#E8E6E1] bg-white text-xs font-semibold disabled:opacity-40 dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-[var(--border)] bg-white text-xs font-semibold disabled:opacity-40 dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               >
                 <span>{busyId === 'discover_shopping' ? '⏳' : '🔎'}</span>
                 <span>Discover Picks</span>
               </button>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-[#F3F0EB] px-3.5 py-2.5 text-xs dark:bg-[#232327]">
+            <div className="flex items-center justify-between rounded-2xl bg-[var(--surface)] px-3.5 py-2.5 text-xs dark:bg-[var(--surface)]">
               <span className="font-medium">Total Logged Usage</span>
               <span className="font-semibold">
                 {(totalInput + totalOutput).toLocaleString()} tok · {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}
@@ -882,7 +882,7 @@ export function InboxAgentsSheet({
                 agentRuns.map((run) => (
                   <div
                     key={run.id}
-                    className="space-y-1 rounded-2xl border border-[#E8E6E1] bg-white p-3 dark:border-[#27272A] dark:bg-[#1E1E22]"
+                    className="space-y-1 rounded-2xl border border-[var(--border)] bg-white p-3 dark:border-[var(--border)] dark:bg-[var(--surface)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold">{run.title || run.jobName}</span>

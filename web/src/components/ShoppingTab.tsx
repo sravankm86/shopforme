@@ -158,12 +158,12 @@ export function ShoppingTab({
         <button
           type="button"
           onClick={() => setSelectedWatchlist(null)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E8E6E1] bg-white px-3.5 text-xs font-semibold dark:border-[#27272A] dark:bg-[#18181B]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3.5 text-xs font-semibold dark:border-[var(--border)] dark:bg-[var(--bg)]"
         >
           ← Back to Shopping
         </button>
 
-        <div className="space-y-2 rounded-3xl border border-[#E8E6E1] bg-white p-4 dark:border-[#27272A] dark:bg-[#18181B]">
+        <div className="space-y-2 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium opacity-65">{fresh.brandName || fresh.category}</p>
@@ -181,7 +181,7 @@ export function ShoppingTab({
             )}
           </div>
           {fresh.reason && (
-            <p className="rounded-xl bg-[#F7F6F2] p-2.5 text-xs leading-relaxed dark:bg-[#232327]">
+            <p className="rounded-xl bg-[var(--surface)] p-2.5 text-xs leading-relaxed dark:bg-[var(--surface)]">
               {fresh.reason}
             </p>
           )}
@@ -200,7 +200,7 @@ export function ShoppingTab({
               type="button"
               disabled={busyKey !== null}
               onClick={() => patchItem(fresh.id, { stage: 'ordered' }, 'order')}
-              className="h-10 rounded-xl bg-[#1D1D1F] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+              className="h-10 rounded-xl bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
               📦 Mark Ordered
             </button>
@@ -208,7 +208,7 @@ export function ShoppingTab({
               type="button"
               disabled={busyKey !== null}
               onClick={() => patchItem(fresh.id, { stage: 'owned', status: 'Kept' }, 'own')}
-              className="h-10 rounded-xl border border-[#E8E6E1] px-3.5 text-xs font-semibold dark:border-[#3F3F46]"
+              className="h-10 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold dark:border-[var(--line-strong)]"
             >
               ✓ Mark Owned
             </button>
@@ -216,7 +216,7 @@ export function ShoppingTab({
               type="button"
               disabled={busyKey !== null}
               onClick={() => onTriggerAgent('judge_watchlist', { itemId: fresh.id })}
-              className="h-10 rounded-xl border border-[#E8E6E1] px-3.5 text-xs font-semibold dark:border-[#3F3F46]"
+              className="h-10 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold dark:border-[var(--line-strong)]"
             >
               ✨ Judge (AI)
             </button>
@@ -227,7 +227,7 @@ export function ShoppingTab({
           Tentative Outfits ({linkedOutfits.length})
         </h3>
         {linkedOutfits.length === 0 ? (
-          <div className="rounded-3xl border border-[#E8E6E1] bg-white p-8 text-center text-xs opacity-70 dark:border-[#27272A] dark:bg-[#18181B]">
+          <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
             No tentative outfits yet. Tap ✨ Judge (AI) above to style it with your closet.
           </div>
         ) : (
@@ -256,16 +256,16 @@ export function ShoppingTab({
     return (
       <article
         key={it.id}
-        className={`overflow-hidden rounded-3xl border bg-white dark:bg-[#18181B] ${
+        className={`overflow-hidden rounded-3xl border bg-white dark:bg-[var(--bg)] ${
           isPassed
             ? 'border-red-300/60 opacity-80 dark:border-red-900/50'
-            : 'border-[#E8E6E1] dark:border-[#27272A]'
+            : 'border-[var(--border)] dark:border-[var(--border)]'
         }`}
       >
         <button
           type="button"
           onClick={() => setSelectedWatchlist(it)}
-          className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#F3F0EB] p-3 dark:bg-[#1E1E22]"
+          className="relative flex aspect-[16/10] w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -289,7 +289,7 @@ export function ShoppingTab({
               </span>
             )}
             {linkedOutfits.length > 0 && (
-              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#1D1D1F] dark:bg-black/75 dark:text-white">
+              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] dark:bg-black/75 dark:text-white">
                 {linkedOutfits.length} {linkedOutfits.length === 1 ? 'look' : 'looks'}
               </span>
             )}
@@ -303,7 +303,7 @@ export function ShoppingTab({
               onClick={() => setSelectedWatchlist(it)}
               className="min-w-0 text-left"
             >
-              <p className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+              <p className="text-xs font-medium text-[var(--muted)] dark:text-[var(--muted)]">
                 {it.brandName || it.category}
                 {it.color ? ` · ${it.color}` : ''}
               </p>
@@ -322,19 +322,19 @@ export function ShoppingTab({
           </div>
 
           {it.reason && (
-            <p className="line-clamp-3 rounded-xl bg-[#F7F6F2] px-3 py-2 text-xs leading-relaxed text-[#48484A] dark:bg-[#232327] dark:text-[#D4D4D8]">
+            <p className="line-clamp-3 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[#48484A] dark:bg-[var(--surface)] dark:text-[#D4D4D8]">
               {it.reason}
             </p>
           )}
 
           {/* Product-level actions (never silently mutates outfits) */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#F0EEE9] pt-2.5 dark:border-[#27272A]">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border)] pt-2.5 dark:border-[var(--border)]">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => onTriggerAgent('judge_watchlist', { itemId: it.id })}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[#E8E6E1] px-2.5 text-xs font-medium dark:border-[#3F3F46]"
+                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
               >
                 ✨ Judge
               </button>
@@ -342,7 +342,7 @@ export function ShoppingTab({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => patchItem(it.id, { stage: 'ordered' }, 'order')}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[#E8E6E1] px-2.5 text-xs font-medium dark:border-[#3F3F46]"
+                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
               >
                 📦 Ordered
               </button>
@@ -350,7 +350,7 @@ export function ShoppingTab({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => patchItem(it.id, { stage: 'owned', status: 'Kept' }, 'own')}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[#E8E6E1] px-2.5 text-xs font-medium dark:border-[#3F3F46]"
+                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
               >
                 ✓ Owned
               </button>
@@ -362,7 +362,7 @@ export function ShoppingTab({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={() => patchItem(it.id, { decision: null, isRejected: false }, 'undo')}
-                  className="h-10 rounded-xl border border-[#E8E6E1] px-3 text-xs font-semibold dark:border-[#3F3F46]"
+                  className="h-10 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold dark:border-[var(--line-strong)]"
                 >
                   Undo
                 </button>
@@ -383,8 +383,8 @@ export function ShoppingTab({
                 onClick={() => patchItem(it.id, { decision: isLiked ? null : 'Liked' }, 'like')}
                 className={`flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-semibold ${
                   isLiked
-                    ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                    : 'border border-[#E8E6E1] dark:border-[#3F3F46]'
+                    ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+                    : 'border border-[var(--border)] dark:border-[var(--line-strong)]'
                 }`}
               >
                 {isLiked ? '🔒 Liked' : '🤍 Like'}
@@ -408,13 +408,13 @@ export function ShoppingTab({
   return (
     <div className="space-y-4">
       {/* 3 Sub-tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EFECE6] p-1 dark:bg-[#202024]">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[#202024]">
         <button
           type="button"
           onClick={() => setSubTab('watchlist')}
           className={`h-10 rounded-xl text-xs font-semibold ${
             subTab === 'watchlist'
-              ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+              ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
@@ -425,7 +425,7 @@ export function ShoppingTab({
           onClick={() => setSubTab('insights')}
           className={`h-10 rounded-xl text-xs font-semibold ${
             subTab === 'insights'
-              ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+              ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
@@ -436,7 +436,7 @@ export function ShoppingTab({
           onClick={() => setSubTab('discovery')}
           className={`h-10 rounded-xl text-xs font-semibold ${
             subTab === 'discovery'
-              ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+              ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
@@ -457,13 +457,13 @@ export function ShoppingTab({
             <button
               type="button"
               onClick={onOpenAddWatchlist}
-              className="h-10 rounded-2xl bg-[#1D1D1F] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+              className="h-10 rounded-2xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
               + Add Watchlist Item
             </button>
           </div>
           {regularWatchlist.length === 0 ? (
-            <div className="rounded-3xl border border-[#E8E6E1] bg-white p-8 text-center text-xs opacity-70 dark:border-[#27272A] dark:bg-[#18181B]">
+            <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
               No active watchlist items yet. Paste a store link with + Add to evaluate it!
             </div>
           ) : (
@@ -484,8 +484,8 @@ export function ShoppingTab({
                   onClick={() => setInsightFilter(f)}
                   className={`h-9 rounded-full px-3 text-xs font-semibold capitalize ${
                     insightFilter === f
-                      ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                      : 'border border-[#E8E6E1] bg-white dark:border-[#27272A] dark:bg-[#18181B]'
+                      ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+                      : 'border border-[var(--border)] bg-white dark:border-[var(--border)] dark:bg-[var(--bg)]'
                   }`}
                 >
                   {f}
@@ -495,32 +495,32 @@ export function ShoppingTab({
             <button
               type="button"
               onClick={() => setAddingInsight((v) => !v)}
-              className="h-9 rounded-full bg-[#1D1D1F] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+              className="h-9 rounded-full bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
               + Gap
             </button>
           </div>
 
           {addingInsight && (
-            <div className="space-y-2.5 rounded-3xl border border-[#E8E6E1] bg-white p-4 dark:border-[#27272A] dark:bg-[#18181B]">
+            <div className="space-y-2.5 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
               <textarea
                 value={problem}
                 onChange={(e) => setProblem(e.target.value)}
                 rows={2}
                 placeholder="Wardrobe gap / problem..."
-                className="w-full rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] p-2.5 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <input
                 value={solution}
                 onChange={(e) => setSolution(e.target.value)}
                 placeholder="Suggested solution (optional)"
-                className="h-10 w-full rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               />
               <div className="grid grid-cols-3 gap-2">
                 <select
                   value={insScenarioId}
                   onChange={(e) => setInsScenarioId(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-2 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                  className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
                 >
                   <option value="">Any occasion</option>
                   {activeScenarios.map((s) => (
@@ -532,7 +532,7 @@ export function ShoppingTab({
                 <select
                   value={insCategory}
                   onChange={(e) => setInsCategory(e.target.value as GarmentCategory | '')}
-                  className="h-10 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-2 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                  className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
                 >
                   <option value="">Any category</option>
                   {GARMENT_CATEGORIES.map((c) => (
@@ -544,7 +544,7 @@ export function ShoppingTab({
                 <select
                   value={insLayer}
                   onChange={(e) => setInsLayer(e.target.value as GarmentLayer | '')}
-                  className="h-10 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-2 text-xs dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+                  className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
                 >
                   <option value="">Any layer</option>
                   {GARMENT_LAYERS.map((l) => (
@@ -558,7 +558,7 @@ export function ShoppingTab({
                 type="button"
                 disabled={busyKey === 'new-insight'}
                 onClick={createInsight}
-                className="h-10 w-full rounded-xl bg-[#1D1D1F] text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+                className="h-10 w-full rounded-xl bg-[var(--ink)] text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
               >
                 Save Gap Insight
               </button>
@@ -570,7 +570,7 @@ export function ShoppingTab({
             return (
               <div
                 key={g.id}
-                className="space-y-2.5 rounded-3xl border border-[#E8E6E1] bg-white p-4 dark:border-[#27272A] dark:bg-[#18181B]"
+                className="space-y-2.5 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
@@ -586,17 +586,17 @@ export function ShoppingTab({
                       {g.status}
                     </span>
                     {sc && (
-                      <span className="rounded-full bg-[#F3F0EB] px-2 py-0.5 dark:bg-[#27272A]">
+                      <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 dark:bg-[var(--border)]">
                         {scenarioGlyph(sc)} {sc.name}
                       </span>
                     )}
                     {g.category && (
-                      <span className="rounded-full bg-[#F3F0EB] px-2 py-0.5 dark:bg-[#27272A]">
+                      <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 dark:bg-[var(--border)]">
                         {g.category}
                       </span>
                     )}
                     {g.layer && (
-                      <span className="rounded-full bg-[#F3F0EB] px-2 py-0.5 dark:bg-[#27272A]">
+                      <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 dark:bg-[var(--border)]">
                         {g.layer}
                       </span>
                     )}
@@ -604,7 +604,7 @@ export function ShoppingTab({
                 </div>
                 <p className="text-sm font-semibold leading-snug">{g.problem}</p>
                 {g.solution && (
-                  <p className="text-xs leading-relaxed text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <p className="text-xs leading-relaxed text-[var(--muted)] dark:text-[var(--muted)]">
                     {g.solution}
                   </p>
                 )}
@@ -624,7 +624,7 @@ export function ShoppingTab({
                         type="button"
                         disabled={busyKey === `ins:${g.id}`}
                         onClick={() => patchInsight(g.id, { status: st })}
-                        className="h-9 rounded-xl border border-[#E8E6E1] px-3 text-xs font-medium dark:border-[#3F3F46]"
+                        className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
                       >
                         {st === 'Accepted'
                           ? '✓ Accept'
@@ -638,14 +638,14 @@ export function ShoppingTab({
                   <button
                     type="button"
                     onClick={() => setResolvingInsight(resolvingInsight?.id === g.id ? null : g)}
-                    className="h-9 rounded-xl border border-[#E8E6E1] px-3 text-xs font-medium dark:border-[#3F3F46]"
+                    className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
                   >
                     Link Piece
                   </button>
                 </div>
 
                 {resolvingInsight?.id === g.id && (
-                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[#E8E6E1] p-2 dark:border-[#3F3F46]">
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--border)] p-2 dark:border-[var(--line-strong)]">
                     {ownedItems.slice(0, 40).map((it) => {
                       const linked = g.resolverItemIds.includes(it.id);
                       return (
@@ -659,7 +659,7 @@ export function ShoppingTab({
                             patchInsight(g.id, { resolverItemIds: next });
                           }}
                           className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs ${
-                            linked ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]' : ''
+                            linked ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]' : ''
                           }`}
                         >
                           <span className="truncate">{shortPieceLabel(it)}</span>
@@ -678,7 +678,7 @@ export function ShoppingTab({
       {/* DISCOVERY SUB-TAB */}
       {subTab === 'discovery' && (
         <div className="space-y-3.5">
-          <div className="flex items-center justify-between rounded-3xl border border-[#E8E6E1] bg-white p-4 dark:border-[#27272A] dark:bg-[#18181B]">
+          <div className="flex items-center justify-between rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
             <div className="pr-3">
               <h3 className="text-sm font-semibold">Grounded Shopping Discovery</h3>
               <p className="text-xs opacity-70">
@@ -689,14 +689,14 @@ export function ShoppingTab({
               type="button"
               disabled={busyKey !== null}
               onClick={() => onTriggerAgent('discover_shopping')}
-              className="h-10 shrink-0 rounded-2xl bg-[#1D1D1F] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+              className="h-10 shrink-0 rounded-2xl bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
               ✨ Discover
             </button>
           </div>
 
           {discoveryItems.length === 0 ? (
-            <div className="rounded-3xl border border-[#E8E6E1] bg-white p-8 text-center text-xs opacity-70 dark:border-[#27272A] dark:bg-[#18181B]">
+            <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
               No discovery picks yet. Tap ✨ Discover above to search live stores for your open gaps.
             </div>
           ) : (

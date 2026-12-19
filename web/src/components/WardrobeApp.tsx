@@ -1,7 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { outfitMatchesWeather, scenarioGlyph } from './format';
+import { outfitMatchesWeather } from './format';
+import {
+  BagIcon,
+  BellIcon,
+  ChevronDownIcon,
+  FilterIcon,
+  GridIcon,
+  PlusIcon,
+  SlidersIcon,
+  SparklesIcon,
+} from './Icons';
 import { OutfitCard } from './OutfitCard';
 import { SettingsModal } from './SettingsModal';
 import {
@@ -23,12 +33,10 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'outfits' | 'wardrobe' | 'shopping'>('outfits');
 
-  // Outfits filters
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
   const [weatherFilter, setWeatherFilter] = useState<'All' | 'Hot' | 'Cold'>('All');
   const [statusFilter, setStatusFilter] = useState<OutfitStatusFilter>('live');
 
-  // Drill-down & Modals
   const [selectedPiece, setSelectedPiece] = useState<ItemRecord | null>(null);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [showAddItem, setShowAddItem] = useState<'owned' | 'watchlist' | null>(null);
@@ -40,7 +48,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
   const flashToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3600);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
   }, []);
 
   const loadWardrobe = useCallback(async (uid?: string) => {
@@ -48,12 +56,12 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       const qs = uid ? `?userId=${encodeURIComponent(uid)}` : '';
       const res = await fetch(`/api/wardrobe${qs}`, { cache: 'no-store' });
       const json = (await res.json()) as WardrobePayload & { error?: string };
-      if (!res.ok) throw new Error(json.error || `Failed to load wardrobe (${res.status})`);
+      if (!res.ok) throw new Error(json.error || `Load failed (${res.status})`);
       setData(json);
       setActiveUserId(json.activeUserId);
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load wardrobe');
+      setLoadError(err instanceof Error ? err.message : 'Load failed');
     } finally {
       setLoading(false);
     }
@@ -132,7 +140,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         body: JSON.stringify(body),
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not update outfit');
+      if (!res.ok) throw new Error(json.error || 'Update failed');
       await loadWardrobe(activeUserId);
     },
     [activeUserId, loadWardrobe],
@@ -153,8 +161,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         }),
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not start agent run');
-      flashToast('✨ Agent queued! Check Inbox → Agent Runs for live progress.');
+      if (!res.ok) throw new Error(json.error || 'Could not start agent');
+      flashToast('Queued in Inbox');
       await loadWardrobe(activeUserId);
     },
     [activeUserId, flashToast, loadWardrobe],
@@ -183,8 +191,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   if (loading && !data) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-6">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#1D1D1F] border-t-transparent dark:border-white dark:border-t-transparent" />
-        <p className="text-xs font-medium opacity-65">Loading family wardrobe...</p>
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
       </div>
     );
   }
@@ -192,14 +199,14 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   if (loadError && !data) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-sm font-semibold text-red-600">{loadError}</p>
+        <p className="text-[13px] font-medium text-[var(--caution)]">{loadError}</p>
         <button
           type="button"
           onClick={() => {
             setLoading(true);
             loadWardrobe(activeUserId || undefined);
           }}
-          className="h-11 rounded-2xl bg-[#1D1D1F] px-5 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+          className="h-10 rounded-full bg-[var(--ink)] px-5 text-[13px] font-semibold text-[var(--bg)]"
         >
           Retry
         </button>
@@ -209,52 +216,67 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
   if (!data || !activeMember) return null;
 
+  const screenTitle = tab === 'outfits' ? 'Outfits' : tab === 'wardrobe' ? 'Wardrobe' : 'Shop';
+  const liveCount = data.outfits.filter((o) => o.isLive).length;
+  const ownedCount = data.items.filter((i) => i.stage === 'owned').length;
+  const screenCount = tab === 'outfits' ? liveCount : tab === 'wardrobe' ? ownedCount : null;
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-[#FAFAF8] text-[#1D1D1F] dark:bg-[#111113] dark:text-[#F5F5F7]">
-      {/* Minimal Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#ECEAE4] bg-[#FAFAF8]/92 px-4 pb-3 safe-pt backdrop-blur-md dark:border-[#242428] dark:bg-[#111113]/92">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-[var(--bg)] text-[var(--fg)]">
+      {/* Minimal Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/92 px-4 pb-3 safe-pt backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setShowSettings(true)}
-            className="flex h-10 items-center gap-2 rounded-full border border-[#E8E6E1] bg-white pl-2 pr-3.5 text-xs font-semibold shadow-2xs transition active:scale-95 dark:border-[#27272A] dark:bg-[#18181B]"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1D1D1F] text-[11px] font-bold text-white dark:bg-white dark:text-[#111113]">
-              {activeMember.displayName.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="max-w-[110px] truncate">{activeMember.displayName}</span>
-            <span className="text-[10px] opacity-55">▾</span>
-          </button>
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)] hover:text-[var(--fg)]"
+            >
+              <span className="max-w-[140px] truncate">{activeMember.displayName}</span>
+              <ChevronDownIcon size={13} />
+            </button>
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
+                {screenTitle}
+              </h1>
+              {screenCount !== null && (
+                <span className="tabular-nums text-[13px] text-[var(--muted)]">{screenCount}</span>
+              )}
+            </div>
+          </div>
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              title="Quick Add"
-              onClick={() => setShowAddItem(tab === 'wardrobe' ? 'owned' : 'watchlist')}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E6E1] bg-white text-lg font-medium transition active:scale-95 dark:border-[#27272A] dark:bg-[#18181B]"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              title="Inbox & Managed Agents"
+              aria-label="Inbox"
+              title="Inbox"
               onClick={() => setShowInbox(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E6E1] bg-white text-base transition active:scale-95 dark:border-[#27272A] dark:bg-[#18181B]"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
             >
-              <span>🔔</span>
+              <BellIcon size={18} />
               {openQuestionsCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                  {openQuestionsCount > 99 ? '99+' : openQuestionsCount}
+                <span className="tabular-nums absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
+                  {openQuestionsCount > 9 ? '9+' : openQuestionsCount}
                 </span>
               )}
             </button>
             <button
               type="button"
+              aria-label="Settings"
               title="Settings"
               onClick={() => setShowSettings(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E6E1] bg-white text-base transition active:scale-95 dark:border-[#27272A] dark:bg-[#18181B]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
             >
-              ⚙️
+              <SlidersIcon size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label="Add"
+              title="Add"
+              onClick={() => setShowAddItem(tab === 'wardrobe' ? 'owned' : 'watchlist')}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-sm transition hover:bg-[var(--accent-hover)] active:scale-95"
+            >
+              <PlusIcon size={20} strokeWidth={2.2} />
             </button>
           </div>
         </div>
@@ -264,18 +286,18 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       <main className="flex-1 px-4 pb-28 pt-4">
         {tab === 'outfits' && (
           <div className="space-y-4">
-            {/* Occasion Filter Strip */}
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            {/* Horizontal Scenario Chips */}
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               <button
                 type="button"
                 onClick={() => setScenarioFilter('all')}
-                className={`h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold ${
+                className={`tabular-nums h-9 shrink-0 rounded-full px-3.5 text-[12px] font-semibold transition ${
                   scenarioFilter === 'all'
-                    ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                    : 'border border-[#E8E6E1] bg-white dark:border-[#27272A] dark:bg-[#18181B]'
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'border border-[var(--line-strong)] text-[var(--muted)]'
                 }`}
               >
-                All ({data.outfits.filter((o) => o.isLive).length})
+                All · {liveCount}
               </button>
               {activeScenarios.map((sc) => {
                 const count = data.outfits.filter((o) => o.isLive && o.scenarioId === sc.id).length;
@@ -284,30 +306,30 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
                     key={sc.id}
                     type="button"
                     onClick={() => setScenarioFilter(sc.id)}
-                    className={`h-9 shrink-0 rounded-full px-3 text-xs font-medium ${
+                    className={`tabular-nums h-9 shrink-0 rounded-full px-3.5 text-[12px] font-semibold transition ${
                       scenarioFilter === sc.id
-                        ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                        : 'border border-[#E8E6E1] bg-white dark:border-[#27272A] dark:bg-[#18181B]'
+                        ? 'bg-[var(--ink)] text-[var(--bg)]'
+                        : 'border border-[var(--line-strong)] text-[var(--muted)]'
                     }`}
                   >
-                    {scenarioGlyph(sc)} {sc.name} ({count})
+                    {sc.name} · {count}
                   </button>
                 );
               })}
             </div>
 
-            {/* Compact Toolbar: Filter + AI Build + Manual */}
+            {/* Compact Action Row */}
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setShowFilterSheet(true)}
-                className="flex h-10 items-center gap-1.5 rounded-2xl border border-[#E8E6E1] bg-white px-3.5 text-xs font-semibold dark:border-[#27272A] dark:bg-[#18181B]"
+                className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--line-strong)] px-3.5 text-[12px] font-semibold transition hover:bg-[var(--surface)]"
               >
-                <span>Filters</span>
-                <span className="opacity-60">
-                  · {statusFilter}
-                  {weatherFilter !== 'All' ? ` · ${weatherFilter}` : ''}
-                </span>
+                <FilterIcon size={14} />
+                <span>{statusFilter}</span>
+                {weatherFilter !== 'All' && (
+                  <span className="text-[var(--muted)]">· {weatherFilter}</span>
+                )}
               </button>
 
               <div className="flex items-center gap-1.5">
@@ -318,25 +340,26 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
                       scenarioId: scenarioFilter !== 'all' ? scenarioFilter : undefined,
                     })
                   }
-                  className="flex h-10 items-center gap-1 rounded-2xl bg-[#1D1D1F] px-3.5 text-xs font-semibold text-white active:scale-95 dark:bg-white dark:text-[#111113]"
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 text-[12px] font-semibold text-[var(--bg)] active:scale-95"
                 >
-                  <span>✨</span>
+                  <SparklesIcon size={14} />
                   <span>Build</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingOutfit('new')}
-                  className="flex h-10 items-center justify-center rounded-2xl border border-[#E8E6E1] bg-white px-3 text-xs font-semibold active:scale-95 dark:border-[#27272A] dark:bg-[#18181B]"
+                  className="flex h-9 items-center gap-1 rounded-full border border-[var(--line-strong)] px-3 text-[12px] font-semibold active:scale-95"
                 >
-                  + Look
+                  <PlusIcon size={14} />
+                  <span>Look</span>
                 </button>
               </div>
             </div>
 
             {/* Outfits Feed */}
             {visibleOutfits.length === 0 ? (
-              <div className="rounded-3xl border border-[#E8E6E1] bg-white p-10 text-center space-y-3 dark:border-[#27272A] dark:bg-[#18181B]">
-                <p className="text-sm font-medium opacity-75">No outfits match this filter.</p>
+              <div className="space-y-3 py-14 text-center">
+                <p className="text-[13px] font-medium text-[var(--muted)]">No outfits</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -344,13 +367,13 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
                     setWeatherFilter('All');
                     setStatusFilter('live');
                   }}
-                  className="h-10 rounded-xl border border-[#E8E6E1] px-4 text-xs font-semibold dark:border-[#3F3F46]"
+                  className="h-9 rounded-full border border-[var(--line-strong)] px-4 text-[12px] font-semibold"
                 >
-                  Reset Filters
+                  Reset
                 </button>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-7">
                 {visibleOutfits.map((outfit) => (
                   <OutfitCard
                     key={outfit.id}
@@ -402,26 +425,26 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         )}
       </main>
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast && (
-        <div className="fixed bottom-24 left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl bg-[#1D1D1F] px-4 py-3 text-center text-xs font-semibold text-white shadow-lg dark:bg-white dark:text-[#111113]">
+        <div className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[var(--ink)] px-4 py-2 text-[12px] font-semibold text-[var(--bg)] shadow-lg">
           {toast}
         </div>
       )}
 
-      {/* Fixed Native-Style Bottom Tab Bar */}
+      {/* Bottom Tab Bar */}
       <nav
         aria-label="Primary navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#ECEAE4] bg-[#FAFAF8]/95 backdrop-blur-md safe-pb dark:border-[#242428] dark:bg-[#111113]/95"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md safe-pb"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-3 gap-1 px-4 pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-3 gap-1 px-4 pt-1.5">
           {(
             [
-              ['outfits', '✨', 'Outfits', 0],
-              ['wardrobe', '👕', 'Wardrobe', 0],
-              ['shopping', '🛍️', 'Shopping', openInsightsCount],
+              ['outfits', SparklesIcon, 'Outfits', 0],
+              ['wardrobe', GridIcon, 'Wardrobe', 0],
+              ['shopping', BagIcon, 'Shop', openInsightsCount],
             ] as const
-          ).map(([key, icon, label, badge]) => {
+          ).map(([key, Icon, label, badge]) => {
             const active = tab === key;
             return (
               <button
@@ -431,16 +454,14 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
                   setTab(key);
                   if (key !== 'wardrobe') setSelectedPiece(null);
                 }}
-                className={`relative flex h-12 flex-col items-center justify-center rounded-2xl transition ${
-                  active
-                    ? 'bg-[#EFECE6] text-[#1D1D1F] dark:bg-[#232327] dark:text-white'
-                    : 'opacity-60 hover:opacity-90'
+                className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition ${
+                  active ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--fg)]'
                 }`}
               >
-                <span className="text-base leading-none">{icon}</span>
-                <span className="mt-1 text-[11px] font-semibold leading-none">{label}</span>
+                <Icon size={22} strokeWidth={active ? 2.1 : 1.75} />
+                <span className="mt-1 text-[10px] font-semibold tracking-[0.01em]">{label}</span>
                 {badge > 0 && (
-                  <span className="absolute right-4 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-bold text-white">
+                  <span className="tabular-nums absolute right-[28%] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
                     {badge}
                   </span>
                 )}
@@ -450,7 +471,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         </div>
       </nav>
 
-      {/* Modals & Sheets */}
+      {/* Sheets & Modals */}
       {showFilterSheet && (
         <FilterSheet
           weather={weatherFilter}
@@ -484,7 +505,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
       {rejectingOutfit && (
         <RejectionSheet
-          title={`Reject Outfit #${rejectingOutfit.outfitNumber}`}
+          title={`Reject #${rejectingOutfit.outfitNumber}`}
           initialReasons={rejectingOutfit.rejectionReasons}
           initialNote={rejectingOutfit.rejectReason}
           onClose={() => setRejectingOutfit(null)}

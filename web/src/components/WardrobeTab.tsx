@@ -105,19 +105,19 @@ export function WardrobeTab({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search wardrobe..."
-          className="h-11 flex-1 rounded-2xl border border-[#E8E6E1] bg-white px-4 text-sm outline-none focus:border-[#1D1D1F] dark:border-[#27272A] dark:bg-[#18181B] dark:focus:border-white"
+          className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-white px-4 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--border)] dark:bg-[var(--bg)] dark:focus:border-white"
         />
         <button
           type="button"
           onClick={onOpenAdd}
-          className="h-11 shrink-0 rounded-2xl bg-[#1D1D1F] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[#111113]"
+          className="h-11 shrink-0 rounded-2xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
         >
           + Add
         </button>
       </div>
 
       {/* Status Segmented Control */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EFECE6] p-1 dark:bg-[#202024]">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[#202024]">
         {(
           [
             ['active', `Owned (${wardrobeItems.filter((i) => i.stage === 'owned' && i.status === 'Kept' && !i.isRejected).length})`],
@@ -131,7 +131,7 @@ export function WardrobeTab({
             onClick={() => setStatusFilter(val)}
             className={`h-9 rounded-xl text-xs font-semibold transition ${
               statusFilter === val
-                ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
                 : 'opacity-70'
             }`}
           >
@@ -147,8 +147,8 @@ export function WardrobeTab({
           onClick={() => setCategoryFilter('All')}
           className={`h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold ${
             categoryFilter === 'All'
-              ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-              : 'border border-[#E8E6E1] bg-white dark:border-[#27272A] dark:bg-[#18181B]'
+              ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+              : 'border border-[var(--border)] bg-white dark:border-[var(--border)] dark:bg-[var(--bg)]'
           }`}
         >
           All
@@ -160,8 +160,8 @@ export function WardrobeTab({
             onClick={() => setCategoryFilter(cat)}
             className={`h-9 shrink-0 rounded-full px-3 text-xs font-medium ${
               categoryFilter === cat
-                ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                : 'border border-[#E8E6E1] bg-white dark:border-[#27272A] dark:bg-[#18181B]'
+                ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+                : 'border border-[var(--border)] bg-white dark:border-[var(--border)] dark:bg-[var(--bg)]'
             }`}
           >
             {categoryGlyph(cat)} {cat}
@@ -171,7 +171,7 @@ export function WardrobeTab({
 
       {/* 2-Column Editorial Grid */}
       {visible.length === 0 ? (
-        <div className="rounded-3xl border border-[#E8E6E1] bg-white p-10 text-center text-sm opacity-70 dark:border-[#27272A] dark:bg-[#18181B]">
+        <div className="rounded-3xl border border-[var(--border)] bg-white p-10 text-center text-sm opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
           No pieces match your filter.
         </div>
       ) : (
@@ -183,9 +183,9 @@ export function WardrobeTab({
                 key={it.id}
                 type="button"
                 onClick={() => onSelectItem(it)}
-                className="flex flex-col overflow-hidden rounded-3xl border border-[#E8E6E1] bg-white text-left transition active:scale-[0.98] dark:border-[#27272A] dark:bg-[#18181B]"
+                className="flex flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-white text-left transition active:scale-[0.98] dark:border-[var(--border)] dark:bg-[var(--bg)]"
               >
-                <div className="relative aspect-[4/5] w-full bg-[#F3F0EB] p-2 dark:bg-[#1E1E22]">
+                <div className="relative aspect-[4/5] w-full bg-[var(--surface)] p-2 dark:bg-[var(--surface)]">
                   {thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -199,13 +199,13 @@ export function WardrobeTab({
                       {categoryGlyph(it.category)}
                     </div>
                   )}
-                  <span className="absolute right-2.5 top-2.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[#1D1D1F] shadow-xs dark:bg-black/70 dark:text-white">
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)] shadow-xs dark:bg-black/70 dark:text-white">
                     {it.liveUsageCount} {it.liveUsageCount === 1 ? 'look' : 'looks'}
                   </span>
                 </div>
                 <div className="space-y-0.5 p-3">
                   {it.brandName && (
-                    <p className="truncate text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                    <p className="truncate text-[11px] font-medium text-[var(--muted)] dark:text-[var(--muted)]">
                       {it.brandName}
                     </p>
                   )}
@@ -346,14 +346,14 @@ function PieceDetailView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E8E6E1] bg-white px-3.5 text-xs font-semibold dark:border-[#27272A] dark:bg-[#18181B]"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3.5 text-xs font-semibold dark:border-[var(--border)] dark:bg-[var(--bg)]"
       >
         ← Back to Wardrobe
       </button>
 
       {/* Piece Header Card */}
-      <div className="flex gap-3.5 rounded-3xl border border-[#E8E6E1] bg-white p-3.5 dark:border-[#27272A] dark:bg-[#18181B]">
-        <div className="h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#F3F0EB] p-1 dark:bg-[#1E1E22]">
+      <div className="flex gap-3.5 rounded-3xl border border-[var(--border)] bg-white p-3.5 dark:border-[var(--border)] dark:bg-[var(--bg)]">
+        <div className="h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-[var(--surface)] p-1 dark:bg-[var(--surface)]">
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mediaUrl(thumb)} alt={item.name} className="h-full w-full object-contain" />
@@ -364,7 +364,7 @@ function PieceDetailView({
           )}
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="text-xs font-medium text-[var(--muted)] dark:text-[var(--muted)]">
             {item.brandName || item.category} · {item.status}
           </p>
           <h2 className="text-base font-semibold leading-snug">{item.name}</h2>
@@ -376,13 +376,13 @@ function PieceDetailView({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#EFECE6] p-1 dark:bg-[#202024]">
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[#202024]">
         <button
           type="button"
           onClick={() => setSubTab('outfits')}
           className={`h-10 rounded-xl text-xs font-semibold ${
             subTab === 'outfits'
-              ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+              ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
@@ -393,7 +393,7 @@ function PieceDetailView({
           onClick={() => setSubTab('edit')}
           className={`h-10 rounded-xl text-xs font-semibold ${
             subTab === 'edit'
-              ? 'bg-white text-[#1D1D1F] shadow-xs dark:bg-[#111113] dark:text-white'
+              ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
@@ -404,7 +404,7 @@ function PieceDetailView({
       {subTab === 'outfits' ? (
         <div className="space-y-4">
           {outfits.length === 0 ? (
-            <div className="rounded-3xl border border-[#E8E6E1] bg-white p-8 text-center text-xs opacity-70 dark:border-[#27272A] dark:bg-[#18181B]">
+            <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
               Not styled in any outfits yet.
             </div>
           ) : (
@@ -421,32 +421,32 @@ function PieceDetailView({
           )}
         </div>
       ) : (
-        <div className="space-y-3 rounded-3xl border border-[#E8E6E1] bg-white p-4 dark:border-[#27272A] dark:bg-[#18181B]">
+        <div className="space-y-3 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
           <div className="grid grid-cols-2 gap-2.5">
             <input
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Brand"
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <input
               value={shortName}
               onChange={(e) => setShortName(e.target.value)}
               placeholder="Short name"
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
           </div>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Full item name"
-            className="h-11 w-full rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
           />
           <div className="grid grid-cols-2 gap-2.5">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as GarmentCategory)}
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
               {GARMENT_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -457,7 +457,7 @@ function PieceDetailView({
             <select
               value={layer}
               onChange={(e) => setLayer(e.target.value as GarmentLayer)}
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
               {GARMENT_LAYERS.map((l) => (
                 <option key={l} value={l}>
@@ -469,18 +469,18 @@ function PieceDetailView({
               value={color}
               onChange={(e) => setColor(e.target.value)}
               placeholder="Color"
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <input
               value={sizeLabel}
               onChange={(e) => setSizeLabel(e.target.value)}
               placeholder="Size"
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <select
               value={weatherMode}
               onChange={(e) => setWeatherMode(e.target.value as WeatherMode)}
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
               <option value="All">All Weather</option>
               <option value="Hot">Hot</option>
@@ -489,7 +489,7 @@ function PieceDetailView({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as PieceStatus)}
-              className="h-11 rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] px-3 text-sm dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
               {(['Kept', 'Unconfirmed', 'Return started', 'Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'] as const).map(
                 (st) => (
@@ -517,8 +517,8 @@ function PieceDetailView({
                     }
                     className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                       on
-                        ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#111113]'
-                        : 'border border-[#E8E6E1] bg-[#FAFAF8] dark:border-[#3F3F46] dark:bg-[#1E1E22]'
+                        ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
+                        : 'border border-[var(--border)] bg-[var(--bg)] dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
                     }`}
                   >
                     {scenarioGlyph(sc)} {sc.name}
@@ -533,10 +533,10 @@ function PieceDetailView({
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
             placeholder="Fit / styling notes..."
-            className="w-full rounded-xl border border-[#E8E6E1] bg-[#FAFAF8] p-3 text-xs outline-none dark:border-[#3F3F46] dark:bg-[#1E1E22]"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs outline-none dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
           />
 
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] px-3.5 py-2.5 text-xs font-medium dark:border-[#3F3F46]">
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] px-3.5 py-2.5 text-xs font-medium dark:border-[var(--line-strong)]">
             <span>{uploading ? 'Uploading photo...' : '📷 Add / Replace Photo (R2)'}</span>
             <input
               type="file"
@@ -558,7 +558,7 @@ function PieceDetailView({
               type="button"
               disabled={busy}
               onClick={handleSave}
-              className="h-11 flex-1 rounded-2xl bg-[#1D1D1F] text-xs font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#111113]"
+              className="h-11 flex-1 rounded-2xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
             >
               {busy ? 'Saving...' : 'Save Changes'}
             </button>
