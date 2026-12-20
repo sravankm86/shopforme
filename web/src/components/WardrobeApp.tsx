@@ -137,7 +137,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const captureView = ():View => ({tab,piece:selectedPiece,watch:selectedWatchlist,scope:watchlistScenarioId,exploring,scroll:window.scrollY});
   const labelFor = (v:View) => v.tab==='outfits'?(v.exploring?'Explore':'Outfits'):v.tab==='shopping'?(v.watch?'Product':'Shopping'):(v.piece?'Piece':'Wardrobe');
   const openItem = (item: ItemRecord, scope?: string) => {
-    if((tab==='shopping'&&selectedWatchlist?.id===item.id)||(tab==='wardrobe'&&selectedPiece?.id===item.id)) return;
+    if((tab==='shopping'&&item.stage==='watchlist'&&selectedWatchlist?.id===item.id)||(tab==='wardrobe'&&selectedPiece?.id===item.id)) return;
     const prev=captureView();backStack.current.push(prev);setBackLabel(labelFor(prev));scrollTarget.current=0;
     if(item.stage==='watchlist'){setSelectedWatchlist(item);setSelectedPiece(null);setWatchlistScenarioId(scope??null);setTab('shopping');}
     else{setSelectedPiece(item);setSelectedWatchlist(null);setWatchlistScenarioId(null);setTab('wardrobe');}
@@ -301,7 +301,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
             <div className="relative">
               <button type="button" aria-expanded={showProfiles} onClick={()=>setShowProfiles(v=>!v)} className="flex items-center gap-1 text-xs text-[var(--muted)] font-semibold">{activeMember.displayName}<ChevronDownIcon size={13}/></button>
               {showProfiles && <div className="absolute left-0 top-7 z-40 min-w-48 ui-panel shadow-xl space-y-1">
-                {data.members.map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
+                {data.members.filter(m=>m.isActive).map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
                 <button type="button" className="w-full text-left p-2 text-xs text-[var(--muted)]" onClick={()=>{setShowProfiles(false);setShowSettings(true)}}>Manage family</button>
               </div>}
             </div>
