@@ -13,7 +13,7 @@ const CreateOutfitSchema = z.object({
     .array(
       z.object({
         itemId: z.string().uuid(),
-        role: z.enum(['base', 'warm', 'insulation']),
+        role: z.enum(['base', 'warm']),
       }),
     )
     .min(1),
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     .returning();
 
   // Deduplicate item+role pairs before insert
-  const uniqueEdges = new Map<string, { itemId: string; role: 'base' | 'warm' | 'insulation' }>();
+  const uniqueEdges = new Map<string, { itemId: string; role: 'base' | 'warm' }>();
   for (const e of data.items) {
     uniqueEdges.set(`${e.role}:${e.itemId}`, e);
   }

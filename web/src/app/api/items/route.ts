@@ -22,7 +22,7 @@ const CreateItemSchema = z.object({
     'Shirts', 'Sweaters', 'Pants', 'Shorts', 'Outerwear',
     'One-pieces', 'Sets', 'Shoes', 'Accessories',
   ]),
-  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm', 'Insulation']),
+  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm']),
   color: z.string().max(80).optional().default(''),
   sizeLabel: z.string().max(40).optional().default(''),
   weatherMode: z.enum(['Hot', 'Cold', 'All']).default('All'),

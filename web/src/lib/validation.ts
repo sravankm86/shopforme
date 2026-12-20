@@ -1,7 +1,7 @@
 // Deterministic ($0) wardrobe guardrails ported from validation/ops.py & repeat_caps.py.
 // Executed in code inside Inngest workflows before any AI output touches Neon Postgres.
 
-export type Role = 'base' | 'warm' | 'insulation';
+export type Role = 'base' | 'warm';
 
 export interface GuardItem {
   id: string;
@@ -129,12 +129,11 @@ export function dedupeItem(
 }
 
 function compositionKey(items: { itemId: string; role: Role }[]): string {
-  const byRole: Record<Role, string[]> = { base: [], warm: [], insulation: [] };
+  const byRole: Record<Role, string[]> = { base: [], warm: [] };
   for (const edge of items) byRole[edge.role].push(edge.itemId);
   return JSON.stringify([
     [...new Set(byRole.base)].sort(),
     [...new Set(byRole.warm)].sort(),
-    [...new Set(byRole.insulation)].sort(),
   ]);
 }
 
@@ -208,8 +207,6 @@ export function preflightCandidates(
         else reasons.push(`wrong_role:${it.id}`);
         if (it.weatherMode === 'Hot' || it.weatherMode === 'Cold') baseModes.add(it.weatherMode);
       } else if (edge.role === 'warm' && it.layer !== 'Warm') {
-        reasons.push(`wrong_role:${it.id}`);
-      } else if (edge.role === 'insulation' && it.layer !== 'Insulation') {
         reasons.push(`wrong_role:${it.id}`);
       }
     }

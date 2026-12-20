@@ -24,7 +24,7 @@ const PatchItemSchema = z.object({
       'One-pieces', 'Sets', 'Shoes', 'Accessories',
     ])
     .optional(),
-  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm', 'Insulation']).optional(),
+  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm']).optional(),
   color: z.string().max(80).optional(),
   sizeLabel: z.string().max(40).optional(),
   weatherMode: z.enum(['Hot', 'Cold', 'All']).optional(),

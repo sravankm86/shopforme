@@ -75,7 +75,7 @@ export function outfitMatchesWeather(
     .filter((i): i is ItemRecord => Boolean(i));
   if (!baseItems.length) return true;
   if (weather === 'Hot') {
-    const hasWarmLayer = outfit.items.some((e) => e.role === 'warm' || e.role === 'insulation');
+    const hasWarmLayer = outfit.items.some((e) => e.role === 'warm');
     if (hasWarmLayer) return false;
     return baseItems.every((i) => i.weatherMode === 'Hot' || i.weatherMode === 'All');
   }

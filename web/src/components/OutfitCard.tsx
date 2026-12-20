@@ -3,8 +3,6 @@
 import { useRef, useState } from 'react';
 import { mediaUrl, primaryMediaId, shortPieceLabel } from './format';
 import {
-  ChevronDownIcon,
-  LayersIcon,
   LockIcon,
   MessageIcon,
   PencilIcon,
@@ -56,24 +54,16 @@ export function OutfitCard({
   onSelectItem,
 }: OutfitCardProps) {
   const [slide, setSlide] = useState(0);
-  const [showInsulation, setShowInsulation] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(outfit.rejectReason || '');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  const primaryEdges = outfit.items.filter((e) => e.role !== 'insulation');
-  const insulationEdges = outfit.items.filter((e) => e.role === 'insulation');
-
-  const collagePieces = primaryEdges
+  const collagePieces = outfit.items
     .map((e) => ({ edge: e, item: itemById.get(e.itemId) }))
     .filter((x): x is { edge: OutfitRecord['items'][number]; item: ItemRecord } => Boolean(x.item))
     .sort((a, b) => (COLLAGE_RANK[a.item.category] ?? 9) - (COLLAGE_RANK[b.item.category] ?? 9));
-
-  const insulationPieces = insulationEdges
-    .map((e) => itemById.get(e.itemId))
-    .filter((i): i is ItemRecord => Boolean(i));
 
   const tryonSlides = outfit.media;
   const totalSlides = tryonSlides.length + 1;
@@ -274,35 +264,6 @@ export function OutfitCard({
             </div>
           </div>
         </div>
-
-        {/* Optional insulation drawer */}
-        {insulationPieces.length > 0 && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowInsulation((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--muted)]"
-            >
-              <LayersIcon size={13} />
-              <span>+{insulationPieces.length} layer</span>
-              <ChevronDownIcon size={12} className={showInsulation ? 'rotate-180 transition' : 'transition'} />
-            </button>
-            {showInsulation && (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {insulationPieces.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={() => onSelectItem?.(it)}
-                    className="rounded-full border border-[var(--line-strong)] px-2.5 py-1 text-[11px] font-medium"
-                  >
-                    {shortPieceLabel(it)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Tags / Note */}
         {(outfit.rejectionReasons.length > 0 || (outfit.rejectReason && !editingNote)) && (

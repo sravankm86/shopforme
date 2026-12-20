@@ -15,7 +15,7 @@ const CreateInsightSchema = z.object({
     ])
     .nullable()
     .optional(),
-  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm', 'Insulation']).nullable().optional(),
+  layer: z.enum(['Base', 'Shoes', 'Dress Jacket', 'Warm']).nullable().optional(),
   weatherBand: z.enum(['Hot', 'Cold', 'Both']).nullable().optional(),
   problem: z.string().min(1).max(1000),
   solution: z.string().max(1000).optional().default(''),

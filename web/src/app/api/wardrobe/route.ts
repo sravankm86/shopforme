@@ -139,10 +139,10 @@ export async function GET(req: NextRequest) {
     scenariosByItem.set(row.itemId, arr);
   }
 
-  const edgesByOutfit = new Map<string, { itemId: string; role: 'base' | 'warm' | 'insulation' }[]>();
+  const edgesByOutfit = new Map<string, { itemId: string; role: 'base' | 'warm' }[]>();
   for (const row of outfitItemRows) {
     const arr = edgesByOutfit.get(row.outfitId) ?? [];
-    arr.push({ itemId: row.itemId, role: row.role });
+    arr.push({ itemId: row.itemId, role: row.role === 'base' ? 'base' : 'warm' });
     edgesByOutfit.set(row.outfitId, arr);
   }
 

@@ -24,7 +24,7 @@ Canonical entities, relationships, invariants, and lifecycles for ShopForMe — 
 | 1 | **User** *(in `Household`)* | Person with immutable `user_key`, `display_name`, `is_active`, typed settings (`default_currency`, `repeat_cap_overall`, `repeat_exempt_cats`, `tryon_mode`, `home_location`), and structured profile collections (`sizes`, `brands`, `budget_rules`). | Household |
 | 2 | **Scenario** | Reason to dress (`Standing`, `Trip`, `One-off`) with `name`, `slug`, `icon`, `brief`, `weather_band` (`Hot`/`Cold`/`Both`), `target_outfits` (default 15), `repeat_cap` (default 3), `sort_order`, `is_active`, `archived_at`, and optional retired alias redirect (`maps_to_id`). | Personal or shared |
 | 3 | **Item** | Unified garment or pair of shoes across its full lifecycle via **`stage`**: `watchlist` → `ordered` → `owned` → `archived`. Carries identity (`brand_name`, `name`, `category`, `layer`, `color`, `size_label`, `weather_mode`), pricing (`price_cents`, `original_price_cents`, `currency`), acquisition (`purchased_on`, `order_ref`, `status`), watchlist judgment (`decision`, `recommendation`, `reason`, `was_watchlisted`), rejection feedback, and scenario tags. | Personal or explicitly shared |
-| 4 | **Outfit** *(+ `OutfitItem`)* | Numbered (`outfit_number`, person-local) combination for exactly one `Scenario`, composed via `OutfitItem(role: base \| warm \| insulation)` links to `Item`. Carries exclusive `is_locked` / `is_rejected` flags, `reject_reason` (contextual note on live looks), `is_retired`, and `tryon_signature`. | Single user |
+| 4 | **Outfit** *(+ `OutfitItem`)* | Numbered (`outfit_number`, person-local) combination for exactly one `Scenario`, composed via `OutfitItem(role: base \| warm)` links to `Item`. Carries exclusive `is_locked` / `is_rejected` flags, `reject_reason` (contextual note on live looks), `is_retired`, and `tryon_signature`. | Single user |
 | 5 | **Policy** | Scoped styling directive partitioned strictly by **`kind`**: hard practical constraints (`must`, `limit` with structured `params` and `supersedes_policy_id`) vs. soft expressed aesthetic context (`preference` with `source_quote` and `source_key`). Hard constraints and soft preferences are never conflated. | Single user |
 | 6 | **Insight** | Evidence-backed wardrobe need/risk (`Open`/`Accepted`/`Rejected`/`Closed`) with `problem`, `solution`, `evidence`, optional scenario/category/layer/weather scope, and explicit `resolver` Item links (Airtable name: `Gaps`). | Single user |
 | 7 | **Activity** | Unified append-only record partitioned by **`kind`**: `decision` (audit log), `question` (actionable user inbox item), and `agent_run` (hosted managed-agent execution, audit output, and token COGS). Never loaded wholesale into agent prompts. | Single user |
@@ -46,7 +46,7 @@ erDiagram
 
     OUTFIT }o--|| SCENARIO : occasion
     OUTFIT ||--|{ OUTFIT_ITEM : composed_of
-    OUTFIT_ITEM }o--|| ITEM : "base | warm | insulation"
+    OUTFIT_ITEM }o--|| ITEM : "base | warm"
     ITEM }o--o{ SCENARIO : preferred_for
     INSIGHT }o--o{ ITEM : resolved_by
     POLICY |o--o| POLICY : supersedes
@@ -58,8 +58,8 @@ erDiagram
 
 Every live or tentative outfit must satisfy all rules in [`rules.md`](rules.md):
 1. **Required base:** ≥1 `Base` item and ≥1 `Shoes` item, except `Home` looks which need no shoes (`R-L1`).
-2. **Role alignment:** `base` holds `Base`/`Shoes`/`Dress Jacket`; `warm` holds `Warm`; `insulation` holds `Insulation` (`R-L2`).
-3. **Weather compatibility:** Base and shoes match the target `Hot` or `Cold` mode (`All` fits both; mixed `Hot`+`Cold` exclusive bases are invalid, `R-W3`). Optional `warm`/`insulation` layers are checked independently.
+2. **Role alignment:** `base` holds `Base`/`Shoes`/`Dress Jacket`; `warm` holds `Warm` (`R-L2`). (`Insulation` is retired — functional gear, not dress styling.)
+3. **Weather & Occasion are orthogonal:** `Scenario` (`occasion`) is *why* you're dressing; `weather_mode` (`Hot`/`Cold`/`All`) is *temperature*. Base and shoes match the target `Hot` or `Cold` mode (`All` fits both; mixed `Hot`+`Cold` exclusive bases are invalid, `R-W3`). Cold outfits include a `Warm` layer.
 4. **Scenario eligibility:** Every linked `Item` allows the outfit's `Scenario` via `item_scenarios` (`R-S1`; empty = untagged, ineligible without an explicitly recorded exception).
 5. **Lifecycle & status eligibility:** Every non-watchlist item is `stage IN ('owned', 'ordered')`, `NOT is_rejected`, and `status IN ('Kept', 'Unconfirmed')` (confirmed `ordered` only); `Out of style` and `archived` items are never styled (`R-L4`).
 6. **Repeat caps & hard policies:** No non-exempt item exceeds per-scenario or overall limits (`R-R1`–`R-R3`), and every active scoped `Policy(kind = 'must')` passes (`R-S2`).

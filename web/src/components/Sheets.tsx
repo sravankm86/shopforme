@@ -333,9 +333,8 @@ export function OutfitEditorSheet({
     return `${i.brandName} ${i.name} ${i.shortName} ${i.category} ${i.color}`.toLowerCase().includes(q);
   });
 
-  function defaultRoleFor(item: ItemRecord): 'base' | 'warm' | 'insulation' {
+  function defaultRoleFor(item: ItemRecord): 'base' | 'warm' {
     if (item.layer === 'Warm') return 'warm';
-    if (item.layer === 'Insulation') return 'insulation';
     return 'base';
   }
 

@@ -31,7 +31,7 @@ const CATEGORIES = [
   'One-pieces', 'Sets', 'Shoes', 'Accessories',
 ] as const;
 
-const LAYERS = ['Base', 'Shoes', 'Dress Jacket', 'Warm', 'Insulation'] as const;
+const LAYERS = ['Base', 'Shoes', 'Dress Jacket', 'Warm'] as const;
 
 /**
  * Provider-agnostic model selector.
@@ -51,7 +51,7 @@ export function getModel(tier: 'intake' | 'style', opts?: { useSearchGrounding?:
 const CORE_STYLING_RULES = `You are a private family wardrobe stylist operating on structured Postgres IDs.
 Hard rules (violations are rejected automatically):
 1. Every outfit must reference ONLY valid item IDs from the provided eligible list.
-2. Role mapping: 'base' = Base, Dress Jacket, or Shoes; 'warm' = Warm layer; 'insulation' = Insulation layer.
+2. Role mapping: 'base' = Base, Dress Jacket, or Shoes; 'warm' = Warm layer (required for Cold outfits; Insulation is retired).
 3. Non-Home outfits MUST include Shoes in role 'base' plus at least one Base garment.
 4. Never combine Hot-only and Cold-only pieces in role 'base'.
 5. Every item used in a scenario MUST already be tagged for that scenario (or untagged only if allowed).
@@ -165,7 +165,7 @@ async function loadWardrobeContext(householdId: string, userId: string) {
   const edgesByOutfit = new Map<string, { itemId: string; role: Role }[]>();
   for (const r of outfitItemRows) {
     const arr = edgesByOutfit.get(r.outfitId) ?? [];
-    arr.push({ itemId: r.itemId, role: r.role });
+    arr.push({ itemId: r.itemId, role: r.role === 'base' ? 'base' : 'warm' });
     edgesByOutfit.set(r.outfitId, arr);
   }
 
@@ -426,7 +426,7 @@ const CandidateOutfitsSchema = z.object({
         .array(
           z.object({
             itemId: z.string(),
-            role: z.enum(['base', 'warm', 'insulation']),
+            role: z.enum(['base', 'warm']),
           }),
         )
         .min(1),
@@ -644,7 +644,7 @@ const WatchlistJudgmentSchema = z.object({
           .array(
             z.object({
               itemId: z.string(),
-              role: z.enum(['base', 'warm', 'insulation']),
+              role: z.enum(['base', 'warm']),
             }),
           )
           .min(2),

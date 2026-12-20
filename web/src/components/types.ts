@@ -9,7 +9,7 @@ export type GarmentCategory =
   | 'Shoes'
   | 'Accessories';
 
-export type GarmentLayer = 'Base' | 'Shoes' | 'Dress Jacket' | 'Warm' | 'Insulation';
+export type GarmentLayer = 'Base' | 'Shoes' | 'Dress Jacket' | 'Warm';
 export type WeatherMode = 'Hot' | 'Cold' | 'All';
 export type ScenarioWeatherBand = 'Hot' | 'Cold' | 'Both';
 export type ScenarioKind = 'Standing' | 'Trip' | 'One-off';
@@ -43,7 +43,6 @@ export const GARMENT_LAYERS: GarmentLayer[] = [
   'Shoes',
   'Dress Jacket',
   'Warm',
-  'Insulation',
 ];
 
 export const REJECTION_REASONS: RejectionReason[] = [
@@ -130,7 +129,7 @@ export interface ItemRecord {
 
 export interface OutfitEdge {
   itemId: string;
-  role: 'base' | 'warm' | 'insulation';
+  role: 'base' | 'warm';
 }
 
 export interface OutfitRecord {
