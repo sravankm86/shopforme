@@ -1,8 +1,6 @@
 {
-  "note": "Round 3 (daily free quota reset): watchlist v2 with fixed look decoding and 20 cases on Flash-Lite; outfits v1 vs v2 on Gemini 3 Flash.",
+  "note": "Round 4: watchlist v2 with the second-piece gap rule (Flash-Lite).",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2c-3.1flashlite" },
-    { "feature": "outfits", "variant": "v1", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v1-3flash-r2" },
-    { "feature": "outfits", "variant": "v2", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v2-3flash" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2d-3.1flashlite" }
   ]
 }

@@ -518,6 +518,7 @@ export function watchlistPromptV2(input: WatchlistInput) {
       'You decide whether a candidate garment is worth buying for this wardrobe. Be a strict, thrifty stylist: most candidates are No buy.',
       'Buy only if ALL hold: it fills an open gap or a clearly thin part of the wardrobe; it is not a duplicate of an owned piece; it is within budget; it breaks no policy.',
       'A duplicate is the same kind of garment in a similar colour (e.g. another navy tee when a navy tee is owned). Owning several of a kind with no open gap also means No buy.',
+      'Exception: when an open gap asks for a second or replacement piece of a kind ("need a second pair", "only one pair"), a candidate of that kind fills the gap and is not a duplicate.',
       'Fill the check fields first, then the recommendation.',
       'Looks: only when Buy. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
     ].join('\n'),
