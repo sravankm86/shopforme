@@ -1,0 +1,606 @@
+{
+  "run": {
+    "feature": "watchlist",
+    "variant": "v2",
+    "model": "gemini-3.1-flash-lite",
+    "label": "watchlist-v2e-3.1flashlite"
+  },
+  "seconds": 144,
+  "summary": {
+    "runs": 20,
+    "successRate": 100,
+    "agreement": 80,
+    "duplicateNoBuy": 100,
+    "misses": [
+      "rain-boots:No buy",
+      "white-sneakers-alt:Buy",
+      "grey-fleece:Buy",
+      "blue-jeans-gap:No buy"
+    ],
+    "summaryFormatOk": 100,
+    "looksValidRate": 90,
+    "avgCostUsd": 0.0005096874999999999,
+    "avgMs": 1188,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 1093
+  },
+  "rows": [
+    {
+      "id": "coat-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This puffer jacket provides essential warmth for cold outdoor play. It fills a critical gap in the current wardrobe.",
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Playground Ready",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Casual Outing",
+          "top": "p10",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1130,
+      "costUsd": 0.00066525,
+      "usage": {
+        "inputTokens": 987,
+        "cachedTokens": 0,
+        "outputTokens": 279,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneaker-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This purchase fulfills a specific need for a second pair of everyday sneakers. It fits within the budget and provides versatile styling options for multiple seasons.",
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Play",
+          "top": "p5 Yellow Dino Short-Sleeve Tee",
+          "bottom": "p20 Navy Knit Shorts",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Autumn Park Day",
+          "top": "p11 Rust Waffle Henley",
+          "bottom": "p26 Dark Wash Jeans",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p41 Navy Zip Fleece"
+        }
+      ],
+      "ms": 1124,
+      "costUsd": 0.00078125,
+      "usage": {
+        "inputTokens": 1295,
+        "cachedTokens": 0,
+        "outputTokens": 305,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "jeans-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [
+        "wrong_role"
+      ],
+      "valueSummary": "Value: This purchase provides a necessary second pair of dark jeans for cold weather rotation. It fits perfectly within the budget and addresses a specific wardrobe gap.",
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Casual Cold Day",
+          "top": "p11 Rust Waffle Henley",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots",
+          "warmLayer": "p40 Cream Cable Cardigan"
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Smart Casual Event",
+          "top": "p14 Blue Oxford Shirt",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers",
+          "warmLayer": "p45 Navy Velvet Vest"
+        }
+      ],
+      "ms": 995,
+      "costUsd": 0.000759,
+      "usage": {
+        "inputTokens": 1266,
+        "cachedTokens": 0,
+        "outputTokens": 295,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "exact-dup-tee",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This is a duplicate of an existing navy tee. The wardrobe already has sufficient tops.",
+      "rawLooks": [],
+      "ms": 756,
+      "costUsd": 0.0004155,
+      "usage": {
+        "inputTokens": 1050,
+        "cachedTokens": 0,
+        "outputTokens": 102,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-cardigan",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This cardigan is a duplicate of existing navy warm layers. It does not address any of the identified wardrobe gaps.",
+      "rawLooks": [],
+      "ms": 4480,
+      "costUsd": 0.00047175,
+      "usage": {
+        "inputTokens": 1185,
+        "cachedTokens": 0,
+        "outputTokens": 117,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-tee",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This is a duplicate of an existing white tee. It also exceeds the budget limit.",
+      "rawLooks": [],
+      "ms": 3562,
+      "costUsd": 0.0004075,
+      "usage": {
+        "inputTokens": 964,
+        "cachedTokens": 0,
+        "outputTokens": 111,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-coat",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The item is functional but exceeds the strict budget limit for outerwear. It is not a duplicate due to the specific gap it fills.",
+      "rawLooks": [],
+      "ms": 838,
+      "costUsd": 0.00045525,
+      "usage": {
+        "inputTokens": 987,
+        "cachedTokens": 0,
+        "outputTokens": 139,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pullover-sweatshirt",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The wardrobe already contains several warm layers including a grey sweater. This piece is a duplicate and does not address any of the identified gaps.",
+      "rawLooks": [],
+      "ms": 938,
+      "costUsd": 0.0004445,
+      "usage": {
+        "inputTokens": 944,
+        "cachedTokens": 0,
+        "outputTokens": 139,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-shorts",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This item is a duplicate of an existing pair of navy knit shorts. It does not address any of the identified wardrobe gaps.",
+      "rawLooks": [],
+      "ms": 755,
+      "costUsd": 0.0004355,
+      "usage": {
+        "inputTokens": 1124,
+        "cachedTokens": 0,
+        "outputTokens": 103,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-overall",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This piece is a direct duplicate of an existing denim overall. It does not address any of the identified wardrobe gaps.",
+      "rawLooks": [],
+      "ms": 898,
+      "costUsd": 0.000464,
+      "usage": {
+        "inputTokens": 1244,
+        "cachedTokens": 0,
+        "outputTokens": 102,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots-alt",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The candidate is a duplicate of existing brown boots rather than the requested everyday sneakers. It fails to address the specific gap for a second pair of sneakers.",
+      "rawLooks": [],
+      "ms": 811,
+      "costUsd": 0.00050325,
+      "usage": {
+        "inputTokens": 1245,
+        "cachedTokens": 0,
+        "outputTokens": 128,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pajama-outing",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This set is a duplicate of an existing pajama set. It does not address any of the identified wardrobe gaps.",
+      "rawLooks": [],
+      "ms": 698,
+      "costUsd": 0.00037525,
+      "usage": {
+        "inputTokens": 901,
+        "cachedTokens": 0,
+        "outputTokens": 100,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "synthetic-polo",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The wardrobe already contains many white tops and polo shirts. This piece is a duplicate that does not address any identified gaps.",
+      "rawLooks": [],
+      "ms": 721,
+      "costUsd": 0.0004745,
+      "usage": {
+        "inputTokens": 1166,
+        "cachedTokens": 0,
+        "outputTokens": 122,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "rain-boots",
+      "ok": true,
+      "gold": "Buy",
+      "got": "No buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The candidate is a duplicate of existing navy footwear. It does not fulfill the requirement for a second pair of everyday sneakers.",
+      "rawLooks": [],
+      "ms": 774,
+      "costUsd": 0.0004295,
+      "usage": {
+        "inputTokens": 986,
+        "cachedTokens": 0,
+        "outputTokens": 122,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sun-hat",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This accessory does not address any of the identified wardrobe gaps. It is an unnecessary addition to an already sufficient collection of items.",
+      "rawLooks": [],
+      "ms": 766,
+      "costUsd": 0.00036425,
+      "usage": {
+        "inputTokens": 899,
+        "cachedTokens": 0,
+        "outputTokens": 93,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-blazer",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This item exceeds the established budget limit for outerwear. It also fails to address any of the identified wardrobe gaps.",
+      "rawLooks": [],
+      "ms": 632,
+      "costUsd": 0.00038125,
+      "usage": {
+        "inputTokens": 847,
+        "cachedTokens": 0,
+        "outputTokens": 113,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "white-sneakers-alt",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This purchase provides a necessary second pair of everyday sneakers. It fits perfectly within the budget and wardrobe requirements.",
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Day Out",
+          "top": "p1",
+          "bottom": "p20",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Casual Cold Day",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p41"
+        }
+      ],
+      "ms": 1088,
+      "costUsd": 0.000787,
+      "usage": {
+        "inputTokens": 1552,
+        "cachedTokens": 0,
+        "outputTokens": 266,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "grey-fleece",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This jacket fills a critical gap for cold weather outdoor play. It fits within the budget and adheres to all layering policies.",
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Park Play",
+          "top": "p9",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Weekend Outing",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1017,
+      "costUsd": 0.0006685,
+      "usage": {
+        "inputTokens": 988,
+        "cachedTokens": 0,
+        "outputTokens": 281,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shorts",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The wardrobe already contains many shorts for hot weather. This piece does not address any of the identified open gaps.",
+      "rawLooks": [],
+      "ms": 830,
+      "costUsd": 0.0004705,
+      "usage": {
+        "inputTokens": 1192,
+        "cachedTokens": 0,
+        "outputTokens": 115,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "blue-jeans-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "No buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The candidate is medium wash, which does not fill the gap for dark jeans. It is a duplicate of existing medium wash denim items.",
+      "rawLooks": [],
+      "ms": 942,
+      "costUsd": 0.00044025,
+      "usage": {
+        "inputTokens": 1041,
+        "cachedTokens": 0,
+        "outputTokens": 120,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

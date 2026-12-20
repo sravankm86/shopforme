@@ -1,0 +1,38 @@
+{
+  "run": {
+    "feature": "tryon-setup",
+    "variant": "v1",
+    "model": "gemini-3.1-flash-image",
+    "label": "tryon-setup-probe"
+  },
+  "seconds": 776,
+  "summary": {
+    "made": 0,
+    "failed": [
+      "person-toddler: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "person-mannequin: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-fox-cardigan: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-white-tee: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-black-tee: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-breton-tee: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-dog-twill-pants: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-anchor-set: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-green-stripe-shirt: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-velvet-vest: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-oxford-shirt: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-brown-cords: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-denim-overall: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-dino-tee: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-red-puffer-vest: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-white-sneakers: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-khaki-shorts: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-mint-polo: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-cable-cardigan: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-black-jeans: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-navy-sneakers: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head",
+      "garment-tan-sandals: Error: gemini-3.1-flash-image 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head"
+    ],
+    "estUsd": 0
+  },
+  "rows": []
+}

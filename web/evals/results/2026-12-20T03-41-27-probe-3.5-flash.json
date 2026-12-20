@@ -1,0 +1,23 @@
+{
+  "run": {
+    "feature": "probe",
+    "variant": "v1",
+    "model": "gemini-3.5-flash",
+    "label": "probe-3.5-flash"
+  },
+  "seconds": 31,
+  "summary": {
+    "ok": true,
+    "ms": 31105,
+    "usage": {
+      "inputTokens": 148,
+      "cachedTokens": 0,
+      "outputTokens": 107,
+      "thoughtTokens": 1099,
+      "toolTokens": 0,
+      "searchQueries": 0
+    },
+    "costUsd": 0.011076
+  },
+  "rows": []
+}

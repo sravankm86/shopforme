@@ -1,0 +1,36 @@
+{
+  "run": {
+    "feature": "discovery",
+    "variant": "v2",
+    "model": "gemini-3.5-flash",
+    "repeats": 2,
+    "label": "discovery-v2-3.5flash"
+  },
+  "seconds": 73,
+  "summary": {
+    "runs": 2,
+    "successRate": 0,
+    "avgPicks": 0,
+    "urlVerdicts": {},
+    "workingLinkRate": 0,
+    "inBudgetRate": 0,
+    "preferredBrandRate": 0,
+    "fitsGapRate": 0,
+    "avgCostUsd": 0,
+    "avgMs": 30342
+  },
+  "rows": [
+    {
+      "ok": false,
+      "ms": 30353,
+      "error": "Gemini gemini-3.5-flash 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \",\n    \"status\": \"RESOURCE_EXHAUSTED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.Help\",\n        \"links\": [\n          {\n            \"description\": \"Learn more about Gemini API quotas\",\n            \"url\": \"https://aistudio.google.com/docs/rate-limits\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "costUsd": 0
+    },
+    {
+      "ok": false,
+      "ms": 30331,
+      "error": "Gemini gemini-3.5-flash 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \",\n    \"status\": \"RESOURCE_EXHAUSTED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.Help\",\n        \"links\": [\n          {\n            \"description\": \"Learn more about Gemini API quotas\",\n            \"url\": \"https://aistudio.google.com/docs/rate-limits\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "costUsd": 0
+    }
+  ]
+}

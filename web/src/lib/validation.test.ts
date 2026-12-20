@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeItem, normalizeUrl, preflightCandidates, type GuardItem, type GuardOutfit } from './validation.ts';
+import { dedupeItem, normalizeUrl, preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from './validation.ts';
 
 test('normalizeUrl strips tracking params and trailing slash', () => {
   assert.equal(
@@ -36,6 +36,8 @@ test('preflightCandidates enforces caps, weather conflicts, rejections, and Home
     { id: 'p_cold', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'Cold', isRejected: false, scenarioIds: ['office'] },
     { id: 'shoe', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: ['office'] },
     { id: 'home_p', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['home'] },
+    { id: 'home_t', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['home'] },
+    { id: 't_all', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['office'] },
   ];
   const existing: GuardOutfit[] = [
     { id: 'o_rej', scenarioId: 'office', items: [{ itemId: 's_hot', role: 'base' }, { itemId: 'shoe', role: 'base' }], isRejected: true },
@@ -44,9 +46,9 @@ test('preflightCandidates enforces caps, weather conflicts, rejections, and Home
     items,
     existing,
     [
-      { scenarioId: 'home', scenarioSlug: 'home', items: [{ itemId: 'home_p', role: 'base' }] },
-      { scenarioId: 'office', items: [{ itemId: 'p_cold', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
-      { scenarioId: 'office', items: [{ itemId: 'p_cold', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
+      { scenarioId: 'home', scenarioSlug: 'home', items: [{ itemId: 'home_t', role: 'base' }, { itemId: 'home_p', role: 'base' }] },
+      { scenarioId: 'office', items: [{ itemId: 't_all', role: 'base' }, { itemId: 'p_cold', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
+      { scenarioId: 'office', items: [{ itemId: 't_all', role: 'base' }, { itemId: 'p_cold', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
       { scenarioId: 'office', items: [{ itemId: 's_hot', role: 'base' }, { itemId: 'p_cold', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
       { scenarioId: 'office', items: [{ itemId: 's_hot', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
     ],
@@ -58,4 +60,25 @@ test('preflightCandidates enforces caps, weather conflicts, rejections, and Home
   assert.ok(res.rejected[0].reasons.includes('duplicate_composition'));
   assert.ok(res.rejected[1].reasons.includes('weather_conflict:Hot+Cold'));
   assert.ok(res.rejected[2].reasons.includes('rejected_exact'));
+});
+
+test('structureIssues flags doubled or incomplete outfits', () => {
+  const it = (id: string, category: string, layer = 'Base'): GuardItem => ({ id, stage: 'owned', status: 'Kept', category, layer, weatherMode: 'All', isRejected: false, scenarioIds: [] });
+  assert.deepEqual(structureIssues([it('a', 'Shirts'), it('b', 'Pants'), it('c', 'Shoes', 'Shoes')], false), []);
+  assert.deepEqual(structureIssues([it('s', 'Sets')], true), []);
+  assert.deepEqual(structureIssues([it('o', 'One-pieces'), it('t', 'Shirts')], false), []);
+  assert.ok(structureIssues([it('a', 'Shirts'), it('b', 'Shirts'), it('c', 'Pants')], false).includes('shape:two_tops'));
+  assert.ok(structureIssues([it('a', 'Shirts')], true).includes('shape:incomplete_base'));
+  assert.ok(structureIssues([it('s', 'Sets'), it('b', 'Shorts')], true).includes('shape:set_padded'));
+  assert.ok(structureIssues([it('a', 'Shirts'), it('b', 'Pants'), it('w', 'Sweaters', 'Warm')], true).includes('shape:warm_at_home'));
+});
+
+test('productFactsFromHtml reads og tags and Product JSON-LD', async () => {
+  const { productFactsFromHtml } = await import('./ai/page.ts');
+  const html = `<html><head><title>Slim Jeans | Gap</title><meta property="og:title" content="Slim Jeans">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Slim Jeans","brand":{"@type":"Brand","name":"Gap"},"color":"Dark Wash","offers":{"@type":"Offer","price":"34.95","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head></html>`;
+  const out = productFactsFromHtml(html);
+  assert.ok(out.includes('brand: Gap'));
+  assert.ok(out.includes('price: 34.95 USD'));
+  assert.ok(out.includes('color: Dark Wash'));
 });

@@ -1,0 +1,132 @@
+{
+  "run": {
+    "feature": "outfits",
+    "variant": "v1",
+    "model": "gemini-3-flash-preview",
+    "repeats": 1,
+    "mode": "each",
+    "label": "outfits-v1-3flash"
+  },
+  "seconds": 136,
+  "summary": {
+    "runs": 4,
+    "successRate": 25,
+    "firstPassValidRate": 100,
+    "avgAcceptedPerRun": 5,
+    "runsWith3Plus": 100,
+    "repairRate": 0,
+    "tastePassRate": 100,
+    "tasteCleanRate": 80,
+    "guardRejectReasons": {},
+    "tasteIssues": {
+      "onepiece_without_top": 1
+    },
+    "avgCostUsd": 0.004873,
+    "avgMs": 28111,
+    "avgThoughtTokens": 3874,
+    "avgInputTokens": 7568
+  },
+  "rows": [
+    {
+      "target": "home",
+      "ok": false,
+      "ms": 30460,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 4h2m54.590757392s.\",\n    \"status\": \"RESOURCE_EXHAUSTED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.Help\",\n        \"links\": [\n          {\n            \"description\": \"Learn more about Gemini API quotas\",\n            \"url\": \"https://aistudio.google.com/docs/rate-limits\"\n          }\n        ]\n      },\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.QuotaFailure\",\n        \"violations\": [\n          {\n            \"description\": \"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\n            \"quotaMetric\": \"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\n            \"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\n            \"quotaDimensions\": {\n              \"model\": \"gemini-3-flash\",\n              \"location\": \"global\"\n            },\n            \"quotaValue\": \"20\"\n          }\n",
+      "costUsd": 0
+    },
+    {
+      "target": "hot-outing",
+      "ok": false,
+      "ms": 30476,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 4h2m18.114133152s.\",\n    \"status\": \"RESOURCE_EXHAUSTED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.Help\",\n        \"links\": [\n          {\n            \"description\": \"Learn more about Gemini API quotas\",\n            \"url\": \"https://aistudio.google.com/docs/rate-limits\"\n          }\n        ]\n      },\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.QuotaFailure\",\n        \"violations\": [\n          {\n            \"description\": \"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\n            \"quotaMetric\": \"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\n            \"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\n            \"quotaDimensions\": {\n              \"model\": \"gemini-3-flash\",\n              \"location\": \"global\"\n            },\n            \"quotaValue\": \"20\"\n          }\n",
+      "costUsd": 0
+    },
+    {
+      "target": "cold-outdoors",
+      "ok": false,
+      "ms": 30447,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 4h1m41.669052285s.\",\n    \"status\": \"RESOURCE_EXHAUSTED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.Help\",\n        \"links\": [\n          {\n            \"description\": \"Learn more about Gemini API quotas\",\n            \"url\": \"https://aistudio.google.com/docs/rate-limits\"\n          }\n        ]\n      },\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.QuotaFailure\",\n        \"violations\": [\n          {\n            \"description\": \"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\n            \"quotaMetric\": \"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\n            \"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\n            \"quotaDimensions\": {\n              \"location\": \"global\",\n              \"model\": \"gemini-3-flash\"\n            },\n            \"quotaValue\": \"20\"\n          }\n",
+      "costUsd": 0
+    },
+    {
+      "target": "event",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "event",
+          "name": "Summer Linen and Chino Shorts",
+          "items": [
+            "base:White Linen Short-Sleeve Shirt",
+            "base:Khaki Chino Shorts",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Sage Romper and Loafers",
+          "items": [
+            "base:Linen Romper",
+            "base:Brown Loafers"
+          ],
+          "hard": [],
+          "soft": [
+            "onepiece_without_top"
+          ]
+        },
+        {
+          "scenario": "event",
+          "name": "Mint Polo and Linen Pants",
+          "items": [
+            "base:Mint Pique Polo",
+            "base:Natural Linen Pants",
+            "base:Brown Loafers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Oxford Shirt and Train Cardigan",
+          "items": [
+            "base:Blue Oxford Shirt",
+            "base:Dark Wash Jeans",
+            "base:Brown Chelsea Boots",
+            "warm:Train Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Plaid Shirt and Cream Cardigan",
+          "items": [
+            "base:Green Plaid Poplin Shirt",
+            "base:Khaki Chinos",
+            "base:Brown Chelsea Boots",
+            "warm:Cream Cable Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "ms": 21062,
+      "costUsd": 0.019492,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 7568,
+        "cachedTokens": 0,
+        "outputTokens": 1362,
+        "thoughtTokens": 3874,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

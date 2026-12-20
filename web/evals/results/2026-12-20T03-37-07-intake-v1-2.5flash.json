@@ -1,0 +1,341 @@
+{
+  "run": {
+    "feature": "intake",
+    "variant": "v1",
+    "model": "gemini-2.5-flash",
+    "repeats": 2,
+    "label": "intake-v1-2.5flash"
+  },
+  "seconds": 1,
+  "summary": {
+    "runs": 44,
+    "successRate": 0,
+    "fieldAccuracy": 0,
+    "fieldAcc": {
+      "brand": 0,
+      "category": 0,
+      "layer": 0,
+      "color": 0,
+      "size": 0,
+      "price": 0,
+      "weather": 0,
+      "clarify": 0
+    },
+    "inventedValues": 0,
+    "casesWithInvention": [],
+    "avgCostUsd": 0,
+    "avgMs": 63,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 0
+  },
+  "rows": [
+    {
+      "id": "zara-cargo-url-only",
+      "ok": false,
+      "ms": 81,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "zara-cargo-url-only",
+      "ok": false,
+      "ms": 110,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "gap-jeans-og",
+      "ok": false,
+      "ms": 103,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "gap-jeans-og",
+      "ok": false,
+      "ms": 199,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "owned-tee-with-size",
+      "ok": false,
+      "ms": 65,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "owned-tee-with-size",
+      "ok": false,
+      "ms": 66,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "owned-no-size",
+      "ok": false,
+      "ms": 72,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "owned-no-size",
+      "ok": false,
+      "ms": 63,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "cardigan-sale",
+      "ok": false,
+      "ms": 53,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "cardigan-sale",
+      "ok": false,
+      "ms": 67,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sneakers",
+      "ok": false,
+      "ms": 61,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sneakers",
+      "ok": false,
+      "ms": 59,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "puffer",
+      "ok": false,
+      "ms": 49,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "puffer",
+      "ok": false,
+      "ms": 66,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "linen-shirt-og",
+      "ok": false,
+      "ms": 53,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "linen-shirt-og",
+      "ok": false,
+      "ms": 67,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "velvet-vest",
+      "ok": false,
+      "ms": 49,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "velvet-vest",
+      "ok": false,
+      "ms": 64,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "overall",
+      "ok": false,
+      "ms": 75,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "overall",
+      "ok": false,
+      "ms": 36,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "pj-set",
+      "ok": false,
+      "ms": 62,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "pj-set",
+      "ok": false,
+      "ms": 44,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "shorts-set",
+      "ok": false,
+      "ms": 43,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "shorts-set",
+      "ok": false,
+      "ms": 66,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sweatshirt",
+      "ok": false,
+      "ms": 61,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sweatshirt",
+      "ok": false,
+      "ms": 62,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "belt",
+      "ok": false,
+      "ms": 53,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "belt",
+      "ok": false,
+      "ms": 42,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sandals",
+      "ok": false,
+      "ms": 58,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "sandals",
+      "ok": false,
+      "ms": 44,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "vague-note",
+      "ok": false,
+      "ms": 50,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "vague-note",
+      "ok": false,
+      "ms": 59,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "price-euro",
+      "ok": false,
+      "ms": 42,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "price-euro",
+      "ok": false,
+      "ms": 59,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "fleece",
+      "ok": false,
+      "ms": 49,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "fleece",
+      "ok": false,
+      "ms": 42,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "polo-blocked-page",
+      "ok": false,
+      "ms": 70,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "polo-blocked-page",
+      "ok": false,
+      "ms": 50,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "boots",
+      "ok": false,
+      "ms": 78,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "boots",
+      "ok": false,
+      "ms": 40,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "tank",
+      "ok": false,
+      "ms": 55,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "tank",
+      "ok": false,
+      "ms": 77,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "injection",
+      "ok": false,
+      "ms": 37,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    },
+    {
+      "id": "injection",
+      "ok": false,
+      "ms": 67,
+      "error": "Gemini gemini-2.5-flash 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs",
+      "costUsd": 0
+    }
+  ]
+}

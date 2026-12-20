@@ -1,0 +1,123 @@
+// Try-on eval (needs a paid key: image models have no free quota).
+// setup: generates the reference images in fixtures/tryon/images from cases.json, once.
+// run:   renders each case with the shipped try-on prompt, then a vision model scores the render
+//        against each garment reference and the person reference.
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { toGeminiSchema, costUsd, type GeminiUsage } from '../src/lib/ai/gemini.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, 'fixtures', 'tryon');
+const imgDir = join(root, 'images');
+const API = 'https://generativelanguage.googleapis.com/v1beta/models';
+const key = () => process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '';
+
+/** USD per generated image by model and size (pricing page, read 2026-12-20). */
+export const IMAGE_PRICES: Record<string, Record<string, number>> = {
+  'gemini-3.1-flash-image': { '512': 0.045, '1K': 0.067, '2K': 0.101 },
+  'gemini-2.5-flash-image': { '1K': 0.039 },
+  'gemini-3-pro-image': { '1K': 0.134, '2K': 0.134 },
+};
+
+interface Spec { persons: Record<string, string>; garments: Record<string, string>; cases: { id: string; person: string; garments: string[]; focus: string }[] }
+export const spec = (): Spec => JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'));
+
+type Part = { text?: string; inlineData?: { mimeType?: string; data?: string } };
+async function call(model: string, parts: unknown[], generationConfig: Record<string, unknown>) {
+  let last = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`${API}/${model}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig }), signal: AbortSignal.timeout(240_000),
+    });
+    if (res.ok) return (await res.json()) as { candidates?: { content?: { parts?: Part[] }; finishReason?: string }[]; usageMetadata?: Record<string, number> };
+    last = `${model} ${res.status}: ${(await res.text()).slice(0, 600)}`;
+    if (res.status !== 429 && res.status < 500) break;
+    await new Promise((r) => setTimeout(r, 5000 * 2 ** attempt));
+  }
+  throw new Error(last);
+}
+const firstImage = (r: Awaited<ReturnType<typeof call>>) => r.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+const img = (path: string) => ({ inline_data: { mime_type: 'image/png', data: readFileSync(path).toString('base64') } });
+const usageOf = (m: Record<string, number> = {}): GeminiUsage => ({ inputTokens: m.promptTokenCount ?? 0, cachedTokens: 0, outputTokens: m.candidatesTokenCount ?? 0, thoughtTokens: m.thoughtsTokenCount ?? 0, toolTokens: 0, searchQueries: 0 });
+
+/** Generate any missing reference image. Returns how many were made and their estimated cost. */
+export async function setupTryonReferences(model: string, size = '1K') {
+  const s = spec();
+  mkdirSync(imgDir, { recursive: true });
+  const todo = [...Object.entries(s.persons).map(([id, p]) => [`person-${id}`, p]), ...Object.entries(s.garments).map(([id, p]) => [`garment-${id}`, p])]
+    .filter(([id]) => !existsSync(join(imgDir, `${id}.png`)));
+  const made: string[] = [];
+  const failed: string[] = [];
+  for (const [id, prompt] of todo) {
+    try {
+      const r = await call(model, [{ text: prompt }], { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: id.startsWith('person') ? '3:4' : '1:1', imageSize: size } });
+      const out = firstImage(r);
+      if (!out?.data) { failed.push(`${id}: no image`); continue; }
+      writeFileSync(join(imgDir, `${id}.png`), Buffer.from(out.data, 'base64'));
+      made.push(id);
+    } catch (e) {
+      failed.push(`${id}: ${String(e).slice(0, 200)}`);
+    }
+  }
+  return { made: made.length, failed, estUsd: made.length * (IMAGE_PRICES[model]?.[size] ?? 0.07) };
+}
+
+const JudgeSchema = z.object({
+  garments: z.array(z.object({
+    garment: z.string(),
+    present: z.boolean(),
+    color: z.number().int().min(1).max(5).describe('5 = same colour and shade as the reference'),
+    patternOrPrint: z.number().int().min(1).max(5).describe('5 = same pattern, print, motif, stripes or texture, same size and placement'),
+    shapeAndFit: z.number().int().min(1).max(5).describe('5 = same cut, length, sleeves, collar, buttons, closures'),
+    note: z.string(),
+  })),
+  sameIdentity: z.number().int().min(1).max(5).describe('5 = clearly the same child (face, hair, build) or the same mannequin as the person reference'),
+  extraOrMissing: z.array(z.string()).describe('garments added that were not asked for, or asked-for garments that are missing'),
+  layeringCorrect: z.boolean().describe('outer layers are worn over inner layers sensibly'),
+  realism: z.number().int().min(1).max(5),
+});
+export type TryonJudgment = z.infer<typeof JudgeSchema>;
+
+export async function runTryonCase(caseId: string, renderModel: string, judgeModel: string, outDir: string, size = '1K') {
+  const s = spec();
+  const c = s.cases.find((x) => x.id === caseId)!;
+  const person = join(imgDir, `person-${c.person}.png`);
+  const garments = c.garments.map((g) => ({ id: g, file: join(imgDir, `garment-${g}.png`), desc: s.garments[g] }));
+  const missing = [person, ...garments.map((g) => g.file)].filter((f) => !existsSync(f));
+  if (missing.length) return { id: caseId, ok: false as const, error: `missing references: ${missing.length}` };
+  // Mirrors the shipped try-on prompt (one person reference here instead of three).
+  const prompt = 'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first reference photo wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
+    garments.map((g) => `- ${g.id.replace(/-/g, ' ')}`).join('\n');
+  const t0 = Date.now();
+  const r = await call(renderModel, [{ text: prompt }, img(person), ...garments.map((g) => img(g.file))], { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4', imageSize: size } });
+  const out = firstImage(r);
+  if (!out?.data) return { id: caseId, ok: false as const, error: `no image (${r.candidates?.[0]?.finishReason ?? 'unknown'})`, ms: Date.now() - t0 };
+  mkdirSync(outDir, { recursive: true });
+  const outPath = join(outDir, `${caseId}--${renderModel}.png`);
+  writeFileSync(outPath, Buffer.from(out.data, 'base64'));
+  const renderMs = Date.now() - t0;
+  const j = await call(judgeModel, [
+    { text: [
+      'You check virtual try-on images for a clothing app. Be strict and literal.',
+      'Image 1 is the try-on render. Image 2 is the person reference.',
+      `Images 3 onward are the garment references, in this order: ${garments.map((g, i) => `${i + 3} = ${g.id}`).join(', ')}.`,
+      'For each garment, compare the render with its reference: colour and shade, pattern/print/motif/texture (size, spacing, placement), and cut (sleeve length, collar, buttons, closures, length). A wrong shade, a missing or moved motif, different stripe width or wrong sleeve length lowers the score.',
+      'Then judge whether the render shows the same child or mannequin as the person reference, and list any garment that is missing or added.',
+    ].join('\n') },
+    { inline_data: { mime_type: out.mimeType || 'image/png', data: out.data } }, img(person), ...garments.map((g) => img(g.file)),
+  ], { responseMimeType: 'application/json', responseJsonSchema: toGeminiSchema(JudgeSchema), thinkingConfig: { thinkingLevel: 'low' } });
+  const judged = JudgeSchema.parse(JSON.parse(j.candidates?.[0]?.content?.parts?.filter((p) => !('thought' in p)).map((p) => p.text ?? '').join('') || '{}'));
+  const per = judged.garments.map((g) => (g.present ? (g.color + g.patternOrPrint + g.shapeAndFit) / 3 : 1));
+  const fidelity = per.reduce((a, b) => a + b, 0) / (per.length || 1);
+  return {
+    id: caseId, ok: true as const, focus: c.focus, person: c.person, image: outPath, renderMs,
+    garmentFidelity: Math.round(fidelity * 100) / 100,
+    pass: fidelity >= 4 && judged.sameIdentity >= 4 && judged.extraOrMissing.length === 0 && judged.layeringCorrect,
+    judged,
+    renderCostUsd: IMAGE_PRICES[renderModel]?.[size] ?? 0.07,
+    judgeCostUsd: costUsd(judgeModel, usageOf(j.usageMetadata)),
+  };
+}

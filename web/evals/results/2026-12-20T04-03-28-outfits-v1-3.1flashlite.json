@@ -1,0 +1,333 @@
+{
+  "run": {
+    "feature": "outfits",
+    "variant": "v1",
+    "model": "gemini-3.1-flash-lite",
+    "repeats": 1,
+    "mode": "each",
+    "label": "outfits-v1-3.1flashlite"
+  },
+  "seconds": 36,
+  "summary": {
+    "runs": 4,
+    "successRate": 100,
+    "firstPassValidRate": 95,
+    "avgAcceptedPerRun": 4.8,
+    "runsWith3Plus": 100,
+    "repairRate": 0,
+    "tastePassRate": 100,
+    "tasteCleanRate": 100,
+    "guardRejectReasons": {
+      "missing_item": 1,
+      "shape": 1
+    },
+    "tasteIssues": {},
+    "avgCostUsd": 0.0038414375000000002,
+    "avgMs": 2990,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 7573
+  },
+  "rows": [
+    {
+      "target": "home",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "home",
+          "name": "White Tee Navy Shorts",
+          "items": [
+            "base:White Short-Sleeve Tee",
+            "base:Navy Knit Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Red Stripe Tee Grey Shorts",
+          "items": [
+            "base:Red Stripe Short-Sleeve Tee",
+            "base:Grey Knit Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Blue Vest Navy Shorts",
+          "items": [
+            "base:Blue Sleeveless Vest",
+            "base:Navy Knit Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Green Tee Red Shorts",
+          "items": [
+            "base:Green Short-Sleeve Tee",
+            "base:Red Lounge Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Heather Grey Tee Denim Shorts",
+          "items": [
+            "base:Heather Grey Short-Sleeve Tee",
+            "base:Denim Pull-On Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "ms": 2353,
+      "costUsd": 0.0033465,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 7578,
+        "cachedTokens": 0,
+        "outputTokens": 968,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "hot-outing",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "hot-outing",
+          "name": "Navy Tee and Grey Shorts",
+          "items": [
+            "base:Navy Short-Sleeve Tee",
+            "base:Grey Knit Shorts",
+            "base:Navy Velcro Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "White Linen and Khaki Shorts",
+          "items": [
+            "base:White Linen Short-Sleeve Shirt",
+            "base:Khaki Chino Shorts",
+            "base:Tan Sandals"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Sky Blue Tee and Denim",
+          "items": [
+            "base:Sky Blue Pocket Tee",
+            "base:Denim Pull-On Shorts",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Mint Polo and Navy Shorts",
+          "items": [
+            "base:Mint Pique Polo",
+            "base:Navy Knit Shorts",
+            "base:Navy Velcro Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Orange Tee and Olive Shorts",
+          "items": [
+            "base:Orange Short-Sleeve Tee",
+            "base:Olive Cargo Shorts",
+            "base:Tan Sandals"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "ms": 3021,
+      "costUsd": 0.00376625,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 7571,
+        "cachedTokens": 0,
+        "outputTokens": 1249,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "cold-outdoors",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 4,
+      "repaired": false,
+      "accepted": 4,
+      "rejectReasons": {
+        "missing_item": 1,
+        "shape": 1
+      },
+      "looks": [
+        {
+          "scenario": "cold-outdoors",
+          "name": "Navy Stripe Plaid Warm Look",
+          "items": [
+            "base:Navy Stripe Long-Sleeve Tee",
+            "base:Khaki Chinos",
+            "base:White Canvas Sneakers",
+            "warm:Train Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Chambray Olive Cargo Layered Look",
+          "items": [
+            "base:Chambray Button-Down",
+            "base:Olive Twill Pants",
+            "base:Navy Velcro Sneakers",
+            "warm:Cream Cable Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Rust Henley Denim Play Outfit",
+          "items": [
+            "base:Rust Waffle Henley",
+            "base:Dark Wash Jeans",
+            "base:Brown Chelsea Boots",
+            "warm:Navy Zip Fleece"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Denim Overall Red Vest Look",
+          "items": [
+            "base:Navy Short-Sleeve Tee",
+            "base:Denim Overall",
+            "base:White Canvas Sneakers",
+            "warm:Red Puffer Vest"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "ms": 3457,
+      "costUsd": 0.004267,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 7576,
+        "cachedTokens": 0,
+        "outputTokens": 1582,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "event",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "event",
+          "name": "Classic Navy Polo Outfit",
+          "items": [
+            "base:Navy Pique Polo",
+            "base:Khaki Chino Shorts",
+            "base:Brown Loafers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Smart Linen Event Outfit",
+          "items": [
+            "base:White Linen Short-Sleeve Shirt",
+            "base:Natural Linen Pants",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Warm Plaid Layered Outfit",
+          "items": [
+            "base:Green Plaid Poplin Shirt",
+            "base:Brown Corduroy Pants",
+            "warm:Train Cardigan",
+            "base:Brown Chelsea Boots"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Sophisticated Chambray Ensemble",
+          "items": [
+            "base:Chambray Button-Down",
+            "base:Khaki Chinos",
+            "warm:Cream Cable Cardigan",
+            "base:Brown Loafers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Mint Polo Event Look",
+          "items": [
+            "base:Mint Pique Polo",
+            "base:Dark Wash Jeans",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "ms": 3128,
+      "costUsd": 0.003986,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 7568,
+        "cachedTokens": 0,
+        "outputTokens": 1396,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
