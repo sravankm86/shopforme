@@ -17,7 +17,11 @@ const resultsDir = join(here, 'results');
 
 interface PlanRun { feature: string; variant: string; model: string; model2?: string; thinking?: Thinking; repeats?: number; label?: string; mode?: string }
 
-async function pool<T, R>(xs: T[], n: number, f: (x: T, i: number) => Promise<R>): Promise<R[]> {
+const MAX_CONC = Number(process.env.EVAL_CONCURRENCY ?? 1);
+const DELAY_MS = Number(process.env.EVAL_DELAY_MS ?? 6000);
+async function pool<T, R>(xs: T[], n0: number, f0: (x: T, i: number) => Promise<R>): Promise<R[]> {
+  const n = Math.min(n0, MAX_CONC);
+  const f = async (x: T, i: number) => { const r = await f0(x, i); if (DELAY_MS) await new Promise((res) => setTimeout(res, DELAY_MS)); return r; };
   const out: R[] = new Array(xs.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => {

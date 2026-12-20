@@ -1,9 +1,8 @@
 {
-  "note": "Probe quota tier: one serial call per model.",
+  "note": "Baseline v1 prompts on free-tier-callable models (2.5 models are refused for this key). Serial with pacing.",
   "runs": [
-    { "feature": "probe", "variant": "v1", "model": "gemini-3.1-pro-preview", "label": "probe-3.1-pro" },
-    { "feature": "probe", "variant": "v1", "model": "gemini-3.5-flash", "label": "probe-3.5-flash" },
-    { "feature": "probe", "variant": "v1", "model": "gemini-3-flash-preview", "label": "probe-3-flash" },
-    { "feature": "probe", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "probe-3.1-flash-lite" }
+    { "feature": "intake", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "intake-v1-3.1flashlite" },
+    { "feature": "watchlist", "variant": "v1", "model": "gemini-3-flash-preview", "label": "watchlist-v1-3flash" },
+    { "feature": "outfits", "variant": "v1", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v1-3flash" }
   ]
 }
