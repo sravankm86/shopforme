@@ -38,6 +38,7 @@ export function SettingsModal({
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
   // Add member
+  const [archiveConfirm,setArchiveConfirm]=useState(false);
   const [newMemberName, setNewMemberName] = useState('');
   // Add scenario
   const [newScName, setNewScName] = useState('');
@@ -102,7 +103,8 @@ export function SettingsModal({
   }
 
   async function handleAddScenario() {
-    if (!newScName.trim()) return;
+    if (!newScName.trim()) {setError('Enter an occasion name.');return;}
+    if(!Number.isInteger(newScTarget)||newScTarget<1||newScTarget>200||!Number.isInteger(newScCap)||newScCap<1||newScCap>50){setError('Target must be 1–200 and repeat cap must be 1–50.');return;}
     setBusy(true);
     setError(null);
     try {
@@ -113,8 +115,8 @@ export function SettingsModal({
           userId: activeMember.id,
           name: newScName.trim(),
           weatherBand: newScWeather,
-          targetOutfits: Number(newScTarget) || 15,
-          repeatCap: Number(newScCap) || 3,
+          targetOutfits: newScTarget,
+          repeatCap: newScCap,
           brief: newScBrief.trim(),
         }),
       });
@@ -194,13 +196,15 @@ export function SettingsModal({
         </div>
 
         <div className="overflow-y-auto px-5 py-4 space-y-4 safe-pb">
+          {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
+
           {/* Family Member Switcher */}
           <div className="space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider opacity-60">
               Active Wardrobe Profile
             </p>
             <div className="flex flex-wrap gap-2">
-              {members.map((m) => (
+              {members.filter(m=>m.isActive).map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -343,6 +347,10 @@ export function SettingsModal({
                 </button>
               </div>
 
+              {members.filter(m=>m.isActive).length>1&&<div className="ui-panel space-y-2">
+                <button type="button" className="ui-button" onClick={()=>setArchiveConfirm(!archiveConfirm)}>Archive profile</button>
+                {archiveConfirm&&<><p className="text-xs">Hide {activeMember.displayName} from the active profile picker? Their wardrobe and history are preserved.</p><div className="toolbar"><button type="button" className="ui-button" onClick={()=>setArchiveConfirm(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+activeMember.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:false})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not archive profile');onSelectMember(members.find(m=>m.isActive&&m.id!==activeMember.id)!.id)}catch(e){setError(e instanceof Error?e.message:'Archive failed')}finally{setBusy(false)}}}>Confirm archive</button></div></>}
+              </div>}
               <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
                 <p className="text-xs font-semibold">Add Family Member</p>
                 <div className="flex gap-2">
