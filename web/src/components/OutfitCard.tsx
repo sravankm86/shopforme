@@ -73,6 +73,7 @@ export function OutfitCard({
   const historicalSlides = outfit.media.filter(m=>m.isGenerated && m.id!==outfit.verifiedTryonId);
   const regenerating = ['queued','running','delayed'].includes(outfit.tryonTaskStatus??'');
   const totalSlides = tryonSlides.length + historicalSlides.length + 1;
+  const showingCollage = slide === tryonSlides.length;
 
   const shortSummary = collagePieces
     .map((p) => shortPieceLabel(p.item) || p.item.category)
@@ -144,7 +145,7 @@ export function OutfitCard({
 
           {/* Current linked pieces */}
           <div
-            className={`look-photo relative w-full shrink-0 snap-center bg-[var(--surface)] p-2 ${
+            className={`look-photo relative w-full shrink-0 snap-center bg-[var(--collage)] p-2 ${
               totalSlides > 1 ? 'pb-8' : ''
             }`}
           >
@@ -159,7 +160,7 @@ export function OutfitCard({
                     key={`${edge.role}:${item.id}`}
                     type="button"
                     onClick={() => onSelectItem?.(item)}
-                    className="relative min-h-0 min-w-0 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--bg)] p-2 text-center transition active:scale-[0.98]"
+                    className="relative min-h-0 min-w-0 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--collage-tile)] p-2 text-center transition active:scale-[0.98]"
                   >
                     {thumbId ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -170,7 +171,7 @@ export function OutfitCard({
                         className="h-full w-full object-contain"
                       />
                     ) : (
-                      <span className="line-clamp-2 text-[11px] font-medium text-[var(--muted)]">
+                      <span className="line-clamp-2 text-[11px] font-medium text-[var(--collage-ink)]">
                         {shortPieceLabel(item)}
                       </span>
                     )}
@@ -179,7 +180,7 @@ export function OutfitCard({
               })}
             </div>
             {collagePieces.length === 0 && (
-              <div className="flex h-full items-center justify-center text-[12px] text-[var(--muted)]">
+              <div className="absolute inset-0 flex items-center justify-center text-[12px] text-[var(--collage-ink)]">
                 No pieces
               </div>
             )}
@@ -223,15 +224,18 @@ export function OutfitCard({
 
         {/* Carousel dots */}
         {totalSlides > 1 && (
-          <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 backdrop-blur-sm">
+          <div className={`absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-2.5 py-1 ${showingCollage ? 'bg-[var(--collage)]' : 'bg-black/35 backdrop-blur-sm'}`}>
             {Array.from({ length: totalSlides }).map((_, idx) => (
               <button
                 key={idx}
                 type="button"
                 aria-label={`Slide ${idx + 1}`}
                 onClick={() => jumpToSlide(idx)}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === slide ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
+                aria-current={idx === slide ? 'true' : undefined}
+                className={`h-1.5 rounded-full transition-all ${idx === slide ? 'w-4' : 'w-1.5'} ${
+                  showingCollage
+                    ? (idx === slide ? 'bg-[var(--collage-ink)]' : 'bg-[var(--collage-dot)]')
+                    : (idx === slide ? 'bg-white' : 'bg-white/50')
                 }`}
               />
             ))}
