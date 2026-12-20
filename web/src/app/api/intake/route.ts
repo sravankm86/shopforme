@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, and, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { activityLog, households, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
+import { resolveIntakeTarget } from '@/lib/intake-target';
 
 const IntakeSchema = z.object({
   url: z.string().max(2000).optional(),
@@ -48,14 +49,23 @@ export async function POST(req: NextRequest) {
       .orderBy(asc(users.displayName));
   }
 
-  const activeMembers = members.filter((m) => m.isActive);
-  const targetUser =
-    members.find((m) => m.id === parsed.data.userId) ??
-    members.find((m) => parsed.data.userKey && m.userKey.toLowerCase() === parsed.data.userKey.toLowerCase()) ??
-    activeMembers[0] ??
-    members[0];
+  const targetUser = resolveIntakeTarget(members, parsed.data.userId, parsed.data.userKey);
+  if (!targetUser) return badRequest('Choose an active family member for this item.');
 
-  if (!targetUser) return badRequest('No target family member found.');
+  // Shortcuts and PWA requests share the same outstanding-request check.
+  const pending = await db.select().from(activityLog).where(and(
+    eq(activityLog.householdId, householdId), eq(activityLog.userId, targetUser.id),
+    eq(activityLog.kind, 'agent_run'), eq(activityLog.jobName, 'easy_intake'),
+    inArray(activityLog.status, ['queued','running']),
+  ));
+  const duplicate = pending.find(r => {
+    const payload = r.payload as { stage?: string; rawInput?: string };
+    return payload.stage === parsed.data.stage && payload.rawInput === rawInput;
+  });
+  if (duplicate) return NextResponse.json({
+    ok: true, runId: duplicate.id, user: targetUser.displayName,
+    stage: parsed.data.stage, alreadyQueued: true,
+  }, { status: 202 });
 
   const [run] = await db
     .insert(activityLog)
@@ -72,16 +82,24 @@ export async function POST(req: NextRequest) {
     })
     .returning();
 
-  await inngest.send({
-    name: 'wardrobe/item.intake',
-    data: {
-      runId: run.id,
-      householdId,
-      userId: targetUser.id,
-      rawInput,
-      stage: parsed.data.stage,
-    },
-  });
+  try {
+    await inngest.send({
+      id: run.id,
+      name: 'wardrobe/item.intake',
+      data: {
+        runId: run.id,
+        householdId,
+        userId: targetUser.id,
+        rawInput,
+        stage: parsed.data.stage,
+      },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Could not dispatch intake task';
+    await db.update(activityLog).set({ status: 'failed', body: message, finishedAt: new Date() })
+      .where(and(eq(activityLog.id, run.id), eq(activityLog.status, 'queued')));
+    return NextResponse.json({ error: message, runId: run.id }, { status: 502 });
+  }
 
   return NextResponse.json(
     { ok: true, runId: run.id, user: targetUser.displayName, stage: parsed.data.stage },

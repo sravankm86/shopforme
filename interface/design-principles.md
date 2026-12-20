@@ -34,3 +34,10 @@ The family wardrobe is a consumer fashion app. Keep the experience simple, recog
 - Owned and watchlist pieces reuse the same details editor for facts, scenario tags, price, notes, and image gallery. Only owned pieces have a condition and only ordered pieces can be marked received. Do not claim saved prices or stock are current without verification.
 - Insight cards show the actionable problem/solution first and expand evidence; never silently replace a conflicting occasion from prose. Let the person correct the linked occasion and validate it in their scope. Preserve original evidence.
 - QA uses an isolated profile and clearly marked synthetic records (no copies of personal photos, sizes, or preference data). Archive QA profiles after live testing; do not delete their history. Do not run chargeable model jobs without explicit approval. For every release test real submissions and post-reload readbacks, and report failed or untested paths.
+
+## Background job recovery
+
+- The event service accepting an event is not proof a worker ran. The Activity technical details include a no-AI connection test that completes only when the registered worker writes back to the scoped activity record.
+- A delayed queued task can be cancelled without deleting history. An agent run with `dismissed` status means the person cancelled it before the worker claimed it. Queued-to-running and queued-to-dismissed must be atomic and mutually exclusive. Running tasks cannot be cancelled through the queue control. Every worker must check the claim before model calls or writes and deduplicate event delivery by run ID.
+- After deployment, confirm Inngest Production > Apps has the current public production endpoint registered, verify all six functions are visible, and run the no-AI connection test on an isolated QA profile before claiming task execution is fixed. Do not replay real historical events without explicit permission.
+- Shared-link intake must name an active family member when more than one is available; unknown or archived identifiers never fall back to another member. Dispatch failures must be reflected in the task status and surfaced to the caller.
