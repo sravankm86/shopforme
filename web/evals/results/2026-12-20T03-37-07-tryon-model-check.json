@@ -1,0 +1,18 @@
+{
+  "run": {
+    "feature": "tryon",
+    "variant": "v1",
+    "model": "n/a",
+    "label": "tryon-model-check"
+  },
+  "seconds": 0,
+  "summary": {
+    "modelExists": {
+      "gemini-2.5-flash-image-preview": false,
+      "gemini-2.5-flash-image": true,
+      "gemini-3.1-flash-image": true,
+      "gemini-3-pro-image": true
+    }
+  },
+  "rows": []
+}

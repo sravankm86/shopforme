@@ -1,0 +1,98 @@
+{
+  "run": {
+    "feature": "outfits",
+    "variant": "v1",
+    "model": "gemini-2.5-pro",
+    "repeats": 2,
+    "label": "outfits-v1-2.5pro"
+  },
+  "seconds": 0,
+  "summary": {
+    "runs": 10,
+    "successRate": 0,
+    "firstPassValidRate": 0,
+    "avgAcceptedPerRun": 0,
+    "runsWith3Plus": 0,
+    "repairRate": 0,
+    "tastePassRate": 0,
+    "tasteCleanRate": 0,
+    "guardRejectReasons": {},
+    "tasteIssues": {},
+    "avgCostUsd": 0,
+    "avgMs": 57,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 0
+  },
+  "rows": [
+    {
+      "target": "home",
+      "ok": false,
+      "ms": 67,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "home",
+      "ok": false,
+      "ms": 42,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "hot-outing",
+      "ok": false,
+      "ms": 77,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "hot-outing",
+      "ok": false,
+      "ms": 29,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "cold-outdoors",
+      "ok": false,
+      "ms": 48,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "cold-outdoors",
+      "ok": false,
+      "ms": 49,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "event",
+      "ok": false,
+      "ms": 69,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "event",
+      "ok": false,
+      "ms": 80,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "all",
+      "ok": false,
+      "ms": 38,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    },
+    {
+      "target": "all",
+      "ok": false,
+      "ms": 67,
+      "error": "Gemini gemini-2.5-pro 404: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-st",
+      "costUsd": 0
+    }
+  ]
+}
