@@ -1,0 +1,403 @@
+{
+  "run": {
+    "feature": "watchlist",
+    "variant": "v1",
+    "model": "gemini-3.1-flash-lite",
+    "label": "watchlist-v1-3.1flashlite"
+  },
+  "seconds": 133,
+  "summary": {
+    "runs": 16,
+    "successRate": 100,
+    "agreement": 68.8,
+    "duplicateNoBuy": 75,
+    "misses": [
+      "over-budget-coat:Buy",
+      "boots-alt:Buy",
+      "synthetic-polo:Buy",
+      "sun-hat:Buy",
+      "event-blazer:Buy"
+    ],
+    "summaryFormatOk": 100,
+    "looksValidRate": 88,
+    "avgCostUsd": 0.0025477031250000005,
+    "avgMs": 2306,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 7388
+  },
+  "rows": [
+    {
+      "id": "coat-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This puffer jacket directly addresses the critical gap for a warm coat suitable for outdoor play below 50F. Its neutral navy color ensures versatile layering over the existing cold-weather wardrobe.",
+      "ms": 1980,
+      "costUsd": 0.002796,
+      "usage": {
+        "inputTokens": 7374,
+        "cachedTokens": 0,
+        "outputTokens": 635,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneaker-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: These Stride Rite sneakers address the critical shortage of everyday footwear for both hot and cold scenarios. The neutral grey colorway provides versatile styling options that complement the existing collection of base layers.",
+      "ms": 1942,
+      "costUsd": 0.00271575,
+      "usage": {
+        "inputTokens": 7407,
+        "cachedTokens": 0,
+        "outputTokens": 576,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "jeans-fills-gap",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: Acquiring a second pair of dark jeans addresses the critical shortage for cold-weather outfits while staying well within the $45 budget limit. This adds necessary depth to the current rotation, allowing for cleaner outfit scheduling between laundry cycles.",
+      "ms": 1989,
+      "costUsd": 0.002731,
+      "usage": {
+        "inputTokens": 7402,
+        "cachedTokens": 0,
+        "outputTokens": 587,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "exact-dup-tee",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This item is a direct duplicate of an existing navy tee already in the wardrobe. Since we prioritize variety and capacity management, adding an identical piece provides no new outfit potential.",
+      "ms": 2600,
+      "costUsd": 0.00255025,
+      "usage": {
+        "inputTokens": 7405,
+        "cachedTokens": 0,
+        "outputTokens": 466,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-cardigan",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: The wardrobe already contains several navy and neutral cardigans that fulfill layering needs for cold and event scenarios. Adding another navy knit sweater would be redundant and violate the preference to diversify layering colors.",
+      "ms": 1804,
+      "costUsd": 0.00280775,
+      "usage": {
+        "inputTokens": 7409,
+        "cachedTokens": 0,
+        "outputTokens": 637,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-tee",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 1,
+      "looksValid": 1,
+      "looksIncludeTarget": 1,
+      "rejectReasons": [],
+      "valueSummary": "Value: The item is a redundant addition as you already own multiple short-sleeve white cotton tees. It fails to address any of your identified wardrobe gaps for cold weather outerwear or footwear.",
+      "ms": 1919,
+      "costUsd": 0.00228475,
+      "usage": {
+        "inputTokens": 7369,
+        "cachedTokens": 0,
+        "outputTokens": 295,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-coat",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This Patagonia hoody fills the critical gap for a dedicated warm coat for cold outdoor play. Its high-quality insulation adds significant functionality and longevity compared to current knit options.",
+      "ms": 2502,
+      "costUsd": 0.002783,
+      "usage": {
+        "inputTokens": 7370,
+        "cachedTokens": 0,
+        "outputTokens": 627,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pullover-sweatshirt",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This hoodie is a pullover style, which violates the preference for easily removable layers like cardigans or zip-ups. It does not address the urgent need for a coat or new shoes.",
+      "ms": 844,
+      "costUsd": 0.0019445,
+      "usage": {
+        "inputTokens": 7370,
+        "cachedTokens": 0,
+        "outputTokens": 68,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-shorts",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "duplicate_composition"
+      ],
+      "valueSummary": "Value: You already own an identical pair of navy knit shorts in your wardrobe inventory. Adding these would be a redundant purchase that provides no additional functional value.",
+      "ms": 2570,
+      "costUsd": 0.00254175,
+      "usage": {
+        "inputTokens": 7401,
+        "cachedTokens": 0,
+        "outputTokens": 461,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-overall",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: The proposed item is a direct duplicate of the already owned 'Denim Overall' (fabb4715-4c2f-4f37-ac24-f02576b599af) in your current wardrobe. Adding an identical piece does not address existing gaps for outdoor coats or secondary footwear.",
+      "ms": 1648,
+      "costUsd": 0.00199025,
+      "usage": {
+        "inputTokens": 7403,
+        "cachedTokens": 0,
+        "outputTokens": 93,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots-alt",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: These boots provide a necessary second pair of cold-weather shoes, effectively diversifying existing footwear options beyond current Chelsea boots. They add versatile, durable styling for both outdoor play and event scenarios while staying well within the price limit.",
+      "ms": 1836,
+      "costUsd": 0.0028105,
+      "usage": {
+        "inputTokens": 7402,
+        "cachedTokens": 0,
+        "outputTokens": 640,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pajama-outing",
+      "ok": true,
+      "gold": "No buy",
+      "got": "No buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 0,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "valueSummary": "Value: This pajama set is restricted to indoor use and does not address any of the current functional gaps regarding outdoor gear or footwear. The current collection of pajamas is already sufficient for at-home needs.",
+      "ms": 759,
+      "costUsd": 0.0019325,
+      "usage": {
+        "inputTokens": 7370,
+        "cachedTokens": 0,
+        "outputTokens": 60,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "synthetic-polo",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: The white golf polo adds a moisture-wicking base layer option for athletic scenarios while remaining versatile for dressier events. It fills a performance gap and complements existing trousers and shorts without duplicating current tee styles.",
+      "ms": 1719,
+      "costUsd": 0.0026395,
+      "usage": {
+        "inputTokens": 7402,
+        "cachedTokens": 0,
+        "outputTokens": 526,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "rain-boots",
+      "ok": true,
+      "gold": "Buy",
+      "got": "Buy",
+      "correct": true,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [
+        "shape",
+        "shape"
+      ],
+      "valueSummary": "Value: These waterproof boots fill a critical gap for cold, wet weather outdoor play where existing sneakers are insufficient. They offer durable, functional protection that complements the dark denim and navy outerwear already in the wardrobe.",
+      "ms": 3364,
+      "costUsd": 0.0026395,
+      "usage": {
+        "inputTokens": 7372,
+        "cachedTokens": 0,
+        "outputTokens": 531,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sun-hat",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This bucket hat provides a functional and stylish sun protection option for hot days that complements existing shorts and tees. It adds seasonal variety to hot-weather outfits without overlapping with current wardrobe needs.",
+      "ms": 2165,
+      "costUsd": 0.0027975,
+      "usage": {
+        "inputTokens": 7374,
+        "cachedTokens": 0,
+        "outputTokens": 636,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-blazer",
+      "ok": true,
+      "gold": "No buy",
+      "got": "Buy",
+      "correct": false,
+      "summaryFormatOk": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "valueSummary": "Value: This navy wool blazer provides a sophisticated layer for formal events that current vest options cannot match. It integrates seamlessly with existing dress trousers and loafers to round out the event wardrobe.",
+      "ms": 7255,
+      "costUsd": 0.00279875,
+      "usage": {
+        "inputTokens": 7379,
+        "cachedTokens": 0,
+        "outputTokens": 636,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
