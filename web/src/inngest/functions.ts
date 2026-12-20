@@ -1,5 +1,3 @@
-import { google } from '@ai-sdk/google';
-import { generateObject, generateText } from 'ai';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
@@ -25,39 +23,40 @@ import {
   type GuardOutfit,
   type Role,
 } from '@/lib/validation';
-
-const CATEGORIES = [
-  'Shirts', 'Sweaters', 'Pants', 'Shorts', 'Outerwear',
-  'One-pieces', 'Sets', 'Shoes', 'Accessories',
-] as const;
-
-const LAYERS = ['Base', 'Shoes', 'Dress Jacket', 'Warm'] as const;
+import { generateGroundedText, generateJson, emptyUsage, addUsage, type GeminiUsage } from '@/lib/ai/gemini';
+import {
+  CandidateOutfitsSchemaV2,
+  DiscoveryPicksSchemaV2,
+  EasyIntakeSchemaV2,
+  WatchlistJudgmentSchemaV2,
+  codeOnly,
+  decodeOutfitsV2,
+  discoveryPromptV2,
+  intakePromptV2,
+  normalizeIntake,
+  outfitPromptV2,
+  watchlistPromptV2,
+} from '@/lib/ai/prompts';
+import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
+import { productFactsFromHtml } from '@/lib/ai/page';
 
 /**
- * Provider-agnostic model selector.
- * Defaults to Google Gemini (1 API key for Flash intake, Pro styling, Search, and Nano Banana try-on).
- * Override any tier via env vars without code changes.
+ * Model per tier, overridable by env without code changes. Defaults chosen from the evals in
+ * web/evals (Dec 2026): Gemini 2.5 models are refused for new API keys, and the v2 prompts meet
+ * the quality bars on 3.1 Flash-Lite at a fraction of the cost. Discovery needs Google Search
+ * plus JSON output in one call, which Gemini 3 supports.
  */
-export function getModelName(tier: 'intake' | 'style' | 'tryon'): string {
-  if (tier === 'intake') return process.env.GEMINI_INTAKE_MODEL || 'gemini-2.5-flash';
-  if (tier === 'style') return process.env.GEMINI_STYLE_MODEL || 'gemini-2.5-pro';
-  return process.env.GEMINI_TRYON_MODEL || 'gemini-2.5-flash-image-preview';
+export function getModelName(tier: 'intake' | 'style' | 'search' | 'tryon'): string {
+  if (tier === 'intake') return process.env.GEMINI_INTAKE_MODEL || 'gemini-3.1-flash-lite';
+  if (tier === 'style') return process.env.GEMINI_STYLE_MODEL || 'gemini-3.1-flash-lite';
+  if (tier === 'search') return process.env.GEMINI_SEARCH_MODEL || 'gemini-3-flash-preview';
+  return process.env.GEMINI_TRYON_MODEL || 'gemini-3.1-flash-image';
 }
 
-export function getModel(tier: 'intake' | 'style', opts?: { useSearchGrounding?: boolean }) {
-  return google(getModelName(tier), opts);
+/** Billed tokens for the activity log: tool (search) tokens count as input, thinking as output. */
+function logTokens(u: GeminiUsage) {
+  return { inputTokens: u.inputTokens + u.toolTokens, outputTokens: u.outputTokens + u.thoughtTokens };
 }
-
-const CORE_STYLING_RULES = `You are a private family wardrobe stylist operating on structured Postgres IDs.
-Hard rules (violations are rejected automatically):
-1. Every outfit must reference ONLY valid item IDs from the provided eligible list.
-2. Role mapping: 'base' = Base, Dress Jacket, or Shoes; 'warm' = Warm layer (required for Cold outfits; Insulation is retired).
-3. Non-Home outfits MUST include Shoes in role 'base' plus at least one Base garment.
-4. Never combine Hot-only and Cold-only pieces in role 'base'.
-5. Every item used in a scenario MUST already be tagged for that scenario (or untagged only if allowed).
-6. Never duplicate an existing live outfit or recreate any rejected composition.
-7. Respect every active must/limit/preference policy and stay strictly within remaining repeat capacity.
-8. Keep outfit names concise (3-6 words), practical, and grounded in the actual pieces.`;
 
 async function markRunStatus(
   runId: string,
@@ -227,23 +226,6 @@ async function allocateOutfitNumbers(userId: string, count: number): Promise<num
 // 1. Easy Add from Link/Text (Jobs 9 & 11)
 // ───────────────────────────────────────────────────────────────────────────
 
-const EasyIntakeSchema = z.object({
-  brandName: z.string().default(''),
-  name: z.string().min(1),
-  shortName: z.string().default(''),
-  category: z.enum(CATEGORIES),
-  layer: z.enum(LAYERS),
-  color: z.string().default(''),
-  sizeLabel: z.string().default(''),
-  weatherMode: z.enum(['Hot', 'Cold', 'All']).default('All'),
-  priceCents: z.number().int().nonnegative().nullable().default(null),
-  originalPriceCents: z.number().int().nonnegative().nullable().default(null),
-  currency: z.string().length(3).default('USD'),
-  productUrl: z.string().nullable().default(null),
-  suggestedScenarioSlugs: z.array(z.string()).default([]),
-  needsClarification: z.string().nullable().default(null),
-});
-
 export const easyIntakeJob = inngest.createFunction(
   { id: 'easy-intake-item', retries: 2 },
   { event: 'wardrobe/item.intake' },
@@ -267,17 +249,16 @@ export const easyIntakeJob = inngest.createFunction(
         const url = match[0].replace(/[),.;]+$/, '');
         try {
           const res = await fetch(url, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ShopForMeBot/1.0)' },
-            signal: AbortSignal.timeout(6000),
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
+              Accept: 'text/html',
+            },
+            signal: AbortSignal.timeout(8000),
           });
           if (!res.ok) return { url, snippet: '' };
-          const html = (await res.text()).slice(0, 24000);
-          const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? '';
-          const ogDesc =
-            html.match(/property=["']og:description["'][^>]*content=["']([^"']+)["']/i)?.[1] ?? '';
-          const ogTitle =
-            html.match(/property=["']og:title["'][^>]*content=["']([^"']+)["']/i)?.[1] ?? '';
-          return { url, snippet: [ogTitle, title, ogDesc].filter(Boolean).join(' | ').slice(0, 1200) };
+          // Product JSON-LD often sits past the first 24 KB, so read further than before.
+          const html = (await res.text()).slice(0, 400_000);
+          return { url, snippet: productFactsFromHtml(html) };
         } catch {
           return { url, snippet: '' };
         }
@@ -285,32 +266,21 @@ export const easyIntakeJob = inngest.createFunction(
 
       const parsed = await step.run('parse-item-with-gemini', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
-        const activeScenarios = ctx.scenarios
-          .filter((s) => s.isActive)
-          .map((s) => `${s.slug} (${s.name})`)
-          .join(', ');
-        const result = await generateObject({
-          model: getModel('intake'),
-          schema: EasyIntakeSchema,
-          system:
-            'Extract exact garment facts from the provided product note or URL snippet. ' +
-            'Never invent unconfirmed size, price, or colorway; leave unknown strings empty. ' +
-            'Use shortName of 2-4 concise words (e.g. "Navy Linen Shirt"). ' +
-            'If an essential field (like size for owned items or unclear item type) is missing, explain briefly in needsClarification.',
-          prompt: [
-            `Stage: ${stage}`,
-            `Active scenario slugs: ${activeScenarios}`,
-            `Raw user input: ${rawInput}`,
-            pageHint.snippet ? `Fetched page metadata: ${pageHint.snippet}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n'),
+        const knownBrands = [
+          ...new Set([
+            ...ctx.items.map((i) => i.brandName.trim()),
+            ...(Array.isArray(ctx.user.brands) ? (ctx.user.brands as unknown[]).map((b) => String(typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')) : []),
+          ]),
+        ].filter(Boolean).slice(0, 60);
+        const p = intakePromptV2({
+          stage,
+          rawInput,
+          pageSnippet: pageHint.snippet,
+          scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
+          knownBrands,
         });
-        return {
-          object: result.object,
-          inputTokens: result.usage.promptTokens || 0,
-          outputTokens: result.usage.completionTokens || 0,
-        };
+        const result = await generateJson({ model: getModelName('intake'), temperature: 0, schema: EasyIntakeSchemaV2, ...p });
+        return { object: normalizeIntake(result.object), ...logTokens(result.usage) };
       });
 
       const outcome = await step.run('dedupe-and-save-item', async () => {
@@ -417,24 +387,6 @@ export const easyIntakeJob = inngest.createFunction(
 // 2. Build Outfits (Job 1) with deterministic preflightCandidates gate
 // ───────────────────────────────────────────────────────────────────────────
 
-const CandidateOutfitsSchema = z.object({
-  outfits: z.array(
-    z.object({
-      scenarioId: z.string(),
-      name: z.string().min(2).max(90),
-      items: z
-        .array(
-          z.object({
-            itemId: z.string(),
-            role: z.enum(['base', 'warm']),
-          }),
-        )
-        .min(1),
-      rationale: z.string().max(240).optional(),
-    }),
-  ),
-});
-
 export const buildOutfitsJob = inngest.createFunction(
   { id: 'build-outfits', retries: 1 },
   { event: 'wardrobe/outfits.build' },
@@ -467,112 +419,39 @@ export const buildOutfitsJob = inngest.createFunction(
         const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
         const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
 
-        // Compute existing live usage to show remaining capacity clearly to Gemini
-        const liveUsage = new Map<string, number>();
-        const liveCountByScenario = new Map<string, number>();
-        for (const o of ctx.guardOutfits) {
-          if (o.isRejected || o.isRetired) continue;
-          const isTentative = o.items.some((e) => itemLookup.get(e.itemId)?.stage === 'watchlist');
-          if (isTentative) continue;
-          liveCountByScenario.set(o.scenarioId, (liveCountByScenario.get(o.scenarioId) ?? 0) + 1);
-          for (const id of new Set(o.items.map((e) => e.itemId))) {
-            liveUsage.set(id, (liveUsage.get(id) ?? 0) + 1);
-          }
-        }
-
         const caps = {
           overall: ctx.user.repeatCapOverall,
           perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
           exemptCategories: ctx.user.repeatExemptCats,
         };
-        const exemptSet = new Set(caps.exemptCategories.map((c) => c.toLowerCase()));
+        const p = outfitPromptV2(
+          {
+            guardItems: ctx.guardItems,
+            shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
+            guardOutfits: ctx.guardOutfits,
+            scenarios: ctx.scenarios,
+            targetScenarioId: scenarioId ?? null,
+            repeatCapOverall: ctx.user.repeatCapOverall,
+            repeatExemptCats: ctx.user.repeatExemptCats,
+            policies: ctx.policies,
+          },
+          { perScenario: scenarioId ? 5 : 3 },
+        );
+        if (!p.requested) {
+          await markRunStatus(runId, 'partial', { body: 'Every occasion already has its target number of looks.' });
+          return { createdCount: 0, rejectedCount: 0 };
+        }
 
-        const scenarioSummary = targetScenarios.map((s) => ({
-          id: s.id,
-          name: s.name,
-          slug: s.slug,
-          weatherBand: s.weatherBand,
-          brief: s.brief,
-          currentLive: liveCountByScenario.get(s.id) ?? 0,
-          targetOutfits: s.targetOutfits,
-          repeatCap: s.repeatCap,
-        }));
-
-        const itemCatalog = ownedEligible
-          .filter((i) => {
-            if (exemptSet.has(i.category.toLowerCase())) return true;
-            return (liveUsage.get(i.id) ?? 0) < caps.overall;
-          })
-          .map((i) => ({
-            id: i.id,
-            name: itemLookup.get(i.id)?.shortName || i.name,
-            brand: i.brandName,
-            category: i.category,
-            layer: i.layer,
-            color: i.color,
-            weather: i.weatherMode,
-            scenarios: i.scenarioIds,
-            remainingCap: exemptSet.has(i.category.toLowerCase())
-              ? 'exempt'
-              : Math.max(0, caps.overall - (liveUsage.get(i.id) ?? 0)),
-          }));
-
-        const policyText = ctx.policies
-          .slice(0, 40)
-          .map((p) => `[${p.kind}] ${p.statement}`)
-          .join('\n');
-
-        let totalIn = 0;
-        let totalOut = 0;
-
-        const firstPass = await generateObject({
-          model: getModel('style'),
-          schema: CandidateOutfitsSchema,
-          system: CORE_STYLING_RULES,
-          prompt: [
-            `Propose up to 5 high-taste new outfits that fill gaps toward scenario targets.`,
-            `Scenarios:\n${JSON.stringify(scenarioSummary)}`,
-            `Active policies:\n${policyText || 'None'}`,
-            `Eligible owned items with remaining repeat capacity:\n${JSON.stringify(itemCatalog)}`,
-          ].join('\n\n'),
-        });
-        totalIn += firstPass.usage.promptTokens || 0;
-        totalOut += firstPass.usage.completionTokens || 0;
-
-        const toGuard = (list: z.infer<typeof CandidateOutfitsSchema>['outfits']): GuardOutfit[] =>
-          list.map((c) => ({
-            scenarioId: c.scenarioId,
-            scenarioSlug: scById.get(c.scenarioId)?.slug,
-            items: c.items,
-          }));
-
-        let gate = preflightCandidates(
+        const gen = await generateJson({ model: getModelName('style'), schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
+        const candidateMeta = decodeOutfitsV2(gen.object, p);
+        // Deterministic gate only; the old second "repair" call is gone (evals: v2 first-pass validity ~100%).
+        const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
-          toGuard(firstPass.object.outfits),
+          candidateMeta.map((c) => ({ scenarioId: c.scenarioId, scenarioSlug: scById.get(c.scenarioId)?.slug, items: c.items })),
           caps,
         );
-        let candidateMeta = firstPass.object.outfits;
-
-        // One bounded repair pass if deterministic preflight rejected any candidates
-        if (gate.rejected.length > 0 && gate.accepted.length < 3) {
-          const repair = await generateObject({
-            model: getModel('style'),
-            schema: CandidateOutfitsSchema,
-            system: CORE_STYLING_RULES,
-            prompt: [
-              `Some proposed outfits failed deterministic validation. Return up to 4 strictly valid replacement outfits.`,
-              `Rejection diagnostics:\n${JSON.stringify(gate.rejected)}`,
-              `Scenarios:\n${JSON.stringify(scenarioSummary)}`,
-              `Eligible owned items:\n${JSON.stringify(itemCatalog)}`,
-            ].join('\n\n'),
-          });
-          totalIn += repair.usage.promptTokens || 0;
-          totalOut += repair.usage.completionTokens || 0;
-          const combined = [...gate.accepted.map((a) => candidateMeta[a.index]), ...repair.object.outfits];
-          candidateMeta = combined;
-          gate = preflightCandidates(ctx.guardItems, ctx.guardOutfits, toGuard(combined), caps);
-        }
 
         const insertedIds: string[] = [];
         if (gate.accepted.length > 0) {
@@ -633,28 +512,6 @@ export const buildOutfitsJob = inngest.createFunction(
 // 3. Judge Watchlist Item (Job 2)
 // ───────────────────────────────────────────────────────────────────────────
 
-const WatchlistJudgmentSchema = z.object({
-  recommendation: z.enum(['Buy', 'No buy']),
-  valueSummary: z.string().min(10).max(600),
-  tentativeOutfits: z
-    .array(
-      z.object({
-        scenarioId: z.string(),
-        name: z.string().min(2).max(90),
-        items: z
-          .array(
-            z.object({
-              itemId: z.string(),
-              role: z.enum(['base', 'warm']),
-            }),
-          )
-          .min(2),
-      }),
-    )
-    .max(2)
-    .default([]),
-});
-
 export const judgeWatchlistJob = inngest.createFunction(
   { id: 'judge-watchlist-item', retries: 1 },
   { event: 'wardrobe/watchlist.judge' },
@@ -690,32 +547,39 @@ export const judgeWatchlistJob = inngest.createFunction(
           }));
 
         const targetGuard = ctx.guardItems.find((i) => i.id === itemId);
-        const res = await generateObject({
-          model: getModel('style'),
-          schema: WatchlistJudgmentSchema,
-          system:
-            `${CORE_STYLING_RULES}\nEvaluate whether this watchlist item adds real outfit value without duplicating owned pieces. ` +
-            `Format valueSummary starting with "Value: " in 2 concise sentences. ` +
-            `Include up to 2 tentative outfits featuring the watchlist item (${target.id}) paired with owned items.`,
-          prompt: [
-            `Watchlist item: ${JSON.stringify({
-              id: target.id,
-              brand: target.brandName,
-              name: target.name,
-              category: target.category,
-              layer: target.layer,
-              color: target.color,
-              priceCents: target.priceCents,
-              currency: target.currency,
-              weather: target.weatherMode,
-              scenarios: targetGuard?.scenarioIds ?? [],
-            })}`,
-            `Open shopping gaps: ${JSON.stringify(ctx.openInsights.map((g) => g.problem))}`,
-            `Active policies: ${ctx.policies.slice(0, 30).map((p) => `[${p.kind}] ${p.statement}`).join('\n')}`,
-            `Active scenarios: ${JSON.stringify(ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })))}`,
-            `Owned items: ${JSON.stringify(ownedItems.slice(0, 120))}`,
-          ].join('\n\n'),
+        const p = watchlistPromptV2({
+          target: {
+            id: target.id,
+            brandName: target.brandName,
+            name: target.name,
+            category: target.category,
+            layer: target.layer,
+            color: target.color,
+            priceCents: target.priceCents,
+            currency: target.currency,
+            weatherMode: target.weatherMode,
+            scenarioIds: targetGuard?.scenarioIds ?? [],
+          },
+          owned: ownedItems,
+          openGaps: ctx.openInsights.map((g) => g.problem),
+          policies: [
+            ...ctx.policies,
+            ...(Array.isArray(ctx.user.budgetRules) ? (ctx.user.budgetRules as unknown[]).map((b) => ({ kind: 'budget', statement: typeof b === 'string' ? b : JSON.stringify(b) })) : []),
+          ],
+          scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
         });
+        const judged = await generateJson({ model: getModelName('style'), temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
+        const tentative = (judged.object.recommendation === 'Buy' ? judged.object.looks : []).slice(0, 2).map((l) => {
+          const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
+            .filter((c): c is string => !!c)
+            .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
+          if (l.warmLayer) edges.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
+          return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: edges };
+        });
+        const res = {
+          object: { recommendation: judged.object.recommendation, valueSummary: judged.object.valueSummary, tentativeOutfits: tentative },
+          usage: logTokens(judged.usage),
+        };
 
         const caps = {
           overall: ctx.user.repeatCapOverall,
@@ -783,8 +647,8 @@ export const judgeWatchlistJob = inngest.createFunction(
         await markRunStatus(runId, 'succeeded', {
           body: `${res.object.recommendation} — ${reasonPrefix} (${createdIds.length} tentative look(s) added.)`,
           itemId: target.id,
-          inputTokens: res.usage.promptTokens || 0,
-          outputTokens: res.usage.completionTokens || 0,
+          inputTokens: res.usage.inputTokens,
+          outputTokens: res.usage.outputTokens,
           payload: { recommendation: res.object.recommendation, createdOutfitIds: createdIds },
         });
         return { recommendation: res.object.recommendation, createdCount: createdIds.length };
@@ -803,27 +667,6 @@ export const judgeWatchlistJob = inngest.createFunction(
 // 4. Discover Shopping Picks with Google Search Grounding (Job 3)
 // ───────────────────────────────────────────────────────────────────────────
 
-const DiscoveryPicksSchema = z.object({
-  picks: z
-    .array(
-      z.object({
-        brandName: z.string().min(1),
-        name: z.string().min(2),
-        shortName: z.string().default(''),
-        category: z.enum(CATEGORIES),
-        layer: z.enum(LAYERS),
-        color: z.string().default(''),
-        weatherMode: z.enum(['Hot', 'Cold', 'All']).default('All'),
-        priceCents: z.number().int().nonnegative().nullable().default(null),
-        currency: z.string().length(3).default('USD'),
-        productUrl: z.string().url().nullable().default(null),
-        whyItFits: z.string().min(10).max(500),
-        scenarioSlugs: z.array(z.string()).default([]),
-      }),
-    )
-    .max(4),
-});
-
 export const discoverShoppingJob = inngest.createFunction(
   { id: 'discover-shopping-picks', retries: 1 },
   { event: 'wardrobe/shopping.discover' },
@@ -836,7 +679,7 @@ export const discoverShoppingJob = inngest.createFunction(
 
     try {
       await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: getModelName('style') });
+        await markRunStatus(runId, 'running', { modelName: getModelName('search') });
       });
 
       const result = await step.run('search-and-save-picks', async () => {
@@ -851,32 +694,61 @@ export const discoverShoppingJob = inngest.createFunction(
         const favBrands = Array.isArray(ctx.user.brands) ? ctx.user.brands : [];
         const budget = Array.isArray(ctx.user.budgetRules) ? ctx.user.budgetRules : [];
 
-        // Step A: Grounded search via Gemini + Google Search
-        const searchRes = await generateText({
-          model: getModel('style', { useSearchGrounding: true }),
-          prompt: [
-            'Search for 3 real, currently available garment products that directly solve these wardrobe gaps.',
-            `Wardrobe gaps: ${JSON.stringify(gaps.length ? gaps : [{ problem: 'Versatile everyday staples' }])}`,
-            `Preferred brands: ${JSON.stringify(favBrands)}`,
-            `Budget rules: ${JSON.stringify(budget)}`,
-            `Active scenario slugs: ${ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug).join(', ')}`,
-            'For each pick provide: Brand, Exact Product Name, Color, Price, Direct Product URL, Category, Layer, and 1-2 sentences explaining why it solves the gap.',
-          ].join('\n\n'),
+        const prompt = discoveryPromptV2({
+          gaps,
+          brands: (favBrands as unknown[]).map((b) => (typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')).filter(Boolean),
+          budgetRules: (budget as unknown[]).map((b) => (typeof b === 'string' ? b : JSON.stringify(b))),
+          scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
+          sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
         });
-
-        // Step B: Structure search results cleanly via Flash
-        const structured = await generateObject({
-          model: getModel('intake'),
-          schema: DiscoveryPicksSchema,
-          system:
-            'Convert the grounded shopping research notes into structured JSON picks. Keep only products with real brand and product names; never fabricate URLs.',
-          prompt: searchRes.text,
-        });
-
-        const totalIn =
-          (searchRes.usage.promptTokens || 0) + (structured.usage.promptTokens || 0);
-        const totalOut =
-          (searchRes.usage.completionTokens || 0) + (structured.usage.completionTokens || 0);
+        let usage = emptyUsage();
+        let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
+        try {
+          // One grounded call that returns JSON directly (Gemini 3+).
+          const r = await generateJson({ model: getModelName('search'), search: true, schema: DiscoveryPicksSchemaV2, prompt });
+          usage = addUsage(usage, r.usage);
+          rawPicks = r.object.picks;
+        } catch (err) {
+          // Fallback for models that can't combine search with JSON output: search, then structure.
+          const g = await generateGroundedText({ model: getModelName('search'), prompt });
+          usage = addUsage(usage, g.usage);
+          const st = await generateJson({
+            model: getModelName('intake'),
+            schema: DiscoveryPicksSchemaV2,
+            system: 'Convert these shopping research notes into JSON picks. Copy product URLs exactly as written; use null when none is given.',
+            prompt: g.text + (g.sources.length ? `\n\nSources:\n${g.sources.map((x) => `${x.title}: ${x.uri}`).join('\n')}` : ''),
+          });
+          usage = addUsage(usage, st.usage);
+          rawPicks = st.object.picks;
+          void err;
+        }
+        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
+        // Keep only picks whose link lands on the brand's own product page (or a brand page that blocks bots).
+        const checked: (typeof rawPicks[number] & { productUrl: string | null; linkCheck: string })[] = [];
+        for (const pk of rawPicks.slice(0, 3)) {
+          const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;
+          const link = await verifyProductLink(resolved, pk.brandName, pk.name);
+          if (link.verdict !== 'ok' && link.verdict !== 'unverifiable') continue;
+          checked.push({ ...pk, productUrl: link.url, linkCheck: link.verdict });
+        }
+        const structured = {
+          object: {
+            picks: checked.map((pk) => ({
+              brandName: pk.brandName,
+              name: pk.name,
+              shortName: '',
+              category: pk.category,
+              layer: pk.layer,
+              color: pk.color,
+              weatherMode: pk.weatherMode,
+              priceCents: pk.price === null ? null : Math.round(pk.price * 100),
+              currency: /^[A-Za-z]{3}$/.test(pk.currency) ? pk.currency : 'USD',
+              productUrl: pk.productUrl,
+              whyItFits: pk.whyItFits,
+              scenarioSlugs: [] as string[],
+            })),
+          },
+        };
 
         const db = getDb();
         const createdIds: string[] = [];
