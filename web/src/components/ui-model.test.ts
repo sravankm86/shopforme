@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { wardrobeBucket, pieceLooks, scenarioExplore, runIsActive, statusLabel } from './ui-model.ts';
+import type { ItemRecord, OutfitRecord, ScenarioRecord, ActivityRecord } from './types';
+const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,stage:'owned',status:'Kept',category:'Shirts',isRejected:false,scenarioIds:[],...overrides} as ItemRecord);
+const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,isLocked:false,isRejected:false,isTentative:false,isRetired:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
+const scenario = {id:'office',targetOutfits:15} as ScenarioRecord;
+test('wardrobe buckets are disjoint; stock stage and review status stay distinct',()=>{
+  assert.equal(wardrobeBucket(piece('owned')),'owned');
+  assert.equal(wardrobeBucket(piece('ordered',{stage:'ordered',status:'Unconfirmed'})),'ordered');
+  assert.equal(wardrobeBucket(piece('review',{status:'Unconfirmed'})),'review');
+  assert.equal(wardrobeBucket(piece('returned',{status:'Returned'})),'archived');
+  assert.equal(wardrobeBucket(piece('rejected',{isRejected:true})),'archived');
+  assert.equal(wardrobeBucket(piece('pick',{stage:'watchlist'})),null);
+});
+test('repeat uses only distinct active scenario outfits and strictly more than two',()=>{
+  const pieces=[piece('shirt'),piece('shoe',{category:'Shoes'}),piece('twice')];
+  const looks=[look('a',['shirt','shoe','twice','twice'],{isLocked:true}),look('b',['shirt','shoe','twice']),look('c',['shirt','shoe']),look('rejected',['twice'],{isRejected:true,isLive:false}),look('event',['twice'],{scenarioId:'event'})];
+  const x=scenarioExplore(scenario,looks,pieces);
+  assert.equal(x.locked.length,1);assert.equal(x.unlocked.length,2);
+  assert.deepEqual(x.repeated.map(r=>r.item.id),['shirt','shoe']);
+  assert.equal(x.categories.get('Shoes')?.[0].outfits.length,3);
+});
+test('watchlist expansion excludes passed items and unrelated scenarios',()=>{
+  const items=[piece('linked',{stage:'watchlist'}),piece('tagged',{stage:'watchlist',scenarioIds:['office']}),piece('passed',{stage:'watchlist',decision:'Passed',scenarioIds:['office']}),piece('unrelated',{stage:'watchlist'})];
+  const looks=[look('tentative',['linked'],{isTentative:true,isLive:false}),look('other',['unrelated'],{scenarioId:'event',isTentative:true,isLive:false})];
+  assert.deepEqual(scenarioExplore(scenario,looks,items).watchlist.map(x=>[x.item.id,x.outfits.length]),[['linked',1],['tagged',0]]);
+});
+test('piece counts only active outfits by default and preserves other history',()=>{
+  const x=pieceLooks([look('active',['p']),look('retired',['p'],{isRetired:true,isLive:false}),look('other',['q'])],'p');
+  assert.equal(x.live.length,1);assert.equal(x.other.length,1);
+});
+test('queued and running jobs are active; failed and completed are terminal',()=>{
+  for(const status of ['queued','running','in_progress','pending']) assert.equal(runIsActive({status} as ActivityRecord),true);
+  for(const status of ['failed','succeeded','cancelled']) assert.equal(runIsActive({status} as ActivityRecord),false);
+  assert.equal(statusLabel('succeeded'),'Completed');
+});

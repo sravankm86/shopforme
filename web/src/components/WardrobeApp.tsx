@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { outfitMatchesWeather } from './format';
 import {
   BagIcon,
@@ -12,7 +12,9 @@ import {
   SettingsGearIcon,
   SparklesIcon,
 } from './Icons';
-import { OutfitCard } from './OutfitCard';
+import { OutfitGallery } from './OutfitGallery';
+import { Explore } from './Explore';
+import { runIsActive, statusLabel } from './ui-model';
 import { SettingsModal } from './SettingsModal';
 import {
   AddItemSheet,
@@ -37,6 +39,17 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const [weatherFilter, setWeatherFilter] = useState<'All' | 'Hot' | 'Cold'>('All');
   const [statusFilter, setStatusFilter] = useState<OutfitStatusFilter>('live');
 
+  const [exploring, setExploring] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [selectedWatchlist, setSelectedWatchlist] = useState<ItemRecord | null>(null);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const [inboxTab, setInboxTab] = useState<'questions' | 'agents' | undefined>();
+  const [showGenerate, setShowGenerate] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const currentUser = useRef('');
+  const requestVersion = useRef(0);
+  const pendingJobs = useRef(new Set<string>());
   const [selectedPiece, setSelectedPiece] = useState<ItemRecord | null>(null);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [showAddItem, setShowAddItem] = useState<'owned' | 'watchlist' | null>(null);
@@ -52,18 +65,22 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   }, []);
 
   const loadWardrobe = useCallback(async (uid?: string) => {
+    if (uid && currentUser.current && uid !== currentUser.current) return;
+    const version = ++requestVersion.current;
     try {
       const qs = uid ? `?userId=${encodeURIComponent(uid)}` : '';
       const res = await fetch(`/api/wardrobe${qs}`, { cache: 'no-store' });
       const json = (await res.json()) as WardrobePayload & { error?: string };
       if (!res.ok) throw new Error(json.error || `Load failed (${res.status})`);
+      if (version !== requestVersion.current) return;
+      currentUser.current = json.activeUserId;
       setData(json);
       setActiveUserId(json.activeUserId);
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Load failed');
+      if (version === requestVersion.current) setLoadError(err instanceof Error ? err.message : 'Load failed');
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, []);
 
@@ -82,13 +99,38 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('shopforme:userId', uid);
       }
+      currentUser.current = uid;
+      setActiveUserId(uid);
+      setData(null);
       setScenarioFilter('all');
+      setWeatherFilter('All');
+      setStatusFilter('live');
       setSelectedPiece(null);
+      setSelectedWatchlist(null);
+      setExploring(false);
+      setShowProfiles(false);
+      setTab('outfits');
       setLoading(true);
       await loadWardrobe(uid);
     },
     [loadWardrobe],
   );
+
+  const activeRuns = (data?.agentRuns ?? []).filter(runIsActive);
+  const hasActiveRuns = activeRuns.length > 0;
+  useEffect(() => {
+    if (!activeUserId || (!hasActiveRuns && !showInbox)) return;
+    const timer = window.setInterval(() => { if (!document.hidden) void loadWardrobe(activeUserId); }, 8000);
+    return () => window.clearInterval(timer);
+  }, [activeUserId, hasActiveRuns, showInbox, loadWardrobe]);
+  useEffect(() => { window.scrollTo({top:0}); }, [tab, exploring, selectedPiece?.id, selectedWatchlist?.id]);
+  const openItem = useCallback((item: ItemRecord) => {
+    if (item.stage === 'watchlist') { setSelectedWatchlist(item); setTab('shopping'); }
+    else { setSelectedPiece(item); setTab('wardrobe'); }
+  }, []);
+  const navigate = (next: typeof tab) => { setTab(next); setSelectedPiece(null); setSelectedWatchlist(null); setExploring(false); window.scrollTo({top:0}); };
+  const openInbox = (mode?: 'questions'|'agents') => {setInboxTab(mode);setShowInbox(true);};
+  const resetFilters = () => {setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
 
   const itemById = useMemo(
     () => new Map((data?.items ?? []).map((i) => [i.id, i])),
@@ -115,8 +157,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       if (scenarioFilter !== 'all' && o.scenarioId !== scenarioFilter) return false;
       if (!outfitMatchesWeather(o, itemById, weatherFilter)) return false;
       if (statusFilter === 'live') return o.isLive;
-      if (statusFilter === 'locked') return o.isLocked && !o.isRejected;
-      if (statusFilter === 'tentative') return o.isTentative && !o.isRejected;
+      if (statusFilter === 'locked') return o.isLocked && o.isLive;
+      if (statusFilter === 'tentative') return o.isTentative && !o.isRejected && !o.isRetired;
       if (statusFilter === 'rejected') return o.isRejected;
       return true;
     });
@@ -151,19 +193,22 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon',
       extra: { scenarioId?: string; itemId?: string; outfitId?: string } = {},
     ) => {
-      const res = await fetch('/api/agents/trigger', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: activeUserId,
-          job,
-          ...extra,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not start agent');
-      flashToast('Queued in Inbox');
-      await loadWardrobe(activeUserId);
+      const key = JSON.stringify([activeUserId, job, extra.scenarioId, extra.itemId, extra.outfitId]);
+      if (pendingJobs.current.has(key)) return;
+      pendingJobs.current.add(key);
+      try {
+        const res = await fetch('/api/agents/trigger', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: activeUserId, job, ...extra }),
+        });
+        const json = (await res.json()) as { error?: string };
+        if (!res.ok) throw new Error(json.error || 'Could not start task');
+        flashToast('Task queued · check Activity');
+        await loadWardrobe(activeUserId);
+      } finally {
+        pendingJobs.current.delete(key);
+      }
     },
     [activeUserId, flashToast, loadWardrobe],
   );
@@ -217,229 +262,62 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   if (!data || !activeMember) return null;
 
   const screenTitle = tab === 'outfits' ? 'Outfits' : tab === 'wardrobe' ? 'Wardrobe' : 'Shop';
-  const liveCount = data.outfits.filter((o) => o.isLive).length;
-  const ownedCount = data.items.filter((i) => i.stage === 'owned').length;
-  const screenCount = tab === 'outfits' ? liveCount : tab === 'wardrobe' ? ownedCount : null;
-
+  const latestRun = data.agentRuns[0];
+  const activityRun = activeRuns[0] ?? latestRun;
+  const statusNames: Record<OutfitStatusFilter,string> = {live:'Active',locked:'Locked',tentative:'Watchlist outfits',rejected:'Rejected',all:'All statuses'};
+  const filtersChanged = scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-[var(--bg)] text-[var(--fg)]">
-      {/* Minimal Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/92 px-4 pb-3 safe-pt backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2">
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
           <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => setShowSettings(true)}
-              className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)] hover:text-[var(--fg)]"
-            >
-              <span className="max-w-[140px] truncate">{activeMember.displayName}</span>
-              <ChevronDownIcon size={13} />
-            </button>
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
-                {screenTitle}
-              </h1>
-              {screenCount !== null && (
-                <span className="tabular-nums text-[13px] text-[var(--muted)]">{screenCount}</span>
-              )}
+            <div className="relative">
+              <button type="button" aria-expanded={showProfiles} onClick={()=>setShowProfiles(v=>!v)} className="flex items-center gap-1 text-xs text-[var(--muted)] font-semibold">{activeMember.displayName}<ChevronDownIcon size={13}/></button>
+              {showProfiles && <div className="absolute left-0 top-7 z-40 min-w-48 ui-panel shadow-xl space-y-1">
+                {data.members.map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
+                <button type="button" className="w-full text-left p-2 text-xs text-[var(--muted)]" onClick={()=>{setShowProfiles(false);setShowSettings(true)}}>Manage family</button>
+              </div>}
             </div>
+            <h1 className="text-2xl font-semibold tracking-[-0.04em]">{screenTitle}</h1>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Inbox"
-              title="Inbox"
-              onClick={() => setShowInbox(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
-            >
-              <BellIcon size={18} />
-              {openQuestionsCount > 0 && (
-                <span className="tabular-nums absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
-                  {openQuestionsCount > 9 ? '9+' : openQuestionsCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label="Settings"
-              title="Settings"
-              onClick={() => setShowSettings(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
-            >
-              <SettingsGearIcon size={18} />
-            </button>
-            <button
-              type="button"
-              aria-label="Add"
-              title="Add"
-              onClick={() => setShowAddItem(tab === 'wardrobe' ? 'owned' : 'watchlist')}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-sm transition hover:bg-[var(--accent-hover)] active:scale-95"
-            >
-              <PlusIcon size={20} strokeWidth={2.2} />
-            </button>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Inbox" title="Inbox" onClick={()=>openInbox()} className="ui-button ui-icon relative"><BellIcon size={18}/>{openQuestionsCount>0&&<span className="absolute -top-1 -right-1 rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white">{openQuestionsCount}</span>}</button>
+            <button type="button" aria-label="Settings" title="Settings" onClick={()=>setShowSettings(true)} className="ui-button ui-icon"><SettingsGearIcon size={18}/></button>
+            <button type="button" className="ui-button ui-primary" onClick={()=>tab==='outfits'?setEditingOutfit('new'):setShowAddItem(tab==='wardrobe'?'owned':'watchlist')}><PlusIcon size={16}/><span>{tab==='outfits'?'Outfit':tab==='wardrobe'?'Piece':'Item'}</span></button>
           </div>
         </div>
       </header>
-
-      {/* Main Content */}
-      <main className="flex-1 px-4 pb-28 pt-4">
-        {tab === 'outfits' && (
-          <div className="space-y-4">
-            {/* Compact Action Row */}
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-label="Filters"
-                title="Filters"
-                onClick={() => setShowFilterSheet(true)}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
-              >
-                <FilterIcon size={16} />
-                {(scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'all') && (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent)]" />
-                )}
-              </button>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    triggerAgent('build_outfits', {
-                      scenarioId: scenarioFilter !== 'all' ? scenarioFilter : undefined,
-                    })
-                  }
-                  className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 text-[12px] font-semibold text-[var(--bg)] active:scale-95"
-                >
-                  <SparklesIcon size={14} />
-                  <span>Build</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingOutfit('new')}
-                  className="flex h-9 items-center gap-1 rounded-full border border-[var(--line-strong)] px-3 text-[12px] font-semibold active:scale-95"
-                >
-                  <PlusIcon size={14} />
-                  <span>Look</span>
-                </button>
-              </div>
+      <main className="app-main space-y-5">
+        {loadError && <div className="activity-strip" role="alert"><span>Could not refresh: {loadError}</span><button type="button" className="ui-button" onClick={()=>loadWardrobe(activeUserId)}>Retry</button></div>}
+        {activityRun && <div className="activity-strip"><span><strong>{activeRuns.length?activeRuns.length+' task'+(activeRuns.length===1?'':'s')+' in progress':statusLabel(activityRun.status)}</strong><span className="text-[var(--muted)]"> · {activityRun.title}</span></span><button type="button" className="ui-button" onClick={()=>openInbox('agents')}>Activity →</button></div>}
+        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>setExploring(false)} onSelectItem={openItem} onOpenWatchlist={openItem}/></div>}
+        {tab==='outfits' && !exploring && <div className="space-y-5">
+            <div className="toolbar outfit-tools">
+              <button type="button" className="ui-button" onClick={()=>setShowFilterSheet(true)}><FilterIcon size={16}/>Filters{filtersChanged?' •':''}</button>
+              <button type="button" aria-label="Grid view" aria-pressed={compact} className="ui-chip" onClick={()=>setCompact(v=>!v)}><GridIcon size={16}/>Grid</button>
+              <button type="button" className="ui-button" onClick={()=>setExploring(true)}>Explore →</button>
+              <button type="button" aria-label="Generate outfits" className="ui-button ui-primary ml-auto" onClick={()=>{setGenerateError(null);setShowGenerate(true)}}><SparklesIcon size={16}/><span className="generate-label">Generate</span></button>
             </div>
-
-            {/* Outfits Feed */}
-            {visibleOutfits.length === 0 ? (
-              <div className="space-y-3 py-14 text-center">
-                <p className="text-[13px] font-medium text-[var(--muted)]">No outfits</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScenarioFilter('all');
-                    setWeatherFilter('All');
-                    setStatusFilter('live');
-                  }}
-                  className="h-9 rounded-full border border-[var(--line-strong)] px-4 text-[12px] font-semibold"
-                >
-                  Reset
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-7">
-                {visibleOutfits.map((outfit) => (
-                  <OutfitCard
-                    key={outfit.id}
-                    outfit={outfit}
-                    scenario={scenarioById.get(outfit.scenarioId)}
-                    itemById={itemById}
-                    onSelectItem={(item) => {
-                      setSelectedPiece(item);
-                      setTab('wardrobe');
-                    }}
-                    {...outfitCardHandlers}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'wardrobe' && (
-          <WardrobeTab
-            userId={activeUserId}
-            items={data.items}
-            outfits={data.outfits}
-            scenarios={data.scenarios}
-            itemById={itemById}
-            scenarioById={scenarioById}
-            selectedItem={selectedPiece}
-            onSelectItem={setSelectedPiece}
-            onOpenAdd={() => setShowAddItem('owned')}
-            onRefresh={() => loadWardrobe(activeUserId)}
-            outfitCardHandlers={outfitCardHandlers}
-          />
-        )}
-
-        {tab === 'shopping' && (
-          <ShoppingTab
-            userId={activeUserId}
-            items={data.items}
-            outfits={data.outfits}
-            insights={data.insights}
-            scenarios={data.scenarios}
-            itemById={itemById}
-            scenarioById={scenarioById}
-            onOpenAddWatchlist={() => setShowAddItem('watchlist')}
-            onRefresh={() => loadWardrobe(activeUserId)}
-            onTriggerAgent={triggerAgent}
-            outfitCardHandlers={outfitCardHandlers}
-          />
-        )}
+            <div className="occasion-toolbar">
+              <button type="button" className="ui-chip" aria-pressed={scenarioFilter==='all'} onClick={()=>setScenarioFilter('all')}>All occasions</button>
+              {activeScenarios.map(sc=><button key={sc.id} type="button" className="ui-chip" aria-pressed={scenarioFilter===sc.id} onClick={()=>setScenarioFilter(sc.id)}>{sc.name}</button>)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-[var(--muted)]"><strong className="text-[var(--fg)]">{visibleOutfits.length} outfits</strong> · {statusNames[statusFilter]}{weatherFilter!=='All'?' · '+weatherFilter:''}</p>{filtersChanged&&<button type="button" className="text-xs underline" onClick={resetFilters}>Reset filters</button>}</div>
+            {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact}/>}
+          </div>}
+        {tab==='wardrobe' && <WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):setSelectedPiece(null)} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/>}
+        {tab==='shopping' && <ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={setSelectedWatchlist} onSelectLinkedItem={openItem} onBackFromExplore={exploring?()=>{setSelectedWatchlist(null);setTab('outfits')}:undefined} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/>}
       </main>
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[var(--ink)] px-4 py-2 text-[12px] font-semibold text-[var(--bg)] shadow-lg">
-          {toast}
-        </div>
-      )}
-
-      {/* Bottom Tab Bar */}
-      <nav
-        aria-label="Primary navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md safe-pb"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-3 gap-1 px-4 pt-1.5">
-          {(
-            [
-              ['outfits', SparklesIcon, 'Outfits', 0],
-              ['wardrobe', GridIcon, 'Wardrobe', 0],
-              ['shopping', BagIcon, 'Shop', openInsightsCount],
-            ] as const
-          ).map(([key, Icon, label, badge]) => {
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setTab(key);
-                  if (key !== 'wardrobe') setSelectedPiece(null);
-                }}
-                className={`relative flex h-12 flex-col items-center justify-center rounded-xl transition ${
-                  active ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--fg)]'
-                }`}
-              >
-                <Icon size={22} strokeWidth={active ? 2.1 : 1.75} />
-                <span className="mt-1 text-[10px] font-semibold tracking-[0.01em]">{label}</span>
-                {badge > 0 && (
-                  <span className="tabular-nums absolute right-[28%] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {toast && <div role="status" className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--bg)] shadow-lg">{toast}</div>}
+      <nav aria-label="Primary navigation" className="app-nav">
+        <div className="nav-brand">ShopForMe</div>
+        <div className="app-nav-inner">{([['outfits',SparklesIcon,'Outfits',0],['wardrobe',GridIcon,'Wardrobe',0],['shopping',BagIcon,'Shop',openInsightsCount]] as const).map(([key,Icon,label,badge])=><button key={key} type="button" aria-current={tab===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={22}/><span>{label}</span>{badge>0&&<span className="rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white">{badge}</span>}</button>)}</div>
       </nav>
-
+      {showGenerate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={()=>!generating&&setShowGenerate(false)}><section role="dialog" aria-modal="true" aria-label="Generate outfits" className="ui-panel w-full max-w-md space-y-4 shadow-xl" onClick={e=>e.stopPropagation()}>
+        <h2 className="text-xl font-semibold">Generate outfits</h2><p className="text-sm text-[var(--muted)]">Create outfit suggestions for {scenarioFilter==='all'?'all occasions':scenarioById.get(scenarioFilter)?.name??'this occasion'}. Track progress in Activity.</p>
+        {generateError&&<p role="alert" className="text-sm text-[var(--caution)]">{generateError}</p>}
+        <div className="toolbar justify-end"><button type="button" className="ui-button" disabled={generating} onClick={()=>setShowGenerate(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={generating} onClick={async()=>{setGenerating(true);setGenerateError(null);try{await triggerAgent('build_outfits',{scenarioId:scenarioFilter==='all'?undefined:scenarioFilter});setShowGenerate(false)}catch(e){setGenerateError(e instanceof Error?e.message:'Could not start task')}finally{setGenerating(false)}}}>{generating?'Starting…':'Generate'}</button></div>
+      </section></div>}
       {/* Sheets & Modals */}
       {showFilterSheet && (
         <FilterSheet
@@ -453,7 +331,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
           onClearAll={() => {
             setScenarioFilter('all');
             setWeatherFilter('All');
-            setStatusFilter('all');
+            setStatusFilter('live');
           }}
           onClose={() => setShowFilterSheet(false)}
         />
@@ -501,6 +379,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
           userId={activeUserId}
           questions={data.questions}
           agentRuns={data.agentRuns}
+          initialTab={inboxTab}
           onClose={() => setShowInbox(false)}
           onRefresh={() => loadWardrobe(activeUserId)}
           onTriggerAgent={triggerAgent}
@@ -525,3 +404,4 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
     </div>
   );
 }
+

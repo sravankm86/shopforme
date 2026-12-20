@@ -27,6 +27,8 @@ export interface OutfitCardProps {
   onEdit?: (outfit: OutfitRecord) => void;
   onGenerateTryon?: (outfit: OutfitRecord) => Promise<void>;
   onSelectItem?: (item: ItemRecord) => void;
+  compact?: boolean;
+  onOpen?: () => void;
 }
 
 const COLLAGE_RANK: Record<string, number> = {
@@ -52,6 +54,8 @@ export function OutfitCard({
   onEdit,
   onGenerateTryon,
   onSelectItem,
+  compact = false,
+  onOpen,
 }: OutfitCardProps) {
   const [slide, setSlide] = useState(0);
   const [editingNote, setEditingNote] = useState(false);
@@ -111,7 +115,7 @@ export function OutfitCard({
     !outfit.isLocked && !outfit.isTentative && !outfit.isRetired && Boolean(onEdit);
 
   return (
-    <article className={`space-y-2.5 ${outfit.isRejected ? 'opacity-60' : ''}`}>
+    <article className="ui-outfit-card space-y-2.5">
       {/* Borderless Photo-First Media Carousel */}
       <div className="relative overflow-hidden rounded-2xl bg-[var(--surface)]">
         <div
@@ -127,12 +131,12 @@ export function OutfitCard({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={mediaUrl(m.id)}
-                alt={`#${outfit.outfitNumber}`}
+                alt={`AI try-on of outfit #${outfit.outfitNumber}`}
                 loading="lazy"
                 className="h-full w-full object-cover object-top"
               />
               <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                Try-on
+                AI try-on
               </span>
             </div>
           ))}
@@ -144,22 +148,17 @@ export function OutfitCard({
             }`}
           >
             <div
-              className={`grid h-full w-full gap-1.5 ${
-                collagePieces.length <= 2
-                  ? 'grid-cols-2 grid-rows-1'
-                  : collagePieces.length <= 4
-                    ? 'grid-cols-2 grid-rows-2'
-                    : 'grid-cols-3 grid-rows-2'
-              }`}
+              className="grid h-full w-full gap-1.5"
+              style={{gridTemplateColumns: `repeat(${collagePieces.length > 4 ? 3 : 2}, minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(1,Math.ceil(collagePieces.length/(collagePieces.length>4?3:2)))}, minmax(0,1fr))`}}
             >
-              {collagePieces.slice(0, 6).map(({ edge, item }) => {
+              {collagePieces.map(({ edge, item }) => {
                 const thumbId = primaryMediaId(item.media);
                 return (
                   <button
                     key={`${edge.role}:${item.id}`}
                     type="button"
                     onClick={() => onSelectItem?.(item)}
-                    className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--bg)] p-2 text-center transition active:scale-[0.98]"
+                    className="relative min-h-0 min-w-0 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--bg)] p-2 text-center transition active:scale-[0.98]"
                   >
                     {thumbId ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -238,10 +237,10 @@ export function OutfitCard({
       <div className="space-y-2 px-0.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <h3 className="truncate text-[14px] font-semibold leading-snug tracking-[-0.01em]">
+            <h3 title={shortSummary} className="line-clamp-2 text-sm font-semibold leading-snug tracking-[-0.01em]">
               {shortSummary || `#${outfit.outfitNumber}`}
             </h3>
-            <div className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
               <span className="tabular-nums font-medium">#{outfit.outfitNumber}</span>
               {scenario && (
                 <span
@@ -252,6 +251,7 @@ export function OutfitCard({
                   <ScenarioIcon name={scenario.name} slug={scenario.slug} size={13} />
                 </span>
               )}
+              {scenario && <span>{scenario.name}</span>}
               {weatherKind && (
                 <span
                   title={`Weather: ${weatherKind}`}
@@ -261,10 +261,13 @@ export function OutfitCard({
                   {weatherKind === 'Hot' ? <SunIcon size={13} /> : <SnowflakeIcon size={13} />}
                 </span>
               )}
+              {weatherKind && <span>{weatherKind}</span>}
+              {outfit.tryonGeneratedBy && tryonSlides.length>0 && <span className="inline-flex items-center gap-1"><SparklesIcon size={12}/>{outfit.tryonGeneratedBy}</span>}
             </div>
           </div>
         </div>
 
+        {compact ? <button type="button" className="ui-button w-full" onClick={onOpen}>View outfit</button> : <>
         {/* Tags / Note */}
         {(outfit.rejectionReasons.length > 0 || (outfit.rejectReason && !editingNote)) && (
           <div className="space-y-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-[12px]">
@@ -329,9 +332,9 @@ export function OutfitCard({
         )}
 
         {/* Clean Icon Action Bar */}
-        <div className="flex items-center justify-between pt-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <div className="flex items-center gap-0.5">
-            {onGenerateTryon && !outfit.isRejected && (
+            {onGenerateTryon && !outfit.isRejected && !outfit.isRetired && (
               <button
                 type="button"
                 aria-label="Generate AI try-on"
@@ -342,25 +345,25 @@ export function OutfitCard({
                     runAction('tryon', () => onGenerateTryon(outfit));
                   }
                 }}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-40"
+                className="outfit-action flex h-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-40"
               >
-                <SparklesIcon size={17} />
+                <SparklesIcon size={17} /><span className="outfit-action-label">Try-on</span>
               </button>
             )}
             <button
               type="button"
               aria-label="Note"
               title={outfit.isLocked ? 'Unlock to edit note' : 'Note'}
-              disabled={busy !== null || outfit.isLocked}
+              disabled={busy !== null || outfit.isLocked || outfit.isRetired}
               onClick={() => {
                 setNoteDraft(outfit.rejectReason || '');
                 setEditingNote((v) => !v);
               }}
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[var(--surface)] disabled:opacity-25 ${
+              className={`outfit-action flex h-10 items-center justify-center rounded-full transition hover:bg-[var(--surface)] disabled:opacity-25 ${
                 outfit.rejectReason ? 'text-[var(--fg)]' : 'text-[var(--muted)]'
               }`}
             >
-              <MessageIcon size={17} />
+              <MessageIcon size={17} /><span className="outfit-action-label">Note</span>
             </button>
             {onEdit && (
               <button
@@ -369,9 +372,9 @@ export function OutfitCard({
                 title={outfit.isLocked ? 'Unlock to edit' : 'Edit'}
                 disabled={!canEditComposition || busy !== null}
                 onClick={() => canEditComposition && onEdit(outfit)}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-25"
+                className="outfit-action flex h-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--fg)] disabled:opacity-25"
               >
-                <PencilIcon size={16} />
+                <PencilIcon size={16} /><span className="outfit-action-label">Edit</span>
               </button>
             )}
           </div>
@@ -392,18 +395,18 @@ export function OutfitCard({
                 type="button"
                 aria-label="Reject"
                 title={outfit.isLocked ? 'Unlock to reject' : 'Reject'}
-                disabled={busy !== null || outfit.isLocked}
+                disabled={busy !== null || outfit.isLocked || outfit.isRetired}
                 onClick={() => onOpenReject(outfit)}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--caution-soft)] hover:text-[var(--caution)] disabled:opacity-25"
+                className="outfit-action flex h-10 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--caution-soft)] hover:text-[var(--caution)] disabled:opacity-25"
               >
-                <ThumbsDownIcon size={17} />
+                <ThumbsDownIcon size={17} /><span className="outfit-action-label">Reject</span>
               </button>
             )}
 
             <button
               type="button"
               aria-label={outfit.isLocked ? 'Unlock' : 'Lock'}
-              disabled={busy !== null}
+              disabled={busy !== null || outfit.isRetired}
               onClick={() => runAction('lock', () => onToggleLock(outfit))}
               className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition active:scale-95 disabled:opacity-40 ${
                 outfit.isLocked
@@ -416,7 +419,9 @@ export function OutfitCard({
             </button>
           </div>
         </div>
+        </>}
       </div>
     </article>
   );
 }
+
