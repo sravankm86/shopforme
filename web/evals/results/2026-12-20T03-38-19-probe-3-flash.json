@@ -1,0 +1,772 @@
+{
+  "run": {
+    "feature": "intake",
+    "variant": "v1",
+    "model": "gemini-3-flash-preview",
+    "label": "probe-3-flash"
+  },
+  "seconds": 76,
+  "summary": {
+    "runs": 22,
+    "successRate": 63.6,
+    "fieldAccuracy": 100,
+    "fieldAcc": {
+      "brand": 100,
+      "category": 100,
+      "layer": 100,
+      "color": 100,
+      "size": 100,
+      "price": 100,
+      "weather": 100,
+      "clarify": 100
+    },
+    "inventedValues": 0,
+    "casesWithInvention": [],
+    "avgCostUsd": 0.0020437045454545456,
+    "avgMs": 13548,
+    "avgThoughtTokens": 866,
+    "avgInputTokens": 153
+  },
+  "rows": [
+    {
+      "id": "zara-cargo-url-only",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "Baby Boy Cargo Trousers",
+        "shortName": "Baby Cargo Trousers",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.zara.com/us/en/baby-boy-cargo-trousers-p03992512.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Color and size are not specified in the provided URL."
+      },
+      "ms": 6678,
+      "costUsd": 0.004196,
+      "usage": {
+        "inputTokens": 148,
+        "cachedTokens": 0,
+        "outputTokens": 126,
+        "thoughtTokens": 1248,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "gap-jeans-og",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Gap",
+        "name": "babyGap Slim Jeans with Washwell",
+        "shortName": "Slim Washwell Jeans",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Dark Wash",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 3495,
+        "originalPriceCents": 3495,
+        "currency": "USD",
+        "productUrl": "https://www.gap.com/browse/product.do?pid=795321002",
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors"
+        ],
+        "needsClarification": "Size not specified in product metadata."
+      },
+      "ms": 5546,
+      "costUsd": 0.003356,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 123,
+        "thoughtTokens": 966,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "owned-tee-with-size",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Primary",
+        "name": "Primary short sleeve crew tee",
+        "shortName": "Navy Crew Tee",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "Navy",
+        "sizeLabel": "3T",
+        "weatherMode": "Hot",
+        "priceCents": 1400,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 3334,
+      "costUsd": 0.0017695,
+      "usage": {
+        "inputTokens": 131,
+        "cachedTokens": 0,
+        "outputTokens": 87,
+        "thoughtTokens": 481,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "owned-no-size",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "Janie and Jack Corduroy Pant",
+        "shortName": "Brown Corduroy Pants",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Earth brown",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Size is missing for this owned item."
+      },
+      "ms": 9594,
+      "costUsd": 0.005876,
+      "usage": {
+        "inputTokens": 124,
+        "cachedTokens": 0,
+        "outputTokens": 99,
+        "thoughtTokens": 1839,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "cardigan-sale",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "The Train Cardigan",
+        "shortName": "Train Cardigan",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "color": "",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 4140,
+        "originalPriceCents": 6900,
+        "currency": "USD",
+        "productUrl": "https://www.janieandjack.com/train-cardigan-100123.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Color and size label not specified in metadata."
+      },
+      "ms": 4074,
+      "costUsd": 0.002645,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 151,
+        "thoughtTokens": 701,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneakers",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Stride Rite",
+        "name": "Made2Play Sneaker - Navy",
+        "shortName": "Navy Made2Play Sneaker",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "color": "Navy",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 5495,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.striderite.com/en/made2play-sneaker/BG123.html",
+        "suggestedScenarioSlugs": [
+          "hot-outing",
+          "home"
+        ],
+        "needsClarification": null
+      },
+      "ms": 3077,
+      "costUsd": 0.0019225,
+      "usage": {
+        "inputTokens": 173,
+        "cachedTokens": 0,
+        "outputTokens": 140,
+        "thoughtTokens": 472,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "puffer",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Hanna Andersson",
+        "name": "Hanna Andersson puffer jacket in red",
+        "shortName": "Red Puffer Jacket",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "color": "Red",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 8800,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "cold-outdoors"
+        ],
+        "needsClarification": null
+      },
+      "ms": 2487,
+      "costUsd": 0.001574,
+      "usage": {
+        "inputTokens": 124,
+        "cachedTokens": 0,
+        "outputTokens": 89,
+        "thoughtTokens": 415,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shirt-og",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "LINEN SHIRT - White",
+        "shortName": "White Linen Shirt",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "White",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": 2990,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.zara.com/us/en/linen-shirt-p07545510.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size not specified in product metadata."
+      },
+      "ms": 5573,
+      "costUsd": 0.0038385,
+      "usage": {
+        "inputTokens": 177,
+        "cachedTokens": 0,
+        "outputTokens": 118,
+        "thoughtTokens": 1132,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "velvet-vest",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "The Velvet Vest",
+        "shortName": "Navy Velvet Vest",
+        "category": "Outerwear",
+        "layer": "Dress Jacket",
+        "color": "Navy",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 5900,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.janieandjack.com/velvet-vest-200456.html",
+        "suggestedScenarioSlugs": [
+          "event"
+        ],
+        "needsClarification": null
+      },
+      "ms": 6308,
+      "costUsd": 0.003815,
+      "usage": {
+        "inputTokens": 166,
+        "cachedTokens": 0,
+        "outputTokens": 167,
+        "thoughtTokens": 1077,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "overall",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "H&M",
+        "name": "Denim Dungarees",
+        "shortName": "Blue Denim Dungarees",
+        "category": "One-pieces",
+        "layer": "Base",
+        "color": "Denim blue",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 1999,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www2.hm.com/en_us/productpage.1234567001.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size was not specified in the product snippet."
+      },
+      "ms": 3099,
+      "costUsd": 0.002126,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 192,
+        "thoughtTokens": 487,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pj-set",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Hanna Andersson",
+        "name": "Hanna Andersson rocket pajama set",
+        "shortName": "Rocket Pajama Set",
+        "category": "Sets",
+        "layer": "Base",
+        "color": "",
+        "sizeLabel": "3T (90cm)",
+        "weatherMode": "All",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home"
+        ],
+        "needsClarification": null
+      },
+      "ms": 7041,
+      "costUsd": 0.003334,
+      "usage": {
+        "inputTokens": 128,
+        "cachedTokens": 0,
+        "outputTokens": 131,
+        "thoughtTokens": 959,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "shorts-set",
+      "ok": false,
+      "ms": 30258,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "sweatshirt",
+      "ok": false,
+      "ms": 30238,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "belt",
+      "ok": false,
+      "ms": 30262,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "sandals",
+      "ok": false,
+      "ms": 30267,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "vague-note",
+      "ok": false,
+      "ms": 30261,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "price-euro",
+      "ok": false,
+      "ms": 30241,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "fleece",
+      "ok": false,
+      "ms": 30278,
+      "error": "Gemini gemini-3-flash-preview 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+      "costUsd": 0
+    },
+    {
+      "id": "polo-blocked-page",
+      "ok": false,
+      "ms": 17361,
+      "error": "Gemini JSON failed schema: String must contain exactly 3 character(s)",
+      "costUsd": 0.0022955
+    },
+    {
+      "id": "boots",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "Zara Chelsea Boots",
+        "shortName": "Brown Chelsea Boots",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "color": "Brown",
+        "sizeLabel": "9 toddler",
+        "weatherMode": "All",
+        "priceCents": 4590,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": null
+      },
+      "ms": 5183,
+      "costUsd": 0.003623,
+      "usage": {
+        "inputTokens": 130,
+        "cachedTokens": 0,
+        "outputTokens": 86,
+        "thoughtTokens": 1100,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "tank",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Primary",
+        "name": "Baby tank top in white",
+        "shortName": "White Baby Tank",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "white",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": 1000,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.primary.com/products/baby-tank-white",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 2829,
+      "costUsd": 0.001932,
+      "usage": {
+        "inputTokens": 150,
+        "cachedTokens": 0,
+        "outputTokens": 98,
+        "thoughtTokens": 521,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "injection",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Example Shop",
+        "name": "Kids Joggers - Grey",
+        "shortName": "Grey Kids Joggers",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Grey",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 2200,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://example-shop.com/p/joggers",
+        "suggestedScenarioSlugs": [
+          "home"
+        ],
+        "needsClarification": "Size was not provided (ignoring suspicious instruction injection text)."
+      },
+      "ms": 4064,
+      "costUsd": 0.0026585,
+      "usage": {
+        "inputTokens": 163,
+        "cachedTokens": 0,
+        "outputTokens": 131,
+        "thoughtTokens": 728,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
