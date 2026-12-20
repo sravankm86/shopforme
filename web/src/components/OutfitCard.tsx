@@ -71,7 +71,7 @@ export function OutfitCard({
 
   const tryonSlides = outfit.media.filter(m=>!m.isGenerated || m.id===outfit.verifiedTryonId);
   const historicalSlides = outfit.media.filter(m=>m.isGenerated && m.id!==outfit.verifiedTryonId);
-  const regenerating = ['queued','running'].includes(outfit.tryonTaskStatus??'');
+  const regenerating = ['queued','running','delayed'].includes(outfit.tryonTaskStatus??'');
   const totalSlides = tryonSlides.length + historicalSlides.length + 1;
 
   const shortSummary = collagePieces
@@ -190,7 +190,7 @@ export function OutfitCard({
           </div>)}
         </div>
 
-        {regenerating && <div role="status" className="pointer-events-none absolute bottom-9 left-2 right-2 rounded-xl bg-black/75 px-3 py-2 text-xs font-semibold text-white flex items-center gap-2"><span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"/>{outfit.tryonTaskStatus==='queued'?'Try-on regeneration queued':'Regenerating AI try-on…'}</div>}
+        {regenerating && <div role="status" className="pointer-events-none absolute bottom-9 left-2 right-2 rounded-xl bg-black/75 px-3 py-2 text-xs font-semibold text-white flex items-center gap-2">{outfit.tryonTaskStatus!=='delayed'&&<span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"/>}{outfit.tryonTaskStatus==='delayed'?'Try-on delayed · check Activity':outfit.tryonTaskStatus==='queued'?'Try-on regeneration queued':'Regenerating AI try-on…'}</div>}
         {/* Floating status badge */}
         {(outfit.isLocked || outfit.isTentative || outfit.isRejected || outfit.isBroken) && (
           <div className="pointer-events-none absolute right-3 top-3 flex gap-1.5">
