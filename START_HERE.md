@@ -46,5 +46,6 @@ schema/                 postgres.sql (canonical 7-table 3NF), airtable-mapping.m
 setup/                  Airtable provisioning, _airtable.py, try-on upload, and migrate_to_postgres.py ETL
 interface/              Airtable custom elements (source.tsx, settings.tsx), shared lib/domain.ts DTOs, and tests
 web/                    Next.js App Router PWA + Drizzle (Neon) + R2 + Auth.js + Inngest + Gemini harness
+web/evals/              offline evals for the AI features; how to run them: web/evals/EVALS.md
 docs/                   MIGRATION_ADR.md (locked architecture) and MIGRATION_PREREQUISITES.md (account setup)
 ```
