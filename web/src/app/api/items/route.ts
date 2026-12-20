@@ -1,3 +1,4 @@
+import { validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest) {
     .where(and(eq(users.id, data.userId), eq(users.householdId, session.householdId)))
     .limit(1);
   if (!owner) return badRequest('Target member not found in household');
+
+  if(!await validateScenarioIds(session.householdId,data.userId,data.scenarioIds))return badRequest('Choose occasions for this profile.');
 
   // Deterministic deduplication check against user's existing items
   if (!data.forceCreate) {
