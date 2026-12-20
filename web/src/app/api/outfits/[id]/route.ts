@@ -3,8 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { activityLog, outfitItems, outfits } from '@/db/schema';
+import { activityLog, outfitItems, outfits, scenarios, users } from '@/db/schema';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
+
+import { inngest } from '@/inngest/client';
+import { compositionDigest } from '@/lib/outfit-integrity';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -62,6 +65,7 @@ export async function PATCH(
     );
   }
 
+  const beforeEdges=await db.select().from(outfitItems).where(eq(outfitItems.outfitId,id));
   if(isCompositionEdit){
     const edges=patch.items??(await db.select({itemId:outfitItems.itemId,role:outfitItems.role}).from(outfitItems).where(eq(outfitItems.outfitId,id))).map(e=>({itemId:e.itemId,role:e.role==='base'?'base' as const:'warm' as const}));
     const linkError=await validateOutfitLinks(session.householdId,existing.userId,patch.scenarioId??existing.scenarioId,edges);
@@ -138,5 +142,24 @@ export async function PATCH(
     });
   }
 
+  const afterEdges=patch.items ? [...new Map(patch.items.map(e=>[e.role+':'+e.itemId,e])).values()] : beforeEdges;
+  const digest=compositionDigest(afterEdges,updated.rejectReason);
+  const visualChange=digest!==compositionDigest(beforeEdges,existing.rejectReason) || updated.scenarioId!==existing.scenarioId;
+  // Only a visual edit of an active look triggers automatic AI (never a lock/reject or unchanged save).
+  // Respect the profile's opt-out and the Home exclusion.
+  if(visualChange && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
+    const [member]=await db.select().from(users).where(and(eq(users.id,updated.userId),eq(users.householdId,session.householdId),eq(users.isActive,true))).limit(1);
+    const [scenario]=await db.select().from(scenarios).where(and(eq(scenarios.id,updated.scenarioId),eq(scenarios.householdId,session.householdId))).limit(1);
+    if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !['home','at home','at-home'].includes(scenario.slug.toLowerCase()) && !['home','at home'].includes(scenario.name.toLowerCase())){
+      const [run]=await db.insert(activityLog).values({householdId:session.householdId,userId:updated.userId,
+        kind:'agent_run',jobName:'generate_tryon',status:'queued',title:'Regenerate AI try-on',outfitId:id,
+        triggerSource:'pwa',payload:{expectedDigest:digest,automatic:true}}).returning();
+      try{
+        await inngest.send({id:run.id,name:'wardrobe/tryon.generate',data:{runId:run.id,householdId:session.householdId,userId:updated.userId,outfitId:id,expectedDigest:digest}});
+      }catch(err){
+        await db.update(activityLog).set({status:'failed',body:err instanceof Error?err.message:'Could not queue try-on regeneration',finishedAt:new Date()}).where(and(eq(activityLog.id,run.id),eq(activityLog.status,'queued')));
+      }
+    }
+  }
   return NextResponse.json({ outfit: updated });
 }

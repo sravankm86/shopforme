@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ const TriggerSchema = z.object({
     'easy_intake',
     'check_connection',
   ]),
+  retryRunId: z.string().uuid().optional(),
   scenarioId: z.string().uuid().optional(),
   itemId: z.string().uuid().optional(),
   outfitId: z.string().uuid().optional(),
@@ -49,7 +51,23 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return badRequest(parsed.error.issues[0]?.message ?? 'Invalid agent trigger payload');
   }
-  const data = parsed.data;
+  let data = parsed.data;
+  const db = getDb();
+  if (data.retryRunId) {
+    const [original] = await db.select().from(activityLog).where(and(
+      eq(activityLog.id,data.retryRunId),eq(activityLog.householdId,session.householdId),
+      eq(activityLog.userId,data.userId),eq(activityLog.kind,'agent_run'),
+      eq(activityLog.jobName,data.job),inArray(activityLog.status,['failed','dismissed']),
+    )).limit(1);
+    if (!original) return badRequest('Only failed or cancelled tasks for this profile can be retried.');
+    const payload=original.payload as Record<string,unknown>;
+    const restored=TriggerSchema.safeParse({userId:data.userId,job:data.job,retryRunId:data.retryRunId,
+      itemId:original.itemId??undefined,outfitId:original.outfitId??undefined,
+      scenarioId:payload.scenarioId??undefined,stage:payload.stage??undefined,rawInput:payload.rawInput??undefined});
+    if(!restored.success) return badRequest('Original task details are unavailable. Start a new task instead.');
+    if (['build_outfits','discover_shopping'].includes(data.job) && !Object.hasOwn(payload,'scenarioId')) return badRequest('Original occasion scope is unavailable. Start a new task instead.');
+    data=restored.data;
+  }
   if (data.job === 'judge_watchlist' && !data.itemId) {
     return badRequest('itemId is required to judge a watchlist item.');
   }
@@ -60,7 +78,6 @@ export async function POST(req: NextRequest) {
     return badRequest('Paste a link or short product note for Easy Add.');
   }
 
-  const db = getDb();
   const [owner] = await db
     .select({ id: users.id })
     .from(users)
@@ -106,9 +123,13 @@ export async function POST(req: NextRequest) {
   // A connection check is deliberately repeatable, including after a failed registration.
   if (duplicate && data.job !== 'check_connection') return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
 
+  // One retry per original task, even for simultaneous requests; retry a failed child separately.
+  const retryHex = data.retryRunId ? createHash('sha256').update('retry:'+data.retryRunId).digest('hex') : null;
+  const retryId=retryHex ? [retryHex.slice(0,8),retryHex.slice(8,12),'4'+retryHex.slice(13,16),'8'+retryHex.slice(17,20),retryHex.slice(20,32)].join('-') : undefined;
   const [run] = await db
     .insert(activityLog)
     .values({
+      ...(retryId?{id:retryId}:{}),
       householdId: session.householdId,
       userId: data.userId,
       kind: 'agent_run',
@@ -122,10 +143,12 @@ export async function POST(req: NextRequest) {
       payload: {
         scenarioId: data.scenarioId ?? null,
         stage: data.stage,
+        ...(data.retryRunId ? {retryOf:data.retryRunId} : {}),
         ...(data.job === 'easy_intake' ? {rawInput: data.rawInput?.trim()} : {}),
       },
     })
-    .returning();
+    .onConflictDoNothing({target:activityLog.id}).returning();
+  if(!run) return NextResponse.json({ok:true,runId:retryId,alreadyQueued:true}, {status:202});
 
   const eventName = EVENT_BY_JOB[data.job];
   try {

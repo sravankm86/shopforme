@@ -1030,6 +1030,17 @@ export function InboxAgentsSheet({
     } finally { setBusyId(null); }
   }
 
+  async function retryRun(run: ActivityRecord) {
+    if (!window.confirm(run.jobName==='check_connection'?'Retry the worker connection check?':'Retry this task? It may use paid AI and will use the current wardrobe.')) return;
+    setBusyId(run.id);setError(null);
+    try {
+      const res=await fetch('/api/agents/trigger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,job:run.jobName,retryRunId:run.id})});
+      const json=await res.json();if(!res.ok)throw new Error(json.error||'Could not retry task');
+      await onRefresh();
+    }catch(err){setError(err instanceof Error?err.message:'Could not retry task');await onRefresh();}
+    finally{setBusyId(null);}
+  }
+
   const totalInput = agentRuns.reduce((s, r) => s + (r.inputTokens || 0), 0);
   const totalOutput = agentRuns.reduce((s, r) => s + (r.outputTokens || 0), 0);
 
@@ -1168,6 +1179,8 @@ export function InboxAgentsSheet({
                     </div>
                     {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status.</p>}
                     {canCancelQueuedRun(run) && <button type="button" className="ui-button" disabled={busyId!==null} onClick={()=>cancelQueuedRun(run.id)}>{busyId===run.id?'Cancelling…':'Cancel queued task'}</button>}
+                    {['failed','dismissed'].includes(run.status) && !agentRuns.some(a=>a.retryOf===run.id) && ['build_outfits','judge_watchlist','discover_shopping','generate_tryon','easy_intake','check_connection'].includes(run.jobName??'') && <button type="button" className="ui-button" disabled={busyId!==null} onClick={()=>retryRun(run)}>{busyId===run.id?'Retrying…':'Retry task'}</button>}
+                    {agentRuns.some(a=>a.retryOf===run.id)&&<p className="text-xs text-[var(--muted)]">Retried · see newer task above</p>}
                     {run.body && <p className="text-xs opacity-75">{run.body}</p>}
                     <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                       <span>{new Date(run.createdAt).toLocaleString()}</span>

@@ -14,7 +14,7 @@ import {
 } from './Icons';
 import { OutfitGallery } from './OutfitGallery';
 import { Explore } from './Explore';
-import { activitySummary, runIsActive, statusLabel } from './ui-model';
+import { activitySummary, runIsActive, statusLabel, outfitAccuracyFlags } from './ui-model';
 import { SettingsModal } from './SettingsModal';
 import {
   AddItemSheet,
@@ -37,6 +37,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
   const [weatherFilter, setWeatherFilter] = useState<'All' | 'Hot' | 'Cold'>('All');
+  const [accuracyOnly,setAccuracyOnly]=useState(false);
   const [statusFilter, setStatusFilter] = useState<OutfitStatusFilter>('live');
 
   const [exploring, setExploring] = useState(false);
@@ -110,7 +111,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       setData(null);
       setScenarioFilter('all');
       setWeatherFilter('All');
-      setStatusFilter('live');
+      setStatusFilter('live');setAccuracyOnly(false);
       setSelectedPiece(null);
       setSelectedWatchlist(null);
       setWatchlistScenarioId(null);
@@ -155,7 +156,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
     setTab(next);setSelectedPiece(null);setSelectedWatchlist(null);setWatchlistScenarioId(null);setExploring(false);
   };
   const openInbox = (mode?: 'questions'|'agents') => {setInboxTab(mode);setShowInbox(true);};
-  const resetFilters = () => {setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
+  const resetFilters = () => {setAccuracyOnly(false);setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
 
   const itemById = useMemo(
     () => new Map((data?.items ?? []).map((i) => [i.id, i])),
@@ -181,13 +182,14 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
     return list.filter((o) => {
       if (scenarioFilter !== 'all' && o.scenarioId !== scenarioFilter) return false;
       if (!outfitMatchesWeather(o, itemById, weatherFilter)) return false;
+      if (accuracyOnly && !outfitAccuracyFlags(o,itemById).length) return false;
       if (statusFilter === 'live') return o.isLive;
       if (statusFilter === 'locked') return o.isLocked && o.isLive;
       if (statusFilter === 'tentative') return o.isTentative && !o.isRejected && !o.isRetired;
       if (statusFilter === 'rejected') return o.isRejected;
       return true;
     });
-  }, [data?.outfits, scenarioFilter, weatherFilter, statusFilter, itemById]);
+  }, [data?.outfits, scenarioFilter, weatherFilter, statusFilter, itemById, accuracyOnly]);
 
   const openQuestionsCount = useMemo(
     () => (data?.questions ?? []).filter((q) => q.status === 'open').length,
@@ -292,7 +294,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const activity = activitySummary(data.agentRuns);
   const activityText = [activity.queued ? `${activity.queued} queued` : '', activity.running ? `${activity.running} running` : '', activity.delayed ? `${activity.delayed} delayed` : ''].filter(Boolean).join(' · ');
   const statusNames: Record<OutfitStatusFilter,string> = {live:'Active',locked:'Locked',tentative:'Watchlist outfits',rejected:'Rejected',all:'All statuses'};
-  const filtersChanged = scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
+  const accuracyCount=data.outfits.filter(o=>o.isLive&&outfitAccuracyFlags(o,itemById).length>0).length;
+  const filtersChanged = accuracyOnly || scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -325,6 +328,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
               <button type="button" className="ui-button" onClick={()=>{scrollTarget.current=0;setExploring(true)}}>Explore →</button>
               <button type="button" aria-label="Generate outfits" className="ui-button ui-primary ml-auto" onClick={()=>{setGenerateError(null);setShowGenerate(true)}}><SparklesIcon size={16}/><span className="generate-label">Generate</span></button>
             </div>
+            {(accuracyCount>0||accuracyOnly)&&<button type="button" className="ui-chip" aria-pressed={accuracyOnly} onClick={()=>{setAccuracyOnly(v=>!v);setStatusFilter('live');setScenarioFilter('all');setWeatherFilter('All')}}>Review outfit accuracy · {accuracyCount}</button>}
             <div className="occasion-toolbar">
               <button type="button" className="ui-chip" aria-pressed={scenarioFilter==='all'} onClick={()=>setScenarioFilter('all')}>All occasions</button>
               {activeScenarios.map(sc=><button key={sc.id} type="button" className="ui-chip" aria-pressed={scenarioFilter===sc.id} onClick={()=>setScenarioFilter(sc.id)}>{sc.name}</button>)}

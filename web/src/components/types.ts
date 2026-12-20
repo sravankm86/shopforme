@@ -147,6 +147,9 @@ export interface OutfitRecord {
   isBroken: boolean;
   isLive: boolean;
   tryonSignature: string | null;
+  verifiedTryonId?: string | null;
+  staleTryonId?: string | null;
+  tryonTaskStatus?: string | null;
   tryonGeneratedBy: string | null;
   lastUpdatedBy: string;
   items: OutfitEdge[];
@@ -184,6 +187,7 @@ export interface ActivityRecord {
   answerText: string | null;
   jobName: string | null;
   triggerSource: string | null;
+  retryOf?: string | null;
   modelName: string | null;
   itemId: string | null;
   outfitId: string | null;
