@@ -175,6 +175,9 @@ export async function GET(req: NextRequest) {
         liveUsage.set(e.itemId, set);
       }
     }
+    const activeTryon=userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id&&['queued','running'].includes(a.status));
+    const taskStatus=activeTryon ? ((Date.now()-activeTryon.createdAt.getTime()>(activeTryon.status==='queued'?10:60)*60000)?'delayed':activeTryon.status) :
+      userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id)?.status??null;
     const rawReasons = o.rejection_reasons;
     const reasons = Array.isArray(rawReasons)
       ? rawReasons.map(String)
@@ -195,8 +198,7 @@ export async function GET(req: NextRequest) {
       isTentative: Boolean(o.is_tentative),
       isBroken: Boolean(o.is_broken),
       isLive,
-      tryonTaskStatus: userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id&&['queued','running'].includes(a.status))?.status ??
-        userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id)?.status ?? null,
+      tryonTaskStatus: taskStatus,
       tryonSignature: o.tryon_signature ? String(o.tryon_signature) : null,
       ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.reject_reason ?? "")),
       tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,

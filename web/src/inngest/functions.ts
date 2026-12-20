@@ -1149,7 +1149,7 @@ export const generateTryonJob = inngest.createFunction(
             tryonGeneratedBy: tryonModel,
             updatedAt: new Date(),
           })
-          .where(and(eq(outfits.id, outfitId),eq(outfits.updatedAt,latest.updatedAt)));
+          .where(and(eq(outfits.id, outfitId),sql`date_trunc('milliseconds', ${outfits.updatedAt}) = ${latest.updatedAt.toISOString()}::timestamptz`));
 
         await markRunStatus(runId, 'succeeded', {
           body: `Generated AI try-on for outfit #${outfit.outfitNumber}.`,
