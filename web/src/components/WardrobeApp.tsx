@@ -14,7 +14,7 @@ import {
 } from './Icons';
 import { OutfitGallery } from './OutfitGallery';
 import { Explore } from './Explore';
-import { runIsActive, statusLabel } from './ui-model';
+import { activitySummary, runIsActive, statusLabel } from './ui-model';
 import { SettingsModal } from './SettingsModal';
 import {
   AddItemSheet,
@@ -204,9 +204,9 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: activeUserId, job, ...extra }),
         });
-        const json = (await res.json()) as { error?: string };
+        const json = (await res.json()) as { error?: string; alreadyQueued?: boolean };
         if (!res.ok) throw new Error(json.error || 'Could not start task');
-        flashToast('Task queued · check Activity');
+        flashToast(json.alreadyQueued?'Task already queued · check Activity':'Task queued · check Activity');
         await loadWardrobe(activeUserId);
       } finally {
         pendingJobs.current.delete(key);
@@ -266,6 +266,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const screenTitle = tab === 'outfits' ? 'Outfits' : tab === 'wardrobe' ? 'Wardrobe' : 'Shop';
   const latestRun = data.agentRuns[0];
   const activityRun = activeRuns[0] ?? latestRun;
+  const activity = activitySummary(data.agentRuns);
+  const activityText = [activity.queued ? `${activity.queued} queued` : '', activity.running ? `${activity.running} running` : '', activity.delayed ? `${activity.delayed} delayed` : ''].filter(Boolean).join(' · ');
   const statusNames: Record<OutfitStatusFilter,string> = {live:'Active',locked:'Locked',tentative:'Watchlist outfits',rejected:'Rejected',all:'All statuses'};
   const filtersChanged = scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
   return (
@@ -291,7 +293,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       </header>
       <main className="app-main space-y-5">
         {loadError && <div className="activity-strip" role="alert"><span>Could not refresh: {loadError}</span><button type="button" className="ui-button" onClick={()=>loadWardrobe(activeUserId)}>Retry</button></div>}
-        {activityRun && <div className="activity-strip"><span><strong>{activeRuns.length?activeRuns.length+' task'+(activeRuns.length===1?'':'s')+' in progress':statusLabel(activityRun.status)}</strong><span className="text-[var(--muted)]"> · {activityRun.title}</span></span><button type="button" className="ui-button" onClick={()=>openInbox('agents')}>Activity →</button></div>}
+        {activityRun && (activeRuns.length>0 || activityRun.status==='failed' || activityRun.status==='partial') && <button type="button" className="task-indicator" onClick={()=>openInbox('agents')}><span>{activityText || statusLabel(activityRun.status)}</span><span>Activity →</span></button>}
         {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>setExploring(false)} onSelectItem={openItem} onOpenWatchlist={(item,scenarioId)=>{setSelectedWatchlist(item);setWatchlistScenarioId(scenarioId);setTab('shopping')}}/></div>}
         {tab==='outfits' && !exploring && <div className="space-y-5">
             <div className="toolbar outfit-tools">
