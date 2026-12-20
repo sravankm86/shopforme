@@ -37,6 +37,7 @@ export async function PATCH(
   }
   const patch = parsed.data;
   const db = getDb();
+  if (patch.isActive===false && !session.members.some(m=>m.isActive&&m.id!==id)) return badRequest('Keep at least one active family profile.');
 
   const nextUpdate: Partial<typeof users.$inferInsert> = {
     updatedAt: new Date(),
