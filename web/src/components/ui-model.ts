@@ -49,8 +49,8 @@ export function statusLabel(status: string) {
 
 // The migrated Airtable "ai" flag meant AI enabled, not automatic generation.
 // Unknown legacy values use the non-automatic option; never start jobs as a side effect.
-export function normalizeTryonMode(value: string | null | undefined): 'off' | 'on_demand' | 'auto' {
-  return value === 'off' || value === 'auto' || value === 'on_demand' ? value : 'on_demand';
+export function normalizeTryonMode(value: string | null | undefined): 'off' | 'ai' {
+  return value === 'ai' || value === 'on_demand' ? 'ai' : 'off';
 }
 
 export function runDelayed(run: ActivityRecord, now = Date.now()): boolean {
