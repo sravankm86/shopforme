@@ -24,9 +24,7 @@ export async function GET(req: NextRequest) {
   const requestedUserId = req.nextUrl.searchParams.get('userId');
   const activeUser =
     activeMembers.find((m) => m.id === requestedUserId) ??
-    session.members.find((m) => m.id === requestedUserId) ??
-    activeMembers[0] ??
-    session.members[0];
+    activeMembers[0];
 
   if (!activeUser) {
     return NextResponse.json({ error: 'No household users found' }, { status: 404 });
