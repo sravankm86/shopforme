@@ -1,3 +1,4 @@
+import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -54,13 +55,18 @@ export async function PATCH(
   // Enforce Locked composition protection
   const isCompositionEdit =
     patch.items !== undefined || patch.scenarioId !== undefined || patch.name !== undefined;
-  if (existing.isLocked && isCompositionEdit && patch.isLocked !== false) {
+  if (existing.isLocked && (isCompositionEdit || patch.isRejected!==undefined || patch.isRetired!==undefined || patch.rejectReason!==undefined || patch.rejectionReasons!==undefined)) {
     return NextResponse.json(
       { error: 'Unlock this outfit before editing its pieces or occasion.' },
       { status: 409 },
     );
   }
 
+  if(isCompositionEdit){
+    const edges=patch.items??(await db.select({itemId:outfitItems.itemId,role:outfitItems.role}).from(outfitItems).where(eq(outfitItems.outfitId,id))).map(e=>({itemId:e.itemId,role:e.role==='base'?'base' as const:'warm' as const}));
+    const linkError=await validateOutfitLinks(session.householdId,existing.userId,patch.scenarioId??existing.scenarioId,edges);
+    if(linkError)return badRequest(linkError);
+  }
   const nextUpdate: Partial<typeof outfits.$inferInsert> = {
     updatedAt: new Date(),
   };
