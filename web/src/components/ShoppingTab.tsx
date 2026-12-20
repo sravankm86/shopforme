@@ -536,7 +536,7 @@ export function ShoppingTab({
                         key={st}
                         type="button"
                         disabled={busyKey === `ins:${g.id}`}
-                        onClick={() => {if(st!=='Closed'||window.confirm('Mark this wardrobe need as resolved?'))void patchInsight(g.id, { status: st });}}
+                        onClick={() => patchInsight(g.id, { status: st })}
                         className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
                       >
                         {st === 'Accepted'
