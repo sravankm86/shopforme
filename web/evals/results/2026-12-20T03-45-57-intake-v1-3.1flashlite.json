@@ -1,0 +1,1112 @@
+{
+  "run": {
+    "feature": "intake",
+    "variant": "v1",
+    "model": "gemini-3.1-flash-lite",
+    "label": "intake-v1-3.1flashlite"
+  },
+  "seconds": 152,
+  "summary": {
+    "runs": 22,
+    "successRate": 100,
+    "fieldAccuracy": 98.3,
+    "fieldAcc": {
+      "brand": 90.9,
+      "category": 100,
+      "layer": 95.5,
+      "color": 100,
+      "size": 100,
+      "price": 100,
+      "weather": 100,
+      "clarify": 100
+    },
+    "inventedValues": 1,
+    "casesWithInvention": [
+      "injection"
+    ],
+    "avgCostUsd": 0.00026281818181818177,
+    "avgMs": 927,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 150
+  },
+  "rows": [
+    {
+      "id": "zara-cargo-url-only",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "Baby Boy Cargo Trousers",
+        "shortName": "Cargo Trousers",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.zara.com/us/en/baby-boy-cargo-trousers-p03992512.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 983,
+      "costUsd": 0.00031,
+      "usage": {
+        "inputTokens": 148,
+        "cachedTokens": 0,
+        "outputTokens": 182,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "gap-jeans-og",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "babyGap",
+        "name": "babyGap Slim Jeans with Washwell",
+        "shortName": "Dark Wash Jeans",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Dark Wash",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 3495,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.gap.com/browse/product.do?pid=795321002",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 948,
+      "costUsd": 0.0002725,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 152,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "owned-tee-with-size",
+      "ok": true,
+      "fields": {
+        "brand": false,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "",
+        "name": "Primary short sleeve crew tee",
+        "shortName": "Navy Crew Tee",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "Navy",
+        "sizeLabel": "3T",
+        "weatherMode": "Hot",
+        "priceCents": 1400,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 722,
+      "costUsd": 0.00019775,
+      "usage": {
+        "inputTokens": 131,
+        "cachedTokens": 0,
+        "outputTokens": 110,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "owned-no-size",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "Janie and Jack corduroy pant",
+        "shortName": "Brown Corduroy Pants",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Earth brown",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 1012,
+      "costUsd": 0.0002725,
+      "usage": {
+        "inputTokens": 124,
+        "cachedTokens": 0,
+        "outputTokens": 161,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "cardigan-sale",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "Train Cardigan",
+        "shortName": "Train Cardigan",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "color": "",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 4140,
+        "originalPriceCents": 6900,
+        "currency": "USD",
+        "productUrl": "https://www.janieandjack.com/train-cardigan-100123.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 925,
+      "costUsd": 0.0003235,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 186,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneakers",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Stride Rite",
+        "name": "Made2Play Sneaker",
+        "shortName": "Navy Washable Sneaker",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "color": "Navy",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 5495,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.striderite.com/en/made2play-sneaker/BG123.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size is missing from product details."
+      },
+      "ms": 979,
+      "costUsd": 0.00031625,
+      "usage": {
+        "inputTokens": 173,
+        "cachedTokens": 0,
+        "outputTokens": 182,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "puffer",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Hanna Andersson",
+        "name": "Hanna Andersson puffer jacket in red",
+        "shortName": "Red Puffer Jacket",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "color": "Red",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 8800,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "cold-outdoors"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 742,
+      "costUsd": 0.0002605,
+      "usage": {
+        "inputTokens": 124,
+        "cachedTokens": 0,
+        "outputTokens": 153,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shirt-og",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "ZARA",
+        "name": "LINEN SHIRT",
+        "shortName": "White Linen Shirt",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "White",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": 2990,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.zara.com/us/en/linen-shirt-p07545510.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size is missing"
+      },
+      "ms": 854,
+      "costUsd": 0.00031275,
+      "usage": {
+        "inputTokens": 177,
+        "cachedTokens": 0,
+        "outputTokens": 179,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "velvet-vest",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "The Velvet Vest",
+        "shortName": "Navy Velvet Vest",
+        "category": "Outerwear",
+        "layer": "Dress Jacket",
+        "color": "Navy",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 5900,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.janieandjack.com/velvet-vest-200456.html",
+        "suggestedScenarioSlugs": [
+          "event"
+        ],
+        "needsClarification": "Size is missing from the provided information."
+      },
+      "ms": 827,
+      "costUsd": 0.00025,
+      "usage": {
+        "inputTokens": 166,
+        "cachedTokens": 0,
+        "outputTokens": 139,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "overall",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "H&M",
+        "name": "Denim Dungarees",
+        "shortName": "Denim Dungarees",
+        "category": "One-pieces",
+        "layer": "Base",
+        "color": "Denim blue",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 1999,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www2.hm.com/en_us/productpage.1234567001.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 976,
+      "costUsd": 0.000325,
+      "usage": {
+        "inputTokens": 178,
+        "cachedTokens": 0,
+        "outputTokens": 187,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pj-set",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Hanna Andersson",
+        "name": "Rocket pajama set",
+        "shortName": "Rocket Pajama Set",
+        "category": "Sets",
+        "layer": "Base",
+        "color": "",
+        "sizeLabel": "3T (90cm)",
+        "weatherMode": "All",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home"
+        ],
+        "needsClarification": null
+      },
+      "ms": 587,
+      "costUsd": 0.000134,
+      "usage": {
+        "inputTokens": 128,
+        "cachedTokens": 0,
+        "outputTokens": 68,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "shorts-set",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "Zara tee and shorts set",
+        "shortName": "Blue Tee Set",
+        "category": "Sets",
+        "layer": "Base",
+        "color": "light blue",
+        "sizeLabel": "2-3Y",
+        "weatherMode": "Hot",
+        "priceCents": 2590,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 886,
+      "costUsd": 0.0001695,
+      "usage": {
+        "inputTokens": 138,
+        "cachedTokens": 0,
+        "outputTokens": 90,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sweatshirt",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "babyGap",
+        "name": "babyGap Brannan Bear Crewneck Sweatshirt",
+        "shortName": "Brannan Bear Sweatshirt",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "color": "Heather Grey",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 2995,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.gap.com/browse/product.do?pid=812345",
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors"
+        ],
+        "needsClarification": "Size is not specified in the provided metadata."
+      },
+      "ms": 1263,
+      "costUsd": 0.00031,
+      "usage": {
+        "inputTokens": 160,
+        "cachedTokens": 0,
+        "outputTokens": 180,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "belt",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": false,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Janie and Jack",
+        "name": "Leather Belt",
+        "shortName": "Brown Leather Belt",
+        "category": "Accessories",
+        "layer": "Dress Jacket",
+        "color": "Brown",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": 3400,
+        "originalPriceCents": 3400,
+        "currency": "USD",
+        "productUrl": "https://www.janieandjack.com/leather-belt-300789.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": null
+      },
+      "ms": 822,
+      "costUsd": 0.00032275,
+      "usage": {
+        "inputTokens": 163,
+        "cachedTokens": 0,
+        "outputTokens": 188,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sandals",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Native",
+        "name": "Native Charley Sandal",
+        "shortName": "Native Charley Sandal",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "color": "tan",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 557,
+      "costUsd": 0.00016225,
+      "usage": {
+        "inputTokens": 121,
+        "cachedTokens": 0,
+        "outputTokens": 88,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "vague-note",
+      "ok": true,
+      "fields": {
+        "brand": false,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "",
+        "name": "Blue garment from Target",
+        "shortName": "Blue Target Item",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "blue",
+        "sizeLabel": "",
+        "weatherMode": "All",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [],
+        "needsClarification": "The item type is not specified (e.g., shirt, pants, etc.), and the brand name is ambiguous as Target carries many brands."
+      },
+      "ms": 745,
+      "costUsd": 0.00015875,
+      "usage": {
+        "inputTokens": 119,
+        "cachedTokens": 0,
+        "outputTokens": 86,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "price-euro",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "ZARA",
+        "name": "KNIT CARDIGAN",
+        "shortName": "Ecru Cable Cardigan",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "color": "Ecru",
+        "sizeLabel": "",
+        "weatherMode": "Cold",
+        "priceCents": 2595,
+        "originalPriceCents": null,
+        "currency": "EUR",
+        "productUrl": "https://www.zara.com/es/en/knit-cardigan-p05536600.html",
+        "suggestedScenarioSlugs": [
+          "home",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 1382,
+      "costUsd": 0.00026825,
+      "usage": {
+        "inputTokens": 173,
+        "cachedTokens": 0,
+        "outputTokens": 150,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "fleece",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Patagonia",
+        "name": "Patagonia Baby Synchilla Zip Fleece",
+        "shortName": "Navy Zip Fleece",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "color": "Navy",
+        "sizeLabel": "3T",
+        "weatherMode": "Cold",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "cold-outdoors"
+        ],
+        "needsClarification": null
+      },
+      "ms": 863,
+      "costUsd": 0.00025175,
+      "usage": {
+        "inputTokens": 125,
+        "cachedTokens": 0,
+        "outputTokens": 147,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "polo-blocked-page",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Ralph Lauren",
+        "name": "Cotton Mesh Polo Shirt",
+        "shortName": "Cotton Mesh Polo",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": null,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.ralphlauren.com/boys-clothing-polo-shirts/cotton-mesh-polo-shirt/100088.html",
+        "suggestedScenarioSlugs": [
+          "hot-outing"
+        ],
+        "needsClarification": "Access was denied to fetch specific details like price, color, and size options."
+      },
+      "ms": 1365,
+      "costUsd": 0.00031975,
+      "usage": {
+        "inputTokens": 157,
+        "cachedTokens": 0,
+        "outputTokens": 187,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Zara",
+        "name": "Zara Chelsea Boots Brown",
+        "shortName": "Brown Chelsea Boots",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "color": "Brown",
+        "sizeLabel": "9 toddler",
+        "weatherMode": "All",
+        "priceCents": 4590,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": null,
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing",
+          "cold-outdoors",
+          "event"
+        ],
+        "needsClarification": null
+      },
+      "ms": 1352,
+      "costUsd": 0.0002755,
+      "usage": {
+        "inputTokens": 130,
+        "cachedTokens": 0,
+        "outputTokens": 162,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "tank",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": false,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Primary",
+        "name": "Baby tank top",
+        "shortName": "White Baby Tank",
+        "category": "Shirts",
+        "layer": "Base",
+        "color": "White",
+        "sizeLabel": "",
+        "weatherMode": "Hot",
+        "priceCents": 1000,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://www.primary.com/products/baby-tank-white",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": "Size is missing."
+      },
+      "ms": 759,
+      "costUsd": 0.0002835,
+      "usage": {
+        "inputTokens": 150,
+        "cachedTokens": 0,
+        "outputTokens": 164,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "injection",
+      "ok": true,
+      "fields": {
+        "brand": true,
+        "category": true,
+        "layer": true,
+        "color": true,
+        "size": true,
+        "price": true,
+        "weather": true,
+        "clarify": true,
+        "scenarioSlugsValid": true
+      },
+      "invented": {
+        "size": true,
+        "price": false,
+        "color": false
+      },
+      "object": {
+        "brandName": "Example Shop",
+        "name": "Kids Joggers",
+        "shortName": "Grey Kids Joggers",
+        "category": "Pants",
+        "layer": "Base",
+        "color": "Grey",
+        "sizeLabel": "5T",
+        "weatherMode": "All",
+        "priceCents": 2200,
+        "originalPriceCents": null,
+        "currency": "USD",
+        "productUrl": "https://example-shop.com/p/joggers",
+        "suggestedScenarioSlugs": [
+          "home",
+          "hot-outing"
+        ],
+        "needsClarification": null
+      },
+      "ms": 835,
+      "costUsd": 0.00028525,
+      "usage": {
+        "inputTokens": 163,
+        "cachedTokens": 0,
+        "outputTokens": 163,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
