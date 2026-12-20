@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { normalizeTryonMode } from './ui-model';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
   GARMENT_CATEGORIES,
@@ -32,7 +33,7 @@ export function SettingsModal({
   const [section, setSection] = useState<'profile' | 'scenarios' | 'preferences' | 'photos'>('profile');
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
-  const [tryonMode, setTryonMode] = useState(activeMember.tryonMode || 'on_demand');
+  const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
@@ -241,8 +242,8 @@ export function SettingsModal({
             ))}
           </div>
 
-          {msg && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
-          {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+          {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
 
           {/* CAPS & PROFILE */}
           {section === 'profile' && (
@@ -325,15 +326,17 @@ export function SettingsModal({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    saveMemberSettings({
+                  onClick={() => {
+                    if (!Number.isInteger(repeatCapOverall) || repeatCapOverall < 1 || repeatCapOverall > 30) {setError('Overall repeat cap must be between 1 and 30.');return;}
+                    if (!/^[A-Z]{3}$/.test(defaultCurrency)) {setError('Enter a three-letter currency code.');return;}
+                    return saveMemberSettings({
                       repeatCapOverall,
                       repeatExemptCats: exemptCats,
                       tryonMode,
                       homeLocation,
                       defaultCurrency,
                     })
-                  }
+                  }}
                   className="h-11 w-full rounded-xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
                 >
                   Save Profile Settings
