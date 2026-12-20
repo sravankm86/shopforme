@@ -202,7 +202,10 @@ export function ShoppingTab({
 
   function renderProductCard(it: ItemRecord, detail = false) {
     const thumb = primaryMediaId(it.media);
-    const linkedOutfits = outfits.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired&&o.items.some(e=>e.itemId===it.id)&&(!detail||!scenarioScope||o.scenarioId===scenarioScope));
+    const linkedOutfits = outfits.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired&&!o.isBroken&&o.items.some(e=>e.itemId===it.id)&&(!detail||!scenarioScope||o.scenarioId===scenarioScope));
+    const additionalPicks=linkedOutfits.filter(o=>o.items.some(e=>e.itemId!==it.id&&itemById.get(e.itemId)?.stage==='watchlist')).length;
+    const reason=it.reason.trim();
+    const summary=reason.split(/(?<=[.!?])\s+/)[0]?.slice(0,160)??'';
     const isLiked = it.decision === 'Liked';
     const isPassed = it.decision === 'Passed' || it.isRejected;
 
@@ -243,7 +246,7 @@ export function ShoppingTab({
             )}
             {linkedOutfits.length > 0 && (
               <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] dark:bg-black/75 dark:text-white">
-                {linkedOutfits.length} {linkedOutfits.length === 1 ? 'outfit' : 'outfits'}
+                {linkedOutfits.length} potential {linkedOutfits.length === 1 ? 'outfit' : 'outfits'}
               </span>
             )}
           </div>
@@ -265,6 +268,7 @@ export function ShoppingTab({
             {it.priceCents !== null && (
               <div className="shrink-0 text-right">
                 <p className="text-sm font-semibold">{formatMoney(it.priceCents, it.currency)}</p>
+                <p className="text-[10px] text-[var(--muted)]">Recorded price</p>
                 {it.originalPriceCents && it.originalPriceCents > it.priceCents && (
                   <p className="text-[11px] line-through opacity-50">
                     {formatMoney(it.originalPriceCents, it.currency)}
@@ -274,11 +278,11 @@ export function ShoppingTab({
             )}
           </div>
 
-          {it.reason && (
-            <p className={`${detail?'':'line-clamp-2'} rounded-xl bg-[var(--surface)] px-3 py-2 text-sm text-[var(--muted)] leading-relaxed`}>
-              {it.reason}
-            </p>
-          )}
+          {reason && <div className="rounded-xl bg-[var(--surface)] px-3 py-2 space-y-1 text-sm">
+            <p className="font-semibold text-xs">Why this piece</p><p className="text-[var(--muted)]">{summary}{summary.length<reason.length?'…':''}</p>
+            {summary.length<reason.length&&<details className="text-xs"><summary className="cursor-pointer text-[var(--muted)]">Full evaluation</summary><p className="mt-2 whitespace-pre-wrap">{reason}</p></details>}
+          </div>}
+          {linkedOutfits.length>0&&<p className="text-xs text-[var(--muted)]">{linkedOutfits.length-additionalPicks} potential {linkedOutfits.length-additionalPicks===1?'outfit':'outfits'} with no other watchlist purchases{additionalPicks>0?`; ${additionalPicks} also need other watchlist items`:''}. Suggestions, not confirmed outfits.</p>}
 
           {detail && <div className="space-y-1 text-xs text-[var(--muted)]">
             <p>{it.category}{it.sizeLabel?' · Size '+it.sizeLabel:''}{it.weatherMode?' · '+it.weatherMode+' weather':''}</p>
@@ -310,6 +314,7 @@ export function ShoppingTab({
     return true;
   });
 
+  visibleInsights.sort((a,b)=>({Accepted:0,Open:1,Closed:2,Rejected:3}[a.status]-{Accepted:0,Open:1,Closed:2,Rejected:3}[b.status]));
   const activeScenarios = scenarios.filter((s) => s.isActive);
   const ownedItems = items.filter((i) => i.stage === 'owned' && i.status === 'Kept');
 
@@ -465,6 +470,7 @@ export function ShoppingTab({
             </div>
           )}
 
+          {visibleInsights.length===0&&<div className="empty-state">No needs in this view.</div>}
           {visibleInsights.map((g) => {
             const sc = g.scenarioId ? scenarioById.get(g.scenarioId) : null;
             const evidenceText = [g.problem,g.evidence].join(' ').toLowerCase();
@@ -506,6 +512,7 @@ export function ShoppingTab({
                   </div>
                 </div>
                 <p className="text-sm font-semibold leading-snug">{g.problem}</p>
+                {g.status!=='Closed'&&g.resolverItemIds.length>0&&<p className="text-xs text-[var(--muted)]">Linked pieces do not resolve this need until you choose Resolve.</p>}
                 {namedElsewhere&&<p className="text-xs text-[var(--caution)]">Check occasion · evidence mentions {namedElsewhere.name}.</p>}
                 <details><summary className="cursor-pointer text-xs text-[var(--muted)] font-semibold">Supporting evidence</summary><p className="mt-2 text-xs text-[var(--muted)] whitespace-pre-wrap">{readableEvidence || 'No supporting evidence recorded.'}</p></details>
                 {g.solution && (
@@ -515,7 +522,7 @@ export function ShoppingTab({
                 )}
                 {g.resolverItemIds.length > 0 && (
                   <p className="text-[11px] opacity-70">
-                    Resolved by:{' '}
+                    {g.status==='Closed'?'Resolved by':g.status==='Rejected'?'Previously linked':'Possible solution'}:{' '}
                     {g.resolverItemIds.map(id=>itemById.get(id)).filter((it):it is ItemRecord=>Boolean(it)).map(it=><button key={it.id} type="button" className="underline mr-2" onClick={()=>onSelectLinkedItem(it)}>{shortPieceLabel(it)}</button>)}
                   </p>
                 )}
@@ -529,7 +536,7 @@ export function ShoppingTab({
                         key={st}
                         type="button"
                         disabled={busyKey === `ins:${g.id}`}
-                        onClick={() => patchInsight(g.id, { status: st })}
+                        onClick={() => {if(st!=='Closed'||window.confirm('Mark this wardrobe need as resolved?'))void patchInsight(g.id, { status: st });}}
                         className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
                       >
                         {st === 'Accepted'
@@ -546,7 +553,7 @@ export function ShoppingTab({
                     onClick={() => setResolvingInsight(resolvingInsight?.id === g.id ? null : g)}
                     className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
                   >
-                    Link Piece
+                    Link possible solution
                   </button>
                 </div>
 
