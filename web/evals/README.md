@@ -1,5 +1,7 @@
 # AI evals
 
+**Full guide for running, reading and extending the evals: [EVALS.md](EVALS.md).**
+
 Offline evals for the app's Gemini features, run on an invented toddler wardrobe (`fixtures/`), never on household data.
 
 - `run.ts <plan.json>`: runs each entry in the plan and writes `results/<stamp>-<label>.json` plus one line per run in `results/SUMMARY.md`.
