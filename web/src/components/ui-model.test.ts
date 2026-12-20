@@ -70,3 +70,12 @@ test('outfit integrity flags only actual missing links, unverified imagery, and 
   assert.deepEqual(outfitAccuracyFlags({...o,name:'Evening',verifiedTryonId:'old'},map),[]);
   assert.ok(outfitAccuracyFlags(o,new Map()).includes('Missing linked pieces'));
 });
+
+test('review queue excludes watchlist and archived, flags incomplete active items independently',async()=>{
+  const {wardrobeReviewReasons}=await import('./ui-model.ts');
+  const complete=piece('shirt',{color:'Blue',sizeLabel:'M',scenarioIds:['office'],media:[{id:'photo',isGenerated:false,isPrimary:true}]});
+  assert.deepEqual(wardrobeReviewReasons(complete),[]);
+  assert.deepEqual(wardrobeReviewReasons({...complete,media:[],color:'',scenarioIds:[],status:'Unconfirmed'}),['Missing photo','Missing details','Untagged','Unconfirmed']);
+  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'archived',media:[]}),[]);
+  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'watchlist',media:[]}),[]);
+});
