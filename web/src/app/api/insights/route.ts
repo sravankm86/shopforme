@@ -1,3 +1,4 @@
+import { validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
     .limit(1);
   if (!owner) return badRequest('Target member not found in household');
 
+  if(data.scenarioId&&!await validateScenarioIds(session.householdId,data.userId,[data.scenarioId]))return badRequest('Choose an occasion for this profile.');
   const [created] = await db
     .insert(insights)
     .values({
