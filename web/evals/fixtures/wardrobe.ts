@@ -149,10 +149,11 @@ export const policies = [
 
 export const user = { repeatCapOverall: 5, repeatExemptCats: ['Shoes'] };
 
-export const openGaps = [
-  'No warm coat for cold outdoor play below 50F.',
-  'Only one pair of everyday sneakers is used in most outing looks; need a second pair.',
-  'Dark jeans: only one pair, worn in most cold looks.',
+export const gapRecords = [
+  { problem: 'No warm coat for cold outdoor play below 50F.', category: 'Outerwear', layer: 'Warm' },
+  { problem: 'Only one pair of everyday sneakers is used in most outing looks; need a second pair.', category: 'Shoes', layer: 'Shoes' },
+  { problem: 'Dark jeans: only one pair, worn in most cold looks.', category: 'Pants', layer: 'Base' },
 ];
+export const openGaps = gapRecords.map((g) => g.problem);
 export const brands = ['Janie and Jack', 'Zara', 'Gap', 'Primary', 'Hanna Andersson'];
 export const budgetRules = ['Under $45 per piece; coats and shoes under $90.'];

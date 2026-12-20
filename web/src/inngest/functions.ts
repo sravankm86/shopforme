@@ -562,6 +562,9 @@ export const judgeWatchlistJob = inngest.createFunction(
           },
           owned: ownedItems,
           openGaps: ctx.openInsights.map((g) => g.problem),
+          matchingGaps: ctx.openInsights
+            .filter((g) => (!g.category || g.category === target.category) && (!g.layer || g.layer === target.layer) && (g.category || g.layer))
+            .map((g) => g.problem),
           policies: [
             ...ctx.policies,
             ...(Array.isArray(ctx.user.budgetRules) ? (ctx.user.budgetRules as unknown[]).map((b) => ({ kind: 'budget', statement: typeof b === 'string' ? b : JSON.stringify(b) })) : []),

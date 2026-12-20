@@ -198,6 +198,8 @@ export interface WatchlistInput {
   };
   owned: { id: string; name: string; category: string; layer: string; color: string; weather: string; scenarios: string[] }[];
   openGaps: string[];
+  /** Gaps whose category/layer matches the candidate, worked out in code from the gap records. */
+  matchingGaps?: string[];
   policies: { kind: string; statement: string }[];
   scenarios: { id: string; name: string; slug: string }[];
 }
@@ -525,6 +527,9 @@ export function watchlistPromptV2(input: WatchlistInput) {
     prompt: [
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,
       `Open gaps:\n${input.openGaps.map((g) => `- ${g}`).join('\n') || '- none'}`,
+      input.matchingGaps?.length
+        ? `Gap match (checked in code): W is the kind of piece this open gap asks for: ${input.matchingGaps.join(' | ')}. A piece that fills this gap is not a duplicate, even if a similar one is owned; buy it unless budget or a policy rules it out.`
+        : 'Gap match (checked in code): W is not the kind of piece any open gap asks for.',
       `Policies and budget:\n${input.policies.slice(0, 30).map((p) => `- [${p.kind}] ${p.statement}`).join('\n')}`,
       `Wardrobe size by kind: ${counts}`,
       `Owned ${label[tKind].toLowerCase()} (same kind as W):\n${sameKind.map(line).join('\n') || 'none'}`,

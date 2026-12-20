@@ -1,6 +1,6 @@
 {
-  "note": "Round 5: watchlist v2 on Flash-Lite with low thinking.",
+  "note": "Round 6: watchlist v2 with gap matching done in code (Flash-Lite, no thinking).",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "thinking": { "level": "low" }, "label": "watchlist-v2d-3.1flashlite-think-low" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2e-3.1flashlite" }
   ]
 }

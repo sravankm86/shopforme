@@ -175,6 +175,7 @@ async function evalWatchlist(run: PlanRun) {
           target: { id: tid, ...c.target, currency: 'USD' },
           owned: owned.map((i) => ({ id: i.id, name: i.shortName, category: i.category, layer: i.layer, color: i.color ?? '', weather: i.weatherMode, scenarios: i.scenarioIds })),
           openGaps: W.openGaps,
+          matchingGaps: W.gapRecords.filter((g) => g.category === c.target.category && g.layer === c.target.layer).map((g) => g.problem),
           policies: [...W.policies, { kind: 'limit', statement: W.budgetRules[0] }],
           scenarios: W.scenarios.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
         },
