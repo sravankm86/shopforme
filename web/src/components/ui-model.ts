@@ -82,3 +82,15 @@ export function outfitAccuracyFlags(outfit: OutfitRecord, itemById: Map<string,I
   if(outfit.name && /:\s.*[,·+]/.test(outfit.name)) flags.push('Review recorded composition title');
   return flags;
 }
+
+/** Non-destructive review queue: lifecycle buckets remain distinct. */
+export function wardrobeReviewReasons(item:ItemRecord):string[]{
+  const bucket=wardrobeBucket(item);
+  if(!bucket||bucket==='archived') return [];
+  const reasons:string[]=[];
+  if(!item.media?.length) reasons.push('Missing photo');
+  if(!item.name?.trim() || /^(untitled|unknown|new item|piece)$/i.test(item.name.trim()) || !item.color?.trim() || (!['Accessories'].includes(item.category)&&!item.sizeLabel?.trim())) reasons.push('Missing details');
+  if(!item.scenarioIds?.length) reasons.push('Untagged');
+  if(item.status==='Unconfirmed') reasons.push('Unconfirmed');
+  return reasons;
+}
