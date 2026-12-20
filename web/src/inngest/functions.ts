@@ -1,4 +1,5 @@
 import { google } from '@ai-sdk/google';
+import type { FailureEventArgs } from 'inngest';
 import { generateObject, generateText } from 'ai';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -104,6 +105,24 @@ async function claimQueuedRun(runId: string, householdId: string, userId: string
       eq(activityLog.kind, 'agent_run'), eq(activityLog.status, 'queued'),
     )).returning({ id: activityLog.id });
   return Boolean(claimed);
+}
+
+/** Keep retries visibly running until the executor reports its terminal failure. */
+function failRunAfterRetries(jobName: string) {
+  return async ({ event, error }: FailureEventArgs) => {
+    const input = z.object({
+      runId: z.string().uuid(), householdId: z.string().uuid(), userId: z.string().uuid(),
+    }).safeParse(event.data.event.data);
+    if (!input.success) return;
+    const { runId, householdId, userId } = input.data;
+    await getDb().update(activityLog).set({
+      status: 'failed', body: error.message || 'Background task failed.', finishedAt: new Date(),
+    }).where(and(
+      eq(activityLog.id, runId), eq(activityLog.householdId, householdId), eq(activityLog.userId, userId),
+      eq(activityLog.kind, 'agent_run'), eq(activityLog.jobName, jobName),
+      inArray(activityLog.status, ['queued', 'running']),
+    ));
+  };
 }
 
 async function loadWardrobeContext(householdId: string, userId: string) {
@@ -260,7 +279,7 @@ const EasyIntakeSchema = z.object({
 });
 
 export const easyIntakeJob = inngest.createFunction(
-  { id: 'easy-intake-item', idempotency: 'event.data.runId', retries: 2 },
+  { id: 'easy-intake-item', idempotency: 'event.data.runId', retries: 2, onFailure: failRunAfterRetries('easy_intake') },
   { event: 'wardrobe/item.intake' },
   async ({ event, step }) => {
     const { runId, householdId, userId, rawInput, stage } = event.data as {
@@ -420,8 +439,7 @@ export const easyIntakeJob = inngest.createFunction(
 
       return outcome;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Easy add failed';
-      await markRunStatus(runId, 'failed', { body: msg });
+      // Inngest owns retries; onFailure records only a terminal error.
       throw err;
     }
   },
@@ -450,7 +468,7 @@ const CandidateOutfitsSchema = z.object({
 });
 
 export const buildOutfitsJob = inngest.createFunction(
-  { id: 'build-outfits', idempotency: 'event.data.runId', retries: 1 },
+  { id: 'build-outfits', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('build_outfits') },
   { event: 'wardrobe/outfits.build' },
   async ({ event, step }) => {
     const { runId, householdId, userId, scenarioId } = event.data as {
@@ -635,8 +653,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
       return result;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Build outfits failed';
-      await markRunStatus(runId, 'failed', { body: msg });
+      // Inngest owns retries; onFailure records only a terminal error.
       throw err;
     }
   },
@@ -669,7 +686,7 @@ const WatchlistJudgmentSchema = z.object({
 });
 
 export const judgeWatchlistJob = inngest.createFunction(
-  { id: 'judge-watchlist-item', idempotency: 'event.data.runId', retries: 1 },
+  { id: 'judge-watchlist-item', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('judge_watchlist') },
   { event: 'wardrobe/watchlist.judge' },
   async ({ event, step }) => {
     const { runId, householdId, userId, itemId } = event.data as {
@@ -804,8 +821,7 @@ export const judgeWatchlistJob = inngest.createFunction(
 
       return outcome;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Watchlist judgment failed';
-      await markRunStatus(runId, 'failed', { body: msg });
+      // Inngest owns retries; onFailure records only a terminal error.
       throw err;
     }
   },
@@ -837,7 +853,7 @@ const DiscoveryPicksSchema = z.object({
 });
 
 export const discoverShoppingJob = inngest.createFunction(
-  { id: 'discover-shopping-picks', idempotency: 'event.data.runId', retries: 1 },
+  { id: 'discover-shopping-picks', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('discover_shopping') },
   { event: 'wardrobe/shopping.discover' },
   async ({ event, step }) => {
     const { runId, householdId, userId } = event.data as {
@@ -948,8 +964,7 @@ export const discoverShoppingJob = inngest.createFunction(
 
       return result;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Discovery failed';
-      await markRunStatus(runId, 'failed', { body: msg });
+      // Inngest owns retries; onFailure records only a terminal error.
       throw err;
     }
   },
@@ -960,7 +975,7 @@ export const discoverShoppingJob = inngest.createFunction(
 // ───────────────────────────────────────────────────────────────────────────
 
 export const generateTryonJob = inngest.createFunction(
-  { id: 'generate-outfit-tryon', idempotency: 'event.data.runId', retries: 1 },
+  { id: 'generate-outfit-tryon', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('generate_tryon') },
   { event: 'wardrobe/tryon.generate' },
   async ({ event, step }) => {
     const { runId, householdId, userId, outfitId } = event.data as {
@@ -1138,8 +1153,7 @@ export const generateTryonJob = inngest.createFunction(
 
       return outcome;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Try-on generation failed';
-      await markRunStatus(runId, 'failed', { body: msg });
+      // Inngest owns retries; onFailure records only a terminal error.
       throw err;
     }
   },
@@ -1147,7 +1161,7 @@ export const generateTryonJob = inngest.createFunction(
 
 /** No model, shopping request, or data mutation outside the diagnostic activity row. */
 export const checkWorkerConnection = inngest.createFunction(
-  { id: 'check-worker-connection', retries: 0, idempotency: 'event.data.runId' },
+  { id: 'check-worker-connection', retries: 0, idempotency: 'event.data.runId', onFailure: failRunAfterRetries('check_connection') },
   { event: 'wardrobe/connection.check' },
   async ({ event, step }) => {
     const { runId, householdId, userId } = event.data as {
