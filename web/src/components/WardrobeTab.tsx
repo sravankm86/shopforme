@@ -13,7 +13,7 @@ import {
 import { ItemDetailsEditor } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
 import { ScenarioIcon } from './Icons';
-import { wardrobeBucket, type WardrobeBucket } from './ui-model';
+import { wardrobeBucket, wardrobeReviewReasons, type WardrobeBucket } from './ui-model';
 import { RejectionSheet } from './Sheets';
 import {
   GARMENT_CATEGORIES,
@@ -64,7 +64,8 @@ export function WardrobeTab({
 }) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | GarmentCategory>('All');
-  const [statusFilter, setStatusFilter] = useState<WardrobeBucket>('owned');
+  const [statusFilter, setStatusFilter] = useState<WardrobeBucket|'attention'>('owned');
+  const [reviewFilter,setReviewFilter]=useState('all');
   const [scenarioFilter, setScenarioFilter] = useState('all');
   const [weatherFilter, setWeatherFilter] = useState('all');
   const [usageFilter, setUsageFilter] = useState('all');
@@ -72,7 +73,10 @@ export function WardrobeTab({
   const wardrobeItems = items.filter((i) => i.stage !== 'watchlist');
 
   const visible = wardrobeItems.filter((it) => {
-    if (wardrobeBucket(it) !== statusFilter) return false;
+    if(statusFilter==='attention'){
+      const reasons=wardrobeReviewReasons(it);
+      if (!reasons.length || (reviewFilter!=='all'&&!reasons.includes(reviewFilter))) return false;
+    }else if (wardrobeBucket(it) !== statusFilter) return false;
     if (scenarioFilter !== 'all' && (scenarioFilter === 'untagged' ? it.scenarioIds.length > 0 : !it.scenarioIds.includes(scenarioFilter))) return false;
     if (weatherFilter !== 'all' && it.weatherMode !== weatherFilter && it.weatherMode !== 'All') return false;
     if (usageFilter === 'unused' && it.liveUsageCount !== 0) return false;
@@ -116,7 +120,12 @@ export function WardrobeTab({
       </div>
 
       <div className="toolbar">
-        {([['owned','Owned'],['ordered','Ordered'],['review','To review'],['archived','Archived']] as const).map(([val,label])=><button key={val} type="button" className="ui-chip" aria-pressed={statusFilter===val} onClick={()=>setStatusFilter(val)}>{label} · {wardrobeItems.filter(i=>wardrobeBucket(i)===val).length}</button>)}
+        {([['owned','Owned'],['ordered','Ordered'],['review','Unconfirmed'],['archived','Archived']] as const).map(([val,label])=><button key={val} type="button" className="ui-chip" aria-pressed={statusFilter===val} onClick={()=>setStatusFilter(val)}>{label} · {wardrobeItems.filter(i=>wardrobeBucket(i)===val).length}</button>)}
+      </div>
+
+      <div className="toolbar">
+        <button type="button" className="ui-chip" aria-pressed={statusFilter==='attention'} onClick={()=>{setStatusFilter('attention');setReviewFilter('all')}}>Needs attention · {wardrobeItems.filter(i=>wardrobeReviewReasons(i).length).length}</button>
+        {statusFilter==='attention'&&<select className="ui-button" aria-label="Review issue" value={reviewFilter} onChange={e=>setReviewFilter(e.target.value)}><option value="all">All issues</option>{['Missing photo','Missing details','Untagged','Unconfirmed'].map(r=><option key={r} value={r}>{r} · {wardrobeItems.filter(i=>wardrobeReviewReasons(i).includes(r)).length}</option>)}</select>}
       </div>
 
       {/* Category Filter Pills */}
@@ -152,7 +161,7 @@ export function WardrobeTab({
         <select aria-label="Occasion" className="ui-button" value={scenarioFilter} onChange={e=>setScenarioFilter(e.target.value)}><option value="all">All occasions</option><option value="untagged">Untagged</option>{scenarios.filter(s=>s.isActive).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <select aria-label="Weather" className="ui-button" value={weatherFilter} onChange={e=>setWeatherFilter(e.target.value)}><option value="all">All weather</option><option>Hot</option><option>Cold</option></select>
         <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
-        <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all')}}>Clear filters</button>
+        <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all');setReviewFilter('all')}}>Clear filters</button>
       </div>
       <p className="text-sm text-[var(--muted)]">{visible.length} {visible.length===1?'piece':'pieces'}</p>
       {/* Editorial Grid */}
@@ -202,6 +211,7 @@ export function WardrobeTab({
                     {it.category}
 
                   </p>
+                  {statusFilter==='attention'&&<div className="flex flex-wrap gap-1 pt-1">{wardrobeReviewReasons(it).map(r=><span key={r} className="rounded-full bg-[var(--caution-soft)] px-2 py-0.5 text-[10px] text-[var(--caution)]">{r}</span>)}</div>}
                   <div className="flex flex-wrap gap-2 pt-1 text-[var(--muted)]">{it.scenarioIds.length ? it.scenarioIds.map(id=>{const sc=scenarioById.get(id);return sc?<span key={id} title={sc.name} aria-label={sc.name}><ScenarioIcon name={sc.name} slug={sc.slug} size={15}/></span>:null}) : <span className="text-[10px]">Untagged</span>}</div>
                 </div>
               </button>
