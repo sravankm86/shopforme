@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import {
   BagIcon,
+  CloseIcon,
   LockIcon,
+  PlusIcon,
   ScenarioIcon,
+  SearchIcon,
   SnowflakeIcon,
   SunIcon,
   ThumbsDownIcon,
@@ -299,7 +302,7 @@ export function FilterSheet({
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// 3. Create / Edit Outfit Sheet
+// 3. Create / Edit Outfit Sheet (Layer-grouped visual editor + Add picker)
 // ───────────────────────────────────────────────────────────────────────────
 export function OutfitEditorSheet({
   userId,
@@ -320,39 +323,157 @@ export function OutfitEditorSheet({
   const [scenarioId, setScenarioId] = useState(
     existing?.scenarioId || activeScenarios[0]?.id || scenarios[0]?.id || '',
   );
-  const [name, setName] = useState(existing?.name || '');
   const [edges, setEdges] = useState<OutfitEdge[]>(existing?.items || []);
+  const [addingRole, setAddingRole] = useState<'base' | 'warm' | null>(null);
   const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState<string>('All');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const ownedItems = items.filter((i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept');
-  const filtered = ownedItems.filter((i) => {
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const selectedIds = new Set(edges.map((e) => e.itemId));
+
+  const baseItems = edges
+    .filter((e) => e.role === 'base')
+    .map((e) => itemById.get(e.itemId))
+    .filter((i): i is ItemRecord => Boolean(i));
+
+  const warmItems = edges
+    .filter((e) => e.role === 'warm')
+    .map((e) => itemById.get(e.itemId))
+    .filter((i): i is ItemRecord => Boolean(i));
+
+  const ownedEligible = items.filter(
+    (i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept' && !selectedIds.has(i.id),
+  );
+
+  const pickerItems = ownedEligible.filter((i) => {
+    if (addingRole === 'warm' && i.layer !== 'Warm') return false;
+    if (addingRole === 'base' && i.layer === 'Warm') return false;
+    if (catFilter !== 'All' && i.category !== catFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return `${i.brandName} ${i.name} ${i.shortName} ${i.category} ${i.color}`.toLowerCase().includes(q);
   });
 
-  function defaultRoleFor(item: ItemRecord): 'base' | 'warm' {
-    if (item.layer === 'Warm') return 'warm';
-    return 'base';
+  const availableCats = [
+    'All',
+    ...Array.from(
+      new Set(
+        ownedEligible
+          .filter((i) => (addingRole === 'warm' ? i.layer === 'Warm' : i.layer !== 'Warm'))
+          .map((i) => i.category),
+      ),
+    ),
+  ];
+
+  function removeItem(itemId: string) {
+    setEdges((prev) => prev.filter((e) => e.itemId !== itemId));
   }
 
-  function toggleItem(item: ItemRecord) {
+  function addItem(item: ItemRecord, role: 'base' | 'warm') {
     setEdges((prev) => {
-      const exists = prev.some((e) => e.itemId === item.id);
-      if (exists) return prev.filter((e) => e.itemId !== item.id);
-      return [...prev, { itemId: item.id, role: defaultRoleFor(item) }];
+      if (prev.some((e) => e.itemId === item.id)) return prev;
+      return [...prev, { itemId: item.id, role }];
     });
+  }
+
+  function renderThumb(it: ItemRecord) {
+    const thumb = it.media.find((m) => m.isPrimary) ?? it.media[0];
+    return (
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)] p-1">
+        {thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/api/media/${thumb.id}`}
+            alt={shortPieceLabel(it)}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <span className="text-[10px] font-medium text-[var(--muted)]">{it.category.slice(0, 4)}</span>
+        )}
+      </div>
+    );
+  }
+
+  function renderLayerSection(role: 'base' | 'warm', label: string, list: ItemRecord[]) {
+    return (
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-baseline gap-1.5">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {label}
+            </h3>
+            <span className="tabular-nums text-[12px] text-[var(--muted)]">{list.length}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setCatFilter('All');
+              setAddingRole(role);
+            }}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--line-strong)] px-3 text-[12px] font-semibold text-[var(--fg)] transition hover:bg-[var(--surface)] active:scale-95"
+          >
+            <PlusIcon size={13} />
+            <span>Add</span>
+          </button>
+        </div>
+
+        {list.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setCatFilter('All');
+              setAddingRole(role);
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--line-strong)] py-4 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--surface)]"
+          >
+            <PlusIcon size={14} />
+            <span>Add {label.toLowerCase()} item</span>
+          </button>
+        ) : (
+          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]">
+            {list.map((it) => (
+              <div key={it.id} className="flex items-center gap-3 p-2.5">
+                {renderThumb(it)}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold leading-snug">
+                    {shortPieceLabel(it)}
+                  </p>
+                  <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                    <span className="truncate">
+                      {[it.brandName, it.color, it.category].filter(Boolean).join(' · ')}
+                    </span>
+                    {it.weatherMode === 'Hot' && <SunIcon size={12} className="shrink-0" />}
+                    {it.weatherMode === 'Cold' && <SnowflakeIcon size={12} className="shrink-0" />}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove ${shortPieceLabel(it)}`}
+                  title="Remove"
+                  onClick={() => removeItem(it.id)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--caution-soft)] hover:text-[var(--caution)] active:scale-95"
+                >
+                  <CloseIcon size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
   }
 
   async function handleSave() {
     if (!scenarioId) {
-      setError('Pick an occasion first.');
+      setError('Pick an occasion');
       return;
     }
     if (!edges.length) {
-      setError('Select at least one garment.');
+      setError('Add at least one item');
       return;
     }
     setBusy(true);
@@ -363,12 +484,12 @@ export function OutfitEditorSheet({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           existing
-            ? { scenarioId, name, items: edges }
-            : { userId, scenarioId, name, items: edges },
+            ? { scenarioId, name: existing.name ?? '', items: edges }
+            : { userId, scenarioId, name: '', items: edges },
         ),
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not save outfit');
+      if (!res.ok) throw new Error(json.error || 'Could not save');
       await onSaved();
       onClose();
     } catch (err) {
@@ -378,85 +499,131 @@ export function OutfitEditorSheet({
     }
   }
 
-  const selectedSet = new Set(edges.map((e) => e.itemId));
+  const sheetTitle = addingRole
+    ? `Add to ${addingRole === 'warm' ? 'Warm' : 'Base'}`
+    : existing
+      ? `Edit #${existing.outfitNumber}`
+      : 'New Outfit';
 
   return (
-    <SheetShell title={existing ? `Edit Outfit #${existing.outfitNumber}` : 'New Manual Outfit'} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-xs font-medium">
-            <span className="opacity-70">Occasion</span>
-            <select
-              value={scenarioId}
-              onChange={(e) => setScenarioId(e.target.value)}
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            >
-              {activeScenarios.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {scenarioGlyph(s)} {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-xs font-medium">
-            <span className="opacity-70">Name (optional)</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Navy Linen Workday"
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
+    <SheetShell title={sheetTitle} onClose={addingRole ? () => setAddingRole(null) : onClose}>
+      {addingRole ? (
+        <div className="space-y-3.5">
+          <div className="relative">
+            <SearchIcon
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]"
             />
-          </label>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold opacity-70">
-              Pieces Selected ({edges.length})
-            </span>
             <input
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search closet..."
-              className="h-9 w-44 rounded-lg border border-[var(--border)] bg-white px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
+              placeholder="Search"
+              className="h-10 w-full rounded-full border border-[var(--line-strong)] bg-transparent pl-10 pr-4 text-[14px] outline-none focus:border-[var(--ink)]"
             />
           </div>
-          <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-2 dark:border-[var(--border)] dark:bg-[var(--surface)]">
-            {filtered.slice(0, 80).map((it) => {
-              const checked = selectedSet.has(it.id);
-              return (
+
+          {availableCats.length > 2 && (
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+              {availableCats.map((c) => (
                 <button
-                  key={it.id}
+                  key={c}
                   type="button"
-                  onClick={() => toggleItem(it)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
-                    checked
-                      ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                      : 'hover:bg-black/5 dark:hover:bg-white/5'
+                  onClick={() => setCatFilter(c)}
+                  className={`h-8 shrink-0 rounded-full px-3 text-[12px] font-semibold transition ${
+                    catFilter === c
+                      ? 'bg-[var(--ink)] text-[var(--bg)]'
+                      : 'border border-[var(--line-strong)] text-[var(--muted)]'
                   }`}
                 >
-                  <span className="truncate font-medium">
-                    {categoryGlyph(it.category)} {shortPieceLabel(it)}
-                    {it.brandName ? ` · ${it.brandName}` : ''}
-                  </span>
-                  <span className="ml-2 shrink-0 text-[10px] opacity-75">{it.layer}</span>
+                  {c}
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {pickerItems.length === 0 ? (
+            <p className="py-10 text-center text-[13px] text-[var(--muted)]">No matching items</p>
+          ) : (
+            <div className="max-h-[50dvh] divide-y divide-[var(--border)] overflow-y-auto rounded-2xl border border-[var(--border)]">
+              {pickerItems.map((it) => (
+                <div key={it.id} className="flex items-center gap-3 p-2.5">
+                  {renderThumb(it)}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold leading-snug">
+                      {shortPieceLabel(it)}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                      <span className="truncate">
+                        {[it.brandName, it.color, it.category].filter(Boolean).join(' · ')}
+                      </span>
+                      {it.weatherMode === 'Hot' && <SunIcon size={12} className="shrink-0" />}
+                      {it.weatherMode === 'Cold' && <SnowflakeIcon size={12} className="shrink-0" />}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Add ${shortPieceLabel(it)}`}
+                    onClick={() => addItem(it, addingRole)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)] transition active:scale-95"
+                  >
+                    <PlusIcon size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setAddingRole(null)}
+            className="h-11 w-full rounded-xl bg-[var(--ink)] text-[13px] font-semibold text-[var(--bg)]"
+          >
+            Done
+          </button>
         </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Occasion */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Occasion
+            </p>
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+              {activeScenarios.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setScenarioId(s.id)}
+                  className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                    scenarioId === s.id
+                      ? 'bg-[var(--ink)] text-[var(--bg)]'
+                      : 'border border-[var(--line-strong)] text-[var(--muted)]'
+                  }`}
+                >
+                  <ScenarioIcon name={s.name} slug={s.slug} size={13} />
+                  <span>{s.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+          {/* Current layers */}
+          {renderLayerSection('base', 'Base', baseItems)}
+          {renderLayerSection('warm', 'Warm', warmItems)}
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleSave}
-          className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
-        >
-          {busy ? 'Saving...' : existing ? 'Save Changes' : 'Create Outfit'}
-        </button>
-      </div>
+          {error && <p className="text-[12px] font-medium text-[var(--caution)]">{error}</p>}
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleSave}
+            className="h-12 w-full rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          >
+            {busy ? 'Saving…' : existing ? 'Save' : 'Create'}
+          </button>
+        </div>
+      )}
     </SheetShell>
   );
 }
