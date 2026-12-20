@@ -265,11 +265,14 @@ export function ScenarioIcon({
   className?: string;
 }) {
   const s = `${slug ?? ''} ${name ?? ''}`.toLowerCase();
-  if (s.includes('work') || s.includes('office')) return <BriefcaseIcon size={size} className={className} />;
-  if (s.includes('home') || s.includes('lounge') || s.includes('casual')) return <HomeIcon size={size} className={className} />;
+  if (s.includes('workout') || s.includes('gym') || s.includes('sport') || s.includes('active')) return <ActivityIcon size={size} className={className} />;
+  if (s.includes('home') || s.includes('lounge')) return <HomeIcon size={size} className={className} />;
+  if (s.includes('school') || s.includes('daycare')) return <BriefcaseIcon size={size} className={className} />;
+  if (s.includes('office') || s.includes('work')) return <BriefcaseIcon size={size} className={className} />;
+  if (s.includes('outing') || s.includes('casual') || s.includes('everyday')) return <SunIcon size={size} className={className} />;
   if (s.includes('trip') || s.includes('travel') || s.includes('vacation')) return <PlaneIcon size={size} className={className} />;
   if (s.includes('gym') || s.includes('sport') || s.includes('active')) return <ActivityIcon size={size} className={className} />;
-  if (s.includes('event') || s.includes('party') || s.includes('wedding') || s.includes('date') || s.includes('dinner')) {
+  if (s.includes('event') || s.includes('parties') || s.includes('party') || s.includes('wedding') || s.includes('date') || s.includes('dinner')) {
     return <CalendarIcon size={size} className={className} />;
   }
   return <SparklesIcon size={size} className={className} />;

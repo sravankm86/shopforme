@@ -25,3 +25,9 @@ The family wardrobe is a consumer fashion app. Keep the experience simple, recog
 - Separate owned, ordered, review, and archived pieces into disjoint views; leave purchase stage and condition unchanged in storage. Every count must match its visible collection. Filters must clearly show scope and offer reset. Avoid stale item details and scroll position when changing destinations.
 - Agent activity is visible, refreshed while active, and reports real state/errors. Technical details are secondary. Insights show recorded evidence or explicitly say none is recorded. Do not fabricate recommendations, evidence, or task completion.
 - Verify `cd web && npm run typecheck && npm test`; exercise responsive navigation, filters, cross-linked outfit cards, feedback failure/retry, and task status in a preview or synthetic data fixture. Do not use live household records for destructive test actions. Onboarding, data model, API/auth, automation and stored styling rules are outside a presentation-only change.
+
+## Navigation and responsive browsing
+
+- Drill into any linked outfit, owned piece, or watchlist item and return to the originating view, including occasion scope, list filters and scroll position. Keep browse views mounted across destinations and clear navigation state when switching profiles.
+- Keep a single Add action in a screen header; don't repeat it in the list. Use consistent scenario icons and aligned scenario cards. On narrow screens constrain media height so the name and primary actions remain within easy reach, without cropping important product detail.
+- Outstanding tasks distinguish queued, running, delayed and failed. Delayed is an observation, not a terminal state. Refresh status without repeating the job; don't submit a matching outstanding request.

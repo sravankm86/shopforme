@@ -126,7 +126,7 @@ export function OutfitCard({
           {tryonSlides.map((m) => (
             <div
               key={m.id}
-              className="relative aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-[var(--surface)]"
+              className="look-photo relative w-full shrink-0 snap-center overflow-hidden bg-[var(--surface)]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -143,7 +143,7 @@ export function OutfitCard({
 
           {/* Studio collage (last slide) */}
           <div
-            className={`relative aspect-[4/5] w-full shrink-0 snap-center bg-[var(--surface)] p-2 ${
+            className={`look-photo relative w-full shrink-0 snap-center bg-[var(--surface)] p-2 ${
               totalSlides > 1 ? 'pb-8' : ''
             }`}
           >
@@ -238,7 +238,7 @@ export function OutfitCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
             <h3 title={shortSummary} className="line-clamp-2 text-sm font-semibold leading-snug tracking-[-0.01em]">
-              {shortSummary || `#${outfit.outfitNumber}`}
+              {outfit.name || shortSummary || `#${outfit.outfitNumber}`}
             </h3>
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
               <span className="tabular-nums font-medium">#{outfit.outfitNumber}</span>
