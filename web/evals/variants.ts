@@ -140,7 +140,7 @@ export const discoveryVariantsV2 = {
   /** One grounded call returning JSON (Gemini 3+), then deterministic link resolution and checks; picks with bad links are dropped. */
   async v2(input: DiscoveryInput, cfg: RunCfg) {
     const m = meter();
-    const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, search: true, schema: DiscoveryPicksSchemaV2, prompt: discoveryPromptV2({ ...input, audience: 'a toddler boy', sizes: '3T clothes, toddler 10 shoes' }) });
+    const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, search: true, schema: DiscoveryPicksSchemaV2, prompt: discoveryPromptV2({ ...input, audience: 'a toddler boy', sizes: '4T clothes, toddler 11 shoes' }) });
     add(m, r);
     const picks = [];
     for (const p of r.object.picks.slice(0, 3)) {
