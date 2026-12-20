@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { runDelayed, statusLabel } from './ui-model';
+import { Field } from './ItemDetailsEditor';
+import { runDelayed, statusLabel, canCancelQueuedRun } from './ui-model';
 import {
   BagIcon,
   CloseIcon,
@@ -327,6 +328,7 @@ export function OutfitEditorSheet({
   const [scenarioId, setScenarioId] = useState(
     existing?.scenarioId || activeScenarios[0]?.id || scenarios[0]?.id || '',
   );
+  const [outfitName,setOutfitName]=useState(existing?.name??'');
   const [edges, setEdges] = useState<OutfitEdge[]>(existing?.items || []);
   const [addingRole, setAddingRole] = useState<'base' | 'warm' | null>(null);
   const [search, setSearch] = useState('');
@@ -351,7 +353,10 @@ export function OutfitEditorSheet({
     (i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept' && !selectedIds.has(i.id),
   );
 
+  const chosenScenario=activeScenarios.find(s=>s.id===scenarioId);
+  const compatible=(i:ItemRecord)=>i.scenarioIds.includes(scenarioId)&&(chosenScenario?.weatherBand==='Both'||i.weatherMode==='All'||i.weatherMode===chosenScenario?.weatherBand);
   const pickerItems = ownedEligible.filter((i) => {
+    if(!compatible(i))return false;
     if (addingRole === 'warm' && i.layer !== 'Warm') return false;
     if (addingRole === 'base' && i.layer === 'Warm') return false;
     if (catFilter !== 'All' && i.category !== catFilter) return false;
@@ -480,6 +485,8 @@ export function OutfitEditorSheet({
       setError('Add at least one item');
       return;
     }
+    const invalid=edges.filter(e=>{const i=itemById.get(e.itemId);return !i||!compatible(i)||i.status!=='Kept'||i.isRejected});
+    if(invalid.length){setError('Some pieces are not confirmed or tagged for this occasion. Choose compatible pieces.');return;}
     setBusy(true);
     setError(null);
     try {
@@ -488,8 +495,8 @@ export function OutfitEditorSheet({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           existing
-            ? { scenarioId, name: existing.name ?? '', items: edges }
-            : { userId, scenarioId, name: '', items: edges },
+            ? { scenarioId, name: outfitName.trim(), items: edges }
+            : { userId, scenarioId, name: outfitName.trim(), items: edges },
         ),
       });
       const json = (await res.json()) as { error?: string };
@@ -612,6 +619,7 @@ export function OutfitEditorSheet({
             </div>
           </div>
 
+          <Field label="Outfit name (optional)"><input value={outfitName} onChange={e=>setOutfitName(e.target.value)} maxLength={120}/></Field>
           {/* Current layers */}
           {renderLayerSection('base', 'Base', baseItems)}
           {renderLayerSection('warm', 'Warm', warmItems)}
@@ -661,6 +669,7 @@ export function AddItemSheet({
   const [priceText, setPriceText] = useState('');
   const [productUrl, setProductUrl] = useState('');
   const [selectedScenarios, setSelectedScenarios] = useState<string[]>([]);
+  const [createdItemId,setCreatedItemId]=useState<string|null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -703,10 +712,14 @@ export function AddItemSheet({
       setError('Enter an item name.');
       return;
     }
+    if(priceText.trim()&&(!Number.isFinite(Number(priceText))||Number(priceText)<0)){setError('Enter a valid non-negative price.');return;}
+    if(productUrl.trim()&&!/^https?:[/][/]/i.test(productUrl)){setError('Enter a URL starting with https://');return;}
     setBusy(true);
     setError(null);
     try {
       const parsedPrice = priceText.trim() ? Math.round(Number(priceText) * 100) : null;
+      let savedId=createdItemId;
+      if(!savedId){
       const res = await fetch('/api/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -728,13 +741,16 @@ export function AddItemSheet({
       const json = (await res.json()) as { item?: { id: string }; error?: string };
       if (!res.ok || !json.item) throw new Error(json.error || 'Could not add item');
 
+      savedId=json.item.id;setCreatedItemId(savedId);
+      }
       if (photoFile) {
-        await uploadMediaFile(photoFile, 'item', json.item.id, userId, true);
+        await uploadMediaFile(photoFile, 'item', savedId, userId, true);
       }
       await onSaved();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save item');
+      await onSaved();
     } finally {
       setBusy(false);
     }
@@ -773,7 +789,7 @@ export function AddItemSheet({
             <button
               key={st}
               type="button"
-              onClick={() => setStage(st)}
+              onClick={() => setStage(st)} aria-pressed={stage===st}
               className={`h-10 rounded-xl border text-xs font-semibold ${
                 stage === st
                   ? 'border-[var(--ink)] bg-[var(--ink)] text-white dark:border-white dark:bg-white dark:text-[var(--bg)]'
@@ -811,21 +827,21 @@ export function AddItemSheet({
         ) : (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
-              <input
+              <Field label="Brand"><input
                 value={brandName}
                 onChange={(e) => setBrandName(e.target.value)}
                 placeholder="Brand (e.g. Zara)"
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-              />
-              <input
+              /></Field>
+              <Field label="Item name *"><input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Item name *"
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-              />
-              <select
+              /></Field>
+              <Field label="Category"><select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as GarmentCategory)}
+                onChange={(e) => {const c=e.target.value as GarmentCategory;setCategory(c);if(c==='Shoes')setLayer('Shoes');else if(layer==='Shoes')setLayer('Base')}}
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
               >
                 {GARMENT_CATEGORIES.map((c) => (
@@ -833,8 +849,8 @@ export function AddItemSheet({
                     {c}
                   </option>
                 ))}
-              </select>
-              <select
+              </select></Field>
+              <Field label="Layer"><select
                 value={layer}
                 onChange={(e) => setLayer(e.target.value as GarmentLayer)}
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
@@ -844,20 +860,20 @@ export function AddItemSheet({
                     {l}
                   </option>
                 ))}
-              </select>
-              <input
+              </select></Field>
+              <Field label="Color"><input
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
                 placeholder="Color"
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-              />
-              <input
+              /></Field>
+              <Field label="Size"><input
                 value={sizeLabel}
                 onChange={(e) => setSizeLabel(e.target.value)}
                 placeholder="Size"
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-              />
-              <select
+              /></Field>
+              <Field label="Weather"><select
                 value={weatherMode}
                 onChange={(e) => setWeatherMode(e.target.value as WeatherMode)}
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
@@ -865,23 +881,23 @@ export function AddItemSheet({
                 <option value="All">All Weather</option>
                 <option value="Hot">Hot Only</option>
                 <option value="Cold">Cold Only</option>
-              </select>
-              <input
+              </select></Field>
+              <Field label="Price"><input
                 value={priceText}
                 onChange={(e) => setPriceText(e.target.value)}
                 type="number"
                 step="0.01"
                 placeholder="Price ($)"
                 className="h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-              />
+              /></Field>
             </div>
 
-            <input
+            <Field label="Product URL"><input
               value={productUrl}
               onChange={(e) => setProductUrl(e.target.value)}
               placeholder="Product URL (optional)"
               className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            />
+            /></Field>
 
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] bg-white px-3.5 py-3 text-xs font-medium dark:border-[var(--line-strong)] dark:bg-[var(--surface)]">
               <span>{photoFile ? `📷 ${photoFile.name}` : 'Upload photo from camera or library'}</span>
@@ -902,7 +918,7 @@ export function AddItemSheet({
                     return (
                       <button
                         key={sc.id}
-                        type="button"
+                        type="button" aria-pressed={on}
                         onClick={() =>
                           setSelectedScenarios((prev) =>
                             on ? prev.filter((id) => id !== sc.id) : [...prev, sc.id],
@@ -922,7 +938,8 @@ export function AddItemSheet({
               </div>
             )}
 
-            {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+            {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
+            {createdItemId&&<div className="space-y-2"><p className="text-xs">The item is saved. Retry the photo, or add it later from Details.</p><button type="button" className="ui-button" onClick={onClose}>Finish without photo</button></div>}
 
             <button
               type="button"
@@ -930,7 +947,7 @@ export function AddItemSheet({
               onClick={handleManualAdd}
               className="h-12 w-full rounded-2xl bg-[var(--ink)] text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
             >
-              {busy ? 'Saving...' : 'Save Item'}
+              {busy ? 'Saving...' : createdItemId?'Retry photo upload':'Save Item'}
             </button>
           </div>
         )}
@@ -957,7 +974,7 @@ export function InboxAgentsSheet({
   initialTab?: 'questions' | 'agents';
   onClose: () => void;
   onRefresh: () => Promise<void>;
-  onTriggerAgent: (job: 'build_outfits' | 'discover_shopping') => Promise<void>;
+  onTriggerAgent: (job: 'build_outfits' | 'discover_shopping' | 'check_connection') => Promise<void>;
 }) {
   const openQuestions = questions.filter((q) => q.status === 'open');
   const [tab, setTab] = useState<'questions' | 'agents'>(
@@ -986,7 +1003,7 @@ export function InboxAgentsSheet({
     }
   }
 
-  async function runJob(job: 'build_outfits' | 'discover_shopping') {
+  async function runJob(job: 'build_outfits' | 'discover_shopping' | 'check_connection') {
     setBusyId(job);
     setError(null);
     try {
@@ -997,6 +1014,20 @@ export function InboxAgentsSheet({
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function cancelQueuedRun(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/agents/${id}/cancel`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ userId }) });
+      const json = await res.json() as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not cancel queued task');
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel task');
+      await onRefresh();
+    } finally { setBusyId(null); }
   }
 
   const totalInput = agentRuns.reduce((s, r) => s + (r.inputTokens || 0), 0);
@@ -1108,7 +1139,7 @@ export function InboxAgentsSheet({
             </div>
 
             <button type="button" className="ui-button" disabled={busyId!==null} onClick={async()=>{setBusyId('refresh');try{await onRefresh()}finally{setBusyId(null)}}}>{busyId==='refresh'?'Refreshing…':'Refresh tasks'}</button>
-            <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p></details>
+            <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p><button type="button" className="ui-button mt-3" disabled={busyId!==null} onClick={()=>runJob('check_connection')}>{busyId==='check_connection'?'Checking…':'Test worker connection'}</button><p className="mt-1 text-[var(--muted)]">Checks the background worker without using AI.</p></details>
 
             <div className="space-y-2">
               {agentRuns.length === 0 ? (
@@ -1135,7 +1166,8 @@ export function InboxAgentsSheet({
                         {statusLabel(run.status)}{runDelayed(run) ? ' · Delayed' : ''}
                       </span>
                     </div>
-                    {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status; avoid submitting again.</p>}
+                    {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status.</p>}
+                    {canCancelQueuedRun(run) && <button type="button" className="ui-button" disabled={busyId!==null} onClick={()=>cancelQueuedRun(run.id)}>{busyId===run.id?'Cancelling…':'Cancel queued task'}</button>}
                     {run.body && <p className="text-xs opacity-75">{run.body}</p>}
                     <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                       <span>{new Date(run.createdAt).toLocaleString()}</span>

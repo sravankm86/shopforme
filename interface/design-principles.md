@@ -25,3 +25,19 @@ The family wardrobe is a consumer fashion app. Keep the experience simple, recog
 - Separate owned, ordered, review, and archived pieces into disjoint views; leave purchase stage and condition unchanged in storage. Every count must match its visible collection. Filters must clearly show scope and offer reset. Avoid stale item details and scroll position when changing destinations.
 - Agent activity is visible, refreshed while active, and reports real state/errors. Technical details are secondary. Insights show recorded evidence or explicitly say none is recorded. Do not fabricate recommendations, evidence, or task completion.
 - Verify `cd web && npm run typecheck && npm test`; exercise responsive navigation, filters, cross-linked outfit cards, feedback failure/retry, and task status in a preview or synthetic data fixture. Do not use live household records for destructive test actions. Onboarding, data model, API/auth, automation and stored styling rules are outside a presentation-only change.
+
+## Navigation and responsive browsing
+
+- Drill into any linked outfit, owned piece, or watchlist item and return to the originating view, including occasion scope, list filters and scroll position. Keep browse views mounted across destinations and clear navigation state when switching profiles.
+- Keep a single Add action in a screen header; don't repeat it in the list. Use consistent scenario icons and aligned scenario cards. On narrow screens constrain media height so the name and primary actions remain within easy reach, without cropping important product detail.
+- Outstanding tasks distinguish queued, running, delayed and failed. Delayed is an observation, not a terminal state. Refresh status without repeating the job; don't submit a matching outstanding request.
+- Owned and watchlist pieces reuse the same details editor for facts, scenario tags, price, notes, and image gallery. Only owned pieces have a condition and only ordered pieces can be marked received. Do not claim saved prices or stock are current without verification.
+- Insight cards show the actionable problem/solution first and expand evidence; never silently replace a conflicting occasion from prose. Let the person correct the linked occasion and validate it in their scope. Preserve original evidence.
+- QA uses an isolated profile and clearly marked synthetic records (no copies of personal photos, sizes, or preference data). Archive QA profiles after live testing; do not delete their history. Do not run chargeable model jobs without explicit approval. For every release test real submissions and post-reload readbacks, and report failed or untested paths.
+
+## Background job recovery
+
+- The event service accepting an event is not proof a worker ran. The Activity technical details include a no-AI connection test that completes only when the registered worker writes back to the scoped activity record.
+- A delayed queued task can be cancelled without deleting history. An agent run with `dismissed` status means the person cancelled it before the worker claimed it. Queued-to-running and queued-to-dismissed must be atomic and mutually exclusive. Running tasks cannot be cancelled through the queue control. Every worker must check the claim before model calls or writes and deduplicate event delivery by run ID.
+- After deployment, confirm Inngest Production > Apps has the current public production endpoint registered, verify all six functions are visible, and run the no-AI connection test on an isolated QA profile before claiming task execution is fixed. Do not replay real historical events without explicit permission.
+- Shared-link intake must name an active family member when more than one is available; unknown or archived identifiers never fall back to another member. Dispatch failures must be reflected in the task status and surfaced to the caller.

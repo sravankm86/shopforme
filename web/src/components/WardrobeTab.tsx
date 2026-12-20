@@ -10,6 +10,7 @@ import {
   shortPieceLabel,
   uploadMediaFile,
 } from './format';
+import { ItemDetailsEditor } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
 import { ScenarioIcon } from './Icons';
 import { wardrobeBucket, type WardrobeBucket } from './ui-model';
@@ -36,6 +37,7 @@ export function WardrobeTab({
   scenarioById,
   selectedItem,
   onSelectItem,
+  backLabel,
   onOpenAdd,
   onRefresh,
   outfitCardHandlers,
@@ -48,6 +50,7 @@ export function WardrobeTab({
   scenarioById: Map<string, ScenarioRecord>;
   selectedItem: ItemRecord | null;
   onSelectItem: (item: ItemRecord | null) => void;
+  backLabel: string;
   onOpenAdd: () => void;
   onRefresh: () => Promise<void>;
   outfitCardHandlers: {
@@ -91,7 +94,7 @@ export function WardrobeTab({
         scenarios={scenarios}
         itemById={itemById}
         scenarioById={scenarioById}
-        onBack={() => onSelectItem(null)}
+        onBack={() => onSelectItem(null)} backLabel={backLabel}
         onSelectItem={(it) => onSelectItem(it)}
         onRefresh={onRefresh}
         outfitCardHandlers={outfitCardHandlers}
@@ -109,13 +112,7 @@ export function WardrobeTab({
           aria-label="Search wardrobe" placeholder="Search wardrobe…"
           className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-white px-4 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--border)] dark:bg-[var(--bg)] dark:focus:border-white"
         />
-        <button
-          type="button"
-          onClick={onOpenAdd}
-          className="h-11 shrink-0 rounded-2xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
-        >
-          + Add
-        </button>
+
       </div>
 
       <div className="toolbar">
@@ -157,7 +154,7 @@ export function WardrobeTab({
         <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
         <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all')}}>Clear filters</button>
       </div>
-      <p className="text-sm text-[var(--muted)]">{visible.length} pieces</p>
+      <p className="text-sm text-[var(--muted)]">{visible.length} {visible.length===1?'piece':'pieces'}</p>
       {/* Editorial Grid */}
       {visible.length === 0 ? (
         <div className="rounded-3xl border border-[var(--border)] bg-white p-10 text-center text-sm opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
@@ -224,6 +221,7 @@ function PieceDetailView({
   itemById,
   scenarioById,
   onBack,
+  backLabel,
   onSelectItem,
   onRefresh,
   outfitCardHandlers,
@@ -235,6 +233,7 @@ function PieceDetailView({
   itemById: Map<string, ItemRecord>;
   scenarioById: Map<string, ScenarioRecord>;
   onBack: () => void;
+  backLabel: string;
   onSelectItem: (item: ItemRecord) => void;
   onRefresh: () => Promise<void>;
   outfitCardHandlers: {
@@ -250,58 +249,8 @@ function PieceDetailView({
   const [showOther, setShowOther] = useState(false);
   const live = outfits.filter(o=>o.isLive);
   const other = outfits.filter(o=>!o.isLive);
-  const [name, setName] = useState(item.name);
-  const [shortName, setShortName] = useState(item.shortName);
-  const [brandName, setBrandName] = useState(item.brandName);
-  const [category, setCategory] = useState<GarmentCategory>(item.category);
-  const [layer, setLayer] = useState<GarmentLayer>(item.layer);
-  const [color, setColor] = useState(item.color);
-  const [sizeLabel, setSizeLabel] = useState(item.sizeLabel);
-  const [weatherMode, setWeatherMode] = useState<WeatherMode>(item.weatherMode);
-  const [status, setStatus] = useState<PieceStatus>(item.status);
-  const [notes, setNotes] = useState(item.notes);
-  const [scenarioIds, setScenarioIds] = useState<string[]>(item.scenarioIds);
-  const [showRejectSheet, setShowRejectSheet] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const thumb = primaryMediaId(item.media);
-  const activeScenarios = scenarios.filter((s) => s.isActive);
-
-  async function handleSave() {
-    setBusy(true);
-    setError(null);
-    setMsg(null);
-    try {
-      const res = await fetch(`/api/items/${item.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          shortName,
-          brandName,
-          category,
-          layer,
-          color,
-          sizeLabel,
-          weatherMode,
-          status,
-          notes,
-          scenarioIds,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not update piece');
-      await onRefresh();
-      setMsg('Saved!');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [showRejectSheet,setShowRejectSheet]=useState(false);
+  const thumb=primaryMediaId(item.media);
 
   async function handleOutOfStyle(reasons: RejectionReason[], note: string) {
     const res = await fetch(`/api/items/${item.id}`, {
@@ -320,20 +269,6 @@ function PieceDetailView({
     await onRefresh();
   }
 
-  async function handlePhotoUpload(file: File) {
-    setUploading(true);
-    setError(null);
-    try {
-      await uploadMediaFile(file, 'item', item.id, userId, item.media.length === 0);
-      await onRefresh();
-      setMsg('Photo uploaded');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setUploading(false);
-    }
-  }
-
   return (
     <div className="space-y-4">
       <button
@@ -341,7 +276,7 @@ function PieceDetailView({
         onClick={onBack}
         className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3.5 text-xs font-semibold dark:border-[var(--border)] dark:bg-[var(--bg)]"
       >
-        ← Back to Wardrobe
+        ← Back to {backLabel}
       </button>
 
       {/* Piece Header Card */}
@@ -401,157 +336,7 @@ function PieceDetailView({
 
         </div>
       ) : (
-        <div className="space-y-3 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-          <div className="grid grid-cols-2 gap-2.5">
-            <input
-              aria-label="Brand" value={brandName}
-              onChange={(e) => setBrandName(e.target.value)}
-              placeholder="Brand"
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            />
-            <input
-              aria-label="Short name" value={shortName}
-              onChange={(e) => setShortName(e.target.value)}
-              placeholder="Short name"
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            />
-          </div>
-          <input
-            aria-label="Full item name" value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Full item name"
-            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-          />
-          <div className="grid grid-cols-2 gap-2.5">
-            <select
-              aria-label="Category" value={category}
-              onChange={(e) => setCategory(e.target.value as GarmentCategory)}
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            >
-              {GARMENT_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Layer" value={layer}
-              onChange={(e) => setLayer(e.target.value as GarmentLayer)}
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            >
-              {GARMENT_LAYERS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Color" value={color}
-              onChange={(e) => setColor(e.target.value)}
-              placeholder="Color"
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            />
-            <input
-              aria-label="Size" value={sizeLabel}
-              onChange={(e) => setSizeLabel(e.target.value)}
-              placeholder="Size"
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            />
-            <select
-              aria-label="Weather" value={weatherMode}
-              onChange={(e) => setWeatherMode(e.target.value as WeatherMode)}
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            >
-              <option value="All">All Weather</option>
-              <option value="Hot">Hot</option>
-              <option value="Cold">Cold</option>
-            </select>
-            <select
-              aria-label="Condition" value={status}
-              onChange={(e) => setStatus(e.target.value as PieceStatus)}
-              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-            >
-              {(['Kept', 'Unconfirmed', 'Return started', 'Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'] as const).map(
-                (st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ),
-              )}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider opacity-60">Occasions</p>
-            <div className="flex flex-wrap gap-1.5">
-              {activeScenarios.map((sc) => {
-                const on = scenarioIds.includes(sc.id);
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setScenarioIds((prev) =>
-                        on ? prev.filter((id) => id !== sc.id) : [...prev, sc.id],
-                      )
-                    }
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      on
-                        ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                        : 'border border-[var(--border)] bg-[var(--bg)] dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
-                    }`}
-                  >
-                    {scenarioGlyph(sc)} {sc.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <textarea
-            aria-label="Notes" value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Fit / styling notes..."
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs outline-none dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
-          />
-
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] px-3.5 py-2.5 text-xs font-medium dark:border-[var(--line-strong)]">
-            <span>{uploading ? 'Uploading photo...' : 'Add photo'}</span>
-            <input
-              type="file"
-              accept="image/*"
-              disabled={uploading}
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handlePhotoUpload(f);
-              }}
-            />
-          </label>
-
-          {msg && <p className="text-xs font-medium text-emerald-600">{msg}</p>}
-          {error && <p className="text-xs font-medium text-red-600">{error}</p>}
-
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleSave}
-              className="h-11 flex-1 rounded-2xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
-            >
-              {busy ? 'Saving...' : 'Save Changes'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowRejectSheet(true)}
-              className="h-11 rounded-2xl border border-red-300 px-3.5 text-xs font-semibold text-red-600 dark:border-red-900/60 dark:text-red-400"
-            >
-              Out of Style
-            </button>
-          </div>
-        </div>
+        <ItemDetailsEditor item={item} scenarios={scenarios} userId={userId} onRefresh={onRefresh} onReject={()=>setShowRejectSheet(true)}/>
       )}
 
       {showRejectSheet && (

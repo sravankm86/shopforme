@@ -42,15 +42,15 @@ export function runIsActive(run: ActivityRecord) {
 export function statusLabel(status: string) {
   const labels: Record<string, string> = {
     queued: 'Queued', running: 'Running', in_progress: 'Running', pending: 'Pending',
-    succeeded: 'Completed', partial: 'Partially completed', failed: 'Failed', cancelled: 'Cancelled', open: 'Open',
+    succeeded: 'Completed', partial: 'Partially completed', failed: 'Failed', cancelled: 'Cancelled', dismissed: 'Cancelled', open: 'Open',
   };
   return labels[status] ?? status.replaceAll('_', ' ');
 }
 
 // The migrated Airtable "ai" flag meant AI enabled, not automatic generation.
 // Unknown legacy values use the non-automatic option; never start jobs as a side effect.
-export function normalizeTryonMode(value: string | null | undefined): 'off' | 'on_demand' | 'auto' {
-  return value === 'off' || value === 'auto' || value === 'on_demand' ? value : 'on_demand';
+export function normalizeTryonMode(value: string | null | undefined): 'off' | 'ai' {
+  return value === 'ai' || value === 'on_demand' ? 'ai' : 'off';
 }
 
 export function runDelayed(run: ActivityRecord, now = Date.now()): boolean {
@@ -64,4 +64,10 @@ export function activitySummary(runs: ActivityRecord[], now = Date.now()) {
   const delayed = runs.filter(r => runDelayed(r, now)).length;
   const failed = runs.filter(r => r.status === 'failed').length;
   return { queued, running, delayed, failed };
+}
+
+
+/** Only queued work may be cancelled; running jobs can already have side effects. */
+export function canCancelQueuedRun(run:ActivityRecord, now=Date.now()) {
+  return run.status === 'queued' && runDelayed(run, now);
 }

@@ -58,6 +58,11 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const [rejectingOutfit, setRejectingOutfit] = useState<OutfitRecord | null>(null);
   const [showInbox, setShowInbox] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  type View = {tab: typeof tab; piece: ItemRecord|null; watch: ItemRecord|null; scope: string|null; exploring: boolean; scroll: number};
+  const backStack = useRef<View[]>([]);
+  const tabScroll = useRef<Record<string,number>>({});
+  const scrollTarget = useRef<number|null>(null);
+  const [backLabel,setBackLabel] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
   const flashToast = useCallback((msg: string) => {
@@ -112,6 +117,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       setExploring(false);
       setShowProfiles(false);
       setTab('outfits');
+      backStack.current=[];tabScroll.current={};scrollTarget.current=0;setBackLabel('');
       setLoading(true);
       await loadWardrobe(uid);
     },
@@ -125,12 +131,29 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
     const timer = window.setInterval(() => { if (!document.hidden) void loadWardrobe(activeUserId); }, 8000);
     return () => window.clearInterval(timer);
   }, [activeUserId, hasActiveRuns, showInbox, loadWardrobe]);
-  useEffect(() => { window.scrollTo({top:0}); }, [tab, exploring, selectedPiece?.id, selectedWatchlist?.id]);
-  const openItem = useCallback((item: ItemRecord) => {
-    if (item.stage === 'watchlist') { setSelectedWatchlist(item); setWatchlistScenarioId(null); setTab('shopping'); }
-    else { setSelectedPiece(item); setTab('wardrobe'); }
-  }, []);
-  const navigate = (next: typeof tab) => { setTab(next); setSelectedPiece(null); setSelectedWatchlist(null); setWatchlistScenarioId(null); setExploring(false); window.scrollTo({top:0}); };
+  useEffect(() => {
+    if(scrollTarget.current!==null){const y=scrollTarget.current;scrollTarget.current=null;requestAnimationFrame(()=>window.scrollTo({top:y,behavior:'instant'}));}
+  }, [tab, exploring, selectedPiece?.id, selectedWatchlist?.id]);
+  const captureView = ():View => ({tab,piece:selectedPiece,watch:selectedWatchlist,scope:watchlistScenarioId,exploring,scroll:window.scrollY});
+  const labelFor = (v:View) => v.tab==='outfits'?(v.exploring?'Explore':'Outfits'):v.tab==='shopping'?(v.watch?'Product':'Shopping'):(v.piece?'Piece':'Wardrobe');
+  const openItem = (item: ItemRecord, scope?: string) => {
+    if((tab==='shopping'&&item.stage==='watchlist'&&selectedWatchlist?.id===item.id)||(tab==='wardrobe'&&selectedPiece?.id===item.id)) return;
+    const prev=captureView();backStack.current.push(prev);setBackLabel(labelFor(prev));scrollTarget.current=0;
+    if(item.stage==='watchlist'){setSelectedWatchlist(item);setSelectedPiece(null);setWatchlistScenarioId(scope??null);setTab('shopping');}
+    else{setSelectedPiece(item);setSelectedWatchlist(null);setWatchlistScenarioId(null);setTab('wardrobe');}
+  };
+  const goBack = () => {
+    const prev=backStack.current.pop();
+    if(!prev){setSelectedPiece(null);setSelectedWatchlist(null);setWatchlistScenarioId(null);scrollTarget.current=0;return;}
+    scrollTarget.current=prev.scroll;setSelectedPiece(prev.piece);setSelectedWatchlist(prev.watch);setWatchlistScenarioId(prev.scope);
+    setTab(prev.tab);setExploring(prev.exploring);
+    setBackLabel(backStack.current.length?labelFor(backStack.current[backStack.current.length-1]):'');
+  };
+  const navigate = (next: typeof tab) => {
+    if(tab===next&&!selectedPiece&&!selectedWatchlist&&!exploring)return;
+    tabScroll.current[tab]=window.scrollY;backStack.current=[];setBackLabel('');scrollTarget.current=tabScroll.current[next]??0;
+    setTab(next);setSelectedPiece(null);setSelectedWatchlist(null);setWatchlistScenarioId(null);setExploring(false);
+  };
   const openInbox = (mode?: 'questions'|'agents') => {setInboxTab(mode);setShowInbox(true);};
   const resetFilters = () => {setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
 
@@ -192,7 +215,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
   const triggerAgent = useCallback(
     async (
-      job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon',
+      job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon' | 'check_connection',
       extra: { scenarioId?: string; itemId?: string; outfitId?: string } = {},
     ) => {
       const key = JSON.stringify([activeUserId, job, extra.scenarioId, extra.itemId, extra.outfitId]);
@@ -278,7 +301,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
             <div className="relative">
               <button type="button" aria-expanded={showProfiles} onClick={()=>setShowProfiles(v=>!v)} className="flex items-center gap-1 text-xs text-[var(--muted)] font-semibold">{activeMember.displayName}<ChevronDownIcon size={13}/></button>
               {showProfiles && <div className="absolute left-0 top-7 z-40 min-w-48 ui-panel shadow-xl space-y-1">
-                {data.members.map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
+                {data.members.filter(m=>m.isActive).map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
                 <button type="button" className="w-full text-left p-2 text-xs text-[var(--muted)]" onClick={()=>{setShowProfiles(false);setShowSettings(true)}}>Manage family</button>
               </div>}
             </div>
@@ -294,12 +317,12 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       <main className="app-main space-y-5">
         {loadError && <div className="activity-strip" role="alert"><span>Could not refresh: {loadError}</span><button type="button" className="ui-button" onClick={()=>loadWardrobe(activeUserId)}>Retry</button></div>}
         {activityRun && (activeRuns.length>0 || activityRun.status==='failed' || activityRun.status==='partial') && <button type="button" className="task-indicator" onClick={()=>openInbox('agents')}><span>{activityText || statusLabel(activityRun.status)}</span><span>Activity →</span></button>}
-        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>setExploring(false)} onSelectItem={openItem} onOpenWatchlist={(item,scenarioId)=>{setSelectedWatchlist(item);setWatchlistScenarioId(scenarioId);setTab('shopping')}}/></div>}
-        {tab==='outfits' && !exploring && <div className="space-y-5">
+        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>{scrollTarget.current=0;setExploring(false)}} onSelectItem={openItem} onOpenWatchlist={openItem}/></div>}
+        {!exploring && <div hidden={tab!=='outfits'} className="space-y-5">
             <div className="toolbar outfit-tools">
               <button type="button" className="ui-button" onClick={()=>setShowFilterSheet(true)}><FilterIcon size={16}/>Filters{filtersChanged?' •':''}</button>
               <button type="button" aria-label="Grid view" aria-pressed={compact} className="ui-chip" onClick={()=>setCompact(v=>!v)}><GridIcon size={16}/>Grid</button>
-              <button type="button" className="ui-button" onClick={()=>setExploring(true)}>Explore →</button>
+              <button type="button" className="ui-button" onClick={()=>{scrollTarget.current=0;setExploring(true)}}>Explore →</button>
               <button type="button" aria-label="Generate outfits" className="ui-button ui-primary ml-auto" onClick={()=>{setGenerateError(null);setShowGenerate(true)}}><SparklesIcon size={16}/><span className="generate-label">Generate</span></button>
             </div>
             <div className="occasion-toolbar">
@@ -309,8 +332,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-[var(--muted)]"><strong className="text-[var(--fg)]">{visibleOutfits.length} outfits</strong> · {statusNames[statusFilter]}{weatherFilter!=='All'?' · '+weatherFilter:''}</p>{filtersChanged&&<button type="button" className="text-xs underline" onClick={resetFilters}>Reset filters</button>}</div>
             {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact}/>}
           </div>}
-        {tab==='wardrobe' && <WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):setSelectedPiece(null)} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/>}
-        {tab==='shopping' && <ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={it=>{setSelectedWatchlist(it);setWatchlistScenarioId(null)}} watchlistScenarioId={watchlistScenarioId} onSelectLinkedItem={openItem} onBackFromExplore={exploring?()=>{setSelectedWatchlist(null);setTab('outfits')}:undefined} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/>}
+        {<div hidden={tab!=='wardrobe'}><WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):goBack()} backLabel={backLabel||'Wardrobe'} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/></div>}
+        {<div hidden={tab!=='shopping'}><ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={it=>it?openItem(it):goBack()} backLabel={backLabel||'Shopping'} watchlistScenarioId={watchlistScenarioId} onSelectLinkedItem={openItem} onBackFromExplore={goBack} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/></div>}
       </main>
       {toast && <div role="status" className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--bg)] shadow-lg">{toast}</div>}
       <nav aria-label="Primary navigation" className="app-nav">

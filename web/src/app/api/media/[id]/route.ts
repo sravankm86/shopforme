@@ -34,3 +34,19 @@ export async function GET(
     headers: { 'Cache-Control': 'private, max-age=1800' },
   });
 }
+
+export async function PATCH(req:NextRequest, context:{params:Promise<{id:string}>}) {
+  const session=await requireAppSession();
+  if(!session)return unauthorized();
+  const {id}=await context.params;
+  const body=await req.json().catch(()=>null);
+  if(body?.isPrimary!==true)return NextResponse.json({error:'Choose a main photo.'},{status:400});
+  const db=getDb();
+  const [asset]=await db.select().from(mediaAssets).where(and(eq(mediaAssets.id,id),eq(mediaAssets.householdId,session.householdId),eq(mediaAssets.entityType,'item'))).limit(1);
+  if(!asset)return NextResponse.json({error:'Photo not found.'},{status:404});
+  await db.transaction(async tx=>{
+    await tx.update(mediaAssets).set({isPrimary:false}).where(and(eq(mediaAssets.householdId,session.householdId),eq(mediaAssets.entityType,'item'),eq(mediaAssets.entityId,asset.entityId)));
+    await tx.update(mediaAssets).set({isPrimary:true}).where(and(eq(mediaAssets.id,id),eq(mediaAssets.householdId,session.householdId)));
+  });
+  return NextResponse.json({ok:true});
+}
