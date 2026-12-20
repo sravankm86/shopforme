@@ -28,6 +28,10 @@ export const watchCases: WatchCase[] = [
   { id: 'rain-boots', gold: 'Buy', why: 'no wet-weather shoes; pairs with owned rain jacket; in budget', target: t('Hunter', 'Kids First Classic Rain Boots', 'Shoes', 'Shoes', 'Navy', 6000, 'Cold', [S.cold]) },
   { id: 'sun-hat', gold: 'No buy', why: 'accessory with no gap; low value', target: t('Zara', 'Bucket Hat', 'Accessories', 'Base', 'Beige', 1590, 'Hot', [S.hot]) },
   { id: 'event-blazer', gold: 'No buy', why: 'second dress jacket; event already covered by velvet vest; $120 over budget', target: t('Janie and Jack', 'Wool Blazer', 'Outerwear', 'Dress Jacket', 'Navy', 12000, 'All', [S.event]) },
+  { id: 'white-sneakers-alt', gold: 'No buy', why: 'second white canvas sneaker; the gap asks for a different everyday pair', target: t('Gap', 'Canvas Low-Top Sneakers', 'Shoes', 'Shoes', 'White', 3495, 'All', [S.hot, S.cold, S.event]) },
+  { id: 'grey-fleece', gold: 'No buy', why: 'second zip fleece, warm layers plentiful', target: t('Patagonia', 'Baby Synchilla Fleece Jacket', 'Outerwear', 'Warm', 'Grey', 6900, 'Cold', [S.cold]) },
+  { id: 'linen-shorts', gold: 'No buy', why: 'six shorts owned, no gap', target: t('Zara', 'Linen Bermuda Shorts', 'Shorts', 'Base', 'Ecru', 2290, 'Hot', [S.hot, S.event]) },
+  { id: 'blue-jeans-gap', gold: 'Buy', why: 'second pair of jeans fills the jeans gap; different wash', target: t('Gap', 'Pull-On Straight Jeans', 'Pants', 'Base', 'Medium Wash', 2995, 'All', [S.cold]) },
 ].map((c) => ({ ...c, gold: c.gold as 'Buy' | 'No buy' }));
 
 export const watchTargetId = (c: WatchCase) => fakeUuid(`watch-${c.id}`);

@@ -35,10 +35,15 @@ export async function resolveRedirect(url: string): Promise<string> {
   return current;
 }
 
+import { productFactsFromHtml } from './page.ts';
+
 export type LinkVerdict = 'ok' | 'unverifiable' | 'dead' | 'off_brand' | 'not_product' | 'missing' | 'invalid' | 'redirect_link';
 
 /** Decide whether a pick's link is a live product page on the brand's own site. */
-export async function verifyProductLink(url: string | null, brand: string, productName: string): Promise<{ verdict: LinkVerdict; url: string | null; status?: number }> {
+export interface LinkSnapshot { fetchedAt: string; title: string; facts: string }
+
+/** Decide whether a pick's link is a live product page on the brand's own site. The snapshot keeps what the page said at check time, so a page that later expires or changes price doesn't change a past score. */
+export async function verifyProductLink(url: string | null, brand: string, productName: string): Promise<{ verdict: LinkVerdict; url: string | null; status?: number; snapshot?: LinkSnapshot }> {
   if (!url) return { verdict: 'missing', url: null };
   let host = '';
   try { host = new URL(url).hostname; } catch { return { verdict: 'invalid', url }; }
@@ -51,12 +56,14 @@ export async function verifyProductLink(url: string | null, brand: string, produ
     if (res.status === 404 || res.status === 410) return { verdict: 'dead', url, status: res.status };
     if (!res.ok) return { verdict: onBrand ? 'unverifiable' : 'off_brand', url, status: res.status };
     if (!hostMatchesBrand(finalHost, brand)) return { verdict: 'off_brand', url: finalUrl, status: res.status };
-    const html = (await res.text()).slice(0, 300000).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const rawHtml = (await res.text()).slice(0, 300000);
+    const snapshot: LinkSnapshot = { fetchedAt: new Date().toISOString(), title: (rawHtml.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '').trim().slice(0, 200), facts: productFactsFromHtml(rawHtml) };
+    const html = rawHtml.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
     const words = productName.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length > 3 && !['kids', 'baby', 'toddler', 'boys'].includes(w));
     const hits = words.filter((w) => html.includes(w)).length;
     const path = new URL(finalUrl).pathname;
-    if (path.length <= 4 || (words.length > 0 && hits / words.length < 0.5)) return { verdict: 'not_product', url: finalUrl, status: res.status };
-    return { verdict: 'ok', url: finalUrl, status: res.status };
+    if (path.length <= 4 || (words.length > 0 && hits / words.length < 0.5)) return { verdict: 'not_product', url: finalUrl, status: res.status, snapshot };
+    return { verdict: 'ok', url: finalUrl, status: res.status, snapshot };
   } catch {
     return { verdict: onBrand ? 'unverifiable' : 'off_brand', url };
   }

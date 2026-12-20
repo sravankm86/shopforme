@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Thinking } from '../src/lib/ai/gemini.ts';
 import { modelExists } from '../src/lib/ai/gemini.ts';
+import { verifyProductLink } from '../src/lib/ai/links.ts';
 import * as W from './fixtures/wardrobe.ts';
 import { intakeCases } from './fixtures/intake-cases.ts';
 import { watchCases, watchTargetId } from './fixtures/watchlist-cases.ts';
@@ -214,37 +215,6 @@ async function evalWatchlist(run: PlanRun) {
 }
 
 // ── Discover shopping ──────────────────────────────────────────────────────
-const BRAND_HOSTS: Record<string, string[]> = {
-  'janie and jack': ['janieandjack'], zara: ['zara'], gap: ['gap'], primary: ['primary'], 'hanna andersson': ['hannaandersson'],
-  'h m': ['hm'], 'old navy': ['oldnavy'], 'stride rite': ['striderite'], patagonia: ['patagonia'], "carter s": ['carters'], hunter: ['hunterboots', 'hunter'],
-};
-
-async function checkUrl(url: string | null, brand: string, name: string) {
-  if (!url) return { verdict: 'missing' };
-  let host = '';
-  try { host = new URL(url).hostname; } catch { return { verdict: 'invalid' }; }
-  if (/vertexaisearch|googleusercontent|google\.com/.test(host)) return { verdict: 'redirect_link', host };
-  const want = BRAND_HOSTS[norm(brand)] ?? [norm(brand).replace(/ /g, '')];
-  const brandHost = want.some((w) => host.replace(/[^a-z0-9]/g, '').includes(w));
-  try {
-    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
-    const finalHost = new URL(res.url).hostname;
-    if (res.status === 404 || res.status === 410) return { verdict: 'dead', status: res.status, host };
-    if (!res.ok) return { verdict: brandHost ? 'unverifiable' : 'off_brand', status: res.status, host };
-    const html = (await res.text()).slice(0, 200000);
-    const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '';
-    const words = norm(name).split(' ').filter((w) => w.length > 3);
-    const hit = words.filter((w) => norm(html).includes(w)).length;
-    const looksLikeProduct = words.length ? hit / words.length >= 0.5 : false;
-    const redirectedHome = new URL(res.url).pathname.length <= 4;
-    if (!brandHost) return { verdict: 'off_brand', status: res.status, host: finalHost, title };
-    if (redirectedHome || !looksLikeProduct) return { verdict: 'not_product', status: res.status, host: finalHost, title: title.slice(0, 120) };
-    return { verdict: 'ok', status: res.status, host: finalHost, title: title.slice(0, 120) };
-  } catch (e) {
-    return { verdict: brandHost ? 'unverifiable' : 'off_brand', error: String(e).slice(0, 120), host };
-  }
-}
-
 async function evalDiscovery(run: PlanRun) {
   const variant = (run.variant === 'v2' ? discoveryVariantsV2.v2 : discoveryVariants[run.variant as keyof typeof discoveryVariants]) as typeof discoveryVariants.v1;
   const cfg: RunCfg = { model: run.model, thinking: run.thinking, model2: run.model2 };
@@ -259,7 +229,7 @@ async function evalDiscovery(run: PlanRun) {
     try {
       const r = await variant(input, cfg);
       const picks = await Promise.all(r.picks.map(async (p) => {
-        const url = await checkUrl(p.productUrl, p.brandName, p.name);
+        const url = await verifyProductLink(p.productUrl, p.brandName, p.name);
         const cap = ['Outerwear', 'Shoes'].includes(p.category) ? 9000 : 4500;
         return {
           brand: p.brandName, name: p.name, category: p.category, priceCents: p.priceCents, url: p.productUrl,
@@ -318,6 +288,18 @@ async function evalProbe(run: PlanRun) {
   }
 }
 
+async function evalTryonQuality(run: PlanRun) {
+  const { loadTryonCases, runTryonCase } = await import('./tryon.ts');
+  const cases = loadTryonCases();
+  const rows = [];
+  for (const c of cases) {
+    try { rows.push(await runTryonCase(c, run.model, run.model2 ?? 'gemini-3-flash-preview', join(resultsDir, 'tryon'))); }
+    catch (e) { rows.push({ id: c.id, ok: false, error: String(e).slice(0, 600) }); }
+  }
+  const good = rows.filter((r) => r.ok) as { garmentFidelity: number; scores: { sameBodyAndPose: number } }[];
+  return { summary: { cases: cases.length, imageReturnedRate: pct(good.length, rows.length), avgGarmentFidelity: good.length ? good.reduce((n, r) => n + r.garmentFidelity, 0) / good.length : 0, avgSameBody: good.length ? good.reduce((n, r) => n + r.scores.sameBodyAndPose, 0) / good.length : 0 }, rows };
+}
+
 async function evalTryon() {
   const ids = ['gemini-2.5-flash-image-preview', 'gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3-pro-image'];
   const exists: Record<string, boolean> = {};
@@ -349,6 +331,7 @@ async function main() {
         : run.feature === 'discovery' ? await evalDiscovery(run)
         : run.feature === 'models' ? await evalModels()
         : run.feature === 'probe' ? await evalProbe(run)
+        : run.feature === 'tryon-quality' ? await evalTryonQuality(run)
         : await evalTryon();
     } catch (e) {
       out = { summary: { fatal: String(e) }, rows: [] };

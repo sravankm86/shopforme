@@ -1,10 +1,8 @@
 {
-  "note": "Round 2: v2 fixes (null strings, brand hints, vest layer, per-scenario look lists, set/one-piece repair). Discovery on 3.1-flash-lite.",
+  "note": "Round 3 (daily free quota reset): watchlist v2 with fixed look decoding and 20 cases on Flash-Lite; outfits v1 vs v2 on Gemini 3 Flash.",
   "runs": [
-    { "feature": "intake", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "intake-v2b-3.1flashlite" },
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2b-3.1flashlite" },
-    { "feature": "outfits", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "mode": "each", "label": "outfits-v2b-3.1flashlite" },
-    { "feature": "discovery", "variant": "v1", "model": "gemini-3.1-flash-lite", "model2": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v1-3.1flashlite" },
-    { "feature": "discovery", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v2-3.1flashlite" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2c-3.1flashlite" },
+    { "feature": "outfits", "variant": "v1", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v1-3flash-r2" },
+    { "feature": "outfits", "variant": "v2", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v2-3flash" }
   ]
 }
