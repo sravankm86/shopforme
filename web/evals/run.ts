@@ -43,7 +43,7 @@ async function evalIntake(run: PlanRun) {
   const rows = await pool(jobs, 4, async (c) => {
     const t0 = Date.now();
     try {
-      const r = await variant({ stage: c.stage, rawInput: c.rawInput, pageSnippet: c.pageSnippet, scenarios: W.scenarios }, cfg);
+      const r = await variant({ stage: c.stage, rawInput: c.rawInput, pageSnippet: c.pageSnippet, scenarios: W.scenarios, knownBrands: [...new Set(W.items.map((i) => i.brandName ?? ''))].filter(Boolean) }, cfg);
       const o = r.object;
       const g = c.gold;
       const fields: Record<string, boolean> = {
@@ -124,6 +124,7 @@ async function evalOutfits(run: PlanRun) {
         target: target ? scById.get(target)!.slug : 'all', ok: true as const,
         proposed: r.firstPass.length, firstAccepted: r.firstGate.accepted.length, repaired: r.repaired,
         accepted: looks.length, rejectReasons: reasons, looks,
+        rejectedLooks: r.firstGate.rejected.map((x) => ({ reasons: x.reasons.map((w) => w.split(':').slice(0, 2).join(':')), items: (r.firstPass[x.index]?.items ?? []).map((e) => `${e.role}:${byId.get(e.itemId)?.shortName ?? e.itemId}`) })),
         ms: Date.now() - t0, costUsd: r.meter.costUsd, calls: r.meter.calls, usage: r.meter.usage,
       };
     } catch (e) {

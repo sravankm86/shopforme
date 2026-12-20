@@ -1,12 +1,10 @@
 {
-  "note": "Free tier, 3-flash daily cap (20/day) used up. v1 vs v2 on 3.1-flash-lite; discovery on 3.5-flash.",
+  "note": "Round 2: v2 fixes (null strings, brand hints, vest layer, per-scenario look lists, set/one-piece repair). Discovery on 3.1-flash-lite.",
   "runs": [
-    { "feature": "intake", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "intake-v2-3.1flashlite" },
-    { "feature": "outfits", "variant": "v1", "model": "gemini-3.1-flash-lite", "repeats": 1, "mode": "each", "label": "outfits-v1-3.1flashlite" },
-    { "feature": "outfits", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 1, "mode": "each", "label": "outfits-v2-3.1flashlite" },
-    { "feature": "watchlist", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "watchlist-v1-3.1flashlite" },
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2-3.1flashlite" },
-    { "feature": "discovery", "variant": "v1", "model": "gemini-3.5-flash", "model2": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v1-3.5flash" },
-    { "feature": "discovery", "variant": "v2", "model": "gemini-3.5-flash", "repeats": 2, "label": "discovery-v2-3.5flash" }
+    { "feature": "intake", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "intake-v2b-3.1flashlite" },
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2b-3.1flashlite" },
+    { "feature": "outfits", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "mode": "each", "label": "outfits-v2b-3.1flashlite" },
+    { "feature": "discovery", "variant": "v1", "model": "gemini-3.1-flash-lite", "model2": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v1-3.1flashlite" },
+    { "feature": "discovery", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v2-3.1flashlite" }
   ]
 }
