@@ -96,7 +96,7 @@ async function loadWardrobeContext(householdId: string, userId: string) {
   const [userRow] = await db
     .select()
     .from(users)
-    .where(and(eq(users.id, userId), eq(users.householdId, householdId)))
+    .where(and(eq(users.id, userId), eq(users.householdId, householdId), eq(users.isActive, true)))
     .limit(1);
   if (!userRow) throw new Error('User not found in household');
 
@@ -463,6 +463,7 @@ export const buildOutfitsJob = inngest.createFunction(
         const ownedEligible = ctx.guardItems.filter(
           (i) => i.stage === 'owned' && !i.isRejected && (i.status === '' || i.status === 'Kept'),
         );
+        if (!ownedEligible.length) throw new Error('No confirmed wardrobe pieces are available. Add and confirm pieces before generating outfits.');
         const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
         const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
 
@@ -969,7 +970,7 @@ export const generateTryonJob = inngest.createFunction(
         const [outfit] = await db
           .select()
           .from(outfits)
-          .where(and(eq(outfits.id, outfitId), eq(outfits.householdId, householdId)))
+          .where(and(eq(outfits.id, outfitId), eq(outfits.householdId, householdId), eq(outfits.userId, userId)))
           .limit(1);
         if (!outfit) throw new Error('Outfit not found');
 
