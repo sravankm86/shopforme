@@ -215,7 +215,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
 
   const triggerAgent = useCallback(
     async (
-      job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon',
+      job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon' | 'check_connection',
       extra: { scenarioId?: string; itemId?: string; outfitId?: string } = {},
     ) => {
       const key = JSON.stringify([activeUserId, job, extra.scenarioId, extra.itemId, extra.outfitId]);
