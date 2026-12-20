@@ -72,3 +72,13 @@ test('structureIssues flags doubled or incomplete outfits', () => {
   assert.ok(structureIssues([it('s', 'Sets'), it('b', 'Shorts')], true).includes('shape:set_padded'));
   assert.ok(structureIssues([it('a', 'Shirts'), it('b', 'Pants'), it('w', 'Sweaters', 'Warm')], true).includes('shape:warm_at_home'));
 });
+
+test('productFactsFromHtml reads og tags and Product JSON-LD', async () => {
+  const { productFactsFromHtml } = await import('./ai/page.ts');
+  const html = `<html><head><title>Slim Jeans | Gap</title><meta property="og:title" content="Slim Jeans">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Slim Jeans","brand":{"@type":"Brand","name":"Gap"},"color":"Dark Wash","offers":{"@type":"Offer","price":"34.95","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head></html>`;
+  const out = productFactsFromHtml(html);
+  assert.ok(out.includes('brand: Gap'));
+  assert.ok(out.includes('price: 34.95 USD'));
+  assert.ok(out.includes('color: Dark Wash'));
+});

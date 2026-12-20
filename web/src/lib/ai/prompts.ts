@@ -395,17 +395,23 @@ export const CandidateOutfitsSchemaV2 = z.object({
 });
 export type CandidateOutfitsV2 = z.infer<typeof CandidateOutfitsSchemaV2>;
 
+/** Models sometimes echo the label after a code ("p12 Navy Tee", "s3: Cold outdoors"); keep the code only. */
+export function codeOnly(raw: string | null | undefined): string {
+  const m = String(raw ?? '').trim().match(/^\(?\s*([A-Za-z]\d*)\b/);
+  return m ? (m[1].length === 1 ? m[1].toUpperCase() : m[1].toLowerCase()) : String(raw ?? '').trim();
+}
+
 export function decodeOutfitsV2(out: CandidateOutfitsV2, p: Pick<OutfitPromptV2, 'itemAlias' | 'scenarioAlias'> & { itemKind?: Map<string, string> }) {
   return out.outfits.map((o0) => {
     // Deterministic shape repair: a set is a complete base, and nothing goes under a one-piece but a top.
     const o = { ...o0 };
-    const kindOfCode = (c: string | null) => (c ? p.itemKind?.get(c.trim()) : undefined);
+    const kindOfCode = (c: string | null) => (c ? p.itemKind?.get(codeOnly(c)) : undefined);
     if (kindOfCode(o.setOrOnePiece) === 'set') { o.top = null; o.bottom = null; }
     if (kindOfCode(o.setOrOnePiece) === 'onepiece') o.bottom = null;
     const ids = (codes: (string | null)[], role: 'base' | 'warm') =>
-      codes.filter((c): c is string => !!c).map((c) => ({ itemId: p.itemAlias.get(c.trim()) ?? `unknown:${c}`, role }));
+      codes.filter((c): c is string => !!c).map((c) => ({ itemId: p.itemAlias.get(codeOnly(c)) ?? `unknown:${c}`, role }));
     return {
-      scenarioId: p.scenarioAlias.get(o.scenario.trim()) ?? `unknown:${o.scenario}`,
+      scenarioId: p.scenarioAlias.get(codeOnly(o.scenario)) ?? `unknown:${o.scenario}`,
       name: o.name.trim().slice(0, 90),
       items: [...ids([o.top, o.bottom, o.setOrOnePiece, o.shoes, ...o.extras], 'base'), ...ids([o.warmLayer], 'warm')],
     };

@@ -188,6 +188,7 @@ async function evalWatchlist(run: PlanRun) {
         looksIncludeTarget: o.tentativeOutfits.filter((l) => l.items.some((e) => e.itemId === tid)).length,
         rejectReasons: r.gate.rejected.flatMap((x) => x.reasons.map((s) => s.split(':')[0])),
         valueSummary: o.valueSummary,
+        rawLooks: (r as { rawLooks?: unknown }).rawLooks,
         ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage,
       };
     } catch (e) {

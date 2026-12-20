@@ -2,7 +2,7 @@
 import { generateGroundedText, generateJson, emptyUsage, addUsage, type GeminiUsage, type Thinking } from '../src/lib/ai/gemini.ts';
 import { resolveRedirect, verifyProductLink } from '../src/lib/ai/links.ts';
 import {
-  DiscoveryPicksSchemaV2, discoveryPromptV2,
+  DiscoveryPicksSchemaV2, discoveryPromptV2, codeOnly,
   CandidateOutfitsSchemaV2, EasyIntakeSchemaV2, WatchlistJudgmentSchemaV2, decodeOutfitsV2, intakePromptV2, normalizeIntake, outfitPromptV2, watchlistPromptV2,
   CandidateOutfitsSchema, DiscoveryPicksSchema, EasyIntakeSchema, WatchlistJudgmentSchema,
   discoveryPromptsV1, intakePromptV1, outfitPromptV1, watchlistPromptV1,
@@ -112,15 +112,15 @@ export const watchlistVariants = {
     const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
     add(m, r);
     const looks = (r.object.recommendation === 'Buy' ? r.object.looks : []).slice(0, 2).map((l) => {
-      const ids: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes].filter((c): c is string => !!c).map((c) => ({ itemId: p.alias.get(c.trim()) ?? `unknown:${c}`, role: 'base' }));
-      if (l.warmLayer) ids.push({ itemId: p.alias.get(l.warmLayer.trim()) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-      return { scenarioId: p.scAlias.get(l.scenario.trim()) ?? `unknown:${l.scenario}`, name: l.name, items: ids };
+      const ids: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes].filter((c): c is string => !!c).map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
+      if (l.warmLayer) ids.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
+      return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: ids };
     });
     const gate = preflightCandidates(ctx.guardItems, ctx.guardOutfits,
       looks.map((o) => ({ scenarioId: o.scenarioId, scenarioSlug: ctx.slugById.get(o.scenarioId), items: o.items })),
       ctx.caps, new Set([input.target.id]));
     const summary = r.object.valueSummary.startsWith('Value:') ? r.object.valueSummary : `Value: ${r.object.valueSummary}`;
-    return { object: { recommendation: r.object.recommendation, valueSummary: summary, tentativeOutfits: looks, checks: { closestOwned: r.object.closestOwned, duplicate: r.object.duplicate, withinBudget: r.object.withinBudget, conflictsWithPolicy: r.object.conflictsWithPolicy, fillsGap: r.object.fillsGap } }, gate, meter: m };
+    return { rawLooks: r.object.looks, object: { recommendation: r.object.recommendation, valueSummary: summary, tentativeOutfits: looks, checks: { closestOwned: r.object.closestOwned, duplicate: r.object.duplicate, withinBudget: r.object.withinBudget, conflictsWithPolicy: r.object.conflictsWithPolicy, fillsGap: r.object.fillsGap } }, gate, meter: m };
   },
 };
 
