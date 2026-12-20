@@ -42,6 +42,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const [exploring, setExploring] = useState(false);
   const [compact, setCompact] = useState(false);
   const [selectedWatchlist, setSelectedWatchlist] = useState<ItemRecord | null>(null);
+  const [watchlistScenarioId, setWatchlistScenarioId] = useState<string | null>(null);
   const [showProfiles, setShowProfiles] = useState(false);
   const [inboxTab, setInboxTab] = useState<'questions' | 'agents' | undefined>();
   const [showGenerate, setShowGenerate] = useState(false);
@@ -107,6 +108,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       setStatusFilter('live');
       setSelectedPiece(null);
       setSelectedWatchlist(null);
+      setWatchlistScenarioId(null);
       setExploring(false);
       setShowProfiles(false);
       setTab('outfits');
@@ -125,10 +127,10 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   }, [activeUserId, hasActiveRuns, showInbox, loadWardrobe]);
   useEffect(() => { window.scrollTo({top:0}); }, [tab, exploring, selectedPiece?.id, selectedWatchlist?.id]);
   const openItem = useCallback((item: ItemRecord) => {
-    if (item.stage === 'watchlist') { setSelectedWatchlist(item); setTab('shopping'); }
+    if (item.stage === 'watchlist') { setSelectedWatchlist(item); setWatchlistScenarioId(null); setTab('shopping'); }
     else { setSelectedPiece(item); setTab('wardrobe'); }
   }, []);
-  const navigate = (next: typeof tab) => { setTab(next); setSelectedPiece(null); setSelectedWatchlist(null); setExploring(false); window.scrollTo({top:0}); };
+  const navigate = (next: typeof tab) => { setTab(next); setSelectedPiece(null); setSelectedWatchlist(null); setWatchlistScenarioId(null); setExploring(false); window.scrollTo({top:0}); };
   const openInbox = (mode?: 'questions'|'agents') => {setInboxTab(mode);setShowInbox(true);};
   const resetFilters = () => {setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
 
@@ -290,7 +292,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
       <main className="app-main space-y-5">
         {loadError && <div className="activity-strip" role="alert"><span>Could not refresh: {loadError}</span><button type="button" className="ui-button" onClick={()=>loadWardrobe(activeUserId)}>Retry</button></div>}
         {activityRun && <div className="activity-strip"><span><strong>{activeRuns.length?activeRuns.length+' task'+(activeRuns.length===1?'':'s')+' in progress':statusLabel(activityRun.status)}</strong><span className="text-[var(--muted)]"> · {activityRun.title}</span></span><button type="button" className="ui-button" onClick={()=>openInbox('agents')}>Activity →</button></div>}
-        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>setExploring(false)} onSelectItem={openItem} onOpenWatchlist={openItem}/></div>}
+        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>setExploring(false)} onSelectItem={openItem} onOpenWatchlist={(item,scenarioId)=>{setSelectedWatchlist(item);setWatchlistScenarioId(scenarioId);setTab('shopping')}}/></div>}
         {tab==='outfits' && !exploring && <div className="space-y-5">
             <div className="toolbar outfit-tools">
               <button type="button" className="ui-button" onClick={()=>setShowFilterSheet(true)}><FilterIcon size={16}/>Filters{filtersChanged?' •':''}</button>
@@ -306,7 +308,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
             {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact}/>}
           </div>}
         {tab==='wardrobe' && <WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):setSelectedPiece(null)} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/>}
-        {tab==='shopping' && <ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={setSelectedWatchlist} onSelectLinkedItem={openItem} onBackFromExplore={exploring?()=>{setSelectedWatchlist(null);setTab('outfits')}:undefined} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/>}
+        {tab==='shopping' && <ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={it=>{setSelectedWatchlist(it);setWatchlistScenarioId(null)}} watchlistScenarioId={watchlistScenarioId} onSelectLinkedItem={openItem} onBackFromExplore={exploring?()=>{setSelectedWatchlist(null);setTab('outfits')}:undefined} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/>}
       </main>
       {toast && <div role="status" className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--bg)] shadow-lg">{toast}</div>}
       <nav aria-label="Primary navigation" className="app-nav">
