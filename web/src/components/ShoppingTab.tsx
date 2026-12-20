@@ -37,6 +37,7 @@ export function ShoppingTab({
   selectedWatchlist,
   onSelectWatchlist: setSelectedWatchlist,
   onSelectLinkedItem,
+  backLabel,
   onBackFromExplore,
   watchlistScenarioId,
   onOpenAddWatchlist,
@@ -55,6 +56,7 @@ export function ShoppingTab({
   onSelectWatchlist: (item: ItemRecord | null) => void;
   onSelectLinkedItem: (item: ItemRecord) => void;
   onBackFromExplore?: () => void;
+  backLabel: string;
   watchlistScenarioId?: string | null;
   onOpenAddWatchlist: () => void;
   onRefresh: () => Promise<void>;
@@ -178,7 +180,7 @@ export function ShoppingTab({
     const potential = allPotential.filter(o=>!scenarioScope || o.scenarioId===scenarioScope);
     const other = linked.filter(o=>!allPotential.includes(o));
     return <div className="space-y-5">
-      <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {onBackFromExplore?'Explore':'Shopping'}</button>
+      <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {backLabel}</button>
       {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
       <div className="max-w-xl">{renderProductCard(fresh,true)}</div>
       <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} {potential.length===1?'outfit':'outfits'} using this piece · {scenarioScope ? scenarioById.get(scenarioScope)?.name : 'All occasions'}</p></div>
@@ -207,7 +209,7 @@ export function ShoppingTab({
         <button
           type="button"
           onClick={() => setSelectedWatchlist(it)}
-          className="relative flex aspect-[4/5] w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
+          className="product-photo relative flex w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -280,7 +282,7 @@ export function ShoppingTab({
             {purchaseItemId===it.id&&<div className="ui-panel space-y-2"><p className="text-sm">Has it arrived?</p><div className="toolbar"><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'ordered'},'order')}>Ordered</button><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'owned',status:'Kept'},'own')}>Received / owned</button></div></div>}
             <div className="toolbar">
               {isPassed?<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo')}>Undo pass</button>:<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>setRejectingItem(it)}><ThumbsDownIcon size={15}/>Pass</button>}
-              {!isPassed&&<button type="button" aria-pressed={isLiked} className="ui-chip" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}><LockIcon size={15}/>{isLiked?'Liked':'Lock'}</button>}
+              {!isPassed&&<button type="button" title={isLiked?'Unlock item':'Lock item to consider buying'} aria-pressed={isLiked} className="ui-chip" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}><LockIcon size={15}/>{isLiked?'Locked':'Lock'}</button>}
             </div>
           </div>:<p className="text-sm font-semibold">{it.stage==='ordered'?'Ordered':it.stage==='owned'?'In your wardrobe':'Archived'}</p>}
         </div>
@@ -345,18 +347,9 @@ export function ShoppingTab({
       {/* WATCHLIST SUB-TAB */}
       {subTab === 'watchlist' && (
         <div className="space-y-3.5">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={onOpenAddWatchlist}
-              className="h-10 rounded-2xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
-            >
-              + Add Watchlist Item
-            </button>
-          </div>
           {regularWatchlist.length === 0 ? (
             <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-              No active watchlist items yet. Paste a store link with + Add to evaluate it!
+              No active watchlist items yet. Use + Item to save a product link.
             </div>
           ) : (
             <div className="product-grid">{regularWatchlist.map(it=>renderProductCard(it))}</div>
