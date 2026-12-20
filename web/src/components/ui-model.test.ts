@@ -61,3 +61,21 @@ test('cancel only delayed queued tasks, never running or already finished work',
   assert.equal(statusLabel('dismissed'),'Cancelled');
   assert.equal(runIsActive(run('dismissed',90)),false);
 });
+
+test('outfit integrity flags only actual missing links, unverified imagery, and legacy composition claims', async()=>{
+  const {outfitAccuracyFlags}=await import('./ui-model.ts');
+  const map=new Map([['shoe',piece('shoe')]]);
+  const o=look('x',['shoe'],{name:'Event 3: shirt, sneakers',media:[{id:'old',isGenerated:true,isPrimary:true}]});
+  assert.deepEqual(outfitAccuracyFlags(o,map),['Unverified historical AI image','Review recorded composition title']);
+  assert.deepEqual(outfitAccuracyFlags({...o,name:'Evening',verifiedTryonId:'old'},map),[]);
+  assert.ok(outfitAccuracyFlags(o,new Map()).includes('Missing linked pieces'));
+});
+
+test('review queue excludes watchlist and archived, flags incomplete active items independently',async()=>{
+  const {wardrobeReviewReasons}=await import('./ui-model.ts');
+  const complete=piece('shirt',{color:'Blue',sizeLabel:'M',scenarioIds:['office'],media:[{id:'photo',isGenerated:false,isPrimary:true}]});
+  assert.deepEqual(wardrobeReviewReasons(complete),[]);
+  assert.deepEqual(wardrobeReviewReasons({...complete,media:[],color:'',scenarioIds:[],status:'Unconfirmed'}),['Missing photo','Missing details','Untagged','Unconfirmed']);
+  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'archived',media:[]}),[]);
+  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'watchlist',media:[]}),[]);
+});

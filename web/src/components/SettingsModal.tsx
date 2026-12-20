@@ -284,7 +284,7 @@ export function SettingsModal({
                       onChange={(e) => setTryonMode(e.target.value)}
                       className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[#161618]"
                     >
-                      <option value="ai">On Demand</option>
+                      <option value="ai">On · refresh after edits</option>
                       <option value="off">Off</option>
                     </select>
                   </label>

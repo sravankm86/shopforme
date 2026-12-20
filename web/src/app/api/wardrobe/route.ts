@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
+import { tryonVerification } from '@/lib/outfit-integrity';
 import {
   activityLog,
   insightResolvers,
@@ -137,8 +138,10 @@ export async function GET(req: NextRequest) {
     scenariosByItem.set(row.itemId, arr);
   }
 
+  const rawEdgesByOutfit = new Map<string, {itemId:string; role:string}[]>();
   const edgesByOutfit = new Map<string, { itemId: string; role: 'base' | 'warm' }[]>();
   for (const row of outfitItemRows) {
+    rawEdgesByOutfit.set(row.outfitId, [...(rawEdgesByOutfit.get(row.outfitId) ?? []), {itemId:row.itemId, role:row.role}]);
     const arr = edgesByOutfit.get(row.outfitId) ?? [];
     arr.push({ itemId: row.itemId, role: row.role === 'base' ? 'base' : 'warm' });
     edgesByOutfit.set(row.outfitId, arr);
@@ -172,6 +175,9 @@ export async function GET(req: NextRequest) {
         liveUsage.set(e.itemId, set);
       }
     }
+    const activeTryon=userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id&&['queued','running'].includes(a.status));
+    const taskStatus=activeTryon ? ((Date.now()-activeTryon.createdAt.getTime()>(activeTryon.status==='queued'?10:60)*60000)?'delayed':activeTryon.status) :
+      userActivity.find(a=>a.kind==='agent_run'&&a.jobName==='generate_tryon'&&a.outfitId===id)?.status??null;
     const rawReasons = o.rejection_reasons;
     const reasons = Array.isArray(rawReasons)
       ? rawReasons.map(String)
@@ -192,7 +198,9 @@ export async function GET(req: NextRequest) {
       isTentative: Boolean(o.is_tentative),
       isBroken: Boolean(o.is_broken),
       isLive,
+      tryonTaskStatus: taskStatus,
       tryonSignature: o.tryon_signature ? String(o.tryon_signature) : null,
+      ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.reject_reason ?? "")),
       tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,
       lastUpdatedBy: String(o.last_updated_by ?? ''),
       items: edges,
@@ -226,6 +234,6 @@ export async function GET(req: NextRequest) {
     policies: userPolicies,
     insights: formattedInsights,
     questions: userActivity.filter((a) => a.kind === 'question'),
-    agentRuns: userActivity.filter((a) => a.kind === 'agent_run'),
+    agentRuns: userActivity.filter((a) => a.kind === 'agent_run').map(({payload,...a})=>({...a,retryOf:(payload as {retryOf?:string}).retryOf??null})),
   });
 }

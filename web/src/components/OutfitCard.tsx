@@ -69,12 +69,13 @@ export function OutfitCard({
     .filter((x): x is { edge: OutfitRecord['items'][number]; item: ItemRecord } => Boolean(x.item))
     .sort((a, b) => (COLLAGE_RANK[a.item.category] ?? 9) - (COLLAGE_RANK[b.item.category] ?? 9));
 
-  const tryonSlides = outfit.media;
-  const totalSlides = tryonSlides.length + 1;
+  const tryonSlides = outfit.media.filter(m=>!m.isGenerated || m.id===outfit.verifiedTryonId);
+  const historicalSlides = outfit.media.filter(m=>m.isGenerated && m.id!==outfit.verifiedTryonId);
+  const regenerating = ['queued','running','delayed'].includes(outfit.tryonTaskStatus??'');
+  const totalSlides = tryonSlides.length + historicalSlides.length + 1;
 
   const shortSummary = collagePieces
-    .slice(0, 4)
-    .map((p) => shortPieceLabel(p.item))
+    .map((p) => shortPieceLabel(p.item) || p.item.category)
     .join(' · ');
 
   const baseModes = new Set(
@@ -131,17 +132,17 @@ export function OutfitCard({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={mediaUrl(m.id)}
-                alt={`AI try-on of outfit #${outfit.outfitNumber}`}
+                alt={`${m.isGenerated ? "AI try-on" : "Photo"} of outfit #${outfit.outfitNumber}`}
                 loading="lazy"
-                className="h-full w-full object-cover object-top"
+                className="h-full w-full object-contain"
               />
               <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                AI try-on
+                {m.isGenerated ? "AI try-on" : "Photo"}
               </span>
             </div>
           ))}
 
-          {/* Studio collage (last slide) */}
+          {/* Current linked pieces */}
           <div
             className={`look-photo relative w-full shrink-0 snap-center bg-[var(--surface)] p-2 ${
               totalSlides > 1 ? 'pb-8' : ''
@@ -183,8 +184,13 @@ export function OutfitCard({
               </div>
             )}
           </div>
+          {historicalSlides.map(m=><div key={m.id} className="look-photo relative w-full shrink-0 snap-center overflow-hidden bg-[var(--surface)]">
+            <img src={mediaUrl(m.id)} alt="Historical AI try-on" loading="lazy" className="h-full w-full object-contain"/>
+            <span className="absolute left-3 top-3 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white">{m.id===outfit.staleTryonId?'Outdated AI image':'Unverified AI image'}</span>
+          </div>)}
         </div>
 
+        {regenerating && <div role="status" className="pointer-events-none absolute bottom-9 left-2 right-2 rounded-xl bg-black/75 px-3 py-2 text-xs font-semibold text-white flex items-center gap-2">{outfit.tryonTaskStatus!=='delayed'&&<span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"/>}{outfit.tryonTaskStatus==='delayed'?'Try-on delayed · check Activity':outfit.tryonTaskStatus==='queued'?'Try-on regeneration queued':'Regenerating AI try-on…'}</div>}
         {/* Floating status badge */}
         {(outfit.isLocked || outfit.isTentative || outfit.isRejected || outfit.isBroken) && (
           <div className="pointer-events-none absolute right-3 top-3 flex gap-1.5">
@@ -237,9 +243,13 @@ export function OutfitCard({
       <div className="space-y-2 px-0.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <h3 title={shortSummary} className="line-clamp-2 text-sm font-semibold leading-snug tracking-[-0.01em]">
-              {outfit.name || shortSummary || `#${outfit.outfitNumber}`}
+            <h3 title={shortSummary} className="text-sm font-semibold leading-snug tracking-[-0.01em]">
+              {shortSummary || `Outfit #${outfit.outfitNumber}`}
             </h3>
+            {outfit.name && outfit.name!==shortSummary && <details className="text-[11px] text-[var(--muted)]"><summary className="cursor-pointer">Recorded title</summary><p>{outfit.name}</p></details>}
+            {collagePieces.length!==outfit.items.length && <p className="text-xs text-[var(--caution)]">Some linked pieces are unavailable.</p>}
+            {!regenerating && outfit.tryonTaskStatus==="failed" && <p role="status" className="text-xs text-[var(--caution)]">Try-on failed · retry in Activity.</p>}
+            {historicalSlides.length>0 && <p className="text-[11px] text-[var(--muted)]">{historicalSlides.some(m=>m.id===outfit.staleTryonId)?'Outdated AI image':'Historical AI image not verified against linked pieces'}</p>}
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
               <span className="tabular-nums font-medium">#{outfit.outfitNumber}</span>
               {scenario && (
@@ -262,7 +272,7 @@ export function OutfitCard({
                 </span>
               )}
               {weatherKind && <span>{weatherKind}</span>}
-              {outfit.tryonGeneratedBy && tryonSlides.length>0 && <span className="inline-flex items-center gap-1"><SparklesIcon size={12}/>{outfit.tryonGeneratedBy}</span>}
+              {outfit.tryonGeneratedBy && tryonSlides.some(m=>m.isGenerated) && <span className="inline-flex items-center gap-1"><SparklesIcon size={12}/>{outfit.tryonGeneratedBy}</span>}
             </div>
           </div>
         </div>
@@ -338,8 +348,8 @@ export function OutfitCard({
               <button
                 type="button"
                 aria-label="Generate AI try-on"
-                title="Generate AI try-on"
-                disabled={busy !== null}
+                title={regenerating?"Try-on regeneration in progress":"Generate AI try-on"}
+                disabled={busy !== null || regenerating}
                 onClick={() => {
                   if (window.confirm(`Generate AI try-on image for #${outfit.outfitNumber}?`)) {
                     runAction('tryon', () => onGenerateTryon(outfit));

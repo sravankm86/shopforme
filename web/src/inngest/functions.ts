@@ -17,6 +17,7 @@ import {
   users,
 } from '@/db/schema';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
+import { compositionDigest, signedTryon } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
   preflightCandidates,
@@ -81,7 +82,7 @@ async function markRunStatus(
       ...(fields.modelName !== undefined ? { modelName: fields.modelName } : {}),
       ...(fields.inputTokens !== undefined ? { inputTokens: fields.inputTokens } : {}),
       ...(fields.outputTokens !== undefined ? { outputTokens: fields.outputTokens } : {}),
-      ...(fields.payload !== undefined ? { payload: fields.payload } : {}),
+      ...(fields.payload !== undefined ? { payload: sql`${activityLog.payload} || ${JSON.stringify(fields.payload)}::jsonb` } : {}),
       ...(fields.itemId !== undefined ? { itemId: fields.itemId } : {}),
       ...(fields.outfitId !== undefined ? { outfitId: fields.outfitId } : {}),
       ...(status === 'succeeded' || status === 'partial' || status === 'failed'
@@ -853,11 +854,12 @@ export const generateTryonJob = inngest.createFunction(
   { id: 'generate-outfit-tryon', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('generate_tryon') },
   { event: 'wardrobe/tryon.generate' },
   async ({ event, step }) => {
-    const { runId, householdId, userId, outfitId } = event.data as {
+    const { runId, householdId, userId, outfitId, expectedDigest } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
       outfitId: string;
+      expectedDigest?: string;
     };
 
     try {
@@ -872,7 +874,7 @@ export const generateTryonJob = inngest.createFunction(
           .from(outfits)
           .where(and(eq(outfits.id, outfitId), eq(outfits.householdId, householdId), eq(outfits.userId, userId)))
           .limit(1);
-        if (!outfit) throw new Error('Outfit not found');
+        if (!outfit || outfit.isRetired || outfit.isRejected) throw new Error('Active outfit not found');
 
         const [refPhotos, edges] = await Promise.all([
           db
@@ -889,6 +891,10 @@ export const generateTryonJob = inngest.createFunction(
           db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId)),
         ]);
 
+        if(expectedDigest && expectedDigest!==compositionDigest(edges,outfit.rejectReason)){
+          await markRunStatus(runId,'succeeded',{body:'Superseded by a newer outfit edit; no AI image generated.'});
+          return {skipped:'Superseded by newer composition'};
+        }
         if (refPhotos.length < 3) {
           throw new Error(
             `At least 3 reference photos are required in Settings before generating a try-on (currently ${refPhotos.length}).`,
@@ -939,8 +945,8 @@ export const generateTryonJob = inngest.createFunction(
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
 
-        const pieceDesc = pieceRows
-          .map((p) => `- ${p.category} (${p.layer}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`)
+        const pieceDesc = edges
+          .map(e => { const p = pieceRows.find(p => p.id === e.itemId); if (!p) throw new Error("Linked garment not found"); return `- ${p.category} (${e.role}): ${[p.brandName,p.color,p.name].filter(Boolean).join(" ")}`; })
           .join('\n');
 
         const apiRes = await fetch(
@@ -955,7 +961,7 @@ export const generateTryonJob = inngest.createFunction(
                     {
                       text:
                         'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
-                        pieceDesc,
+                        pieceDesc + (outfit.rejectReason ? "\nStyling direction (do not change the listed pieces): " + outfit.rejectReason : ""),
                     },
                     ...inlineParts,
                   ],
@@ -1006,15 +1012,19 @@ export const generateTryonJob = inngest.createFunction(
           })
           .returning();
 
-        const signature = pieceIds.sort().join(',');
-        await db
+        // Sign the exact snapshot used for this image; if the composition changes in flight,
+        // the read API labels this image stale rather than claiming it matches.
+        const signature = signedTryon(edges, outfit.rejectReason, asset.id);
+        const [latest]=await db.select().from(outfits).where(eq(outfits.id,outfitId)).limit(1);
+        const latestEdges=await db.select().from(outfitItems).where(eq(outfitItems.outfitId,outfitId));
+        if(latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges,latest.rejectReason)===compositionDigest(edges,outfit.rejectReason)) await db
           .update(outfits)
           .set({
             tryonSignature: signature,
             tryonGeneratedBy: tryonModel,
             updatedAt: new Date(),
           })
-          .where(eq(outfits.id, outfitId));
+          .where(and(eq(outfits.id, outfitId),sql`date_trunc('milliseconds', ${outfits.updatedAt}) = ${latest.updatedAt.toISOString()}::timestamptz`));
 
         await markRunStatus(runId, 'succeeded', {
           body: `Generated AI try-on for outfit #${outfit.outfitNumber}.`,
