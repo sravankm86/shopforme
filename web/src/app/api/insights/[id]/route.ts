@@ -1,3 +1,4 @@
+import { validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -47,6 +48,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Insight not found' }, { status: 404 });
   }
 
+  if(patch.scenarioId&&!await validateScenarioIds(session.householdId,existing.userId,[patch.scenarioId]))return badRequest('Choose an occasion for this profile.');
   const nextUpdate: Partial<typeof insights.$inferInsert> = {
     updatedAt: new Date(),
   };
