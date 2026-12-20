@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { activityLog, users } from '@/db/schema';
+import { activityLog, items, outfits, scenarios, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
@@ -61,9 +61,46 @@ export async function POST(req: NextRequest) {
   const [owner] = await db
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, data.userId), eq(users.householdId, session.householdId)))
+    .where(and(eq(users.id, data.userId), eq(users.householdId, session.householdId), eq(users.isActive, true)))
     .limit(1);
   if (!owner) return badRequest('Target member not found in household');
+
+  // Validate submitted relationships before queuing any paid worker.
+  if (data.scenarioId) {
+    const [scenario] = await db.select({id: scenarios.id}).from(scenarios).where(and(
+      eq(scenarios.id, data.scenarioId), eq(scenarios.householdId, session.householdId),
+      or(eq(scenarios.userId, data.userId), isNull(scenarios.userId)), eq(scenarios.isActive, true),
+    )).limit(1);
+    if (!scenario) return badRequest('Choose an active occasion for this profile.');
+  }
+  if (data.itemId) {
+    const [item] = await db.select({id:items.id}).from(items).where(and(
+      eq(items.id,data.itemId),eq(items.householdId,session.householdId),
+      eq(items.userId,data.userId),eq(items.stage,'watchlist'),
+    )).limit(1);
+    if (!item) return badRequest('Watchlist item not found for this profile.');
+  }
+  if (data.outfitId) {
+    const [outfit] = await db.select({id:outfits.id}).from(outfits).where(and(
+      eq(outfits.id,data.outfitId),eq(outfits.householdId,session.householdId),
+      eq(outfits.userId,data.userId),eq(outfits.isRetired,false),eq(outfits.isRejected,false),
+    )).limit(1);
+    if (!outfit) return badRequest('Active outfit not found for this profile.');
+  }
+  // Avoid re-enqueueing a matching outstanding request from another tab or reload.
+  // A delayed run is not treated as failed: its worker may still start.
+  const outstanding = await db.select().from(activityLog).where(and(
+    eq(activityLog.householdId, session.householdId),eq(activityLog.userId, data.userId),
+    eq(activityLog.kind, 'agent_run'),eq(activityLog.jobName,data.job),
+    inArray(activityLog.status,['queued','running']),
+  ));
+  const duplicate = outstanding.find(r => {
+    const payload = r.payload as {scenarioId?:string|null;stage?:string;rawInput?:string};
+    return r.itemId === (data.itemId ?? null) && r.outfitId === (data.outfitId ?? null)
+      && (payload.scenarioId ?? null) === (data.scenarioId ?? null)
+      && (data.job !== 'easy_intake' || (payload.stage === data.stage && payload.rawInput === data.rawInput?.trim()));
+  });
+  if (duplicate) return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
 
   const [run] = await db
     .insert(activityLog)
@@ -81,6 +118,7 @@ export async function POST(req: NextRequest) {
       payload: {
         scenarioId: data.scenarioId ?? null,
         stage: data.stage,
+        ...(data.job === 'easy_intake' ? {rawInput: data.rawInput?.trim()} : {}),
       },
     })
     .returning();

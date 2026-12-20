@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { statusLabel } from './ui-model';
+import { runDelayed, statusLabel } from './ui-model';
 import {
   BagIcon,
   CloseIcon,
@@ -1107,6 +1107,7 @@ export function InboxAgentsSheet({
               </button>
             </div>
 
+            <button type="button" className="ui-button" disabled={busyId!==null} onClick={async()=>{setBusyId('refresh');try{await onRefresh()}finally{setBusyId(null)}}}>{busyId==='refresh'?'Refreshing…':'Refresh tasks'}</button>
             <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p></details>
 
             <div className="space-y-2">
@@ -1131,9 +1132,10 @@ export function InboxAgentsSheet({
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
                         }`}
                       >
-                        {statusLabel(run.status)}
+                        {statusLabel(run.status)}{runDelayed(run) ? ' · Delayed' : ''}
                       </span>
                     </div>
+                    {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status; avoid submitting again.</p>}
                     {run.body && <p className="text-xs opacity-75">{run.body}</p>}
                     <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                       <span>{new Date(run.createdAt).toLocaleString()}</span>
