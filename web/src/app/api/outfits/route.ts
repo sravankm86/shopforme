@@ -1,3 +1,4 @@
+import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -46,6 +47,8 @@ export async function POST(req: NextRequest) {
     .limit(1);
   if (!sc) return badRequest('Scenario not found in household');
 
+  const linkError=await validateOutfitLinks(session.householdId,data.userId,data.scenarioId,data.items);
+  if(linkError)return badRequest(linkError);
   // Allocate next outfit_number for this user
   const maxRes = await db.execute(sql`
     SELECT COALESCE(MAX(outfit_number), 0) AS max_num
