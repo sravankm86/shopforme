@@ -10,6 +10,7 @@ import {
   scenarioGlyph,
   shortPieceLabel,
 } from './format';
+import { Field, ItemDetailsEditor } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
 import { LockIcon, ThumbsDownIcon, SparklesIcon } from './Icons';
 import { RejectionSheet } from './Sheets';
@@ -76,6 +77,8 @@ export function ShoppingTab({
   const [subTab, setSubTab] = useState<'watchlist' | 'insights' | 'discovery'>('watchlist');
   const [scopeOverride, setScopeOverride] = useState<string | null>(null);
   const scenarioScope = selectedWatchlist && watchlistScenarioId && scopeOverride !== selectedWatchlist.id ? watchlistScenarioId : null;
+  const [editingProduct,setEditingProduct]=useState<string|null>(null);
+  const [notice,setNotice]=useState('');
   const [purchaseItemId, setPurchaseItemId] = useState<string | null>(null);
   const [pieceSearch, setPieceSearch] = useState('');
   const [rejectingItem, setRejectingItem] = useState<ItemRecord | null>(null);
@@ -90,6 +93,8 @@ export function ShoppingTab({
   const [insCategory, setInsCategory] = useState<GarmentCategory | ''>('');
   const [insLayer, setInsLayer] = useState<GarmentLayer | ''>('');
   const [insScenarioId, setInsScenarioId] = useState('');
+  const [editingInsightId,setEditingInsightId]=useState<string|null>(null);
+  const [newInsightScenario,setNewInsightScenario]=useState('');
   const [resolvingInsight, setResolvingInsight] = useState<InsightRecord | null>(null);
 
   const openInsightsCount = insights.filter((g) => g.status === 'Open' || g.status === 'Accepted').length;
@@ -109,6 +114,8 @@ export function ShoppingTab({
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Could not update watchlist item');
       await onRefresh();
+      setNotice(label==='like'?'Lock updated':label==='order'?'Marked ordered':label==='own'?'Moved to wardrobe':label==='undo'?'Pass undone':'Saved');
+      setPurchaseItemId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
       if (rethrow) throw err;
@@ -129,6 +136,7 @@ export function ShoppingTab({
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Could not update insight');
       await onRefresh();
+      setEditingInsightId(null);setNotice('Insight updated');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
     } finally {
@@ -182,7 +190,8 @@ export function ShoppingTab({
     return <div className="space-y-5">
       <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {backLabel}</button>
       {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
-      <div className="max-w-xl">{renderProductCard(fresh,true)}</div>
+      {notice&&<p role="status" className="text-sm text-[var(--positive)]">{notice}</p>}
+      <div className="max-w-xl space-y-3">{renderProductCard(fresh,true)}<button type="button" className="ui-button" onClick={()=>setEditingProduct(editingProduct===fresh.id?null:fresh.id)}>{editingProduct===fresh.id?'Close details':'Details & Edit'}</button>{editingProduct===fresh.id&&<ItemDetailsEditor key={fresh.id} item={fresh} userId={userId} scenarios={scenarios} onRefresh={onRefresh}/>}</div>
       <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} {potential.length===1?'outfit':'outfits'} using this piece · {scenarioScope ? scenarioById.get(scenarioScope)?.name : 'All occasions'}</p></div>
       {watchlistScenarioId && <div className="toolbar"><button type="button" className="ui-chip" aria-pressed={Boolean(scenarioScope)} onClick={()=>setScopeOverride(null)}>{scenarioById.get(watchlistScenarioId)?.name ?? 'Selected occasion'}</button><button type="button" className="ui-chip" aria-pressed={!scenarioScope} onClick={()=>setScopeOverride(fresh.id)}>All occasions · {allPotential.length}</button></div>}
       {potential.length?<OutfitGallery outfits={potential} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/>:<div className="empty-state">No potential outfits yet. Select Evaluate to see how this piece can work with your wardrobe.</div>}
@@ -271,6 +280,11 @@ export function ShoppingTab({
             </p>
           )}
 
+          {detail && <div className="space-y-1 text-xs text-[var(--muted)]">
+            <p>{it.category}{it.sizeLabel?' · Size '+it.sizeLabel:''}{it.weatherMode?' · '+it.weatherMode+' weather':''}</p>
+            {it.scenarioIds.length>0&&<p>{it.scenarioIds.map(id=>scenarioById.get(id)?.name).filter(Boolean).join(' · ')}</p>}
+            {it.priceCents!=null&&<p>Recorded price · current price and stock not verified</p>}
+          </div>}
           {detail && it.productUrl&&<a href={it.productUrl} target="_blank" rel="noreferrer" className="ui-button">View product ↗</a>}
           {detail && it.rejectionReasons.length>0&&<p className="text-xs text-[var(--muted)]">Passed: {it.rejectionReasons.join(', ')} {it.rejectReason}</p>}
           {it.stage==='watchlist' ? <div className="space-y-2 border-t border-[var(--border)] pt-3">
@@ -284,7 +298,7 @@ export function ShoppingTab({
               {isPassed?<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo')}>Undo pass</button>:<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>setRejectingItem(it)}><ThumbsDownIcon size={15}/>Pass</button>}
               {!isPassed&&<button type="button" title={isLiked?'Unlock item':'Lock item to consider buying'} aria-pressed={isLiked} className="ui-chip" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}><LockIcon size={15}/>{isLiked?'Locked':'Lock'}</button>}
             </div>
-          </div>:<p className="text-sm font-semibold">{it.stage==='ordered'?'Ordered':it.stage==='owned'?'In your wardrobe':'Archived'}</p>}
+          </div>:<p className="text-sm font-semibold">{it.stage==='ordered'?'Ordered':it.stage==='owned'?'In your wardrobe':'Archived'} <button type="button" className="underline" onClick={()=>onSelectLinkedItem(it)}>View in Wardrobe</button></p>}
         </div>
       </article>
     );
@@ -338,6 +352,7 @@ export function ShoppingTab({
         </button>
       </div>
 
+      {notice&&<p role="status" className="text-sm text-[var(--positive)]">{notice}</p>}
       {error && (
         <p className="rounded-2xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
           {error}
@@ -452,6 +467,9 @@ export function ShoppingTab({
 
           {visibleInsights.map((g) => {
             const sc = g.scenarioId ? scenarioById.get(g.scenarioId) : null;
+            const evidenceText = [g.problem,g.evidence].join(' ').toLowerCase();
+            const namedElsewhere = sc && !evidenceText.includes(sc.name.toLowerCase()) ? scenarios.find(s=>s.id!==sc.id&&s.name.length>4&&evidenceText.includes(s.name.toLowerCase())) : undefined;
+            const readableEvidence = g.evidence.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,id=>itemById.get(id)?shortPieceLabel(itemById.get(id)):'[linked record]').replace(/\brec[A-Za-z0-9]{14}\b/g,'[linked record]');
             return (
               <div
                 key={g.id}
@@ -480,7 +498,7 @@ export function ShoppingTab({
                         {g.category}
                       </span>
                     )}
-                    {g.layer && (
+                    {g.layer && g.layer!==g.category && (
                       <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 dark:bg-[var(--border)]">
                         {g.layer}
                       </span>
@@ -488,7 +506,8 @@ export function ShoppingTab({
                   </div>
                 </div>
                 <p className="text-sm font-semibold leading-snug">{g.problem}</p>
-                <p className="text-xs text-[var(--muted)]"><strong>Evidence: </strong>{g.evidence || 'No supporting evidence recorded.'}</p>
+                {namedElsewhere&&<p className="text-xs text-[var(--caution)]">Check occasion · evidence mentions {namedElsewhere.name}.</p>}
+                <details><summary className="cursor-pointer text-xs text-[var(--muted)] font-semibold">Supporting evidence</summary><p className="mt-2 text-xs text-[var(--muted)] whitespace-pre-wrap">{readableEvidence || 'No supporting evidence recorded.'}</p></details>
                 {g.solution && (
                   <p className="text-xs leading-relaxed text-[var(--muted)] dark:text-[var(--muted)]">
                     {g.solution}
@@ -497,10 +516,11 @@ export function ShoppingTab({
                 {g.resolverItemIds.length > 0 && (
                   <p className="text-[11px] opacity-70">
                     Resolved by:{' '}
-                    {g.resolverItemIds.map((id) => shortPieceLabel(itemById.get(id))).join(', ')}
+                    {g.resolverItemIds.map(id=>itemById.get(id)).filter((it):it is ItemRecord=>Boolean(it)).map(it=><button key={it.id} type="button" className="underline mr-2" onClick={()=>onSelectLinkedItem(it)}>{shortPieceLabel(it)}</button>)}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button type="button" className="ui-button" onClick={()=>{setEditingInsightId(editingInsightId===g.id?null:g.id);setNewInsightScenario(g.scenarioId??'')}}>Edit occasion</button>
                   {(['Accepted', 'Closed', 'Rejected', 'Open'] as InsightStatus[])
                     .filter((st) => st !== g.status)
                     .slice(0, 3)
@@ -530,6 +550,7 @@ export function ShoppingTab({
                   </button>
                 </div>
 
+                {editingInsightId===g.id&&<div className="toolbar"><Field label="Occasion"><select value={newInsightScenario} onChange={e=>setNewInsightScenario(e.target.value)}><option value="">Any occasion</option>{scenarios.filter(s=>s.isActive||s.id===g.scenarioId).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field><button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchInsight(g.id,{scenarioId:newInsightScenario||null,weatherBand:scenarioById.get(newInsightScenario)?.weatherBand??null})}>Save occasion</button></div>}
                 {resolvingInsight?.id === g.id && (
                   <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--border)] p-2 dark:border-[var(--line-strong)]">
                     <input aria-label="Search pieces to link" className="ui-button w-full" placeholder="Search pieces…" value={pieceSearch} onChange={e=>setPieceSearch(e.target.value)}/>

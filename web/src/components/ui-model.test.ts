@@ -37,10 +37,10 @@ test('queued and running jobs are active; failed and completed are terminal',()=
 });
 
 test('legacy AI mode is normalized without enabling automatic generation',()=>{
-  assert.equal(normalizeTryonMode('ai'),'on_demand');
+  assert.equal(normalizeTryonMode('ai'),'ai');
   assert.equal(normalizeTryonMode('off'),'off');
-  assert.equal(normalizeTryonMode('auto'),'auto');
-  assert.equal(normalizeTryonMode('on_demand'),'on_demand');
+  assert.equal(normalizeTryonMode('auto'),'off');
+  assert.equal(normalizeTryonMode('on_demand'),'ai');
 });
 test('delayed task stays active and is reported independently of failures',()=>{
   const now=Date.parse('2026-01-01T12:00:00Z');
