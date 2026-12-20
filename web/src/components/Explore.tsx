@@ -33,7 +33,7 @@ export function Explore({scenarios,outfits,items,itemById,scenarioById,handlers,
       const x=scenarioExplore(s,outfits,items);
       return <button type="button" key={s.id} className="scenario-tile" onClick={()=>choose(s.id)}>
         <span className="scenario-icon"><ScenarioIcon name={s.name} slug={s.slug} size={23}/></span>
-        <div><h3>{s.name}</h3><div className="scenario-count">{x.locked.length}<span> / {s.targetOutfits || '—'}</span></div><p>Locked outfits · {x.live.length} active</p></div>
+        <div><h3 title={s.name}>{s.name}</h3><div className="scenario-count">{x.locked.length}<span> / {s.targetOutfits || '—'}</span></div><p>Locked outfits · {x.live.length} active</p></div>
         <div className="scenario-progress" aria-label={`${x.locked.length} locked of ${s.targetOutfits} target`}><i style={{width:`${s.targetOutfits>0?Math.min(100,x.locked.length/s.targetOutfits*100):0}%`}}/></div>
       </button>})}</div>}
   </section>;
