@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { statusLabel } from './ui-model';
 import {
   BagIcon,
   CloseIcon,
@@ -34,7 +35,7 @@ import {
   type WeatherMode,
 } from './types';
 
-function SheetShell({
+export function SheetShell({
   title,
   onClose,
   children,
@@ -43,12 +44,14 @@ function SheetShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  useEffect(()=>{const previous=document.body.style.overflow;document.body.style.overflow='hidden';const key=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',key)}},[onClose]);
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center"
       onClick={onClose}
     >
       <div
+        role="dialog" aria-modal="true" aria-label={title}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
       >
@@ -113,7 +116,7 @@ export function RejectionSheet({
     <SheetShell title={title} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-xs text-[var(--muted)] dark:text-[var(--muted)]">
-          Why didn&apos;t this work? Your feedback teaches the styling agent what to avoid.
+          Select at least one reason. Notes are optional.
         </p>
         <div className="grid grid-cols-3 gap-2">
           {REJECTION_REASONS.map((r) => {
@@ -122,6 +125,7 @@ export function RejectionSheet({
               <button
                 key={r}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggle(r)}
                 className={`h-11 rounded-xl border text-xs font-semibold transition ${
                   active
@@ -144,7 +148,7 @@ export function RejectionSheet({
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || selected.length === 0}
           onClick={handleSubmit}
           className="h-12 w-full rounded-2xl bg-red-600 text-sm font-semibold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
@@ -181,7 +185,7 @@ export function FilterSheet({
   onClearAll: () => void;
   onClose: () => void;
 }) {
-  const hasAny = scenario !== 'all' || weather !== 'All' || status !== 'all';
+  const hasAny = scenario !== 'all' || weather !== 'All' || status !== 'live';
 
   return (
     <SheetShell title="Filters" onClose={onClose}>
@@ -255,7 +259,7 @@ export function FilterSheet({
             {(
               [
                 ['all', 'All', null],
-                ['live', 'Live', null],
+                ['live', 'Active', null],
                 ['locked', 'Locked', LockIcon],
                 ['tentative', 'Watchlist', BagIcon],
                 ['rejected', 'Rejected', ThumbsDownIcon],
@@ -684,7 +688,7 @@ export function AddItemSheet({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Could not queue Easy Add');
-      setMessage('Queued with Gemini Flash! It will appear shortly in Inbox & your closet.');
+      setMessage('Item queued. Track it in Activity; it will appear when processing finishes.');
       await onSaved();
       setTimeout(onClose, 900);
     } catch (err) {
@@ -784,7 +788,7 @@ export function AddItemSheet({
         {mode === 'easy' ? (
           <div className="space-y-3">
             <p className="text-xs text-[var(--muted)] dark:text-[var(--muted)]">
-              Paste any store URL (Zara, Uniqlo, Banana Republic, etc.) or quick description. Gemini Flash extracts brand, category, layer, color, and price automatically.
+              Paste a product link or describe the piece. We’ll fill in the details for you to review.
             </p>
             <textarea
               value={rawInput}
@@ -880,7 +884,7 @@ export function AddItemSheet({
             />
 
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] bg-white px-3.5 py-3 text-xs font-medium dark:border-[var(--line-strong)] dark:bg-[var(--surface)]">
-              <span>{photoFile ? `📷 ${photoFile.name}` : '📷 Upload photo (Camera / Library → R2)'}</span>
+              <span>{photoFile ? `📷 ${photoFile.name}` : 'Upload photo from camera or library'}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -942,6 +946,7 @@ export function InboxAgentsSheet({
   userId,
   questions,
   agentRuns,
+  initialTab,
   onClose,
   onRefresh,
   onTriggerAgent,
@@ -949,13 +954,14 @@ export function InboxAgentsSheet({
   userId: string;
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
+  initialTab?: 'questions' | 'agents';
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onTriggerAgent: (job: 'build_outfits' | 'discover_shopping') => Promise<void>;
 }) {
   const openQuestions = questions.filter((q) => q.status === 'open');
   const [tab, setTab] = useState<'questions' | 'agents'>(
-    openQuestions.length > 0 ? 'questions' : 'agents',
+    initialTab ?? (openQuestions.length > 0 ? 'questions' : 'agents'),
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -997,7 +1003,7 @@ export function InboxAgentsSheet({
   const totalOutput = agentRuns.reduce((s, r) => s + (r.outputTokens || 0), 0);
 
   return (
-    <SheetShell title="Inbox & Managed Agents" onClose={onClose}>
+    <SheetShell title="Inbox & Activity" onClose={onClose}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[var(--border)]">
           <button
@@ -1020,7 +1026,7 @@ export function InboxAgentsSheet({
                 : 'opacity-70'
             }`}
           >
-            Agent Runs ({agentRuns.length})
+            Activity ({agentRuns.length})
           </button>
         </div>
 
@@ -1059,7 +1065,7 @@ export function InboxAgentsSheet({
                     />
                     <button
                       type="button"
-                      disabled={busyId === q.id}
+                      disabled={busyId !== null || !drafts[q.id]?.trim()}
                       onClick={() => respondQuestion(q.id, 'answered')}
                       className="h-10 shrink-0 rounded-xl bg-[var(--ink)] px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[var(--bg)]"
                     >
@@ -1088,7 +1094,7 @@ export function InboxAgentsSheet({
                 className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[var(--bg)]"
               >
                 <span>{busyId === 'build_outfits' ? '⏳' : '✨'}</span>
-                <span>Build Outfits</span>
+                <span>Generate outfits</span>
               </button>
               <button
                 type="button"
@@ -1101,17 +1107,12 @@ export function InboxAgentsSheet({
               </button>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--surface)] px-3.5 py-2.5 text-xs dark:bg-[var(--surface)]">
-              <span className="font-medium">Total Logged Usage</span>
-              <span className="font-semibold">
-                {(totalInput + totalOutput).toLocaleString()} tok · {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}
-              </span>
-            </div>
+            <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p></details>
 
             <div className="space-y-2">
               {agentRuns.length === 0 ? (
                 <p className="py-6 text-center text-xs opacity-60">
-                  No managed agent runs yet. Tap Build Outfits or Discover Picks above to launch one via Inngest + Gemini.
+                  No tasks yet. Generate outfits or find shopping picks to get started.
                 </p>
               ) : (
                 agentRuns.map((run) => (
@@ -1130,16 +1131,16 @@ export function InboxAgentsSheet({
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
                         }`}
                       >
-                        {run.status}
+                        {statusLabel(run.status)}
                       </span>
                     </div>
                     {run.body && <p className="text-xs opacity-75">{run.body}</p>}
-                    <div className="flex items-center justify-between text-[11px] opacity-55">
-                      <span>{run.modelName || 'gemini'}</span>
+                    <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
+                      <span>{new Date(run.createdAt).toLocaleString()}</span>
                       <span>
                         {run.inputTokens + run.outputTokens > 0
                           ? `${(run.inputTokens + run.outputTokens).toLocaleString()} tok · ${estimateGeminiCostUsd(run.inputTokens, run.outputTokens, run.modelName)}`
-                          : new Date(run.createdAt).toLocaleString()}
+                          : ''}
                       </span>
                     </div>
                   </div>
@@ -1152,3 +1153,4 @@ export function InboxAgentsSheet({
     </SheetShell>
   );
 }
+

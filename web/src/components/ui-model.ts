@@ -1,0 +1,48 @@
+import type { ActivityRecord, GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
+
+export type WardrobeBucket = 'owned' | 'ordered' | 'review' | 'archived';
+
+// Purchase stage and condition remain independent. Every non-watchlist piece has one browse bucket.
+export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
+  if (item.stage === 'watchlist') return null;
+  if (item.stage === 'archived' || item.isRejected ||
+      ['Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'].includes(item.status)) return 'archived';
+  if (item.stage === 'ordered') return 'ordered';
+  if (item.status !== 'Kept') return 'review';
+  return 'owned';
+}
+
+export function pieceLooks(outfits: OutfitRecord[], itemId: string) {
+  const linked = outfits.filter(o => o.items.some(e => e.itemId === itemId));
+  return { live: linked.filter(o => o.isLive), other: linked.filter(o => !o.isLive) };
+}
+
+export function scenarioExplore(scenario: ScenarioRecord, outfits: OutfitRecord[], items: ItemRecord[]) {
+  const applicable = outfits.filter(o => o.scenarioId === scenario.id);
+  const live = applicable.filter(o => o.isLive);
+  const unlocked = live.filter(o => !o.isLocked);
+  const locked = live.filter(o => o.isLocked);
+  const tentative = applicable.filter(o => o.isTentative && !o.isRejected && !o.isRetired);
+  const activePicks = items.filter(i => i.stage === 'watchlist' && !i.isRejected && i.decision !== 'Passed');
+  const watchlist = activePicks.map(item => ({
+    item, outfits: tentative.filter(o => o.items.some(e => e.itemId === item.id)),
+  })).filter(x => x.outfits.length > 0 || x.item.scenarioIds.includes(scenario.id));
+  const repeated = items.filter(i => i.stage === 'owned' || i.stage === 'ordered').map(item => ({
+    item, outfits: live.filter(o => o.items.some(e => e.itemId === item.id)),
+  })).filter(x => x.outfits.length > 2).sort((a,b) => b.outfits.length - a.outfits.length || a.item.name.localeCompare(b.item.name));
+  const categories = new Map<GarmentCategory, typeof repeated>();
+  for (const x of repeated) categories.set(x.item.category, [...(categories.get(x.item.category) ?? []), x]);
+  return { live, locked, unlocked, watchlist, repeated, categories };
+}
+
+export function runIsActive(run: ActivityRecord) {
+  return run.status === 'queued' || run.status === 'running' || run.status === 'in_progress' || run.status === 'pending';
+}
+
+export function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    queued: 'Queued', running: 'Running', in_progress: 'Running', pending: 'Pending',
+    succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled', open: 'Open',
+  };
+  return labels[status] ?? status.replaceAll('_', ' ');
+}

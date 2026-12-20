@@ -10,7 +10,8 @@ import {
   scenarioGlyph,
   shortPieceLabel,
 } from './format';
-import { OutfitCard } from './OutfitCard';
+import { OutfitGallery } from './OutfitGallery';
+import { LockIcon, ThumbsDownIcon, SparklesIcon } from './Icons';
 import { RejectionSheet } from './Sheets';
 import {
   GARMENT_CATEGORIES,
@@ -33,6 +34,10 @@ export function ShoppingTab({
   scenarios,
   itemById,
   scenarioById,
+  selectedWatchlist,
+  onSelectWatchlist: setSelectedWatchlist,
+  onSelectLinkedItem,
+  onBackFromExplore,
   onOpenAddWatchlist,
   onRefresh,
   onTriggerAgent,
@@ -45,6 +50,10 @@ export function ShoppingTab({
   scenarios: ScenarioRecord[];
   itemById: Map<string, ItemRecord>;
   scenarioById: Map<string, ScenarioRecord>;
+  selectedWatchlist: ItemRecord | null;
+  onSelectWatchlist: (item: ItemRecord | null) => void;
+  onSelectLinkedItem: (item: ItemRecord) => void;
+  onBackFromExplore?: () => void;
   onOpenAddWatchlist: () => void;
   onRefresh: () => Promise<void>;
   onTriggerAgent: (
@@ -61,7 +70,8 @@ export function ShoppingTab({
   };
 }) {
   const [subTab, setSubTab] = useState<'watchlist' | 'insights' | 'discovery'>('watchlist');
-  const [selectedWatchlist, setSelectedWatchlist] = useState<ItemRecord | null>(null);
+  const [purchaseItemId, setPurchaseItemId] = useState<string | null>(null);
+  const [pieceSearch, setPieceSearch] = useState('');
   const [rejectingItem, setRejectingItem] = useState<ItemRecord | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +91,7 @@ export function ShoppingTab({
   const discoveryItems = watchlistAll.filter(isDiscoveryItem);
   const regularWatchlist = watchlistAll.filter((i) => !isDiscoveryItem(i));
 
-  async function patchItem(id: string, body: Record<string, unknown>, label: string) {
+  async function patchItem(id: string, body: Record<string, unknown>, label: string, rethrow = false) {
     setBusyKey(`${id}:${label}`);
     setError(null);
     try {
@@ -95,6 +105,7 @@ export function ShoppingTab({
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
+      if (rethrow) throw err;
     } finally {
       setBusyKey(null);
     }
@@ -149,107 +160,32 @@ export function ShoppingTab({
     }
   }
 
-  // Watchlist Item Detail (Outfits tab uses shared OutfitCard!)
+  async function startTask(job: 'judge_watchlist'|'discover_shopping', itemId?: string) {
+    setBusyKey(job);setError(null);
+    try {await onTriggerAgent(job,itemId?{itemId}:undefined)}
+    catch(e){setError(e instanceof Error?e.message:'Could not start task')}
+    finally{setBusyKey(null)}
+  }
+  const rejectDialog = rejectingItem && <RejectionSheet title={`Pass on "${shortPieceLabel(rejectingItem)}"`} initialReasons={rejectingItem.rejectionReasons} initialNote={rejectingItem.rejectReason} onClose={()=>setRejectingItem(null)} onConfirm={async(reasons:RejectionReason[],note:string)=>{await patchItem(rejectingItem.id,{decision:'Passed',isRejected:true,rejectionReasons:reasons,rejectReason:note},'pass',true)}}/>;
   if (selectedWatchlist) {
     const fresh = itemById.get(selectedWatchlist.id) ?? selectedWatchlist;
-    const linkedOutfits = outfits.filter((o) => o.items.some((e) => e.itemId === fresh.id));
-    return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => setSelectedWatchlist(null)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3.5 text-xs font-semibold dark:border-[var(--border)] dark:bg-[var(--bg)]"
-        >
-          ← Back to Shopping
-        </button>
-
-        <div className="space-y-2 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium opacity-65">{fresh.brandName || fresh.category}</p>
-              <h2 className="text-base font-semibold">{fresh.name}</h2>
-            </div>
-            {fresh.priceCents !== null && (
-              <div className="text-right">
-                <p className="text-sm font-semibold">{formatMoney(fresh.priceCents, fresh.currency)}</p>
-                {fresh.originalPriceCents && fresh.originalPriceCents > fresh.priceCents && (
-                  <p className="text-xs line-through opacity-50">
-                    {formatMoney(fresh.originalPriceCents, fresh.currency)}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-          {fresh.reason && (
-            <p className="rounded-xl bg-[var(--surface)] p-2.5 text-xs leading-relaxed dark:bg-[var(--surface)]">
-              {fresh.reason}
-            </p>
-          )}
-          {fresh.productUrl && (
-            <a
-              href={fresh.productUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-block text-xs font-semibold underline opacity-80"
-            >
-              Open product page ↗
-            </a>
-          )}
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={() => patchItem(fresh.id, { stage: 'ordered' }, 'order')}
-              className="h-10 rounded-xl bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
-            >
-              📦 Mark Ordered
-            </button>
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={() => patchItem(fresh.id, { stage: 'owned', status: 'Kept' }, 'own')}
-              className="h-10 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold dark:border-[var(--line-strong)]"
-            >
-              ✓ Mark Owned
-            </button>
-            <button
-              type="button"
-              disabled={busyKey !== null}
-              onClick={() => onTriggerAgent('judge_watchlist', { itemId: fresh.id })}
-              className="h-10 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold dark:border-[var(--line-strong)]"
-            >
-              ✨ Judge (AI)
-            </button>
-          </div>
-        </div>
-
-        <h3 className="text-xs font-semibold uppercase tracking-wider opacity-60">
-          Tentative Outfits ({linkedOutfits.length})
-        </h3>
-        {linkedOutfits.length === 0 ? (
-          <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-            No tentative outfits yet. Tap ✨ Judge (AI) above to style it with your closet.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {linkedOutfits.map((o) => (
-              <OutfitCard
-                key={o.id}
-                outfit={o}
-                scenario={scenarioById.get(o.scenarioId)}
-                itemById={itemById}
-                {...outfitCardHandlers}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    );
+    const linked = outfits.filter(o=>o.items.some(e=>e.itemId===fresh.id));
+    const potential = linked.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired);
+    const other = linked.filter(o=>!potential.includes(o));
+    return <div className="space-y-5">
+      <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {onBackFromExplore?'Explore':'Shopping'}</button>
+      {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
+      <div className="max-w-xl">{renderProductCard(fresh,true)}</div>
+      <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} outfits using this piece</p></div>
+      {potential.length?<OutfitGallery outfits={potential} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/>:<div className="empty-state">No potential outfits yet. Select Evaluate to see how this piece can work with your wardrobe.</div>}
+      {other.length>0&&<details><summary className="cursor-pointer text-sm font-semibold">Other linked outfits ({other.length})</summary><div className="mt-4"><OutfitGallery outfits={other} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/></div></details>}
+      {rejectDialog}
+    </div>;
   }
 
-  function renderProductCard(it: ItemRecord) {
+  function renderProductCard(it: ItemRecord, detail = false) {
     const thumb = primaryMediaId(it.media);
-    const linkedOutfits = outfits.filter((o) => o.items.some((e) => e.itemId === it.id));
+    const linkedOutfits = outfits.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired&&o.items.some(e=>e.itemId===it.id));
     const isLiked = it.decision === 'Liked';
     const isPassed = it.decision === 'Passed' || it.isRejected;
 
@@ -265,7 +201,7 @@ export function ShoppingTab({
         <button
           type="button"
           onClick={() => setSelectedWatchlist(it)}
-          className="relative flex aspect-[16/10] w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
+          className="relative flex aspect-[4/5] w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -285,12 +221,12 @@ export function ShoppingTab({
                   it.recommendation === 'Buy' ? 'bg-emerald-600' : 'bg-zinc-700'
                 }`}
               >
-                AI: {it.recommendation}
+                {it.recommendation}
               </span>
             )}
             {linkedOutfits.length > 0 && (
               <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] dark:bg-black/75 dark:text-white">
-                {linkedOutfits.length} {linkedOutfits.length === 1 ? 'look' : 'looks'}
+                {linkedOutfits.length} {linkedOutfits.length === 1 ? 'outfit' : 'outfits'}
               </span>
             )}
           </div>
@@ -322,75 +258,25 @@ export function ShoppingTab({
           </div>
 
           {it.reason && (
-            <p className="line-clamp-3 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[#48484A] dark:bg-[var(--surface)] dark:text-[#D4D4D8]">
+            <p className={`${detail?'':'line-clamp-2'} rounded-xl bg-[var(--surface)] px-3 py-2 text-sm text-[var(--muted)] leading-relaxed`}>
               {it.reason}
             </p>
           )}
 
-          {/* Product-level actions (never silently mutates outfits) */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border)] pt-2.5 dark:border-[var(--border)]">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={busyKey !== null}
-                onClick={() => onTriggerAgent('judge_watchlist', { itemId: it.id })}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
-              >
-                ✨ Judge
-              </button>
-              <button
-                type="button"
-                disabled={busyKey !== null}
-                onClick={() => patchItem(it.id, { stage: 'ordered' }, 'order')}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
-              >
-                📦 Ordered
-              </button>
-              <button
-                type="button"
-                disabled={busyKey !== null}
-                onClick={() => patchItem(it.id, { stage: 'owned', status: 'Kept' }, 'own')}
-                className="flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] px-2.5 text-xs font-medium dark:border-[var(--line-strong)]"
-              >
-                ✓ Owned
-              </button>
+          {detail && it.productUrl&&<a href={it.productUrl} target="_blank" rel="noreferrer" className="ui-button">View product ↗</a>}
+          {detail && it.rejectionReasons.length>0&&<p className="text-xs text-[var(--muted)]">Passed: {it.rejectionReasons.join(', ')} {it.rejectReason}</p>}
+          {it.stage==='watchlist' ? <div className="space-y-2 border-t border-[var(--border)] pt-3">
+            <div className="toolbar">
+              <button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>startTask('judge_watchlist',it.id)}><SparklesIcon size={15}/>Evaluate</button>
+              {!detail&&<button type="button" className="ui-button" onClick={()=>setSelectedWatchlist(it)}>View details</button>}
+              <button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>setPurchaseItemId(purchaseItemId===it.id?null:it.id)}>Mark purchased</button>
             </div>
-
-            <div className="flex items-center gap-1.5">
-              {isPassed ? (
-                <button
-                  type="button"
-                  disabled={busyKey !== null}
-                  onClick={() => patchItem(it.id, { decision: null, isRejected: false }, 'undo')}
-                  className="h-10 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold dark:border-[var(--line-strong)]"
-                >
-                  Undo
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  title="Pass on item"
-                  disabled={busyKey !== null}
-                  onClick={() => setRejectingItem(it)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-base hover:bg-red-50 dark:hover:bg-red-950/30"
-                >
-                  👎
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={busyKey !== null}
-                onClick={() => patchItem(it.id, { decision: isLiked ? null : 'Liked' }, 'like')}
-                className={`flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-semibold ${
-                  isLiked
-                    ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                    : 'border border-[var(--border)] dark:border-[var(--line-strong)]'
-                }`}
-              >
-                {isLiked ? '🔒 Liked' : '🤍 Like'}
-              </button>
+            {purchaseItemId===it.id&&<div className="ui-panel space-y-2"><p className="text-sm">Has it arrived?</p><div className="toolbar"><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'ordered'},'order')}>Ordered</button><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'owned',status:'Kept'},'own')}>Received / owned</button></div></div>}
+            <div className="toolbar">
+              {isPassed?<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo')}>Undo pass</button>:<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>setRejectingItem(it)}><ThumbsDownIcon size={15}/>Pass</button>}
+              {!isPassed&&<button type="button" aria-pressed={isLiked} className="ui-chip" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}><LockIcon size={15}/>{isLiked?'Liked':'Lock'}</button>}
             </div>
-          </div>
+          </div>:<p className="text-sm font-semibold">{it.stage==='ordered'?'Ordered':it.stage==='owned'?'In your wardrobe':'Archived'}</p>}
         </div>
       </article>
     );
@@ -467,7 +353,7 @@ export function ShoppingTab({
               No active watchlist items yet. Paste a store link with + Add to evaluate it!
             </div>
           ) : (
-            regularWatchlist.map(renderProductCard)
+            <div className="product-grid">{regularWatchlist.map(it=>renderProductCard(it))}</div>
           )}
         </div>
       )}
@@ -497,7 +383,7 @@ export function ShoppingTab({
               onClick={() => setAddingInsight((v) => !v)}
               className="h-9 rounded-full bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
-              + Gap
+              + Add need
             </button>
           </div>
 
@@ -560,7 +446,7 @@ export function ShoppingTab({
                 onClick={createInsight}
                 className="h-10 w-full rounded-xl bg-[var(--ink)] text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
               >
-                Save Gap Insight
+                Save need
               </button>
             </div>
           )}
@@ -603,6 +489,7 @@ export function ShoppingTab({
                   </div>
                 </div>
                 <p className="text-sm font-semibold leading-snug">{g.problem}</p>
+                <p className="text-xs text-[var(--muted)]"><strong>Evidence: </strong>{g.evidence || 'No supporting evidence recorded.'}</p>
                 {g.solution && (
                   <p className="text-xs leading-relaxed text-[var(--muted)] dark:text-[var(--muted)]">
                     {g.solution}
@@ -629,9 +516,9 @@ export function ShoppingTab({
                         {st === 'Accepted'
                           ? '✓ Accept'
                           : st === 'Closed'
-                            ? 'Close'
+                            ? 'Resolve'
                             : st === 'Rejected'
-                              ? 'Reject'
+                              ? 'Dismiss'
                               : 'Reopen'}
                       </button>
                     ))}
@@ -646,7 +533,8 @@ export function ShoppingTab({
 
                 {resolvingInsight?.id === g.id && (
                   <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[var(--border)] p-2 dark:border-[var(--line-strong)]">
-                    {ownedItems.slice(0, 40).map((it) => {
+                    <input aria-label="Search pieces to link" className="ui-button w-full" placeholder="Search pieces…" value={pieceSearch} onChange={e=>setPieceSearch(e.target.value)}/>
+                    {ownedItems.filter(i=>`${i.brandName} ${i.name} ${i.shortName} ${i.color}`.toLowerCase().includes(pieceSearch.toLowerCase())).map((it) => {
                       const linked = g.resolverItemIds.includes(it.id);
                       return (
                         <button
@@ -680,51 +568,33 @@ export function ShoppingTab({
         <div className="space-y-3.5">
           <div className="flex items-center justify-between rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
             <div className="pr-3">
-              <h3 className="text-sm font-semibold">Grounded Shopping Discovery</h3>
+              <h3 className="text-sm font-semibold">Find new pieces</h3>
               <p className="text-xs opacity-70">
-                Uses Gemini + Google Search against your open insights & favourite brands.
+                Find pieces that fit your wardrobe needs and favorite brands.
               </p>
             </div>
             <button
               type="button"
               disabled={busyKey !== null}
-              onClick={() => onTriggerAgent('discover_shopping')}
+              onClick={() => startTask('discover_shopping')}
               className="h-10 shrink-0 rounded-2xl bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
             >
-              ✨ Discover
+              Find pieces
             </button>
           </div>
 
           {discoveryItems.length === 0 ? (
             <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-              No discovery picks yet. Tap ✨ Discover above to search live stores for your open gaps.
+              No discovery picks yet. Tap Find pieces above to search live stores for your open gaps.
             </div>
           ) : (
-            discoveryItems.map(renderProductCard)
+            <div className="product-grid">{discoveryItems.map(it=>renderProductCard(it))}</div>
           )}
         </div>
       )}
 
-      {rejectingItem && (
-        <RejectionSheet
-          title={`Pass on "${shortPieceLabel(rejectingItem)}"`}
-          initialReasons={rejectingItem.rejectionReasons}
-          initialNote={rejectingItem.rejectReason}
-          onClose={() => setRejectingItem(null)}
-          onConfirm={async (reasons: RejectionReason[], note: string) => {
-            await patchItem(
-              rejectingItem.id,
-              {
-                decision: 'Passed',
-                isRejected: true,
-                rejectionReasons: reasons,
-                rejectReason: note,
-              },
-              'pass',
-            );
-          }}
-        />
-      )}
+      {rejectDialog}
     </div>
   );
 }
+

@@ -10,7 +10,9 @@ import {
   shortPieceLabel,
   uploadMediaFile,
 } from './format';
-import { OutfitCard } from './OutfitCard';
+import { OutfitGallery } from './OutfitGallery';
+import { ScenarioIcon } from './Icons';
+import { wardrobeBucket, type WardrobeBucket } from './ui-model';
 import { RejectionSheet } from './Sheets';
 import {
   GARMENT_CATEGORIES,
@@ -59,20 +61,19 @@ export function WardrobeTab({
 }) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | GarmentCategory>('All');
-  const [statusFilter, setStatusFilter] = useState<'active' | 'unconfirmed' | 'archived'>('active');
+  const [statusFilter, setStatusFilter] = useState<WardrobeBucket>('owned');
+  const [scenarioFilter, setScenarioFilter] = useState('all');
+  const [weatherFilter, setWeatherFilter] = useState('all');
+  const [usageFilter, setUsageFilter] = useState('all');
 
   const wardrobeItems = items.filter((i) => i.stage !== 'watchlist');
 
   const visible = wardrobeItems.filter((it) => {
-    if (statusFilter === 'active' && (it.stage !== 'owned' || it.status !== 'Kept' || it.isRejected)) {
-      return false;
-    }
-    if (statusFilter === 'unconfirmed' && it.status !== 'Unconfirmed' && it.stage !== 'ordered') {
-      return false;
-    }
-    if (statusFilter === 'archived' && it.stage !== 'archived' && !it.isRejected && it.status === 'Kept') {
-      return false;
-    }
+    if (wardrobeBucket(it) !== statusFilter) return false;
+    if (scenarioFilter !== 'all' && (scenarioFilter === 'untagged' ? it.scenarioIds.length > 0 : !it.scenarioIds.includes(scenarioFilter))) return false;
+    if (weatherFilter !== 'all' && it.weatherMode !== weatherFilter && it.weatherMode !== 'All') return false;
+    if (usageFilter === 'unused' && it.liveUsageCount !== 0) return false;
+    if (usageFilter === 'used' && it.liveUsageCount === 0) return false;
     if (categoryFilter !== 'All' && it.category !== categoryFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -83,6 +84,7 @@ export function WardrobeTab({
     const freshItem = itemById.get(selectedItem.id) ?? selectedItem;
     return (
       <PieceDetailView
+        key={freshItem.id}
         userId={userId}
         item={freshItem}
         outfits={outfits.filter((o) => o.items.some((e) => e.itemId === freshItem.id))}
@@ -104,7 +106,7 @@ export function WardrobeTab({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search wardrobe..."
+          aria-label="Search wardrobe" placeholder="Search wardrobe…"
           className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-white px-4 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--border)] dark:bg-[var(--bg)] dark:focus:border-white"
         />
         <button
@@ -116,28 +118,8 @@ export function WardrobeTab({
         </button>
       </div>
 
-      {/* Status Segmented Control */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[#202024]">
-        {(
-          [
-            ['active', `Owned (${wardrobeItems.filter((i) => i.stage === 'owned' && i.status === 'Kept' && !i.isRejected).length})`],
-            ['unconfirmed', `Ordered (${wardrobeItems.filter((i) => i.status === 'Unconfirmed' || i.stage === 'ordered').length})`],
-            ['archived', `Archived (${wardrobeItems.filter((i) => i.stage === 'archived' || i.isRejected).length})`],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setStatusFilter(val)}
-            className={`h-9 rounded-xl text-xs font-semibold transition ${
-              statusFilter === val
-                ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
-                : 'opacity-70'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="toolbar">
+        {([['owned','Owned'],['ordered','Ordered'],['review','To review'],['archived','Archived']] as const).map(([val,label])=><button key={val} type="button" className="ui-chip" aria-pressed={statusFilter===val} onClick={()=>setStatusFilter(val)}>{label} · {wardrobeItems.filter(i=>wardrobeBucket(i)===val).length}</button>)}
       </div>
 
       {/* Category Filter Pills */}
@@ -169,13 +151,20 @@ export function WardrobeTab({
         ))}
       </div>
 
-      {/* 2-Column Editorial Grid */}
+      <div className="toolbar">
+        <select aria-label="Occasion" className="ui-button" value={scenarioFilter} onChange={e=>setScenarioFilter(e.target.value)}><option value="all">All occasions</option><option value="untagged">Untagged</option>{scenarios.filter(s=>s.isActive).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <select aria-label="Weather" className="ui-button" value={weatherFilter} onChange={e=>setWeatherFilter(e.target.value)}><option value="all">All weather</option><option>Hot</option><option>Cold</option></select>
+        <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
+        <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all')}}>Clear filters</button>
+      </div>
+      <p className="text-sm text-[var(--muted)]">{visible.length} pieces</p>
+      {/* Editorial Grid */}
       {visible.length === 0 ? (
         <div className="rounded-3xl border border-[var(--border)] bg-white p-10 text-center text-sm opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
           No pieces match your filter.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="wardrobe-grid">
           {visible.map((it) => {
             const thumb = primaryMediaId(it.media);
             return (
@@ -200,7 +189,7 @@ export function WardrobeTab({
                     </div>
                   )}
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)] shadow-xs dark:bg-black/70 dark:text-white">
-                    {it.liveUsageCount} {it.liveUsageCount === 1 ? 'look' : 'looks'}
+                    {it.liveUsageCount} {it.liveUsageCount === 1 ? 'outfit' : 'outfits'}
                   </span>
                 </div>
                 <div className="space-y-0.5 p-3">
@@ -214,8 +203,9 @@ export function WardrobeTab({
                   </p>
                   <p className="pt-0.5 text-[11px] opacity-60">
                     {it.category}
-                    {it.sizeLabel ? ` · ${it.sizeLabel}` : ''}
+
                   </p>
+                  <div className="flex flex-wrap gap-2 pt-1 text-[var(--muted)]">{it.scenarioIds.length ? it.scenarioIds.map(id=>{const sc=scenarioById.get(id);return sc?<span key={id} title={sc.name} aria-label={sc.name}><ScenarioIcon name={sc.name} slug={sc.slug} size={15}/></span>:null}) : <span className="text-[10px]">Untagged</span>}</div>
                 </div>
               </button>
             );
@@ -256,7 +246,10 @@ function PieceDetailView({
     onGenerateTryon: (o: OutfitRecord) => Promise<void>;
   };
 }) {
-  const [subTab, setSubTab] = useState<'outfits' | 'edit'>('outfits');
+  const [subTab, setSubTab] = useState<'outfits' | 'edit'>('edit');
+  const [showOther, setShowOther] = useState(false);
+  const live = outfits.filter(o=>o.isLive);
+  const other = outfits.filter(o=>!o.isLive);
   const [name, setName] = useState(item.name);
   const [shortName, setShortName] = useState(item.shortName);
   const [brandName, setBrandName] = useState(item.brandName);
@@ -333,7 +326,7 @@ function PieceDetailView({
     try {
       await uploadMediaFile(file, 'item', item.id, userId, item.media.length === 0);
       await onRefresh();
-      setMsg('Photo uploaded to private R2!');
+      setMsg('Photo uploaded');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -365,7 +358,7 @@ function PieceDetailView({
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-xs font-medium text-[var(--muted)] dark:text-[var(--muted)]">
-            {item.brandName || item.category} · {item.status}
+            {item.brandName || item.category} · {item.stage} · {item.status}
           </p>
           <h2 className="text-base font-semibold leading-snug">{item.name}</h2>
           <p className="text-xs opacity-70">
@@ -386,7 +379,7 @@ function PieceDetailView({
               : 'opacity-70'
           }`}
         >
-          Outfits ({outfits.length})
+          Outfits ({live.length})
         </button>
         <button
           type="button"
@@ -403,48 +396,35 @@ function PieceDetailView({
 
       {subTab === 'outfits' ? (
         <div className="space-y-4">
-          {outfits.length === 0 ? (
-            <div className="rounded-3xl border border-[var(--border)] bg-white p-8 text-center text-xs opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
-              Not styled in any outfits yet.
-            </div>
-          ) : (
-            outfits.map((o) => (
-              <OutfitCard
-                key={o.id}
-                outfit={o}
-                scenario={scenarioById.get(o.scenarioId)}
-                itemById={itemById}
-                onSelectItem={onSelectItem}
-                {...outfitCardHandlers}
-              />
-            ))
-          )}
+          {other.length > 0 && <div className="toolbar"><button type="button" className="ui-chip" aria-pressed={!showOther} onClick={()=>setShowOther(false)}>Active · {live.length}</button><button type="button" className="ui-chip" aria-pressed={showOther} onClick={()=>setShowOther(true)}>Other · {other.length}</button></div>}
+          {(showOther?other:live).length===0?<div className="empty-state">No outfits in this view.</div>:<OutfitGallery outfits={showOther?other:live} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={onSelectItem}/>}
+
         </div>
       ) : (
         <div className="space-y-3 rounded-3xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--bg)]">
           <div className="grid grid-cols-2 gap-2.5">
             <input
-              value={brandName}
+              aria-label="Brand" value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Brand"
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <input
-              value={shortName}
+              aria-label="Short name" value={shortName}
               onChange={(e) => setShortName(e.target.value)}
               placeholder="Short name"
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
           </div>
           <input
-            value={name}
+            aria-label="Full item name" value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Full item name"
             className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
           />
           <div className="grid grid-cols-2 gap-2.5">
             <select
-              value={category}
+              aria-label="Category" value={category}
               onChange={(e) => setCategory(e.target.value as GarmentCategory)}
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
@@ -455,7 +435,7 @@ function PieceDetailView({
               ))}
             </select>
             <select
-              value={layer}
+              aria-label="Layer" value={layer}
               onChange={(e) => setLayer(e.target.value as GarmentLayer)}
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
@@ -466,19 +446,19 @@ function PieceDetailView({
               ))}
             </select>
             <input
-              value={color}
+              aria-label="Color" value={color}
               onChange={(e) => setColor(e.target.value)}
               placeholder="Color"
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <input
-              value={sizeLabel}
+              aria-label="Size" value={sizeLabel}
               onChange={(e) => setSizeLabel(e.target.value)}
               placeholder="Size"
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             />
             <select
-              value={weatherMode}
+              aria-label="Weather" value={weatherMode}
               onChange={(e) => setWeatherMode(e.target.value as WeatherMode)}
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
@@ -487,7 +467,7 @@ function PieceDetailView({
               <option value="Cold">Cold</option>
             </select>
             <select
-              value={status}
+              aria-label="Condition" value={status}
               onChange={(e) => setStatus(e.target.value as PieceStatus)}
               className="h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[var(--surface)]"
             >
@@ -510,6 +490,7 @@ function PieceDetailView({
                   <button
                     key={sc.id}
                     type="button"
+                    aria-pressed={on}
                     onClick={() =>
                       setScenarioIds((prev) =>
                         on ? prev.filter((id) => id !== sc.id) : [...prev, sc.id],
@@ -529,7 +510,7 @@ function PieceDetailView({
           </div>
 
           <textarea
-            value={notes}
+            aria-label="Notes" value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
             placeholder="Fit / styling notes..."
@@ -537,7 +518,7 @@ function PieceDetailView({
           />
 
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-[#D6D3CD] px-3.5 py-2.5 text-xs font-medium dark:border-[var(--line-strong)]">
-            <span>{uploading ? 'Uploading photo...' : '📷 Add / Replace Photo (R2)'}</span>
+            <span>{uploading ? 'Uploading photo...' : 'Add photo'}</span>
             <input
               type="file"
               accept="image/*"
@@ -585,3 +566,4 @@ function PieceDetailView({
     </div>
   );
 }
+
