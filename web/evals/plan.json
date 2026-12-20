@@ -1,10 +1,8 @@
 {
-  "note": "Baseline: shipped behaviour (v1) with the shipped default models.",
+  "note": "Probe: which models can this key call? 2.5 models returned 404 for this key.",
   "runs": [
-    { "feature": "tryon", "variant": "v1", "model": "n/a", "label": "tryon-model-check" },
-    { "feature": "intake", "variant": "v1", "model": "gemini-2.5-flash", "repeats": 2, "label": "intake-v1-2.5flash" },
-    { "feature": "watchlist", "variant": "v1", "model": "gemini-2.5-pro", "repeats": 2, "label": "watchlist-v1-2.5pro" },
-    { "feature": "outfits", "variant": "v1", "model": "gemini-2.5-pro", "repeats": 2, "label": "outfits-v1-2.5pro" },
-    { "feature": "discovery", "variant": "v1", "model": "gemini-2.5-pro", "model2": "gemini-2.5-flash", "repeats": 3, "label": "discovery-v1-2.5pro" }
+    { "feature": "models", "variant": "v1", "model": "n/a", "label": "model-list" },
+    { "feature": "intake", "variant": "v1", "model": "gemini-2.5-flash-lite", "label": "probe-2.5-flash-lite" },
+    { "feature": "intake", "variant": "v1", "model": "gemini-3-flash-preview", "label": "probe-3-flash" }
   ]
 }

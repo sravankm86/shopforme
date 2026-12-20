@@ -288,6 +288,19 @@ async function evalDiscovery(run: PlanRun) {
 }
 
 // ── Try-on ─────────────────────────────────────────────────────────────────
+async function evalModels() {
+  const key = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '';
+  const out: { name: string; methods: string[]; inLimit?: number; outLimit?: number }[] = [];
+  let page = '';
+  do {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000${page ? `&pageToken=${page}` : ''}`, { headers: { 'x-goog-api-key': key } });
+    const j = (await res.json()) as { models?: { name: string; supportedGenerationMethods?: string[]; inputTokenLimit?: number; outputTokenLimit?: number }[]; nextPageToken?: string };
+    for (const m of j.models ?? []) out.push({ name: m.name.replace('models/', ''), methods: m.supportedGenerationMethods ?? [], inLimit: m.inputTokenLimit, outLimit: m.outputTokenLimit });
+    page = j.nextPageToken ?? '';
+  } while (page);
+  return { summary: { generateContentModels: out.filter((m) => m.methods.includes('generateContent')).map((m) => m.name) }, rows: out };
+}
+
 async function evalTryon() {
   const ids = ['gemini-2.5-flash-image-preview', 'gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3-pro-image'];
   const exists: Record<string, boolean> = {};
@@ -317,6 +330,7 @@ async function main() {
         : run.feature === 'outfits' ? await evalOutfits(run)
         : run.feature === 'watchlist' ? await evalWatchlist(run)
         : run.feature === 'discovery' ? await evalDiscovery(run)
+        : run.feature === 'models' ? await evalModels()
         : await evalTryon();
     } catch (e) {
       out = { summary: { fatal: String(e) }, rows: [] };
