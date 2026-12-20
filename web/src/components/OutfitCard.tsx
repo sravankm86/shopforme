@@ -29,6 +29,7 @@ export interface OutfitCardProps {
   onSelectItem?: (item: ItemRecord) => void;
   compact?: boolean;
   onOpen?: () => void;
+  reviewingAccuracy?: boolean;
 }
 
 const COLLAGE_RANK: Record<string, number> = {
@@ -56,6 +57,7 @@ export function OutfitCard({
   onSelectItem,
   compact = false,
   onOpen,
+  reviewingAccuracy = false,
 }: OutfitCardProps) {
   const [slide, setSlide] = useState(0);
   const [editingNote, setEditingNote] = useState(false);
@@ -68,6 +70,8 @@ export function OutfitCard({
     .map((e) => ({ edge: e, item: itemById.get(e.itemId) }))
     .filter((x): x is { edge: OutfitRecord['items'][number]; item: ItemRecord } => Boolean(x.item))
     .sort((a, b) => (COLLAGE_RANK[a.item.category] ?? 9) - (COLLAGE_RANK[b.item.category] ?? 9));
+  // A set or one-piece outfit is a single composition, not half of a two-column grid.
+  const singlePieceCollage = outfit.items.length === 1 && collagePieces.length === 1;
 
   const tryonSlides = outfit.media.filter(m=>!m.isGenerated || m.id===outfit.verifiedTryonId);
   const historicalSlides = outfit.media.filter(m=>m.isGenerated && m.id!==outfit.verifiedTryonId);
@@ -119,7 +123,7 @@ export function OutfitCard({
   return (
     <article className="ui-outfit-card space-y-2.5">
       {/* Borderless Photo-First Media Carousel */}
-      <div className="relative overflow-hidden rounded-2xl bg-[var(--surface)]">
+      <div className={`relative overflow-hidden rounded-2xl bg-[var(--surface)] ${singlePieceCollage ? 'single-piece-media' : ''}`}>
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
@@ -151,7 +155,7 @@ export function OutfitCard({
           >
             <div
               className="grid h-full w-full gap-1.5"
-              style={{gridTemplateColumns: `repeat(${collagePieces.length > 4 ? 3 : 2}, minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(1,Math.ceil(collagePieces.length/(collagePieces.length>4?3:2)))}, minmax(0,1fr))`}}
+              style={{gridTemplateColumns: `repeat(${singlePieceCollage ? 1 : collagePieces.length > 4 ? 3 : 2}, minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(1,Math.ceil(collagePieces.length/(collagePieces.length>4?3:2)))}, minmax(0,1fr))`}}
             >
               {collagePieces.map(({ edge, item }) => {
                 const thumbId = primaryMediaId(item.media);
@@ -160,7 +164,7 @@ export function OutfitCard({
                     key={`${edge.role}:${item.id}`}
                     type="button"
                     onClick={() => onSelectItem?.(item)}
-                    className="relative min-h-0 min-w-0 flex flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--collage-tile)] p-2 text-center transition active:scale-[0.98]"
+                    className={`relative min-h-0 min-w-0 flex flex-col items-center justify-center overflow-hidden rounded-xl text-center transition active:scale-[0.98] ${singlePieceCollage ? 'collage-single-tile' : 'bg-[var(--collage-tile)] p-2'}`}
                   >
                     {thumbId ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -168,7 +172,7 @@ export function OutfitCard({
                         src={mediaUrl(thumbId)}
                         alt={shortPieceLabel(item)}
                         loading="lazy"
-                        className="h-full w-full object-contain"
+                        className={singlePieceCollage ? 'collage-single-image' : 'h-full w-full object-contain'}
                       />
                     ) : (
                       <span className="line-clamp-2 text-[11px] font-medium text-[var(--collage-ink)]">
@@ -250,7 +254,7 @@ export function OutfitCard({
             <h3 title={shortSummary} className="text-sm font-semibold leading-snug tracking-[-0.01em]">
               {shortSummary || `Outfit #${outfit.outfitNumber}`}
             </h3>
-            {outfit.name && outfit.name!==shortSummary && <details className="text-[11px] text-[var(--muted)]"><summary className="cursor-pointer">Recorded title</summary><p>{outfit.name}</p></details>}
+            {reviewingAccuracy && outfit.name && outfit.name!==shortSummary && <details className="text-[11px] text-[var(--muted)]"><summary className="cursor-pointer">Original saved title</summary><p>{outfit.name}</p></details>}
             {collagePieces.length!==outfit.items.length && <p className="text-xs text-[var(--caution)]">Some linked pieces are unavailable.</p>}
             {!regenerating && outfit.tryonTaskStatus==="failed" && <p role="status" className="text-xs text-[var(--caution)]">Try-on failed · retry in Activity.</p>}
             {historicalSlides.length>0 && <p className="text-[11px] text-[var(--muted)]">{historicalSlides.some(m=>m.id===outfit.staleTryonId)?'Outdated AI image':'Historical AI image not verified against linked pieces'}</p>}
