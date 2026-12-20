@@ -528,8 +528,8 @@ export function watchlistPromptV2(input: WatchlistInput) {
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,
       `Open gaps:\n${input.openGaps.map((g) => `- ${g}`).join('\n') || '- none'}`,
       input.matchingGaps?.length
-        ? `Gap match (checked in code): W is the kind of piece this open gap asks for: ${input.matchingGaps.join(' | ')}. A piece that fills this gap is not a duplicate, even if a similar one is owned; buy it unless budget or a policy rules it out.`
-        : 'Gap match (checked in code): W is not the kind of piece any open gap asks for.',
+        ? `Possible gap match (same category, checked in code): ${input.matchingGaps.join(' | ')}. If W really solves what that gap describes, it is not a duplicate even when a similar piece is owned; if it only shares the category, judge it as usual.`
+        : 'Gap match (checked in code): no open gap is for this category of piece.',
       `Policies and budget:\n${input.policies.slice(0, 30).map((p) => `- [${p.kind}] ${p.statement}`).join('\n')}`,
       `Wardrobe size by kind: ${counts}`,
       `Owned ${label[tKind].toLowerCase()} (same kind as W):\n${sameKind.map(line).join('\n') || 'none'}`,
