@@ -1,6 +1,6 @@
 {
-  "note": "Round 4: watchlist v2 with the second-piece gap rule (Flash-Lite).",
+  "note": "Round 5: watchlist v2 on Flash-Lite with low thinking.",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2d-3.1flashlite" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "thinking": { "level": "low" }, "label": "watchlist-v2d-3.1flashlite-think-low" }
   ]
 }
