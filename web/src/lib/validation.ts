@@ -144,6 +144,35 @@ export function isItemEligible(item: GuardItem): boolean {
   return item.status === '' || item.status === 'Kept';
 }
 
+/**
+ * Outfit shape check: one complete base (top + bottom, a set, or a one-piece with an
+ * optional top), at most one pair of shoes and one warm layer, nothing doubled.
+ * Added after evals showed models proposing two tops or a top with no bottom.
+ */
+export function structureIssues(pieces: GuardItem[], isHome: boolean): string[] {
+  const kind = (i: GuardItem) =>
+    i.layer === 'Shoes' || i.category === 'Shoes' ? 'shoes'
+      : i.layer === 'Warm' ? 'warm'
+        : i.layer === 'Dress Jacket' ? 'jacket'
+          : i.category === 'Pants' || i.category === 'Shorts' ? 'bottom'
+            : i.category === 'Sets' ? 'set'
+              : i.category === 'One-pieces' ? 'onepiece'
+                : i.category === 'Accessories' ? 'accessory' : 'top';
+  const n = (k: string) => pieces.filter((i) => kind(i) === k).length;
+  const out: string[] = [];
+  const tops = n('top'), bottoms = n('bottom'), sets = n('set'), ones = n('onepiece');
+  if (tops > 1) out.push('shape:two_tops');
+  if (bottoms > 1) out.push('shape:two_bottoms');
+  if (sets + ones > 1) out.push('shape:two_base_outfits');
+  if (sets === 1 && tops + bottoms > 0) out.push('shape:set_padded');
+  if (ones === 1 && bottoms > 0) out.push('shape:bottom_under_onepiece');
+  if (sets + ones === 0 && (tops === 0 || bottoms === 0)) out.push('shape:incomplete_base');
+  if (n('shoes') > 1) out.push('shape:two_shoes');
+  if (n('warm') > 1) out.push('shape:two_warm_layers');
+  if (isHome && n('warm') > 0) out.push('shape:warm_at_home');
+  return out;
+}
+
 export function preflightCandidates(
   allItems: GuardItem[],
   existingOutfits: GuardOutfit[],
@@ -210,6 +239,8 @@ export function preflightCandidates(
         reasons.push(`wrong_role:${it.id}`);
       }
     }
+
+    reasons.push(...structureIssues(cand.items.map((e) => itemById.get(e.itemId)).filter((x): x is GuardItem => !!x), cand.scenarioSlug === 'home'));
 
     if (!isTentative) {
       if (!hasBase) reasons.push('missing_base');

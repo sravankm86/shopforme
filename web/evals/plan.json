@@ -1,8 +1,12 @@
 {
-  "note": "Baseline v1 prompts on free-tier-callable models (2.5 models are refused for this key). Serial with pacing.",
+  "note": "Free tier, 3-flash daily cap (20/day) used up. v1 vs v2 on 3.1-flash-lite; discovery on 3.5-flash.",
   "runs": [
-    { "feature": "intake", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "intake-v1-3.1flashlite" },
-    { "feature": "watchlist", "variant": "v1", "model": "gemini-3-flash-preview", "label": "watchlist-v1-3flash" },
-    { "feature": "outfits", "variant": "v1", "model": "gemini-3-flash-preview", "repeats": 1, "mode": "each", "label": "outfits-v1-3flash" }
+    { "feature": "intake", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "intake-v2-3.1flashlite" },
+    { "feature": "outfits", "variant": "v1", "model": "gemini-3.1-flash-lite", "repeats": 1, "mode": "each", "label": "outfits-v1-3.1flashlite" },
+    { "feature": "outfits", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 1, "mode": "each", "label": "outfits-v2-3.1flashlite" },
+    { "feature": "watchlist", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "watchlist-v1-3.1flashlite" },
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2-3.1flashlite" },
+    { "feature": "discovery", "variant": "v1", "model": "gemini-3.5-flash", "model2": "gemini-3.1-flash-lite", "repeats": 2, "label": "discovery-v1-3.5flash" },
+    { "feature": "discovery", "variant": "v2", "model": "gemini-3.5-flash", "repeats": 2, "label": "discovery-v2-3.5flash" }
   ]
 }

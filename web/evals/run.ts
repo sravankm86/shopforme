@@ -9,7 +9,7 @@ import * as W from './fixtures/wardrobe.ts';
 import { intakeCases } from './fixtures/intake-cases.ts';
 import { watchCases, watchTargetId } from './fixtures/watchlist-cases.ts';
 import { checkLook } from './checks.ts';
-import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, type RunCfg } from './variants.ts';
+import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
 import type { GuardItem } from '../src/lib/validation.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -244,7 +244,7 @@ async function checkUrl(url: string | null, brand: string, name: string) {
 }
 
 async function evalDiscovery(run: PlanRun) {
-  const variant = discoveryVariants[run.variant as keyof typeof discoveryVariants];
+  const variant = (run.variant === 'v2' ? discoveryVariantsV2.v2 : discoveryVariants[run.variant as keyof typeof discoveryVariants]) as typeof discoveryVariants.v1;
   const cfg: RunCfg = { model: run.model, thinking: run.thinking, model2: run.model2 };
   const reps = run.repeats ?? 3;
   const input = {
