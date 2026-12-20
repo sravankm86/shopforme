@@ -91,6 +91,21 @@ async function markRunStatus(
     .where(eq(activityLog.id, runId));
 }
 
+/**
+ * Atomically claim a queued run before any paid work. A delayed event that
+ * reaches the current worker after the user cancelled it must do nothing.
+ */
+async function claimQueuedRun(runId: string, householdId: string, userId: string, jobName: string, modelName: string) {
+  const db = getDb();
+  const [claimed] = await db.update(activityLog).set({ status: 'running', modelName })
+    .where(and(
+      eq(activityLog.id, runId), eq(activityLog.householdId, householdId),
+      eq(activityLog.userId, userId), eq(activityLog.jobName, jobName),
+      eq(activityLog.kind, 'agent_run'), eq(activityLog.status, 'queued'),
+    )).returning({ id: activityLog.id });
+  return Boolean(claimed);
+}
+
 async function loadWardrobeContext(householdId: string, userId: string) {
   const db = getDb();
   const [userRow] = await db
@@ -245,7 +260,7 @@ const EasyIntakeSchema = z.object({
 });
 
 export const easyIntakeJob = inngest.createFunction(
-  { id: 'easy-intake-item', retries: 2 },
+  { id: 'easy-intake-item', idempotency: 'event.data.runId', retries: 2 },
   { event: 'wardrobe/item.intake' },
   async ({ event, step }) => {
     const { runId, householdId, userId, rawInput, stage } = event.data as {
@@ -257,9 +272,8 @@ export const easyIntakeJob = inngest.createFunction(
     };
 
     try {
-      await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: getModelName('intake') });
-      });
+      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'easy_intake', getModelName('intake')));
+      if (!claimed) return { skipped: 'Task no longer queued' };
 
       const pageHint = await step.run('fetch-url-metadata', async () => {
         const match = rawInput.match(/https?:\/\/\S+/i);
@@ -436,7 +450,7 @@ const CandidateOutfitsSchema = z.object({
 });
 
 export const buildOutfitsJob = inngest.createFunction(
-  { id: 'build-outfits', retries: 1 },
+  { id: 'build-outfits', idempotency: 'event.data.runId', retries: 1 },
   { event: 'wardrobe/outfits.build' },
   async ({ event, step }) => {
     const { runId, householdId, userId, scenarioId } = event.data as {
@@ -447,9 +461,8 @@ export const buildOutfitsJob = inngest.createFunction(
     };
 
     try {
-      await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: getModelName('style') });
-      });
+      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'build_outfits', getModelName('style')));
+      if (!claimed) return { skipped: 'Task no longer queued' };
 
       const result = await step.run('generate-and-validate-outfits', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
@@ -656,7 +669,7 @@ const WatchlistJudgmentSchema = z.object({
 });
 
 export const judgeWatchlistJob = inngest.createFunction(
-  { id: 'judge-watchlist-item', retries: 1 },
+  { id: 'judge-watchlist-item', idempotency: 'event.data.runId', retries: 1 },
   { event: 'wardrobe/watchlist.judge' },
   async ({ event, step }) => {
     const { runId, householdId, userId, itemId } = event.data as {
@@ -667,9 +680,8 @@ export const judgeWatchlistJob = inngest.createFunction(
     };
 
     try {
-      await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: getModelName('style') });
-      });
+      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'judge_watchlist', getModelName('style')));
+      if (!claimed) return { skipped: 'Task no longer queued' };
 
       const outcome = await step.run('evaluate-watchlist-item', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
@@ -825,7 +837,7 @@ const DiscoveryPicksSchema = z.object({
 });
 
 export const discoverShoppingJob = inngest.createFunction(
-  { id: 'discover-shopping-picks', retries: 1 },
+  { id: 'discover-shopping-picks', idempotency: 'event.data.runId', retries: 1 },
   { event: 'wardrobe/shopping.discover' },
   async ({ event, step }) => {
     const { runId, householdId, userId } = event.data as {
@@ -835,9 +847,8 @@ export const discoverShoppingJob = inngest.createFunction(
     };
 
     try {
-      await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: getModelName('style') });
-      });
+      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'discover_shopping', getModelName('style')));
+      if (!claimed) return { skipped: 'Task no longer queued' };
 
       const result = await step.run('search-and-save-picks', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
@@ -949,7 +960,7 @@ export const discoverShoppingJob = inngest.createFunction(
 // ───────────────────────────────────────────────────────────────────────────
 
 export const generateTryonJob = inngest.createFunction(
-  { id: 'generate-outfit-tryon', retries: 1 },
+  { id: 'generate-outfit-tryon', idempotency: 'event.data.runId', retries: 1 },
   { event: 'wardrobe/tryon.generate' },
   async ({ event, step }) => {
     const { runId, householdId, userId, outfitId } = event.data as {
@@ -961,9 +972,8 @@ export const generateTryonJob = inngest.createFunction(
 
     try {
       const tryonModel = getModelName('tryon');
-      await step.run('mark-running', async () => {
-        await markRunStatus(runId, 'running', { modelName: tryonModel });
-      });
+      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'generate_tryon', tryonModel));
+      if (!claimed) return { skipped: 'Task no longer queued' };
 
       const outcome = await step.run('render-tryon-image', async () => {
         const db = getDb();
@@ -1135,10 +1145,34 @@ export const generateTryonJob = inngest.createFunction(
   },
 );
 
+/** No model, shopping request, or data mutation outside the diagnostic activity row. */
+export const checkWorkerConnection = inngest.createFunction(
+  { id: 'check-worker-connection', retries: 0, idempotency: 'event.data.runId' },
+  { event: 'wardrobe/connection.check' },
+  async ({ event, step }) => {
+    const { runId, householdId, userId } = event.data as {
+      runId: string; householdId: string; userId: string;
+    };
+    return step.run('record-worker-connection', async () => {
+      const db = getDb();
+      const [updated] = await db.update(activityLog).set({
+        status: 'succeeded', body: 'Background worker connected successfully. No AI model was called.',
+        finishedAt: new Date(),
+      }).where(and(
+        eq(activityLog.id, runId), eq(activityLog.householdId, householdId),
+        eq(activityLog.userId, userId), eq(activityLog.jobName, 'check_connection'),
+        eq(activityLog.kind, 'agent_run'), eq(activityLog.status, 'queued'),
+      )).returning({ id: activityLog.id });
+      return { completed: Boolean(updated) };
+    });
+  },
+);
+
 export const functions = [
   easyIntakeJob,
   buildOutfitsJob,
   judgeWatchlistJob,
   discoverShoppingJob,
   generateTryonJob,
+  checkWorkerConnection,
 ];
