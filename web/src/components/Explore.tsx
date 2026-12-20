@@ -17,7 +17,7 @@ function Thumbnail({item}: {item: ItemRecord}) {
 export function Explore({scenarios,outfits,items,itemById,scenarioById,handlers,onClose,onSelectItem,onOpenWatchlist}: {
   scenarios: ScenarioRecord[]; outfits: OutfitRecord[]; items: ItemRecord[];
   itemById: Map<string,ItemRecord>; scenarioById: Map<string,ScenarioRecord>; handlers: Handlers;
-  onClose: ()=>void; onSelectItem:(item:ItemRecord)=>void; onOpenWatchlist:(item:ItemRecord)=>void;
+  onClose: ()=>void; onSelectItem:(item:ItemRecord)=>void; onOpenWatchlist:(item:ItemRecord,scenarioId:string)=>void;
 }) {
   const [scenarioId,setScenarioId]=useState<string|null>(null);
   const [category,setCategory]=useState<GarmentCategory|'all'>('all');
@@ -65,7 +65,7 @@ export function Explore({scenarios,outfits,items,itemById,scenarioById,handlers,
       <section className="ui-panel space-y-4">
         <div><h3 className="text-lg font-semibold">Expand your wardrobe</h3><p className="text-sm text-[var(--muted)]">Shopping watchlist pieces for {scenario.name}.</p></div>
         {x.watchlist.length===0?<p className="text-sm text-[var(--muted)]">No watchlist items for this occasion yet.</p>:x.watchlist.map(({item,outfits:looks})=>
-          <button key={item.id} type="button" className="explore-link" onClick={()=>onOpenWatchlist(item)}><Thumbnail item={item}/><div className="flex-1 min-w-0"><strong>{shortPieceLabel(item)}</strong><p>{looks.length} potential {looks.length===1?'outfit':'outfits'}</p></div><span>→</span></button>)}
+          <button key={item.id} type="button" className="explore-link" onClick={()=>onOpenWatchlist(item,scenario.id)}><Thumbnail item={item}/><div className="flex-1 min-w-0"><strong>{shortPieceLabel(item)}</strong><p>{looks.length} potential {looks.length===1?'outfit':'outfits'}</p></div><span>→</span></button>)}
       </section>
     </div>
     <section className="ui-panel space-y-4">

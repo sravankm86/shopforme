@@ -38,6 +38,7 @@ export function ShoppingTab({
   onSelectWatchlist: setSelectedWatchlist,
   onSelectLinkedItem,
   onBackFromExplore,
+  watchlistScenarioId,
   onOpenAddWatchlist,
   onRefresh,
   onTriggerAgent,
@@ -54,6 +55,7 @@ export function ShoppingTab({
   onSelectWatchlist: (item: ItemRecord | null) => void;
   onSelectLinkedItem: (item: ItemRecord) => void;
   onBackFromExplore?: () => void;
+  watchlistScenarioId?: string | null;
   onOpenAddWatchlist: () => void;
   onRefresh: () => Promise<void>;
   onTriggerAgent: (
@@ -70,6 +72,8 @@ export function ShoppingTab({
   };
 }) {
   const [subTab, setSubTab] = useState<'watchlist' | 'insights' | 'discovery'>('watchlist');
+  const [scopeOverride, setScopeOverride] = useState<string | null>(null);
+  const scenarioScope = selectedWatchlist && watchlistScenarioId && scopeOverride !== selectedWatchlist.id ? watchlistScenarioId : null;
   const [purchaseItemId, setPurchaseItemId] = useState<string | null>(null);
   const [pieceSearch, setPieceSearch] = useState('');
   const [rejectingItem, setRejectingItem] = useState<ItemRecord | null>(null);
@@ -170,13 +174,15 @@ export function ShoppingTab({
   if (selectedWatchlist) {
     const fresh = itemById.get(selectedWatchlist.id) ?? selectedWatchlist;
     const linked = outfits.filter(o=>o.items.some(e=>e.itemId===fresh.id));
-    const potential = linked.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired);
-    const other = linked.filter(o=>!potential.includes(o));
+    const allPotential = linked.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired);
+    const potential = allPotential.filter(o=>!scenarioScope || o.scenarioId===scenarioScope);
+    const other = linked.filter(o=>!allPotential.includes(o));
     return <div className="space-y-5">
       <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {onBackFromExplore?'Explore':'Shopping'}</button>
       {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
       <div className="max-w-xl">{renderProductCard(fresh,true)}</div>
-      <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} outfits using this piece</p></div>
+      <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} {potential.length===1?'outfit':'outfits'} using this piece · {scenarioScope ? scenarioById.get(scenarioScope)?.name : 'All occasions'}</p></div>
+      {watchlistScenarioId && <div className="toolbar"><button type="button" className="ui-chip" aria-pressed={Boolean(scenarioScope)} onClick={()=>setScopeOverride(null)}>{scenarioById.get(watchlistScenarioId)?.name ?? 'Selected occasion'}</button><button type="button" className="ui-chip" aria-pressed={!scenarioScope} onClick={()=>setScopeOverride(fresh.id)}>All occasions · {allPotential.length}</button></div>}
       {potential.length?<OutfitGallery outfits={potential} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/>:<div className="empty-state">No potential outfits yet. Select Evaluate to see how this piece can work with your wardrobe.</div>}
       {other.length>0&&<details><summary className="cursor-pointer text-sm font-semibold">Other linked outfits ({other.length})</summary><div className="mt-4"><OutfitGallery outfits={other} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/></div></details>}
       {rejectDialog}
@@ -185,7 +191,7 @@ export function ShoppingTab({
 
   function renderProductCard(it: ItemRecord, detail = false) {
     const thumb = primaryMediaId(it.media);
-    const linkedOutfits = outfits.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired&&o.items.some(e=>e.itemId===it.id));
+    const linkedOutfits = outfits.filter(o=>o.isTentative&&!o.isRejected&&!o.isRetired&&o.items.some(e=>e.itemId===it.id)&&(!detail||!scenarioScope||o.scenarioId===scenarioScope));
     const isLiked = it.decision === 'Liked';
     const isPassed = it.decision === 'Passed' || it.isRejected;
 
