@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wardrobeBucket, pieceLooks, scenarioExplore, runIsActive, statusLabel } from './ui-model.ts';
+import { wardrobeBucket, pieceLooks, scenarioExplore, runIsActive, statusLabel, normalizeTryonMode, runDelayed, activitySummary } from './ui-model.ts';
 import type { ItemRecord, OutfitRecord, ScenarioRecord, ActivityRecord } from './types';
 const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,stage:'owned',status:'Kept',category:'Shirts',isRejected:false,scenarioIds:[],...overrides} as ItemRecord);
 const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,isLocked:false,isRejected:false,isTentative:false,isRetired:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
@@ -34,4 +34,19 @@ test('queued and running jobs are active; failed and completed are terminal',()=
   for(const status of ['queued','running','in_progress','pending']) assert.equal(runIsActive({status} as ActivityRecord),true);
   for(const status of ['failed','succeeded','cancelled']) assert.equal(runIsActive({status} as ActivityRecord),false);
   assert.equal(statusLabel('succeeded'),'Completed');
+});
+
+test('legacy AI mode is normalized without enabling automatic generation',()=>{
+  assert.equal(normalizeTryonMode('ai'),'on_demand');
+  assert.equal(normalizeTryonMode('off'),'off');
+  assert.equal(normalizeTryonMode('auto'),'auto');
+  assert.equal(normalizeTryonMode('on_demand'),'on_demand');
+});
+test('delayed task stays active and is reported independently of failures',()=>{
+  const now=Date.parse('2026-01-01T12:00:00Z');
+  const run=(status:string,minutes:number)=>({status,createdAt:new Date(now-minutes*60000).toISOString()} as ActivityRecord);
+  const runs=[run('queued',20),run('running',4),run('failed',45),run('succeeded',99)];
+  assert.equal(runDelayed(runs[0],now),true);
+  assert.equal(runDelayed(runs[2],now),false);
+  assert.deepEqual(activitySummary(runs,now),{queued:1,running:1,delayed:1,failed:1});
 });
