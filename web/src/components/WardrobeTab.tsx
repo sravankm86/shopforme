@@ -36,6 +36,7 @@ export function WardrobeTab({
   scenarioById,
   selectedItem,
   onSelectItem,
+  backLabel,
   onOpenAdd,
   onRefresh,
   outfitCardHandlers,
@@ -48,6 +49,7 @@ export function WardrobeTab({
   scenarioById: Map<string, ScenarioRecord>;
   selectedItem: ItemRecord | null;
   onSelectItem: (item: ItemRecord | null) => void;
+  backLabel: string;
   onOpenAdd: () => void;
   onRefresh: () => Promise<void>;
   outfitCardHandlers: {
@@ -91,7 +93,7 @@ export function WardrobeTab({
         scenarios={scenarios}
         itemById={itemById}
         scenarioById={scenarioById}
-        onBack={() => onSelectItem(null)}
+        onBack={() => onSelectItem(null)} backLabel={backLabel}
         onSelectItem={(it) => onSelectItem(it)}
         onRefresh={onRefresh}
         outfitCardHandlers={outfitCardHandlers}
@@ -109,13 +111,7 @@ export function WardrobeTab({
           aria-label="Search wardrobe" placeholder="Search wardrobe…"
           className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-white px-4 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--border)] dark:bg-[var(--bg)] dark:focus:border-white"
         />
-        <button
-          type="button"
-          onClick={onOpenAdd}
-          className="h-11 shrink-0 rounded-2xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
-        >
-          + Add
-        </button>
+
       </div>
 
       <div className="toolbar">
@@ -157,7 +153,7 @@ export function WardrobeTab({
         <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
         <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all')}}>Clear filters</button>
       </div>
-      <p className="text-sm text-[var(--muted)]">{visible.length} pieces</p>
+      <p className="text-sm text-[var(--muted)]">{visible.length} {visible.length===1?'piece':'pieces'}</p>
       {/* Editorial Grid */}
       {visible.length === 0 ? (
         <div className="rounded-3xl border border-[var(--border)] bg-white p-10 text-center text-sm opacity-70 dark:border-[var(--border)] dark:bg-[var(--bg)]">
@@ -224,6 +220,7 @@ function PieceDetailView({
   itemById,
   scenarioById,
   onBack,
+  backLabel,
   onSelectItem,
   onRefresh,
   outfitCardHandlers,
@@ -235,6 +232,7 @@ function PieceDetailView({
   itemById: Map<string, ItemRecord>;
   scenarioById: Map<string, ScenarioRecord>;
   onBack: () => void;
+  backLabel: string;
   onSelectItem: (item: ItemRecord) => void;
   onRefresh: () => Promise<void>;
   outfitCardHandlers: {
@@ -341,7 +339,7 @@ function PieceDetailView({
         onClick={onBack}
         className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3.5 text-xs font-semibold dark:border-[var(--border)] dark:bg-[var(--bg)]"
       >
-        ← Back to Wardrobe
+        ← Back to {backLabel}
       </button>
 
       {/* Piece Header Card */}
