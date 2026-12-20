@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Field } from './ItemDetailsEditor';
-import { runDelayed, statusLabel } from './ui-model';
+import { runDelayed, statusLabel, canCancelQueuedRun } from './ui-model';
 import {
   BagIcon,
   CloseIcon,
@@ -974,7 +974,7 @@ export function InboxAgentsSheet({
   initialTab?: 'questions' | 'agents';
   onClose: () => void;
   onRefresh: () => Promise<void>;
-  onTriggerAgent: (job: 'build_outfits' | 'discover_shopping') => Promise<void>;
+  onTriggerAgent: (job: 'build_outfits' | 'discover_shopping' | 'check_connection') => Promise<void>;
 }) {
   const openQuestions = questions.filter((q) => q.status === 'open');
   const [tab, setTab] = useState<'questions' | 'agents'>(
@@ -1003,7 +1003,7 @@ export function InboxAgentsSheet({
     }
   }
 
-  async function runJob(job: 'build_outfits' | 'discover_shopping') {
+  async function runJob(job: 'build_outfits' | 'discover_shopping' | 'check_connection') {
     setBusyId(job);
     setError(null);
     try {
@@ -1014,6 +1014,20 @@ export function InboxAgentsSheet({
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function cancelQueuedRun(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/agents/${id}/cancel`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ userId }) });
+      const json = await res.json() as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not cancel queued task');
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel task');
+      await onRefresh();
+    } finally { setBusyId(null); }
   }
 
   const totalInput = agentRuns.reduce((s, r) => s + (r.inputTokens || 0), 0);
@@ -1125,7 +1139,7 @@ export function InboxAgentsSheet({
             </div>
 
             <button type="button" className="ui-button" disabled={busyId!==null} onClick={async()=>{setBusyId('refresh');try{await onRefresh()}finally{setBusyId(null)}}}>{busyId==='refresh'?'Refreshing…':'Refresh tasks'}</button>
-            <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p></details>
+            <details className="ui-panel text-xs"><summary className="cursor-pointer">Technical details</summary><p className="mt-2">{(totalInput + totalOutput).toLocaleString()} logged tokens · estimated {estimateGeminiCostUsd(totalInput, totalOutput, 'pro')}</p><button type="button" className="ui-button mt-3" disabled={busyId!==null} onClick={()=>runJob('check_connection')}>{busyId==='check_connection'?'Checking…':'Test worker connection'}</button><p className="mt-1 text-[var(--muted)]">Checks the background worker without using AI.</p></details>
 
             <div className="space-y-2">
               {agentRuns.length === 0 ? (
@@ -1152,7 +1166,8 @@ export function InboxAgentsSheet({
                         {statusLabel(run.status)}{runDelayed(run) ? ' · Delayed' : ''}
                       </span>
                     </div>
-                    {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status; avoid submitting again.</p>}
+                    {runDelayed(run) && <p className="text-xs text-[var(--caution)]">This task is taking longer than expected. Refresh to check its status.</p>}
+                    {canCancelQueuedRun(run) && <button type="button" className="ui-button" disabled={busyId!==null} onClick={()=>cancelQueuedRun(run.id)}>{busyId===run.id?'Cancelling…':'Cancel queued task'}</button>}
                     {run.body && <p className="text-xs opacity-75">{run.body}</p>}
                     <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                       <span>{new Date(run.createdAt).toLocaleString()}</span>
