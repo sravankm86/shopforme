@@ -14,6 +14,7 @@ const TriggerSchema = z.object({
     'discover_shopping',
     'generate_tryon',
     'easy_intake',
+    'check_connection',
   ]),
   scenarioId: z.string().uuid().optional(),
   itemId: z.string().uuid().optional(),
@@ -28,6 +29,7 @@ const EVENT_BY_JOB = {
   discover_shopping: 'wardrobe/shopping.discover',
   generate_tryon: 'wardrobe/tryon.generate',
   easy_intake: 'wardrobe/item.intake',
+  check_connection: 'wardrobe/connection.check',
 } as const;
 
 const TITLE_BY_JOB = {
@@ -36,6 +38,7 @@ const TITLE_BY_JOB = {
   discover_shopping: 'Discover shopping picks',
   generate_tryon: 'Generate AI try-on',
   easy_intake: 'Easy add item',
+  check_connection: 'Check worker connection',
 } as const;
 
 export async function POST(req: NextRequest) {
@@ -66,12 +69,12 @@ export async function POST(req: NextRequest) {
   if (!owner) return badRequest('Target member not found in household');
 
   // Validate submitted relationships before queuing any paid worker.
-  if (data.scenarioId) {
+  if (data.scenarioId || data.job === 'build_outfits') {
     const [scenario] = await db.select({id: scenarios.id}).from(scenarios).where(and(
-      eq(scenarios.id, data.scenarioId), eq(scenarios.householdId, session.householdId),
+      ...(data.scenarioId ? [eq(scenarios.id, data.scenarioId)] : []), eq(scenarios.householdId, session.householdId),
       or(eq(scenarios.userId, data.userId), isNull(scenarios.userId)), eq(scenarios.isActive, true),
     )).limit(1);
-    if (!scenario) return badRequest('Choose an active occasion for this profile.');
+    if (!scenario) return badRequest('Add or choose an active occasion for this profile before generating outfits.');
   }
   if (data.itemId) {
     const [item] = await db.select({id:items.id}).from(items).where(and(
@@ -100,7 +103,8 @@ export async function POST(req: NextRequest) {
       && (payload.scenarioId ?? null) === (data.scenarioId ?? null)
       && (data.job !== 'easy_intake' || (payload.stage === data.stage && payload.rawInput === data.rawInput?.trim()));
   });
-  if (duplicate) return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
+  // A connection check is deliberately repeatable, including after a failed registration.
+  if (duplicate && data.job !== 'check_connection') return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
 
   const [run] = await db
     .insert(activityLog)
@@ -126,6 +130,7 @@ export async function POST(req: NextRequest) {
   const eventName = EVENT_BY_JOB[data.job];
   try {
     await inngest.send({
+      id: run.id,
       name: eventName,
       data: {
         runId: run.id,
@@ -143,7 +148,7 @@ export async function POST(req: NextRequest) {
     await db
       .update(activityLog)
       .set({ status: 'failed', body: message, finishedAt: new Date() })
-      .where(eq(activityLog.id, run.id));
+      .where(and(eq(activityLog.id, run.id), eq(activityLog.status, 'queued')));
     return NextResponse.json({ error: message, runId: run.id }, { status: 502 });
   }
 
