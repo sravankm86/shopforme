@@ -1,8 +1,9 @@
 {
-  "note": "Probe: which models can this key call? 2.5 models returned 404 for this key.",
+  "note": "Probe quota tier: one serial call per model.",
   "runs": [
-    { "feature": "models", "variant": "v1", "model": "n/a", "label": "model-list" },
-    { "feature": "intake", "variant": "v1", "model": "gemini-2.5-flash-lite", "label": "probe-2.5-flash-lite" },
-    { "feature": "intake", "variant": "v1", "model": "gemini-3-flash-preview", "label": "probe-3-flash" }
+    { "feature": "probe", "variant": "v1", "model": "gemini-3.1-pro-preview", "label": "probe-3.1-pro" },
+    { "feature": "probe", "variant": "v1", "model": "gemini-3.5-flash", "label": "probe-3.5-flash" },
+    { "feature": "probe", "variant": "v1", "model": "gemini-3-flash-preview", "label": "probe-3-flash" },
+    { "feature": "probe", "variant": "v1", "model": "gemini-3.1-flash-lite", "label": "probe-3.1-flash-lite" }
   ]
 }

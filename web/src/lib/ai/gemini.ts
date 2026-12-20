@@ -121,7 +121,7 @@ async function post(model: string, body: unknown, apiKey: string): Promise<RawRe
       });
       if (res.ok) return (await res.json()) as RawResponse;
       const text = await res.text();
-      const err = new GeminiError(res.status, `Gemini ${model} ${res.status}: ${text.slice(0, 300)}`);
+      const err = new GeminiError(res.status, `Gemini ${model} ${res.status}: ${text.slice(0, 1500)}`);
       if (res.status !== 429 && res.status < 500) throw err;
       lastErr = err;
     } catch (e) {

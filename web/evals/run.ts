@@ -301,6 +301,17 @@ async function evalModels() {
   return { summary: { generateContentModels: out.filter((m) => m.methods.includes('generateContent')).map((m) => m.name) }, rows: out };
 }
 
+async function evalProbe(run: PlanRun) {
+  const c = intakeCases[0];
+  const t0 = Date.now();
+  try {
+    const r = await intakeVariants.v1({ stage: c.stage, rawInput: c.rawInput, pageSnippet: c.pageSnippet, scenarios: W.scenarios }, { model: run.model });
+    return { summary: { ok: true, ms: Date.now() - t0, usage: r.meter.usage, costUsd: r.meter.costUsd }, rows: [] };
+  } catch (e) {
+    return { summary: { ok: false, ms: Date.now() - t0, error: String(e).slice(0, 1500) }, rows: [] };
+  }
+}
+
 async function evalTryon() {
   const ids = ['gemini-2.5-flash-image-preview', 'gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3-pro-image'];
   const exists: Record<string, boolean> = {};
@@ -331,6 +342,7 @@ async function main() {
         : run.feature === 'watchlist' ? await evalWatchlist(run)
         : run.feature === 'discovery' ? await evalDiscovery(run)
         : run.feature === 'models' ? await evalModels()
+        : run.feature === 'probe' ? await evalProbe(run)
         : await evalTryon();
     } catch (e) {
       out = { summary: { fatal: String(e) }, rows: [] };
