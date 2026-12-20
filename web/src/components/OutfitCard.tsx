@@ -348,8 +348,8 @@ export function OutfitCard({
               <button
                 type="button"
                 aria-label="Generate AI try-on"
-                title="Generate AI try-on"
-                disabled={busy !== null}
+                title={regenerating?"Try-on regeneration in progress":"Generate AI try-on"}
+                disabled={busy !== null || regenerating}
                 onClick={() => {
                   if (window.confirm(`Generate AI try-on image for #${outfit.outfitNumber}?`)) {
                     runAction('tryon', () => onGenerateTryon(outfit));
