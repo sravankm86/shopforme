@@ -1,6 +1,6 @@
 {
-  "note": "Round 6: watchlist v2 with gap matching done in code (Flash-Lite, no thinking).",
+  "note": "Probe whether the free-tier key can generate the try-on reference images at all (no charge on the free tier).",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v2e-3.1flashlite" }
+    { "feature": "tryon-setup", "variant": "v1", "model": "gemini-3.1-flash-image", "label": "tryon-setup-probe" }
   ]
 }

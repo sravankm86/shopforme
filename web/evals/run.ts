@@ -289,16 +289,33 @@ async function evalProbe(run: PlanRun) {
   }
 }
 
+async function evalTryonSetup(run: PlanRun) {
+  const { setupTryonReferences } = await import('./tryon.ts');
+  const out = await setupTryonReferences(run.model, (run as { size?: string }).size ?? '1K');
+  return { summary: out, rows: [] };
+}
+
 async function evalTryonQuality(run: PlanRun) {
-  const { loadTryonCases, runTryonCase } = await import('./tryon.ts');
-  const cases = loadTryonCases();
+  const { spec, runTryonCase } = await import('./tryon.ts');
   const rows = [];
-  for (const c of cases) {
-    try { rows.push(await runTryonCase(c, run.model, run.model2 ?? 'gemini-3-flash-preview', join(resultsDir, 'tryon'))); }
-    catch (e) { rows.push({ id: c.id, ok: false, error: String(e).slice(0, 600) }); }
+  for (const c of spec().cases) {
+    try { rows.push(await runTryonCase(c.id, run.model, run.model2 ?? 'gemini-3-flash-preview', join(resultsDir, 'tryon'), (run as { size?: string }).size ?? '1K')); }
+    catch (e) { rows.push({ id: c.id, ok: false as const, error: String(e).slice(0, 600) }); }
   }
-  const good = rows.filter((r) => r.ok) as { garmentFidelity: number; scores: { sameBodyAndPose: number } }[];
-  return { summary: { cases: cases.length, imageReturnedRate: pct(good.length, rows.length), avgGarmentFidelity: good.length ? good.reduce((n, r) => n + r.garmentFidelity, 0) / good.length : 0, avgSameBody: good.length ? good.reduce((n, r) => n + r.scores.sameBodyAndPose, 0) / good.length : 0 }, rows };
+  const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
+  const avg = (f: (r: (typeof good)[number]) => number) => (good.length ? Math.round((100 * good.reduce((n, r) => n + f(r), 0)) / good.length) / 100 : 0);
+  return {
+    summary: {
+      cases: rows.length,
+      imageReturnedRate: pct(good.length, rows.length),
+      passRate: pct(good.filter((r) => r.pass).length, good.length),
+      avgGarmentFidelity: avg((r) => r.garmentFidelity),
+      avgSameIdentity: avg((r) => r.judged.sameIdentity),
+      missingOrExtraCases: good.filter((r) => r.judged.extraOrMissing.length).map((r) => r.id),
+      costUsd: Math.round(good.reduce((n, r) => n + r.renderCostUsd + r.judgeCostUsd, 0) * 1000) / 1000,
+    },
+    rows,
+  };
 }
 
 async function evalTryon() {
@@ -333,6 +350,7 @@ async function main() {
         : run.feature === 'models' ? await evalModels()
         : run.feature === 'probe' ? await evalProbe(run)
         : run.feature === 'tryon-quality' ? await evalTryonQuality(run)
+        : run.feature === 'tryon-setup' ? await evalTryonSetup(run)
         : await evalTryon();
     } catch (e) {
       out = { summary: { fatal: String(e) }, rows: [] };

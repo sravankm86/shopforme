@@ -1,0 +1,43 @@
+{
+  "note": "Try-on eval set. Every reference image is generated once from these prompts (no real people, no shop photos), then reused. Each case targets something try-on gets wrong: prints, stripes, layering, sets, close colours, texture.",
+  "persons": {
+    "toddler": "Full-body studio photograph of a made-up toddler boy, about three years old, standing straight facing the camera with arms relaxed, neutral happy expression, short dark hair, wearing a plain light grey t-shirt and plain light grey shorts, barefoot, plain pale grey seamless background, soft even daylight, whole body in frame.",
+    "mannequin": "Full-body studio photograph of a child-size matte white mannequin with head, arms and legs, about three-year-old proportions, standing straight facing the camera, no clothes, plain pale grey seamless background, soft even light, whole body in frame."
+  },
+  "garments": {
+    "fox-cardigan": "Flat-lay product photo of a toddler navy cotton cardigan with five wooden buttons and a small cream fox knitted into the left chest, on a white background.",
+    "white-tee": "Flat-lay product photo of a toddler plain white short-sleeve crew neck t-shirt, on a light grey background.",
+    "black-tee": "Flat-lay product photo of a toddler plain black short-sleeve crew neck t-shirt, on a white background.",
+    "breton-tee": "Flat-lay product photo of a toddler long-sleeve breton t-shirt with even navy and white horizontal stripes about 1 cm wide, on a white background.",
+    "dog-twill-pants": "Flat-lay product photo of toddler olive green twill pull-on pants with a small embroidered brown cartoon dog on the right front pocket, on a white background.",
+    "anchor-set": "Flat-lay product photo of a toddler matching set: light blue short-sleeve tee and light blue shorts, both with a small scattered white anchor print, on a white background.",
+    "green-stripe-shirt": "Flat-lay product photo of a toddler short-sleeve button-up shirt with thin green and white vertical stripes and a pointed collar, on a white background.",
+    "velvet-vest": "Flat-lay product photo of a toddler navy cotton velvet waistcoat with four small navy buttons, on a white background.",
+    "oxford-shirt": "Flat-lay product photo of a toddler light blue oxford cloth long-sleeve button-down shirt, on a white background.",
+    "brown-cords": "Flat-lay product photo of toddler chocolate brown wide-wale corduroy pants, on a white background.",
+    "denim-overall": "Flat-lay product photo of a toddler medium wash denim overall with brass buttons and a bib pocket, on a white background.",
+    "dino-tee": "Flat-lay product photo of a toddler yellow short-sleeve t-shirt with a large green cartoon dinosaur print on the chest, on a white background.",
+    "red-puffer-vest": "Flat-lay product photo of a toddler red quilted puffer vest with a front zip and horizontal quilting, on a white background.",
+    "white-sneakers": "Product photo of a pair of toddler white canvas low-top sneakers with white laces, side view, on a light grey background.",
+    "khaki-shorts": "Flat-lay product photo of toddler khaki cotton chino shorts with a button waist, on a white background.",
+    "mint-polo": "Flat-lay product photo of a toddler mint green pique polo shirt with two white buttons, on a white background.",
+    "cable-cardigan": "Flat-lay product photo of a toddler cream cable-knit cardigan with horn buttons, on a dark grey background.",
+    "black-jeans": "Flat-lay product photo of toddler loose fit black denim jeans, on a white background.",
+    "navy-sneakers": "Product photo of a pair of toddler navy sneakers with two hook-and-loop straps and white soles, side view, on a white background.",
+    "tan-sandals": "Product photo of a pair of toddler tan leather sandals with a buckle strap, on a white background."
+  },
+  "cases": [
+    { "id": "cardigan-over-tee", "person": "toddler", "garments": ["white-tee", "brown-cords", "fox-cardigan", "white-sneakers"], "focus": "layering and a small knitted motif" },
+    { "id": "navy-vs-black", "person": "toddler", "garments": ["black-tee", "fox-cardigan", "black-jeans", "navy-sneakers"], "focus": "navy and black kept apart" },
+    { "id": "puffer-vest", "person": "toddler", "garments": ["breton-tee", "black-jeans", "red-puffer-vest", "navy-sneakers"], "focus": "quilting and stripes under a vest" },
+    { "id": "matching-set", "person": "toddler", "garments": ["anchor-set", "tan-sandals"], "focus": "set kept as one print" },
+    { "id": "stripes-and-embroidery", "person": "toddler", "garments": ["breton-tee", "dog-twill-pants", "navy-sneakers"], "focus": "stripe width and a small embroidery" },
+    { "id": "event-vest", "person": "toddler", "garments": ["oxford-shirt", "velvet-vest", "brown-cords", "white-sneakers"], "focus": "velvet texture and buttons" },
+    { "id": "overall-graphic", "person": "toddler", "garments": ["dino-tee", "denim-overall", "white-sneakers"], "focus": "graphic partly covered by a bib" },
+    { "id": "thin-stripes", "person": "toddler", "garments": ["green-stripe-shirt", "dog-twill-pants", "white-sneakers"], "focus": "thin vertical stripes and collar" },
+    { "id": "polo-shorts", "person": "mannequin", "garments": ["mint-polo", "khaki-shorts", "tan-sandals"], "focus": "pale colours and polo placket" },
+    { "id": "cable-over-stripes", "person": "mannequin", "garments": ["breton-tee", "cable-cardigan", "black-jeans", "navy-sneakers"], "focus": "cable knit over stripes" },
+    { "id": "graphic-tee", "person": "mannequin", "garments": ["dino-tee", "khaki-shorts", "white-sneakers"], "focus": "large print accuracy" },
+    { "id": "all-dark", "person": "mannequin", "garments": ["black-tee", "black-jeans", "navy-sneakers"], "focus": "detail in a dark tonal outfit" }
+  ]
+}
