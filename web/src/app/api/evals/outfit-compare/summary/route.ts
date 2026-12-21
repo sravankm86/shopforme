@@ -72,7 +72,7 @@ export async function GET() {
         : Promise.resolve([]),
       outfitIds.length
         ? tx
-            .select({ id: outfits.id, name: outfits.name, notes: outfits.notes })
+            .select({ id: outfits.id, name: outfits.name, notes: outfits.notes, isLocked: outfits.isLocked, isRejected: outfits.isRejected })
             .from(outfits)
             .where(inArray(outfits.id, outfitIds))
         : Promise.resolve([]),
@@ -109,8 +109,11 @@ export async function GET() {
   for (const out of data.outputs) {
     const evs = fbByOutput.get(out.id) ?? new Set<string>();
     const wasSeen = evs.has('seen');
-    const wasKept = evs.has('saved') || evs.has('liked');
-    const wasHidden = evs.has('rejected');
+    // Current Keep / Hide on the outfit is the grade (the heart wasn't logged as an event before
+    // Dec 21, and the latest decision wins). Fall back to events if the outfit is gone.
+    const current = out.outfitId ? outfitById.get(out.outfitId) : undefined;
+    const wasKept = current ? current.isLocked : evs.has('saved') || evs.has('liked');
+    const wasHidden = current ? current.isRejected : evs.has('rejected');
     const wasEdited = evs.has('edited');
     const compareRun = out.runId ? runById.get(out.runId) : undefined;
 

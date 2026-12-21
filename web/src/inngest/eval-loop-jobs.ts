@@ -314,7 +314,8 @@ export const evalHarvestJob = inngest.createFunction(
                 goldLabel: { fieldName: ev.fieldName, correctedValue: nv.after ?? ev.newValue },
                 notes: `Easy Add correction on ${ev.fieldName ?? 'field'}.`,
               });
-            } else if (ev.kind === 'look' && (ev.event === 'rejected' || ev.event === 'edited')) {
+            } else if (ev.kind === 'look' && (ev.event === 'rejected' || ev.event === 'edited') && !avSlot) {
+              // Blind-compare looks (avSlot set) are saved as approved cases at grade time instead.
               candidates.push({
                 priority: 40,
                 sourceKind: ev.event === 'rejected' ? 'look_rejected' : 'look_edited',

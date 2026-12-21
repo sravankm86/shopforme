@@ -10,6 +10,7 @@ import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
 import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
+import { upsertCompareLookGrade } from '@/lib/ai/outfit-compare-grades-db';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -164,6 +165,42 @@ export async function PATCH(
           surface: 'pwa',
         });
       }
+      // Keep (heart) is a grade too: log it so metrics and evals see kept looks.
+      if (patch.isLocked === true && !existing.isLocked) {
+        await recordFeedbackEvent({
+          outputId: latestLook.id,
+          householdId: session.householdId,
+          userId: existing.userId,
+          event: 'saved',
+          surface: 'pwa',
+        });
+      } else if (patch.isLocked === false && existing.isLocked) {
+        await recordFeedbackEvent({
+          outputId: latestLook.id,
+          householdId: session.householdId,
+          userId: existing.userId,
+          event: 'cleared',
+          newValue: { unkept: true },
+          surface: 'pwa',
+        });
+      }
+      // REMOVE WITH OUTFIT_COMPARE_MODELS: every grade on a blind-compare look becomes an approved eval case.
+      await upsertCompareLookGrade({
+        householdId: session.householdId,
+        userId: existing.userId,
+        output: latestLook,
+        state: {
+          isLocked: updated.isLocked,
+          isRejected: updated.isRejected,
+          notes: updated.notes ?? '',
+          rejectionReasons: updated.rejectionReasons ?? [],
+          rejectReason: updated.rejectReason ?? '',
+          editedNow: isCompositionEdit,
+          editedTo: isCompositionEdit
+            ? { scenarioId: updated.scenarioId, name: updated.name, items: patch.items ?? undefined }
+            : undefined,
+        },
+      });
     }
   }
 
