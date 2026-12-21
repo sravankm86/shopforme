@@ -13,8 +13,8 @@ export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
 }
 
 export function pieceLooks(outfits: OutfitRecord[], itemId: string) {
-  const linked = outfits.filter(o => o.items.some(e => e.itemId === itemId));
-  return { live: linked.filter(o => o.isLive), other: linked.filter(o => !o.isLive) };
+  const linked = outfits.filter((o) => !o.isTentative && o.items.some((e) => e.itemId === itemId));
+  return { live: linked.filter((o) => o.isLive), other: linked.filter((o) => !o.isLive) };
 }
 
 export function scenarioExplore(scenario: ScenarioRecord, outfits: OutfitRecord[], items: ItemRecord[]) {

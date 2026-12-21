@@ -309,7 +309,6 @@ export function FilterSheet({
                 ['all', 'All', null],
                 ['live', 'Active', null],
                 ['locked', 'Locked', LockIcon],
-                ['tentative', 'Watchlist', BagIcon],
                 ['rejected', 'Rejected', ThumbsDownIcon],
               ] as const
             ).map(([val, label, Icon]) => (

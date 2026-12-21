@@ -6,6 +6,7 @@ import { getDb } from '@/db';
 import { activityLog, itemScenarios, items, users } from '@/db/schema';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 import { dedupeItem } from '@/lib/validation';
+import { enqueueWatchlistJudge, watchlistInputHash } from '@/lib/ai/telemetry';
 
 const CreateItemSchema = z.object({
   userId: z.string().uuid(),
@@ -142,5 +143,24 @@ export async function POST(req: NextRequest) {
     payload: { stage: data.stage },
   });
 
-  return NextResponse.json({ item: created }, { status: 201 });
+  let autoJudge: { enqueued: boolean; runId?: string; reason?: string } | null = null;
+  if (data.stage === 'watchlist') {
+    autoJudge = await enqueueWatchlistJudge({
+      householdId: session.householdId,
+      userId: data.userId,
+      itemId: created.id,
+      itemName: created.name,
+      inputHash: watchlistInputHash({
+        priceCents: created.priceCents,
+        currency: created.currency,
+        category: created.category,
+        layer: created.layer,
+        color: created.color,
+        scenarioIds: [...new Set(data.scenarioIds)],
+      }),
+      trigger: 'auto',
+    });
+  }
+
+  return NextResponse.json({ item: created, autoJudge }, { status: 201 });
 }

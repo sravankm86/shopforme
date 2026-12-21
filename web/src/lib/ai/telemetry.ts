@@ -1,0 +1,352 @@
+import { createHash } from 'crypto';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { activityLog, aiOutputs, aiRuns, feedbackEvents } from '@/db/schema';
+import { inngest } from '@/inngest/client';
+import type { GeminiUsage } from './gemini';
+import type { LinkVerdict } from './links';
+
+export type AiTrigger = 'auto' | 'user' | 'retry';
+export type AiRunStatus = 'ok' | 'failed' | 'no_output';
+export type AiOutputKind = 'intake_field' | 'look' | 'judgment' | 'pick' | 'tryon_image';
+export type AiOutputSource = 'build_outfits' | 'watchlist_judge' | 'discover' | 'intake' | 'tryon' | 'human';
+export type FeedbackEventType =
+  | 'seen'
+  | 'edited'
+  | 'rejected'
+  | 'redo'
+  | 'saved'
+  | 'liked'
+  | 'passed'
+  | 'bought'
+  | 'cleared'
+  | 'link_checked';
+
+export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismatch' | 'blocked';
+
+export const PROMPT_VERSIONS = {
+  easy_intake: 'intake-v2',
+  build_outfits: 'outfits-v2',
+  judge_watchlist: 'watchlist-v2',
+  discover_shopping: 'discovery-v2',
+  generate_tryon: 'tryon-v1',
+} as const;
+
+export function priceBand(priceCents: number | null | undefined): string {
+  if (priceCents === null || priceCents === undefined || !Number.isFinite(priceCents)) return 'unknown';
+  const dollars = priceCents / 100;
+  if (dollars < 25) return '<$25';
+  if (dollars < 50) return '$25-$50';
+  if (dollars < 100) return '$50-$100';
+  if (dollars < 200) return '$100-$200';
+  return '$200+';
+}
+
+export interface WatchlistJudgeInput {
+  priceCents: number | null | undefined;
+  currency: string | null | undefined;
+  category: string;
+  layer: string;
+  color: string;
+  scenarioIds: string[];
+}
+
+/**
+ * Deterministic hash of the judged fields only (price, category, layer, color, scenarios).
+ * Editing notes/name/shortName intentionally does NOT change this hash.
+ */
+export function watchlistInputHash(input: WatchlistJudgeInput): string {
+  const canonical = JSON.stringify({
+    priceCents: input.priceCents ?? null,
+    currency: (input.currency ?? 'USD').trim().toUpperCase(),
+    category: input.category,
+    layer: input.layer,
+    color: input.color.trim().toLowerCase(),
+    scenarioIds: [...new Set(input.scenarioIds)].sort(),
+  });
+  return createHash('sha256').update(canonical).digest('hex').slice(0, 24);
+}
+
+/**
+ * Extract structured product price (cents) from productFactsFromHtml() text without a model call.
+ */
+export function extractStructuredPriceCents(factsText: string | undefined): number | null {
+  if (!factsText) return null;
+  const match = factsText.match(/price:\s*\$?\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
+  if (!match) return null;
+  const parsed = Number.parseFloat(match[1]);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.round(parsed * 100);
+}
+
+/**
+ * Maps verifyProductLink output + expected price to the 5 metric buckets:
+ * valid | dead | wrong_product | price_mismatch | blocked
+ */
+export function classifyLinkCheck(
+  verdict: LinkVerdict,
+  expectedPriceCents: number | null,
+  factsText: string | undefined,
+): { result: LinkCheckResult; observedPriceCents: number | null; usedStructuredData: boolean } {
+  if (verdict === 'dead' || verdict === 'missing' || verdict === 'invalid') {
+    return { result: 'dead', observedPriceCents: null, usedStructuredData: false };
+  }
+  if (verdict === 'unverifiable' || verdict === 'redirect_link') {
+    return { result: 'blocked', observedPriceCents: null, usedStructuredData: false };
+  }
+  if (verdict === 'off_brand' || verdict === 'not_product') {
+    return { result: 'wrong_product', observedPriceCents: null, usedStructuredData: false };
+  }
+  const observed = extractStructuredPriceCents(factsText);
+  if (expectedPriceCents !== null && expectedPriceCents > 0 && observed !== null) {
+    const delta = Math.abs(observed - expectedPriceCents);
+    // Allow minor rounding / promo variance up to max($2, 10%)
+    const tolerance = Math.max(200, Math.round(expectedPriceCents * 0.1));
+    if (delta > tolerance) {
+      return { result: 'price_mismatch', observedPriceCents: observed, usedStructuredData: true };
+    }
+  }
+  return { result: 'valid', observedPriceCents: observed, usedStructuredData: observed !== null };
+}
+
+export async function recordAiRun(input: {
+  job: string;
+  householdId: string;
+  userId: string;
+  trigger: AiTrigger;
+  model: string;
+  promptVersion: string;
+  usage?: Partial<GeminiUsage>;
+  costUsd?: number;
+  latencyMs: number;
+  status: AiRunStatus;
+  error?: string | null;
+}): Promise<string | null> {
+  try {
+    const db = getDb();
+    const u = input.usage ?? {};
+    const [row] = await db
+      .insert(aiRuns)
+      .values({
+        job: input.job,
+        householdId: input.householdId,
+        userId: input.userId,
+        trigger: input.trigger,
+        model: input.model,
+        promptVersion: input.promptVersion,
+        inputTokens: u.inputTokens ?? 0,
+        outputTokens: u.outputTokens ?? 0,
+        thinkingTokens: u.thoughtTokens ?? 0,
+        cachedTokens: u.cachedTokens ?? 0,
+        toolTokens: u.toolTokens ?? 0,
+        searchQueries: u.searchQueries ?? 0,
+        costUsd: (input.costUsd ?? 0).toFixed(6),
+        latencyMs: Math.max(0, Math.round(input.latencyMs)),
+        status: input.status,
+        error: input.error ?? null,
+      })
+      .returning({ id: aiRuns.id });
+    return row?.id ?? null;
+  } catch (err) {
+    console.warn('[telemetry] recordAiRun failed:', err);
+    return null;
+  }
+}
+
+export async function recordAiOutput(input: {
+  runId: string | null;
+  householdId: string;
+  userId: string;
+  job: string;
+  kind: AiOutputKind;
+  itemId?: string | null;
+  outfitId?: string | null;
+  anchorItemId?: string | null;
+  source: AiOutputSource;
+  aiValue: Record<string, unknown>;
+  inputHash?: string | null;
+  fieldName?: string | null;
+  sourceHadValue?: boolean | null;
+  occasion?: string | null;
+  weather?: string | null;
+  category?: string | null;
+  layer?: string | null;
+  brand?: string | null;
+  priceBand?: string | null;
+  recommendation?: string | null;
+  checkFlags?: string[];
+  supersedePriorForItem?: boolean;
+}): Promise<string | null> {
+  try {
+    const db = getDb();
+    const [row] = await db
+      .insert(aiOutputs)
+      .values({
+        runId: input.runId,
+        householdId: input.householdId,
+        userId: input.userId,
+        job: input.job,
+        kind: input.kind,
+        itemId: input.itemId ?? null,
+        outfitId: input.outfitId ?? null,
+        anchorItemId: input.anchorItemId ?? null,
+        source: input.source,
+        aiValue: input.aiValue,
+        inputHash: input.inputHash ?? null,
+        fieldName: input.fieldName ?? null,
+        sourceHadValue: input.sourceHadValue ?? null,
+        occasion: input.occasion ?? null,
+        weather: input.weather ?? null,
+        category: input.category ?? null,
+        layer: input.layer ?? null,
+        brand: input.brand ?? null,
+        priceBand: input.priceBand ?? null,
+        recommendation: input.recommendation ?? null,
+        checkFlags: input.checkFlags ?? [],
+      })
+      .returning({ id: aiOutputs.id });
+
+    if (row && input.supersedePriorForItem && input.itemId) {
+      await db
+        .update(aiOutputs)
+        .set({ supersededByOutputId: row.id })
+        .where(
+          and(
+            eq(aiOutputs.householdId, input.householdId),
+            eq(aiOutputs.itemId, input.itemId),
+            eq(aiOutputs.kind, input.kind),
+            isNull(aiOutputs.supersededByOutputId),
+            sql`${aiOutputs.id} <> ${row.id}::uuid`,
+          ),
+        );
+    }
+
+    return row?.id ?? null;
+  } catch (err) {
+    console.warn('[telemetry] recordAiOutput failed:', err);
+    return null;
+  }
+}
+
+export async function recordFeedbackEvent(input: {
+  outputId: string;
+  householdId: string;
+  userId: string;
+  event: FeedbackEventType;
+  reasons?: string[];
+  newValue?: Record<string, unknown> | null;
+  surface?: string;
+}): Promise<boolean> {
+  try {
+    const db = getDb();
+    const values = {
+      outputId: input.outputId,
+      householdId: input.householdId,
+      userId: input.userId,
+      event: input.event,
+      reasons: input.reasons ?? [],
+      newValue: input.newValue ?? null,
+      surface: input.surface ?? 'pwa',
+    };
+    if (input.event === 'seen') {
+      await db.insert(feedbackEvents).values(values).onConflictDoNothing();
+    } else {
+      await db.insert(feedbackEvents).values(values);
+    }
+    return true;
+  } catch (err) {
+    console.warn('[telemetry] recordFeedbackEvent failed:', err);
+    return false;
+  }
+}
+
+export async function latestOutputForSubject(input: {
+  householdId: string;
+  kind: AiOutputKind;
+  itemId?: string;
+  outfitId?: string;
+}): Promise<typeof aiOutputs.$inferSelect | null> {
+  try {
+    const db = getDb();
+    const conds = [
+      eq(aiOutputs.householdId, input.householdId),
+      eq(aiOutputs.kind, input.kind),
+    ];
+    if (input.itemId) conds.push(eq(aiOutputs.itemId, input.itemId));
+    if (input.outfitId) conds.push(eq(aiOutputs.outfitId, input.outfitId));
+    const [row] = await db
+      .select()
+      .from(aiOutputs)
+      .where(and(...conds))
+      .orderBy(desc(aiOutputs.createdAt))
+      .limit(1);
+    return row ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Idempotent auto-judge enqueue helper.
+ * - Skips if an identical (itemId, inputHash) judgment already exists (unless force = true).
+ * - Creates a queued activity_log entry and dispatches `wardrobe/watchlist.judge`.
+ */
+export async function enqueueWatchlistJudge(input: {
+  householdId: string;
+  userId: string;
+  itemId: string;
+  itemName: string;
+  inputHash: string;
+  trigger: AiTrigger;
+  force?: boolean;
+}): Promise<{ enqueued: boolean; runId?: string; reason?: string }> {
+  try {
+    const db = getDb();
+    if (!input.force) {
+      const [existing] = await db
+        .select({ id: aiOutputs.id })
+        .from(aiOutputs)
+        .where(
+          and(
+            eq(aiOutputs.householdId, input.householdId),
+            eq(aiOutputs.itemId, input.itemId),
+            eq(aiOutputs.kind, 'judgment'),
+            eq(aiOutputs.inputHash, input.inputHash),
+          ),
+        )
+        .limit(1);
+      if (existing) return { enqueued: false, reason: 'already_judged_same_hash' };
+    }
+
+    const [run] = await db
+      .insert(activityLog)
+      .values({
+        householdId: input.householdId,
+        userId: input.userId,
+        kind: 'agent_run',
+        status: 'queued',
+        title: input.trigger === 'auto' ? `Auto-judge: ${input.itemName}` : `Re-judge: ${input.itemName}`,
+        jobName: 'judge_watchlist',
+        triggerSource: input.trigger === 'auto' ? 'auto' : 'pwa',
+        itemId: input.itemId,
+        payload: { trigger: input.trigger, inputHash: input.inputHash },
+      })
+      .returning({ id: activityLog.id });
+
+    await inngest.send({
+      name: 'wardrobe/watchlist.judge',
+      data: {
+        runId: run.id,
+        householdId: input.householdId,
+        userId: input.userId,
+        itemId: input.itemId,
+        trigger: input.trigger,
+        inputHash: input.inputHash,
+      },
+    });
+    return { enqueued: true, runId: run.id };
+  } catch (err) {
+    console.warn('[telemetry] enqueueWatchlistJudge failed:', err);
+    return { enqueued: false, reason: err instanceof Error ? err.message : 'dispatch_failed' };
+  }
+}

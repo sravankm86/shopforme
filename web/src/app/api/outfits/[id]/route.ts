@@ -8,6 +8,7 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
+import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -140,6 +141,43 @@ export async function PATCH(
       triggerSource: 'pwa',
       payload: { patch },
     });
+
+    const latestLook = await latestOutputForSubject({
+      householdId: session.householdId,
+      kind: 'look',
+      outfitId: id,
+    });
+    if (latestLook) {
+      if (patch.isRejected === true) {
+        await recordFeedbackEvent({
+          outputId: latestLook.id,
+          householdId: session.householdId,
+          userId: existing.userId,
+          event: 'rejected',
+          reasons: patch.rejectionReasons ?? updated.rejectionReasons ?? [],
+          newValue: { rejectReason: patch.rejectReason ?? updated.rejectReason },
+          surface: 'pwa',
+        });
+      } else if (patch.isRejected === false) {
+        await recordFeedbackEvent({
+          outputId: latestLook.id,
+          householdId: session.householdId,
+          userId: existing.userId,
+          event: 'cleared',
+          surface: 'pwa',
+        });
+      }
+      if (isCompositionEdit) {
+        await recordFeedbackEvent({
+          outputId: latestLook.id,
+          householdId: session.householdId,
+          userId: existing.userId,
+          event: 'edited',
+          newValue: { scenarioId: updated.scenarioId, items: patch.items ?? undefined },
+          surface: 'pwa',
+        });
+      }
+    }
   }
 
   const afterEdges=patch.items ? [...new Map(patch.items.map(e=>[e.role+':'+e.itemId,e])).values()] : beforeEdges;

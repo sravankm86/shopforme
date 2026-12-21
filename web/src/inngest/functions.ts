@@ -25,7 +25,18 @@ import {
   type GuardOutfit,
   type Role,
 } from '@/lib/validation';
-import { generateGroundedText, generateJson, emptyUsage, addUsage, type GeminiUsage } from '@/lib/ai/gemini';
+import { generateGroundedText, generateJson, emptyUsage, addUsage, costUsd, type GeminiUsage } from '@/lib/ai/gemini';
+import {
+  PROMPT_VERSIONS,
+  classifyLinkCheck,
+  enqueueWatchlistJudge,
+  priceBand,
+  recordAiOutput,
+  recordAiRun,
+  recordFeedbackEvent,
+  watchlistInputHash,
+  type AiTrigger,
+} from '@/lib/ai/telemetry';
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
@@ -313,8 +324,22 @@ export const easyIntakeJob = inngest.createFunction(
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           knownBrands,
         });
+        const t0 = Date.now();
         const result = await generateJson({ model: getModelName('intake'), temperature: 0, schema: EasyIntakeSchemaV2, ...p });
-        return { object: normalizeIntake(result.object), ...logTokens(result.usage) };
+        const latencyMs = Date.now() - t0;
+        const aiRunId = await recordAiRun({
+          job: 'easy_intake',
+          householdId,
+          userId,
+          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+          model: getModelName('intake'),
+          promptVersion: PROMPT_VERSIONS.easy_intake,
+          usage: result.usage,
+          costUsd: result.costUsd,
+          latencyMs,
+          status: 'ok',
+        });
+        return { object: normalizeIntake(result.object), aiRunId, ...logTokens(result.usage) };
       });
 
       const outcome = await step.run('dedupe-and-save-item', async () => {
@@ -329,7 +354,6 @@ export const easyIntakeJob = inngest.createFunction(
           productUrl,
         });
 
-        const db = getDb();
         if (dedupe.action === 'reuse_canonical' || dedupe.action === 'block_returned_or_removed') {
           const msg =
             dedupe.action === 'block_returned_or_removed'
@@ -397,6 +421,60 @@ export const easyIntakeJob = inngest.createFunction(
           }
           return row;
         });
+
+        // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
+        const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();
+        const sourceHasPrice = /\$\s*\d|price:\s*\d|\b\d+\.\d{2}\b/i.test(sourceText);
+        const sourceHasSize = /\bsize\b|\b(xs|xl|xxl|xxs|small|medium|large)\b|\b\d{1,2}\s?(?:t|y|m|w|l)\b/i.test(sourceText);
+        const pBand = priceBand(created.priceCents);
+        const fieldEntries: { name: string; value: string | number | null; sourceHadValue?: boolean }[] = [
+          { name: 'brand', value: created.brandName || null },
+          { name: 'category', value: created.category },
+          { name: 'layer', value: created.layer },
+          { name: 'color', value: created.color || null },
+          { name: 'size', value: created.sizeLabel || null, sourceHadValue: sourceHasSize },
+          { name: 'price', value: created.priceCents, sourceHadValue: sourceHasPrice },
+          { name: 'weather', value: created.weatherMode },
+        ];
+        for (const f of fieldEntries) {
+          if (f.value === null || f.value === '') continue;
+          await recordAiOutput({
+            runId: parsed.aiRunId,
+            householdId,
+            userId,
+            job: 'easy_intake',
+            kind: 'intake_field',
+            itemId: created.id,
+            source: 'intake',
+            fieldName: f.name,
+            sourceHadValue: f.sourceHadValue ?? null,
+            aiValue: { field: f.name, value: f.value },
+            category: created.category,
+            layer: created.layer,
+            brand: created.brandName || null,
+            priceBand: pBand,
+            weather: created.weatherMode,
+          });
+        }
+
+        // A.1: Auto-judge immediately when an item enters the watchlist via Easy Add
+        if (stage === 'watchlist') {
+          await enqueueWatchlistJudge({
+            householdId,
+            userId,
+            itemId: created.id,
+            itemName: created.name,
+            inputHash: watchlistInputHash({
+              priceCents: created.priceCents,
+              currency: created.currency,
+              category: created.category,
+              layer: created.layer,
+              color: created.color,
+              scenarioIds: matchedScenarios.map((s) => s.id),
+            }),
+            trigger: 'auto',
+          });
+        }
 
         await markRunStatus(runId, 'succeeded', {
           body: `Added "${created.name}" to ${stage}.`,
@@ -474,7 +552,21 @@ export const buildOutfitsJob = inngest.createFunction(
           return { createdCount: 0, rejectedCount: 0 };
         }
 
+        const t0 = Date.now();
         const gen = await generateJson({ model: getModelName('style'), schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+        const latencyMs = Date.now() - t0;
+        const aiRunId = await recordAiRun({
+          job: 'build_outfits',
+          householdId,
+          userId,
+          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+          model: getModelName('style'),
+          promptVersion: PROMPT_VERSIONS.build_outfits,
+          usage: gen.usage,
+          costUsd: gen.costUsd,
+          latencyMs,
+          status: 'ok',
+        });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
         const candidateMeta = decodeOutfitsV2(gen.object, p);
         // Deterministic gate only; the old second "repair" call is gone (evals: v2 first-pass validity ~100%).
@@ -515,6 +607,26 @@ export const buildOutfitsJob = inngest.createFunction(
               })),
             );
             insertedIds.push(created.id);
+
+            const sc = scById.get(acc.outfit.scenarioId);
+            const baseModes = new Set(
+              [...uniqueEdges.values()]
+                .filter((e) => e.role === 'base')
+                .map((e) => itemLookup.get(e.itemId)?.weatherMode)
+                .filter((w): w is 'Hot' | 'Cold' => w === 'Hot' || w === 'Cold'),
+            );
+            await recordAiOutput({
+              runId: aiRunId,
+              householdId,
+              userId,
+              job: 'build_outfits',
+              kind: 'look',
+              outfitId: created.id,
+              source: 'build_outfits',
+              aiValue: { name: created.name, items: [...uniqueEdges.values()] },
+              occasion: sc?.name ?? null,
+              weather: baseModes.size === 1 ? [...baseModes][0] : 'All',
+            });
           }
         }
 
@@ -601,8 +713,23 @@ export const judgeWatchlistJob = inngest.createFunction(
           ],
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
         });
+        const t0 = Date.now();
         const judged = await generateJson({ model: getModelName('style'), temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
-        const tentative = (judged.object.recommendation === 'Buy' ? judged.object.looks : []).slice(0, 2).map((l) => {
+        const latencyMs = Date.now() - t0;
+        const aiRunId = await recordAiRun({
+          job: 'judge_watchlist',
+          householdId,
+          userId,
+          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'auto'),
+          model: getModelName('style'),
+          promptVersion: PROMPT_VERSIONS.judge_watchlist,
+          usage: judged.usage,
+          costUsd: judged.costUsd,
+          latencyMs,
+          status: 'ok',
+        });
+        // A.3: Always return the 2 best looks pairing the item with owned pieces, for Buy and No buy alike.
+        const tentative = judged.object.looks.slice(0, 2).map((l) => {
           const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
             .filter((c): c is string => !!c)
             .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
@@ -645,6 +772,37 @@ export const judgeWatchlistJob = inngest.createFunction(
           })
           .where(eq(items.id, target.id));
 
+        const computedHash =
+          (event.data as { inputHash?: string }).inputHash ||
+          watchlistInputHash({
+            priceCents: target.priceCents,
+            currency: target.currency,
+            category: target.category,
+            layer: target.layer,
+            color: target.color,
+            scenarioIds: targetGuard?.scenarioIds ?? [],
+          });
+        const pBand = priceBand(target.priceCents);
+        await recordAiOutput({
+          runId: aiRunId,
+          householdId,
+          userId,
+          job: 'judge_watchlist',
+          kind: 'judgment',
+          itemId: target.id,
+          anchorItemId: target.id,
+          source: 'watchlist_judge',
+          inputHash: computedHash,
+          supersedePriorForItem: true,
+          aiValue: { recommendation: res.object.recommendation, valueSummary: reasonPrefix },
+          weather: target.weatherMode,
+          category: target.category,
+          layer: target.layer,
+          brand: target.brandName || null,
+          priceBand: pBand,
+          recommendation: res.object.recommendation,
+        });
+
         const createdIds: string[] = [];
         if (gate.accepted.length) {
           const startNum = await allocateOutfitNumbers(userId, gate.accepted.length);
@@ -674,6 +832,25 @@ export const judgeWatchlistJob = inngest.createFunction(
               })),
             );
             createdIds.push(created.id);
+
+            await recordAiOutput({
+              runId: aiRunId,
+              householdId,
+              userId,
+              job: 'judge_watchlist',
+              kind: 'look',
+              outfitId: created.id,
+              anchorItemId: target.id,
+              source: 'watchlist_judge',
+              aiValue: { name: created.name, items: [...uniqueEdges.values()] },
+              occasion: scById.get(acc.outfit.scenarioId)?.name ?? null,
+              weather: target.weatherMode,
+              category: target.category,
+              layer: target.layer,
+              brand: target.brandName || null,
+              priceBand: pBand,
+              recommendation: res.object.recommendation,
+            });
           }
         }
 
@@ -732,6 +909,7 @@ export const discoverShoppingJob = inngest.createFunction(
           scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
           sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
         });
+        const t0 = Date.now();
         let usage = emptyUsage();
         let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
         try {
@@ -753,14 +931,60 @@ export const discoverShoppingJob = inngest.createFunction(
           rawPicks = st.object.picks;
           void err;
         }
+        const latencyMs = Date.now() - t0;
+        const aiRunId = await recordAiRun({
+          job: 'discover_shopping',
+          householdId,
+          userId,
+          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+          model: getModelName('search'),
+          promptVersion: PROMPT_VERSIONS.discover_shopping,
+          usage,
+          costUsd: costUsd(getModelName('search'), usage, true),
+          latencyMs,
+          status: rawPicks.length > 0 ? 'ok' : 'no_output',
+        });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
-        // Keep only picks whose link lands on the brand's own product page (or a brand page that blocks bots).
-        const checked: (typeof rawPicks[number] & { productUrl: string | null; linkCheck: string })[] = [];
+
+        // D.4: Fetch every pick once, extract structured Product JSON-LD price (no model call),
+        // log pick output + link_checked event (valid | dead | wrong_product | price_mismatch | blocked).
+        const checked: (typeof rawPicks[number] & { productUrl: string | null; linkCheck: string; pickOutputId: string | null })[] = [];
         for (const pk of rawPicks.slice(0, 3)) {
           const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;
           const link = await verifyProductLink(resolved, pk.brandName, pk.name);
+          const expectedCents = pk.price === null ? null : Math.round(pk.price * 100);
+          const classified = classifyLinkCheck(link.verdict, expectedCents, link.snapshot?.facts);
+          const pickOutputId = await recordAiOutput({
+            runId: aiRunId,
+            householdId,
+            userId,
+            job: 'discover_shopping',
+            kind: 'pick',
+            source: 'discover',
+            aiValue: { brandName: pk.brandName, name: pk.name, price: pk.price, url: link.url, linkResult: classified.result },
+            weather: pk.weatherMode,
+            category: pk.category,
+            layer: pk.layer,
+            brand: pk.brandName || null,
+            priceBand: priceBand(expectedCents),
+          });
+          if (pickOutputId) {
+            await recordFeedbackEvent({
+              outputId: pickOutputId,
+              householdId,
+              userId,
+              event: 'link_checked',
+              newValue: {
+                result: classified.result,
+                observedPriceCents: classified.observedPriceCents,
+                expectedPriceCents: expectedCents,
+                usedStructuredData: classified.usedStructuredData,
+              },
+              surface: 'discover',
+            });
+          }
           if (link.verdict !== 'ok' && link.verdict !== 'unverifiable') continue;
-          checked.push({ ...pk, productUrl: link.url, linkCheck: link.verdict });
+          checked.push({ ...pk, productUrl: link.url, linkCheck: link.verdict, pickOutputId });
         }
         const structured = {
           object: {
@@ -777,6 +1001,7 @@ export const discoverShoppingJob = inngest.createFunction(
               productUrl: pk.productUrl,
               whyItFits: pk.whyItFits,
               scenarioSlugs: [] as string[],
+              pickOutputId: pk.pickOutputId,
             })),
           },
         };
@@ -824,6 +1049,34 @@ export const discoverShoppingJob = inngest.createFunction(
             );
           }
           createdIds.push(created.id);
+
+          if (pick.pickOutputId) {
+            await recordFeedbackEvent({
+              outputId: pick.pickOutputId,
+              householdId,
+              userId,
+              event: 'saved',
+              newValue: { itemId: created.id },
+              surface: 'discover',
+            });
+          }
+
+          // A.1: Auto-judge immediately when Discover saves an item to the watchlist
+          await enqueueWatchlistJudge({
+            householdId,
+            userId,
+            itemId: created.id,
+            itemName: created.name,
+            inputHash: watchlistInputHash({
+              priceCents: created.priceCents,
+              currency: created.currency,
+              category: created.category,
+              layer: created.layer,
+              color: created.color,
+              scenarioIds: scMatches.map((s) => s.id),
+            }),
+            trigger: 'auto',
+          });
         }
 
         await markRunStatus(runId, createdIds.length > 0 ? 'succeeded' : 'partial', {
@@ -949,6 +1202,7 @@ export const generateTryonJob = inngest.createFunction(
           .map(e => { const p = pieceRows.find(p => p.id === e.itemId); if (!p) throw new Error("Linked garment not found"); return `- ${p.category} (${e.role}): ${[p.brandName,p.color,p.name].filter(Boolean).join(" ")}`; })
           .join('\n');
 
+        const t0 = Date.now();
         const apiRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(tryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
@@ -971,9 +1225,21 @@ export const generateTryonJob = inngest.createFunction(
             }),
           },
         );
+        const latencyMs = Date.now() - t0;
 
         if (!apiRes.ok) {
           const errText = await apiRes.text();
+          await recordAiRun({
+            job: 'generate_tryon',
+            householdId,
+            userId,
+            trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+            model: tryonModel,
+            promptVersion: PROMPT_VERSIONS.generate_tryon,
+            latencyMs,
+            status: 'failed',
+            error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
+          });
           throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
         }
 
@@ -983,13 +1249,48 @@ export const generateTryonJob = inngest.createFunction(
               parts?: { inlineData?: { mimeType?: string; data?: string } }[];
             };
           }[];
-          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+        };
+
+        const usage: GeminiUsage = {
+          inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
+          cachedTokens: 0,
+          outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+          thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+          toolTokens: 0,
+          searchQueries: 0,
         };
 
         const imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
         if (!imgPart?.inlineData?.data) {
+          await recordAiRun({
+            job: 'generate_tryon',
+            householdId,
+            userId,
+            trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+            model: tryonModel,
+            promptVersion: PROMPT_VERSIONS.generate_tryon,
+            usage,
+            costUsd: costUsd(tryonModel, usage, false),
+            latencyMs,
+            status: 'no_output',
+            error: 'No image returned by model',
+          });
           throw new Error('Gemini did not return an image for this try-on request.');
         }
+
+        const aiRunId = await recordAiRun({
+          job: 'generate_tryon',
+          householdId,
+          userId,
+          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+          model: tryonModel,
+          promptVersion: PROMPT_VERSIONS.generate_tryon,
+          usage,
+          costUsd: costUsd(tryonModel, usage, false),
+          latencyMs,
+          status: 'ok',
+        });
 
         const mimeType = imgPart.inlineData.mimeType || 'image/png';
         const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
@@ -1011,6 +1312,17 @@ export const generateTryonJob = inngest.createFunction(
             sortOrder: 0,
           })
           .returning();
+
+        await recordAiOutput({
+          runId: aiRunId,
+          householdId,
+          userId,
+          job: 'generate_tryon',
+          kind: 'tryon_image',
+          outfitId,
+          source: 'tryon',
+          aiValue: { mediaAssetId: asset.id, objectKey },
+        });
 
         // Sign the exact snapshot used for this image; if the composition changes in flight,
         // the read API labels this image stale rather than claiming it matches.

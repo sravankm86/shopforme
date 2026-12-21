@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CardActionBar, CardIconAction, CardPrimaryAction } from './CardActions';
 import { SheetShell } from './Sheets';
 import { outfitCardPermissions } from './ui-model';
@@ -19,6 +19,9 @@ import {
   UnlockIcon,
 } from './Icons';
 import type { ItemRecord, OutfitRecord, ScenarioRecord } from './types';
+
+const seenOutfits = new Set<string>();
+const seenTryons = new Set<string>();
 
 export interface OutfitCardProps {
   outfit: OutfitRecord;
@@ -63,6 +66,38 @@ export function OutfitCard({
   onOpen,
   reviewingAccuracy = false,
 }: OutfitCardProps) {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const key = `${outfit.userId}:${outfit.id}`;
+    if (!seenOutfits.has(key)) {
+      seenOutfits.add(key);
+      void fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'look',
+          outfitId: outfit.id,
+          userId: outfit.userId,
+          event: 'seen',
+          surface: outfit.isTentative ? 'watchlist_detail' : compact ? 'explore' : 'outfits_feed',
+        }),
+      }).catch(() => undefined);
+    }
+    if (outfit.media.length > 0 && !seenTryons.has(key)) {
+      seenTryons.add(key);
+      void fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'tryon_image',
+          outfitId: outfit.id,
+          userId: outfit.userId,
+          event: 'seen',
+          surface: outfit.isTentative ? 'watchlist_detail' : 'outfits_feed',
+        }),
+      }).catch(() => undefined);
+    }
+  }, [outfit.id, outfit.userId, outfit.isTentative, outfit.media.length, compact]);
   const [slide, setSlide] = useState(0);
   const [editingNote, setEditingNote] = useState(false);
   const [confirmTryon, setConfirmTryon] = useState(false);

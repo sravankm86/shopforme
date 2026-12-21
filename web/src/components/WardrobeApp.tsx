@@ -181,12 +181,13 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const visibleOutfits = useMemo(() => {
     const list = data?.outfits ?? [];
     return list.filter((o) => {
+      // Section B: looks containing any watchlist item appear ONLY in that watchlist item's detail view
+      if (o.isTentative) return false;
       if (scenarioFilter !== 'all' && o.scenarioId !== scenarioFilter) return false;
       if (!outfitMatchesWeather(o, itemById, weatherFilter)) return false;
-      if (accuracyOnly && !outfitAccuracyFlags(o,itemById).length) return false;
+      if (accuracyOnly && !outfitAccuracyFlags(o, itemById).length) return false;
       if (statusFilter === 'live') return o.isLive;
       if (statusFilter === 'locked') return o.isLocked && o.isLive;
-      if (statusFilter === 'tentative') return o.isTentative && !o.isRejected && !o.isRetired;
       if (statusFilter === 'rejected') return o.isRejected;
       return true;
     });

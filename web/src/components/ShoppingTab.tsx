@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   categoryGlyph,
   formatMoney,
@@ -27,6 +27,8 @@ import {
   type RejectionReason,
   type ScenarioRecord,
 } from './types';
+
+const seenShoppingOutputs = new Set<string>();
 
 export function ShoppingTab({
   userId,
@@ -103,6 +105,41 @@ export function ShoppingTab({
   const watchlistAll = items.filter((i) => i.stage === 'watchlist');
   const discoveryItems = watchlistAll.filter(isDiscoveryItem);
   const regularWatchlist = watchlistAll.filter((i) => !isDiscoveryItem(i));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targets = subTab === 'discovery' ? discoveryItems : regularWatchlist;
+    for (const it of targets) {
+      if (subTab === 'discovery') {
+        const pickKey = `pick:${userId}:${it.id}`;
+        if (!seenShoppingOutputs.has(pickKey)) {
+          seenShoppingOutputs.add(pickKey);
+          void fetch('/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'pick', itemId: it.id, userId, event: 'seen', surface: 'discovery' }),
+          }).catch(() => undefined);
+        }
+      }
+      if (it.recommendation) {
+        const judgKey = `judgment:${userId}:${it.id}:${it.recommendation}`;
+        if (!seenShoppingOutputs.has(judgKey)) {
+          seenShoppingOutputs.add(judgKey);
+          void fetch('/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind: 'judgment',
+              itemId: it.id,
+              userId,
+              event: 'seen',
+              surface: selectedWatchlist?.id === it.id ? 'watchlist_detail' : 'watchlist_list',
+            }),
+          }).catch(() => undefined);
+        }
+      }
+    }
+  }, [subTab, userId, discoveryItems, regularWatchlist, selectedWatchlist?.id]);
 
   async function patchItem(id: string, body: Record<string, unknown>, label: string, rethrow = false) {
     setBusyKey(`${id}:${label}`);

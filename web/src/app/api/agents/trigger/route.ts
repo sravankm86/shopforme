@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb } from '@/db';
 import { activityLog, items, outfits, scenarios, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
+import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 const TriggerSchema = z.object({
@@ -150,6 +151,23 @@ export async function POST(req: NextRequest) {
     .onConflictDoNothing({target:activityLog.id}).returning();
   if(!run) return NextResponse.json({ok:true,runId:retryId,alreadyQueued:true}, {status:202});
 
+  if (data.job === 'generate_tryon' && data.outfitId) {
+    const prevTryon = await latestOutputForSubject({
+      householdId: session.householdId,
+      kind: 'tryon_image',
+      outfitId: data.outfitId,
+    });
+    if (prevTryon) {
+      await recordFeedbackEvent({
+        outputId: prevTryon.id,
+        householdId: session.householdId,
+        userId: data.userId,
+        event: 'redo',
+        surface: 'pwa',
+      });
+    }
+  }
+
   const eventName = EVENT_BY_JOB[data.job];
   try {
     await inngest.send({
@@ -164,6 +182,8 @@ export async function POST(req: NextRequest) {
         outfitId: data.outfitId ?? null,
         rawInput: data.rawInput?.trim() ?? '',
         stage: data.stage,
+        trigger: data.retryRunId ? 'retry' : 'user',
+        force: data.job === 'judge_watchlist',
       },
     });
   } catch (err) {

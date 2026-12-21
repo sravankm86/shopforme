@@ -256,3 +256,68 @@ export const mediaAssets = pgTable('media_assets', {
   airtableAttachmentId: text('airtable_attachment_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// =============================================================================
+// AI Telemetry & Production Quality Metrics (append-only, RLS-scoped)
+// =============================================================================
+
+export const aiRuns = pgTable('ai_runs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  job: text('job').notNull(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  trigger: text('trigger').notNull(), // 'auto' | 'user' | 'retry'
+  model: text('model').notNull(),
+  promptVersion: text('prompt_version').notNull(),
+  inputTokens: integer('input_tokens').default(0).notNull(),
+  outputTokens: integer('output_tokens').default(0).notNull(),
+  thinkingTokens: integer('thinking_tokens').default(0).notNull(),
+  cachedTokens: integer('cached_tokens').default(0).notNull(),
+  toolTokens: integer('tool_tokens').default(0).notNull(),
+  searchQueries: integer('search_queries').default(0).notNull(),
+  costUsd: text('cost_usd').default('0').notNull(), // mapped to numeric(12,6)
+  latencyMs: integer('latency_ms').default(0).notNull(),
+  status: text('status').notNull(), // 'ok' | 'failed' | 'no_output'
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const aiOutputs = pgTable('ai_outputs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  job: text('job').notNull(),
+  kind: text('kind').notNull(), // 'intake_field' | 'look' | 'judgment' | 'pick' | 'tryon_image'
+  itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }),
+  outfitId: uuid('outfit_id').references(() => outfits.id, { onDelete: 'set null' }),
+  anchorItemId: uuid('anchor_item_id').references(() => items.id, { onDelete: 'set null' }),
+  source: text('source').notNull(), // 'build_outfits' | 'watchlist_judge' | 'discover' | 'intake' | 'tryon' | 'human'
+  aiValue: jsonb('ai_value').default({}).notNull(),
+  inputHash: text('input_hash'),
+  supersededByOutputId: uuid('superseded_by_output_id'),
+  fieldName: text('field_name'),
+  sourceHadValue: boolean('source_had_value'),
+  occasion: text('occasion'),
+  weather: text('weather'),
+  category: text('category'),
+  layer: text('layer'),
+  brand: text('brand'),
+  priceBand: text('price_band'),
+  recommendation: text('recommendation'),
+  checkFlags: text('check_flags').array().default([]).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const feedbackEvents = pgTable('feedback_events', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  outputId: uuid('output_id').notNull().references(() => aiOutputs.id, { onDelete: 'cascade' }),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  event: text('event').notNull(),
+  reasons: text('reasons').array().default([]).notNull(),
+  newValue: jsonb('new_value'),
+  surface: text('surface').default('pwa').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
