@@ -215,6 +215,7 @@ export async function POST(req: NextRequest) {
         force: data.job === 'judge_watchlist',
         parentOutputId: isTryonFix ? resolvedParentOutputId : null,
         parentMediaAssetId: isTryonFix ? (data.parentMediaAssetId ?? null) : null,
+        layer: data.layer ?? null,
         attemptNumber: isTryonFix ? resolvedAttemptNumber : 1,
         fixNote: isTryonFix ? (data.fixNote?.trim() ?? '') : '',
         fixTags: isTryonFix ? (data.fixTags ?? []) : [],

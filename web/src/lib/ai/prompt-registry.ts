@@ -186,6 +186,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
         'Never take a face or body from a garment photo or invent a new one.',
         'If garments and identity conflict, keep the identity and adjust how the garment sits.',
         'Frame as a vertical 3:4 portrait full-body photograph with the person filling most of the frame height.',
+        'Copy small construction details exactly: perforations and brogue lines on shoes, embroidery, buttons, collars.',
         'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
         input.pieceDesc +
           (input.layerNote ?? '') +
@@ -226,4 +227,31 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
     version: 'tryon-v2',
     parts,
   };
+}
+
+/**
+ * Determines which try-on layer a redo/fix targets.
+ * When an outfit has a warm layer, default to the full outfit (sortOrder 1) unless
+ * the caller explicitly requests layer: 'Base'.
+ */
+export function resolveTryonFixSortOrder(input: {
+  hasWarmLayer: boolean;
+  requestedLayer?: 'Base' | 'Warm' | null;
+}): 0 | 1 {
+  if (!input.hasWarmLayer) return 0;
+  if (input.requestedLayer === 'Base') return 0;
+  return 1;
+}
+
+/**
+ * Ensures the full outfit (Warm, sortOrder 1) is the primary image on initial multi-layer runs.
+ */
+export function shouldMakeTryonPrimary(input: {
+  trigger: string;
+  layerSpecCount: number;
+  sortOrder: number;
+  hasWarmLayer: boolean;
+}): boolean {
+  if (input.trigger === 'fix' || input.layerSpecCount === 1) return true;
+  return input.sortOrder === (input.hasWarmLayer ? 1 : 0);
 }

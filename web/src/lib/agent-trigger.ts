@@ -29,6 +29,7 @@ export const TriggerSchema = z.object({
   // Shared optional free-text note (discover_shopping & build_outfits)
   note: z.string().max(1000).optional(),
   // Try-on fix inputs
+  layer: z.enum(['Base', 'Warm']).optional(),
   fixNote: z.string().max(2000).optional(),
   fixTags: z.array(z.string().max(64)).optional().default([]),
   parentOutputId: z.string().uuid().optional(),
