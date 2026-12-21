@@ -79,3 +79,10 @@ test('review queue excludes watchlist and archived, flags incomplete active item
   assert.deepEqual(wardrobeReviewReasons({...complete,stage:'archived',media:[]}),[]);
   assert.deepEqual(wardrobeReviewReasons({...complete,stage:'watchlist',media:[]}),[]);
 });
+
+test('sheet follows keyboard-reduced and panned visual viewport, even with one search result', async () => {
+  const {visibleSheetBounds} = await import('./ui-model.ts');
+  assert.deepEqual(visibleSheetBounds({offsetTop:0,offsetLeft:0,width:375,height:390},375,812), {top:0,left:0,width:375,height:390});
+  assert.deepEqual(visibleSheetBounds({offsetTop:80,offsetLeft:0,width:375,height:380},375,812), {top:80,left:0,width:375,height:380});
+  assert.deepEqual(visibleSheetBounds(null,390,844), {top:0,left:0,width:390,height:844});
+});
