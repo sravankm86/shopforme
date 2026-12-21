@@ -63,7 +63,7 @@ SELECT
   COUNT(DISTINCT lo.output_id) FILTER (WHERE COALESCE(fa.was_seen, false) AND COALESCE(fa.was_kept, false))::int AS looks_kept,
   COUNT(DISTINCT lo.output_id) FILTER (WHERE COALESCE(fa.was_seen, false) AND COALESCE(fa.was_hidden, false))::int AS looks_hidden,
   COUNT(DISTINCT lo.output_id) FILTER (WHERE COALESCE(fa.was_seen, false) AND COALESCE(fa.was_edited, false))::int AS looks_edited,
-  COUNT(DISTINCT lo.output_id) FILTER (WHERE lo.check_flags @> '["compare_duplicate"]'::jsonb)::int AS ties
+  COUNT(DISTINCT lo.output_id) FILTER (WHERE 'compare_duplicate' = ANY(lo.check_flags))::int AS ties
 FROM look_outputs lo
 LEFT JOIN fb_agg fa ON fa.output_id = lo.output_id
 GROUP BY lo.week, lo.household_id, lo.user_id, lo.model, lo.prompt_version, COALESCE(lo.outfit_mode, 'classic'), lo.model_slot;
