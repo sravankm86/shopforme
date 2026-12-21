@@ -4,7 +4,7 @@
 import { costUsd, type GeminiUsage } from './gemini.ts';
 import { readImageDimensions } from './image-dimensions.ts';
 import { generateMetaImageEdit, selectMetaInputImages, type MetaInputImage } from './meta.ts';
-import { generateOpenAiImageEdit } from './openai-image.ts';
+import { OPENAI_MAX_INPUT_IMAGES, generateOpenAiImageEdit } from './openai-image.ts';
 import type { TryonRequestPart } from './prompt-registry.ts';
 
 export type TryonProviderName = 'gemini' | 'meta' | 'openai';
@@ -82,12 +82,14 @@ export async function generateTryonCandidate(
   }
 
   if (input.provider === 'openai') {
-    const posLine = formatTryonPositionLine(input.images);
+    // OpenAI edits take at most 16 input images: keep reference photos first, then garments.
+    const { kept, dropped } = selectMetaInputImages(input.images, OPENAI_MAX_INPUT_IMAGES);
+    const posLine = formatTryonPositionLine(kept);
     const combinedPrompt = [posLine, input.prompt].filter(Boolean).join('\n\n');
     const res = await generateOpenAiImageEdit({
       model: input.model,
       prompt: combinedPrompt,
-      images: input.images,
+      images: kept,
       quality: input.quality,
       safetyIdentifier: input.safetyIdentifier,
       apiKey: input.apiKey,
@@ -109,7 +111,7 @@ export async function generateTryonCandidate(
       },
       costUsd: res.costUsd,
       latencyMs: res.latencyMs,
-      droppedImages: [],
+      droppedImages: dropped.map((img) => img.label),
     };
   }
 
