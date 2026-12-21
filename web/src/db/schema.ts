@@ -157,6 +157,7 @@ export const outfits = pgTable('outfits', {
   isLocked: boolean('is_locked').default(false).notNull(),
   isRejected: boolean('is_rejected').default(false).notNull(),
   rejectReason: text('reject_reason').default('').notNull(),
+  notes: text('notes').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
   isRetired: boolean('is_retired').default(false).notNull(),
   tryonSignature: text('tryon_signature'),

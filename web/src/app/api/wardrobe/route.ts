@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { getDb } from '@/db';
+import { getDb, withTenantContext } from '@/db';
 import { tryonVerification } from '@/lib/outfit-integrity';
+import { expireQueuedRuns } from '@/lib/queued-runs';
 import { filterWardrobeForUi } from '@/lib/wardrobe-filter';
 import {
   activityLog,
+  aiOutputs,
+  feedbackEvents,
   insightResolvers,
   insights,
   itemOwners,
@@ -35,6 +38,7 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const hhId = session.householdId;
   const uid = activeUser.id;
+  await expireQueuedRuns(hhId,uid);
 
   const [
     userScenarios,
@@ -45,6 +49,7 @@ export async function GET(req: NextRequest) {
     userInsights,
     userActivity,
     householdMedia,
+    seenPickRows,
   ] = await Promise.all([
     db
       .select()
@@ -67,7 +72,8 @@ export async function GET(req: NextRequest) {
         id, household_id, user_id, scenario_id, outfit_number, name,
         is_locked, is_rejected, reject_reason, rejection_reasons, is_retired,
         tryon_signature, tryon_generated_by, last_updated_by,
-        is_tentative, is_broken, is_live, created_at, updated_at
+        is_tentative, is_broken, is_live, created_at, updated_at,
+        (SELECT notes FROM outfits WHERE outfits.id = v_outfits_classified.id) AS notes
       FROM v_outfits_classified
       WHERE household_id = ${hhId}::uuid AND user_id = ${uid}::uuid
       ORDER BY outfit_number ASC
@@ -107,6 +113,11 @@ export async function GET(req: NextRequest) {
       .from(mediaAssets)
       .where(eq(mediaAssets.householdId, hhId))
       .orderBy(asc(mediaAssets.sortOrder), desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt)),
+    withTenantContext(hhId,uid,tx=>tx.selectDistinct({itemId:aiOutputs.itemId}).from(feedbackEvents)
+      .innerJoin(aiOutputs,eq(feedbackEvents.outputId,aiOutputs.id))
+      .where(and(eq(feedbackEvents.householdId,hhId),eq(feedbackEvents.userId,uid),
+        eq(feedbackEvents.event,'seen'),eq(aiOutputs.householdId,hhId),eq(aiOutputs.userId,uid),eq(aiOutputs.kind,'pick')))),
+
   ]);
 
   const sharedItemIds = new Set(sharedOwnerRows.map((r) => r.itemId));
@@ -194,6 +205,7 @@ export async function GET(req: NextRequest) {
       isLocked: Boolean(o.is_locked),
       isRejected: Boolean(o.is_rejected),
       rejectReason: String(o.reject_reason ?? ''),
+      notes: String(o.notes ?? ''),
       rejectionReasons: reasons,
       isRetired: Boolean(o.is_retired),
       isTentative: Boolean(o.is_tentative),
@@ -201,7 +213,7 @@ export async function GET(req: NextRequest) {
       isLive,
       tryonTaskStatus: taskStatus,
       tryonSignature: o.tryon_signature ? String(o.tryon_signature) : null,
-      ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.reject_reason ?? "")),
+      ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.notes ?? "")),
       tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,
       lastUpdatedBy: String(o.last_updated_by ?? ''),
       items: edges,
@@ -245,17 +257,20 @@ export async function GET(req: NextRequest) {
     policies: userPolicies,
     insights: visible.insights,
     questions: userActivity.filter((a) => a.kind === 'question'),
+    seenPickIds: seenPickRows.map(r=>r.itemId).filter((id):id is string=>!!id),
     agentRuns: userActivity
       .filter((a) => a.kind === 'agent_run')
       .map(({ payload, ...a }) => {
         const p = (payload ?? {}) as {
           retryOf?: string;
+          count?: number;
           aiFilledFields?: string[];
           needsClarification?: string | null;
         };
         return {
           ...a,
           retryOf: p.retryOf ?? null,
+          payload: {count: p.count},
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),
         };

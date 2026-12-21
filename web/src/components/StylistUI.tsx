@@ -10,7 +10,7 @@ export async function request<T = Record<string,unknown>>(url:string,method='GET
   if(!response.ok)throw new Error(data.error||'Request failed ('+response.status+')');
   return data as T;
 }
-export const itemLabel=(i:ItemRecord)=>i.shortName||i.name;
+export const itemLabel=(i:ItemRecord)=>(i.shortName||i.name||'').replace(/^Untitled piece$/i,'Untitled item')||'Untitled item';
 export const itemVisible=(i:ItemRecord)=>!i.isRejected&&i.decision!=='Passed'&&i.stage!=='archived'&&!['Returned','Worn out','Outgrown','Passed on','Out of style'].includes(i.status);
 export const wardrobeVisible=(i:ItemRecord)=>itemVisible(i)&&['owned','ordered'].includes(i.stage);
 export const shopVisible=(i:ItemRecord)=>itemVisible(i)&&i.stage==='watchlist';
@@ -23,7 +23,7 @@ export function itemLooks(item:ItemRecord,looks:OutfitRecord[],items:Map<string,
 }
 export function matchText(text:string,query:string){return query.toLowerCase().trim().split(/\s+/).every(w=>text.toLowerCase().includes(w))}
 export function itemText(i:ItemRecord){return [i.name,i.shortName,i.brandName,i.color,i.category,i.notes].join(' ')}
-export function lookText(o:OutfitRecord,items:Map<string,ItemRecord>,scenarios:ScenarioRecord[]){return [o.name,o.rejectReason,scenarios.find(s=>s.id===o.scenarioId)?.name,...o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).map(itemText)].join(' ')}
+export function lookText(o:OutfitRecord,items:Map<string,ItemRecord>,scenarios:ScenarioRecord[]){return [o.name,o.notes,scenarios.find(s=>s.id===o.scenarioId)?.name,...o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).map(itemText)].join(' ')}
 export function lookLabel(o:OutfitRecord,items:Map<string,ItemRecord>){return o.name||o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).slice(0,3).map(itemLabel).join(' · ')||'Outfit #'+o.outfitNumber}
 export const lookCold=(o:OutfitRecord,items:Map<string,ItemRecord>)=>o.items.some(e=>e.role==='warm'||items.get(e.itemId)?.weatherMode==='Cold');
 export function matchesLookWeather(o:OutfitRecord,items:Map<string,ItemRecord>,weather:'All'|'Hot'|'Cold'){return outfitMatchesWeather(o,items,weather)}
@@ -40,20 +40,19 @@ export function LookPhoto({outfit,items}:{outfit:OutfitRecord;items:Map<string,I
   const id=outfit.verifiedTryonId||primaryMediaId(outfit.media);
   return id?<Photo id={id} lazy/>:<Collage outfit={outfit} items={items}/>;
 }
-export function Chip({on=false,children,onClick,ariaLabel,icon=false}:{on?:boolean;children:ReactNode;onClick:()=>void;ariaLabel?:string;icon?:boolean}){
-  return <button type="button" className={'chip'+(on?' on':'')+(icon?' ic':'')} aria-label={ariaLabel} aria-pressed={on} onClick={onClick}>{children}</button>;
+export function Chip({on=false,children,onClick,ariaLabel,icon=false,disabled=false}:{on?:boolean;children:ReactNode;onClick:()=>void;ariaLabel?:string;icon?:boolean;disabled?:boolean}){
+  return <button type="button" className={'chip'+(on?' on':'')+(icon?' ic':'')} aria-label={ariaLabel} aria-pressed={on} disabled={disabled} onClick={onClick}>{children}</button>;
 }
 export function Search({query,setQuery,placeholder,children}:{query:string;setQuery:(q:string)=>void;placeholder:string;children?:ReactNode}){
   return <div className="srow"><label className="sbox"><Icon name="search" size={18}/><input aria-label={placeholder} placeholder={placeholder} autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/></label>{children}</div>;
 }
 export function FilterChips({options,selected,onChange}:{options:{id:string;label:string;count:number}[];selected:string;onChange:(value:string)=>void}){
-  const [more,setMore]=useState(false);const [fit,setFit]=useState(4);const row=useRef<HTMLDivElement>(null);
+  const [more,setMore]=useState(false);
   const sorted=[...options].filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
-  const visible=sorted.slice(0,fit),overflow=sorted.slice(fit);
-  useEffect(()=>{const el=row.current;if(!el)return;const chips=[...el.querySelectorAll<HTMLElement>(':scope > .chip')];if(chips.some(c=>c.offsetTop>chips[0].offsetTop+4)&&fit>1)setFit(fit-1)},[fit,options,selected]);
+  const visible=sorted.slice(0,4),overflow=sorted.slice(4);
   const choose=(id:string)=>{onChange(selected===id?'':id);setMore(false)};
   const chosen=overflow.find(x=>x.id===selected);
-  return <div className="fl" ref={row}>{visible.map(x=><Chip key={x.id} on={selected===x.id} onClick={()=>choose(x.id)}>{x.label}<span className="n">{x.count}</span></Chip>)}{overflow.length>0&&<button className={'chip'+(chosen?' on':'')} aria-expanded={more} onClick={()=>chosen?choose(chosen.id):setMore(!more)}>{chosen?<>{chosen.label}<span className="n">{chosen.count}</span></>:'More'}<Icon name="down" size={14}/></button>}{more&&overflow.length>0&&<div className="menu" role="menu">{overflow.map(x=><button key={x.id} role="menuitem" onClick={()=>choose(x.id)}>{x.label}<span>{x.count}</span></button>)}</div>}</div>
+  return <div className="fl">{visible.map(x=><Chip key={x.id} on={selected===x.id} onClick={()=>choose(x.id)}>{x.label}<span className="n">{x.count}</span></Chip>)}{overflow.length>0&&<button className={'chip'+(chosen?' on':'')} aria-expanded={more} onClick={()=>chosen?choose(chosen.id):setMore(!more)}>{chosen?<>{chosen.label}<span className="n">{chosen.count}</span></>:'More'}<Icon name="down" size={14}/></button>}{more&&overflow.length>0&&<div className="menu" role="menu">{overflow.map(x=><button key={x.id} role="menuitem" onClick={()=>choose(x.id)}>{x.label}<span>{x.count}</span></button>)}</div>}</div>
 }
 export function WeatherChips({value,onChange}:{value:'All'|'Hot'|'Cold';onChange:(v:'All'|'Hot'|'Cold')=>void}){
   return <>{(['Hot','Cold'] as const).map(w=><Chip key={w} icon ariaLabel={w+' weather'} on={value===w} onClick={()=>onChange(value===w?'All':w)}><Icon name={w==='Hot'?'sun':'snow'} size={19}/></Chip>)}</>
@@ -66,15 +65,17 @@ export function CardDrawing(){return <div className="extract" style={{height:440
 export function Price({item}:{item:ItemRecord}){return <span>{formatMoney(item.priceCents,item.currency)} {item.originalPriceCents!=null&&<s>{formatMoney(item.originalPriceCents,item.currency)}</s>}</span>}
 export function Overlay({title,onClose,children,full=false,save,saveLabel='Save',disabled=false}:{title:string;onClose:()=>void;children:ReactNode;full?:boolean;save?:()=>void;saveLabel?:string;disabled?:boolean}){
  const root=useRef<HTMLElement>(null);const close=useRef(onClose);close.current=onClose;
- useEffect(()=>{const prev=document.activeElement as HTMLElement|null;root.current?.focus({preventScroll:true});function key(e:KeyboardEvent){if(document.querySelectorAll('.stylist .sh,.stylist .fs')[document.querySelectorAll('.stylist .sh,.stylist .fs').length-1]!==root.current)return;if(e.key==='Escape'){e.stopPropagation();close.current()}if(e.key==='Tab'){const els=[...root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea,select,a[href]')??[]].filter(x=>x.getClientRects().length);const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}}document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);prev?.focus({preventScroll:true})}},[]);
+ useEffect(()=>{const prev=document.activeElement as HTMLElement|null;root.current?.focus({preventScroll:true});function key(e:KeyboardEvent){if(document.querySelectorAll('.stylist [role=dialog]')[document.querySelectorAll('.stylist [role=dialog]').length-1]!==root.current)return;if(e.key==='Escape'){e.stopPropagation();close.current()}if(e.key==='Tab'){const els=[...root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea,select,a[href]')??[]].filter(x=>x.getClientRects().length);const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}}document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);prev?.focus({preventScroll:true})}},[]);
  const x=<button className="ib" onClick={onClose} aria-label="Close"><Icon name="x" size={20}/></button>;
  return full?<section className="fs" ref={root} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><div className="top">{x}<h3>{title}</h3>{save?<button className="sv" disabled={disabled} onClick={save}>{saveLabel}</button>:<span style={{width:60}}/>}</div><div className="bd">{children}</div></section>:<><div className="scrim" onClick={onClose}/><section className="sh" ref={root} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><div className="gr"/><div className="sb"><h3>{title}<span className="x">{x}</span></h3>{children}</div></section></>;
 }
 export interface Slide {key:string; title:string;content:ReactNode;thumb:ReactNode;product?:boolean;open?:()=>void;mediaId?:string}
 export function Viewer({slides,title,weather,onClose,actions,below,more,onSlide,busy=false}:{slides:Slide[];title:string;weather?:'Hot'|'Cold';onClose:()=>void;actions:ReactNode;below?:ReactNode;more?:()=>void;onSlide?:(s:Slide)=>void;busy?:boolean}){
  const [index,setIndex]=useState(0);const scroller=useRef<HTMLDivElement>(null);
+ const root=useRef<HTMLElement>(null);const close=useRef(onClose);close.current=onClose;
+ useEffect(()=>{function key(e:KeyboardEvent){if(e.key==='Escape'&&Array.from(document.querySelectorAll('.stylist [role=dialog]')).at(-1)===root.current){e.stopImmediatePropagation();close.current()}}document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[]);
  const active=slides[Math.min(index,slides.length-1)];
  useEffect(()=>{if(active)onSlide?.(active)},[active?.key]); // notify only on slide changes
  const go=(n:number)=>{setIndex(n);scroller.current?.scrollTo({left:n*(scroller.current.clientWidth||0),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
- return <section className="lv" role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span></div>{more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>}</div><div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map(s=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}>{s.content}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')} key={s.key} aria-label={s.title} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}</button>)}</div>}{below}<div className="acts">{actions}</div></section>
+ return <section className="lv" ref={root} role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span></div>{more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>}</div><div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map(s=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}>{s.content}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')} key={s.key} aria-label={s.title} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}</button>)}</div>}{below}<div className="acts">{actions}</div></section>
 }
