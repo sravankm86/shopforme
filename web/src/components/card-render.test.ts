@@ -114,3 +114,16 @@ test('Generate outfits starts with try-ons checked; item carousel can omit thumb
  const slides=[{key:'a',title:'Item',content:'A',thumb:'A'},{key:'b',title:'Item',content:'B',thumb:'B'}];
  assert.doesNotMatch(render(Viewer,{slides,title:'Item',hideThumbs:true,onClose:noop,actions:null}),/class="strip"/);
 });
+
+test('Wardrobe and Shop share exactly the same three item header action positions',()=>{
+ const {ItemViewer}=require('./StylistUI.tsx');
+ const slides=[{key:'photo',title:'Item',content:'Photo',thumb:'Photo'}];
+ for(const [item,remove] of [[shirt,'Retire item'],[pick,'Hide item']] as const){
+  const markup=render(ItemViewer,{item,slides,onClose:noop,onEdit:noop,onNote:noop,onRemove:noop,below:'Item details'});
+  const header=markup.slice(0,markup.indexOf('class="sw"'));
+  assert.match(header,/class="item-header-icons"/);
+  assert.deepEqual([...header.matchAll(/aria-label="([^"]+)"/g)].map(m=>m[1]).slice(-3),['Edit item','Note on item',remove]);
+  for(const label of ['Edit item','Note on item',remove])assert.equal(markup.split('aria-label="'+label+'"').length-1,1);
+  assert.doesNotMatch(markup.slice(markup.indexOf('class="sw"')),/item-header-icons/);
+ }
+});

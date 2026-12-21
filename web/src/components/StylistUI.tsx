@@ -90,3 +90,14 @@ export function Viewer({slides,title,weather,onClose,actions,below,more,onSlide,
  const go=(n:number)=>{setIndex(n);scroller.current?.scrollTo({left:n*(scroller.current.clientWidth||0),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
  return <section className="lv" ref={root} role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span>{locked&&<span aria-label="Locked outfit"><Icon name="lock" size={15}/></span>}</div>{headerActions??(more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>)}</div>{above}<div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map(s=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}>{s.content}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{!hideThumbs&&slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')} key={s.key} aria-label={s.title} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}</button>)}</div>}{below}{actions&&<div className="acts">{actions}</div>}</section>
 }
+
+/** Both Wardrobe and Shop use this item shell. Only the removal verb/icon differs. */
+export function ItemViewer({item,slides,onClose,onEdit,onNote,onRemove,below}:{item:ItemRecord;slides:Slide[];onClose:()=>void;onEdit:()=>void;onNote:()=>void;onRemove:()=>void;below:ReactNode}){
+ const watch=item.stage==='watchlist';
+ const headerActions=<div className="item-header-icons">
+  <button className="ib" aria-label="Edit item" onClick={onEdit}><Icon name="pen" size={19}/></button>
+  <button className="ib" aria-label="Note on item" onClick={onNote}><Icon name="note" size={19}/>{item.notes&&<span className="nd"/>}</button>
+  <button className="ib" aria-label={watch?'Hide item':'Retire item'} onClick={onRemove}><Icon name={watch?'eyeoff':'retire'} size={19}/></button>
+ </div>;
+ return <Viewer title={itemLabel(item)} slides={slides} onClose={onClose} hideThumbs headerActions={headerActions} below={below} actions={null}/>;
+}
