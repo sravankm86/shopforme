@@ -74,7 +74,7 @@ export function ShoppingTab({
     onUndoReject: (o: OutfitRecord) => Promise<void>;
     onSaveNote: (o: OutfitRecord, note: string) => Promise<void>;
     onEdit: (o: OutfitRecord) => void;
-    onGenerateTryon: (o: OutfitRecord) => Promise<void>;
+    onGenerateTryon: (o: OutfitRecord, fix?: { fixNote?: string; fixTags?: string[]; parentMediaAssetId?: string }) => Promise<void>;
   };
 }) {
   const [subTab, setSubTab] = useState<'watchlist' | 'insights' | 'discovery'>('watchlist');

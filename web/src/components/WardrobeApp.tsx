@@ -220,7 +220,14 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const triggerAgent = useCallback(
     async (
       job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon' | 'check_connection',
-      extra: { scenarioId?: string; itemId?: string; outfitId?: string } = {},
+      extra: {
+        scenarioId?: string;
+        itemId?: string;
+        outfitId?: string;
+        fixNote?: string;
+        fixTags?: string[];
+        parentMediaAssetId?: string;
+      } = {},
     ) => {
       const key = JSON.stringify([activeUserId, job, extra.scenarioId, extra.itemId, extra.outfitId]);
       if (pendingJobs.current.has(key)) return;
@@ -255,8 +262,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         await patchOutfit(o.id, { rejectReason: note });
       },
       onEdit: (o: OutfitRecord) => setEditingOutfit(o),
-      onGenerateTryon: async (o: OutfitRecord) => {
-        await triggerAgent('generate_tryon', { outfitId: o.id });
+      onGenerateTryon: async (o: OutfitRecord, fix?: { fixNote?: string; fixTags?: string[]; parentMediaAssetId?: string }) => {
+        await triggerAgent('generate_tryon', { outfitId: o.id, ...(fix ?? {}) });
       },
     }),
     [patchOutfit, triggerAgent],

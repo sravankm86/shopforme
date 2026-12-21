@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import type { LinkVerdict } from './links.ts';
 
-export type AiTrigger = 'auto' | 'user' | 'retry';
+export type AiTrigger = 'auto' | 'user' | 'retry' | 'fix';
 export type AiRunStatus = 'ok' | 'failed' | 'no_output';
 export type AiOutputKind = 'intake_field' | 'look' | 'judgment' | 'pick' | 'tryon_image';
 export type AiOutputSource = 'build_outfits' | 'watchlist_judge' | 'discover' | 'intake' | 'tryon' | 'human';
@@ -15,7 +15,31 @@ export type FeedbackEventType =
   | 'passed'
   | 'bought'
   | 'cleared'
-  | 'link_checked';
+  | 'link_checked'
+  | 'fix_requested';
+
+export const TRYON_FIX_TAGS = [
+  'color wrong',
+  'print or pattern wrong',
+  'cut or fit wrong',
+  'person changed',
+  'item missing',
+  'item added',
+  'other',
+] as const;
+
+export type TryonFixTag = (typeof TRYON_FIX_TAGS)[number];
+
+/** 1:1 mapping from human fix tags to eval scorer dimensions. */
+export const TRYON_FIX_TAG_TO_DIMENSION: Record<TryonFixTag, string> = {
+  'color wrong': 'color',
+  'print or pattern wrong': 'pattern_or_print',
+  'cut or fit wrong': 'cut_and_fit',
+  'person changed': 'same_person',
+  'item missing': 'missing_or_added_items',
+  'item added': 'missing_or_added_items',
+  other: 'other',
+};
 
 export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismatch' | 'blocked';
 

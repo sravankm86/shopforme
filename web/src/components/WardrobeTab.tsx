@@ -60,7 +60,7 @@ export function WardrobeTab({
     onUndoReject: (o: OutfitRecord) => Promise<void>;
     onSaveNote: (o: OutfitRecord, note: string) => Promise<void>;
     onEdit: (o: OutfitRecord) => void;
-    onGenerateTryon: (o: OutfitRecord) => Promise<void>;
+    onGenerateTryon: (o: OutfitRecord, fix?: { fixNote?: string; fixTags?: string[]; parentMediaAssetId?: string }) => Promise<void>;
   };
 }) {
   const [search, setSearch] = useState('');
@@ -301,7 +301,7 @@ function PieceDetailView({
     onUndoReject: (o: OutfitRecord) => Promise<void>;
     onSaveNote: (o: OutfitRecord, note: string) => Promise<void>;
     onEdit: (o: OutfitRecord) => void;
-    onGenerateTryon: (o: OutfitRecord) => Promise<void>;
+    onGenerateTryon: (o: OutfitRecord, fix?: { fixNote?: string; fixTags?: string[]; parentMediaAssetId?: string }) => Promise<void>;
   };
 }) {
   const [subTab, setSubTab] = useState<'outfits' | 'details' | 'edit'>(editingRequest?'edit':viewMemory.get(item.id)?.tab??'details');

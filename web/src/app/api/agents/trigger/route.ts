@@ -24,6 +24,10 @@ const TriggerSchema = z.object({
   outfitId: z.string().uuid().optional(),
   rawInput: z.string().max(4000).optional(),
   stage: z.enum(['owned', 'watchlist']).optional().default('watchlist'),
+  fixNote: z.string().max(2000).optional(),
+  fixTags: z.array(z.string().max(64)).optional().default([]),
+  parentOutputId: z.string().uuid().optional(),
+  parentMediaAssetId: z.string().uuid().optional(),
 });
 
 const EVENT_BY_JOB = {
@@ -151,6 +155,13 @@ export async function POST(req: NextRequest) {
     .onConflictDoNothing({target:activityLog.id}).returning();
   if(!run) return NextResponse.json({ok:true,runId:retryId,alreadyQueued:true}, {status:202});
 
+  const isTryonFix =
+    data.job === 'generate_tryon' &&
+    Boolean(data.fixNote?.trim() || data.fixTags?.length || data.parentOutputId || data.parentMediaAssetId);
+
+  let resolvedParentOutputId: string | null = data.parentOutputId ?? null;
+  let resolvedAttemptNumber = 1;
+
   if (data.job === 'generate_tryon' && data.outfitId) {
     const prevTryon = await latestOutputForSubject({
       householdId: session.householdId,
@@ -158,13 +169,19 @@ export async function POST(req: NextRequest) {
       outfitId: data.outfitId,
     });
     if (prevTryon) {
-      await recordFeedbackEvent({
-        outputId: prevTryon.id,
-        householdId: session.householdId,
-        userId: data.userId,
-        event: 'redo',
-        surface: 'pwa',
-      });
+      if (!resolvedParentOutputId) resolvedParentOutputId = prevTryon.id;
+      resolvedAttemptNumber = (prevTryon.attemptNumber ?? 1) + 1;
+      if (isTryonFix) {
+        await recordFeedbackEvent({
+          outputId: resolvedParentOutputId,
+          householdId: session.householdId,
+          userId: data.userId,
+          event: 'fix_requested',
+          reasons: data.fixTags ?? [],
+          newValue: { note: data.fixNote?.trim() ?? '', tags: data.fixTags ?? [] },
+          surface: 'pwa',
+        });
+      }
     }
   }
 
@@ -182,8 +199,13 @@ export async function POST(req: NextRequest) {
         outfitId: data.outfitId ?? null,
         rawInput: data.rawInput?.trim() ?? '',
         stage: data.stage,
-        trigger: data.retryRunId ? 'retry' : 'user',
+        trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
         force: data.job === 'judge_watchlist',
+        parentOutputId: isTryonFix ? resolvedParentOutputId : null,
+        parentMediaAssetId: isTryonFix ? (data.parentMediaAssetId ?? null) : null,
+        attemptNumber: isTryonFix ? resolvedAttemptNumber : 1,
+        fixNote: isTryonFix ? (data.fixNote?.trim() ?? '') : '',
+        fixTags: isTryonFix ? (data.fixTags ?? []) : [],
       },
     });
   } catch (err) {

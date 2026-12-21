@@ -23,6 +23,12 @@ import type { ItemRecord, OutfitRecord, ScenarioRecord } from './types';
 const seenOutfits = new Set<string>();
 const seenTryons = new Set<string>();
 
+export interface TryonFixOptions {
+  fixNote?: string;
+  fixTags?: string[];
+  parentMediaAssetId?: string;
+}
+
 export interface OutfitCardProps {
   outfit: OutfitRecord;
   scenario?: ScenarioRecord | null;
@@ -32,7 +38,7 @@ export interface OutfitCardProps {
   onUndoReject: (outfit: OutfitRecord) => Promise<void>;
   onSaveNote: (outfit: OutfitRecord, note: string) => Promise<void>;
   onEdit?: (outfit: OutfitRecord) => void;
-  onGenerateTryon?: (outfit: OutfitRecord) => Promise<void>;
+  onGenerateTryon?: (outfit: OutfitRecord, fix?: TryonFixOptions) => Promise<void>;
   onSelectItem?: (item: ItemRecord) => void;
   compact?: boolean;
   onOpen?: () => void;
@@ -101,6 +107,8 @@ export function OutfitCard({
   const [slide, setSlide] = useState(0);
   const [editingNote, setEditingNote] = useState(false);
   const [confirmTryon, setConfirmTryon] = useState(false);
+  const [fixNote, setFixNote] = useState('');
+  const [fixTags, setFixTags] = useState<string[]>([]);
   const [noteDraft, setNoteDraft] = useState(outfit.rejectReason || '');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -349,7 +357,94 @@ export function OutfitCard({
           <button type="button" className="ui-button ui-primary w-full" disabled={busy!==null || !canNote} onClick={()=>runAction('note',async()=>{await onSaveNote(outfit,noteDraft.trim());setEditingNote(false)})}>{busy==='note'?'Saving…':'Save note'}</button></div>
         }><textarea aria-label="Outfit note" value={noteDraft} onChange={e=>setNoteDraft(e.target.value)} rows={4} placeholder="Add a note" className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-3 text-base"/></SheetShell>}
 
-        {confirmTryon && <SheetShell title="AI try-on" onClose={()=>{if(busy===null)setConfirmTryon(false)}} footer={<div className="space-y-2">{error && <p role="alert" className="text-xs text-[var(--caution)]">{error}</p>}<button type="button" className="ui-button ui-primary w-full" disabled={busy!==null||regenerating} onClick={()=>runAction('tryon',async()=>{await onGenerateTryon?.(outfit);setConfirmTryon(false)})}>{busy==='tryon'?'Starting…':'Generate try-on'}</button></div>}><p className="text-sm text-[var(--muted)]">Generate a new try-on image of outfit #{outfit.outfitNumber}?</p></SheetShell>}
+        {confirmTryon && (() => {
+          const isFix = tryonSlides.length > 0;
+          const activeSlideAsset = tryonSlides[Math.min(slide, Math.max(0, tryonSlides.length - 1))] ?? tryonSlides[0];
+          const TAGS = [
+            'color wrong',
+            'print or pattern wrong',
+            'cut or fit wrong',
+            'person changed',
+            'item missing',
+            'item added',
+            'other',
+          ];
+          return (
+            <SheetShell
+              title={isFix ? `Fix try-on · #${outfit.outfitNumber}` : 'AI try-on'}
+              onClose={() => { if (busy === null) setConfirmTryon(false); }}
+              footer={
+                <div className="space-y-2">
+                  {error && <p role="alert" className="text-xs text-[var(--caution)]">{error}</p>}
+                  <button
+                    type="button"
+                    className="ui-button ui-primary w-full"
+                    disabled={busy !== null || regenerating || (isFix && !fixNote.trim() && fixTags.length === 0)}
+                    onClick={() =>
+                      runAction('tryon', async () => {
+                        await onGenerateTryon?.(
+                          outfit,
+                          isFix
+                            ? {
+                                fixNote: fixNote.trim(),
+                                fixTags,
+                                parentMediaAssetId: activeSlideAsset?.id,
+                              }
+                            : undefined,
+                        );
+                        setFixNote('');
+                        setFixTags([]);
+                        setConfirmTryon(false);
+                      })
+                    }
+                  >
+                    {busy === 'tryon' ? 'Starting…' : isFix ? 'Fix image' : 'Generate try-on'}
+                  </button>
+                </div>
+              }
+            >
+              {isFix ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {TAGS.map((tag) => {
+                      const selected = fixTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() =>
+                            setFixTags((prev) =>
+                              prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+                            )
+                          }
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                            selected
+                              ? 'bg-[var(--ink)] text-[var(--bg)]'
+                              : 'border border-[var(--line-strong)] text-[var(--muted)]'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <textarea
+                    aria-label="What to fix"
+                    value={fixNote}
+                    onChange={(e) => setFixNote(e.target.value)}
+                    rows={3}
+                    placeholder="What should be fixed? (e.g. shirt should be darker navy, keep the same face)"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-3 text-sm outline-none focus:border-[var(--ink)]"
+                  />
+                </div>
+              ) : (
+                <p className="text-sm text-[var(--muted)]">
+                  Generate a new try-on image of outfit #{outfit.outfitNumber}?
+                </p>
+              )}
+            </SheetShell>
+          );
+        })()}
 
         {error && !editingNote && !confirmTryon && (
           <p role="alert" className="text-[12px] font-medium text-[var(--caution)]">{error}</p>
@@ -357,8 +452,10 @@ export function OutfitCard({
 
         <CardActionBar change={<>
           {onGenerateTryon && permissions.tryon && <CardPrimaryAction
-            label={regenerating?'Pending':'Try on'} icon={<SparklesIcon size={17}/>} disabled={busy!==null||regenerating}
-            onClick={()=>{setError(null);setConfirmTryon(true)}}/>}
+            label={regenerating ? 'Pending' : tryonSlides.length > 0 ? 'Fix' : 'Try on'}
+            icon={<SparklesIcon size={17}/>}
+            disabled={busy!==null||regenerating}
+            onClick={()=>{setError(null);setFixNote('');setFixTags([]);setConfirmTryon(true)}}/>}
           {onEdit && <CardIconAction label="Edit outfit" title={outfit.isLocked?'Unlock to edit':outfit.isTentative?'Available after purchase':outfit.isRejected?'Undo rejection to edit':undefined}
             disabled={busy!==null||!canEditComposition} onClick={()=>onEdit(outfit)}><PencilIcon size={20}/></CardIconAction>}
         </>}>

@@ -279,6 +279,7 @@ export const aiRuns = pgTable('ai_runs', {
   latencyMs: integer('latency_ms').default(0).notNull(),
   status: text('status').notNull(), // 'ok' | 'failed' | 'no_output'
   error: text('error'),
+  parentOutputId: uuid('parent_output_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -292,6 +293,9 @@ export const aiOutputs = pgTable('ai_outputs', {
   itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }),
   outfitId: uuid('outfit_id').references(() => outfits.id, { onDelete: 'set null' }),
   anchorItemId: uuid('anchor_item_id').references(() => items.id, { onDelete: 'set null' }),
+  parentOutputId: uuid('parent_output_id'),
+  attemptNumber: integer('attempt_number').default(1).notNull(),
+  patternType: text('pattern_type'),
   source: text('source').notNull(), // 'build_outfits' | 'watchlist_judge' | 'discover' | 'intake' | 'tryon' | 'human'
   aiValue: jsonb('ai_value').default({}).notNull(),
   inputHash: text('input_hash'),

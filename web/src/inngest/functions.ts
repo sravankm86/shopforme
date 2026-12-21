@@ -1107,12 +1107,30 @@ export const generateTryonJob = inngest.createFunction(
   { id: 'generate-outfit-tryon', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('generate_tryon') },
   { event: 'wardrobe/tryon.generate' },
   async ({ event, step }) => {
-    const { runId, householdId, userId, outfitId, expectedDigest } = event.data as {
+    const {
+      runId,
+      householdId,
+      userId,
+      outfitId,
+      expectedDigest,
+      trigger = 'user',
+      parentOutputId = null,
+      parentMediaAssetId = null,
+      attemptNumber = 1,
+      fixNote = '',
+      fixTags = [],
+    } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
       outfitId: string;
       expectedDigest?: string;
+      trigger?: AiTrigger;
+      parentOutputId?: string | null;
+      parentMediaAssetId?: string | null;
+      attemptNumber?: number;
+      fixNote?: string;
+      fixTags?: string[];
     };
 
     try {
@@ -1195,12 +1213,62 @@ export const generateTryonJob = inngest.createFunction(
           });
         }
 
+        // G: On fix runs, attach the previous generated image alongside original reference + garment photos
+        let prevAssetKey: string | null = null;
+        if (trigger === 'fix' && parentMediaAssetId) {
+          const [prevAsset] = await db
+            .select()
+            .from(mediaAssets)
+            .where(and(eq(mediaAssets.id, parentMediaAssetId), eq(mediaAssets.householdId, householdId)))
+            .limit(1);
+          if (prevAsset && !prevAsset.storageUrl.startsWith('http')) {
+            prevAssetKey = prevAsset.storageUrl;
+          }
+        } else if (trigger === 'fix') {
+          const [latestAsset] = await db
+            .select()
+            .from(mediaAssets)
+            .where(
+              and(
+                eq(mediaAssets.householdId, householdId),
+                eq(mediaAssets.entityType, 'outfit_tryon'),
+                eq(mediaAssets.entityId, outfitId),
+              ),
+            )
+            .orderBy(desc(mediaAssets.createdAt))
+            .limit(1);
+          if (latestAsset && !latestAsset.storageUrl.startsWith('http')) {
+            prevAssetKey = latestAsset.storageUrl;
+          }
+        }
+        if (prevAssetKey) {
+          const prevObj = await getObjectBuffer(prevAssetKey);
+          inlineParts.push({
+            inline_data: { mime_type: prevObj.mimeType, data: prevObj.buffer.toString('base64') },
+          });
+        }
+
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
 
         const pieceDesc = edges
           .map(e => { const p = pieceRows.find(p => p.id === e.itemId); if (!p) throw new Error("Linked garment not found"); return `- ${p.category} (${e.role}): ${[p.brandName,p.color,p.name].filter(Boolean).join(" ")}`; })
           .join('\n');
+
+        const hasPattern = pieceRows.some((p) =>
+          /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
+            `${p.name} ${p.color} ${p.notes}`,
+          ),
+        );
+        const patternType = hasPattern ? 'print' : 'plain';
+        const primaryCategory = pieceRows[0]?.category ?? null;
+
+        const fixInstruction =
+          trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
+            ? `\n\nFIX INSTRUCTIONS (The LAST attached image is the previous attempt #${Math.max(1, attemptNumber - 1)} that had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
+              (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
+              (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
+            : '';
 
         const t0 = Date.now();
         const apiRes = await fetch(
@@ -1215,7 +1283,9 @@ export const generateTryonJob = inngest.createFunction(
                     {
                       text:
                         'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
-                        pieceDesc + (outfit.rejectReason ? "\nStyling direction (do not change the listed pieces): " + outfit.rejectReason : ""),
+                        pieceDesc +
+                        (outfit.rejectReason ? "\nStyling direction (do not change the listed pieces): " + outfit.rejectReason : "") +
+                        fixInstruction,
                     },
                     ...inlineParts,
                   ],
@@ -1233,12 +1303,13 @@ export const generateTryonJob = inngest.createFunction(
             job: 'generate_tryon',
             householdId,
             userId,
-            trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+            trigger,
             model: tryonModel,
             promptVersion: PROMPT_VERSIONS.generate_tryon,
             latencyMs,
             status: 'failed',
             error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
+            parentOutputId,
           });
           throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
         }
@@ -1267,7 +1338,7 @@ export const generateTryonJob = inngest.createFunction(
             job: 'generate_tryon',
             householdId,
             userId,
-            trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+            trigger,
             model: tryonModel,
             promptVersion: PROMPT_VERSIONS.generate_tryon,
             usage,
@@ -1275,6 +1346,7 @@ export const generateTryonJob = inngest.createFunction(
             latencyMs,
             status: 'no_output',
             error: 'No image returned by model',
+            parentOutputId,
           });
           throw new Error('Gemini did not return an image for this try-on request.');
         }
@@ -1283,13 +1355,14 @@ export const generateTryonJob = inngest.createFunction(
           job: 'generate_tryon',
           householdId,
           userId,
-          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+          trigger,
           model: tryonModel,
           promptVersion: PROMPT_VERSIONS.generate_tryon,
           usage,
           costUsd: costUsd(tryonModel, usage, false),
           latencyMs,
           status: 'ok',
+          parentOutputId,
         });
 
         const mimeType = imgPart.inlineData.mimeType || 'image/png';
@@ -1320,8 +1393,17 @@ export const generateTryonJob = inngest.createFunction(
           job: 'generate_tryon',
           kind: 'tryon_image',
           outfitId,
+          parentOutputId,
+          attemptNumber,
+          patternType,
+          category: primaryCategory,
           source: 'tryon',
-          aiValue: { mediaAssetId: asset.id, objectKey },
+          aiValue: {
+            mediaAssetId: asset.id,
+            objectKey,
+            fixNote: trigger === 'fix' ? fixNote : null,
+            fixTags: trigger === 'fix' ? fixTags : [],
+          },
         });
 
         // Sign the exact snapshot used for this image; if the composition changes in flight,

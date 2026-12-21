@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  TRYON_FIX_TAGS,
+  TRYON_FIX_TAG_TO_DIMENSION,
   classifyLinkCheck,
   extractStructuredPriceCents,
   priceBand,
@@ -66,4 +68,17 @@ test('extractStructuredPriceCents and classifyLinkCheck classify all 5 link stat
   assert.equal(classifyLinkCheck('ok', 5000, 'price: 75.00 USD').result, 'price_mismatch');
   assert.equal(classifyLinkCheck('ok', 5000, 'price: 51.00 USD').result, 'valid');
   assert.equal(classifyLinkCheck('ok', null, '').result, 'valid');
+});
+
+test('TRYON_FIX_TAGS map 1:1 to eval scorer dimensions', () => {
+  assert.equal(TRYON_FIX_TAGS.length, 7);
+  for (const tag of TRYON_FIX_TAGS) {
+    assert.ok(TRYON_FIX_TAG_TO_DIMENSION[tag]?.length > 0, `missing dimension for ${tag}`);
+  }
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['color wrong'], 'color');
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['print or pattern wrong'], 'pattern_or_print');
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['cut or fit wrong'], 'cut_and_fit');
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['person changed'], 'same_person');
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['item missing'], 'missing_or_added_items');
+  assert.equal(TRYON_FIX_TAG_TO_DIMENSION['item added'], 'missing_or_added_items');
 });

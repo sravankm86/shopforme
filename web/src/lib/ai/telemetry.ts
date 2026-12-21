@@ -6,7 +6,7 @@ import { inngest } from '@/inngest/client';
 import type { GeminiUsage } from './gemini';
 import type { LinkVerdict } from './links';
 
-export type AiTrigger = 'auto' | 'user' | 'retry';
+export type AiTrigger = 'auto' | 'user' | 'retry' | 'fix';
 export type AiRunStatus = 'ok' | 'failed' | 'no_output';
 export type AiOutputKind = 'intake_field' | 'look' | 'judgment' | 'pick' | 'tryon_image';
 export type AiOutputSource = 'build_outfits' | 'watchlist_judge' | 'discover' | 'intake' | 'tryon' | 'human';
@@ -20,7 +20,8 @@ export type FeedbackEventType =
   | 'passed'
   | 'bought'
   | 'cleared'
-  | 'link_checked';
+  | 'link_checked'
+  | 'fix_requested';
 
 export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismatch' | 'blocked';
 
@@ -121,6 +122,7 @@ export async function recordAiRun(input: {
   latencyMs: number;
   status: AiRunStatus;
   error?: string | null;
+  parentOutputId?: string | null;
 }): Promise<string | null> {
   try {
     const db = getDb();
@@ -144,6 +146,7 @@ export async function recordAiRun(input: {
         latencyMs: Math.max(0, Math.round(input.latencyMs)),
         status: input.status,
         error: input.error ?? null,
+        parentOutputId: input.parentOutputId ?? null,
       })
       .returning({ id: aiRuns.id });
     return row?.id ?? null;
@@ -162,6 +165,9 @@ export async function recordAiOutput(input: {
   itemId?: string | null;
   outfitId?: string | null;
   anchorItemId?: string | null;
+  parentOutputId?: string | null;
+  attemptNumber?: number;
+  patternType?: string | null;
   source: AiOutputSource;
   aiValue: Record<string, unknown>;
   inputHash?: string | null;
@@ -190,6 +196,9 @@ export async function recordAiOutput(input: {
         itemId: input.itemId ?? null,
         outfitId: input.outfitId ?? null,
         anchorItemId: input.anchorItemId ?? null,
+        parentOutputId: input.parentOutputId ?? null,
+        attemptNumber: input.attemptNumber ?? 1,
+        patternType: input.patternType ?? null,
         source: input.source,
         aiValue: input.aiValue,
         inputHash: input.inputHash ?? null,
