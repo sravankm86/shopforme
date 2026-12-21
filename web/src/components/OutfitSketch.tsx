@@ -46,7 +46,7 @@ function Drawing({items,anchorId,compact=false}:{items:ItemRecord[];anchorId?:st
 const lines=['Good taste takes a little time.','An outfit is just a good idea, well dressed.','A little styling goes a long way.'];
 export function OutfitSketch({items,anchor,weather,fixed,compact=false,quote=true}:{items:ItemRecord[];anchor?:ItemRecord;weather?:string;fixed?:ItemRecord[];compact?:boolean;quote?:boolean}){
  const [round,setRound]=useState(0);
- useEffect(()=>{if(compact||fixed||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const timer=setInterval(()=>setRound(n=>n+1),4200);return()=>clearInterval(timer)},[compact,fixed]);
+ useEffect(()=>{if(fixed||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const timer=setInterval(()=>setRound(n=>n+1),4200);return()=>clearInterval(timer)},[compact,fixed]);
  const selection=fixed??sketchItems(items,anchor,weather,round);
  return <div className={'sketch-wrap'+(compact?' sketch-mini':'')} role="status" aria-label="Preparing your outfit"><Drawing items={selection} anchorId={anchor?.id} compact={compact}/>{quote&&!compact&&<p>{lines[round%lines.length]}</p>}</div>
 }
