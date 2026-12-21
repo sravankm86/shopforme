@@ -77,3 +77,23 @@ test('legacy untitled item label is normalized without changing source data',()=
  const item=piece('empty',{name:'Untitled piece',shortName:''});
  assert.equal(itemLabel(item),'Untitled item');assert.equal(item.name,'Untitled piece');
 });
+
+test('try-on grading uses shared theme-aware chips, input and primary button',()=>{
+ const {TryonGradingModal}=require('./TryonGradingModal.tsx');
+ const markup=render(TryonGradingModal,{gradingSet:{id:'synthetic',outfitId:'look',status:'open',createdAt:'',candidates:[{label:'A',imageUrl:'/example.png',failed:false}]},onClose:noop,onSaved:asyncNoop});
+ assert.equal((markup.match(/class="chip"/g)??[]).length,12); // Use, three face, three clothes, five overall
+ assert.match(markup,/class="inp grade-note grade-add-note"/);
+ assert.match(markup,/disabled="" class="btn grade-save"/);
+ assert.doesNotMatch(markup,/(?:color|background):#(?:fff|ffffff|d4d4ce)(?:;|")/i);
+ const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+ assert.match(css,/\.chip\.on\{background:var\(--ink\);color:var\(--paper\)/);
+ assert.match(css,/\.btn\{[^}]*background:var\(--ink\);color:var\(--paper\)/);
+ assert.match(css,/\.grade-note\{[^}]*color:var\(--ink\)/);
+ assert.match(css,/\.grade-save:disabled\{background:var\(--surf2\);color:var\(--mute\)/);
+ // Both theme palettes must maintain readable text, including disabled save and note placeholder.
+ const themes=['light','dark'].map((_,i)=>Object.fromEntries([...css.matchAll(/--(paper|surf|surf2|ink|mute):light-dark\((#[0-9a-f]{6}),(#[0-9a-f]{6})\)/g)].map(m=>[m[1],m[i+2]])));
+ function luminance(hex:string){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[0.2126,0.7152,0.0722][i],0)}
+ for(const theme of themes)for(const [fg,bg] of [['ink','surf'],['paper','ink'],['mute','surf'],['mute','surf2']]){
+   const a=luminance(theme[fg]),b=luminance(theme[bg]);assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5,`${fg}/${bg} contrast`);
+ }
+});

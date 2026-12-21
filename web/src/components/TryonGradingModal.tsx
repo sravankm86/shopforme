@@ -3,6 +3,7 @@
 // REMOVE WITH TRYON_BLIND_GRADING
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './StylistIcons';
+import { Chip } from './StylistUI';
 import type { ClientGradingCandidate, ClientGradingSet } from './types';
 
 type MatchGrade = 'Match' | 'Close' | 'Off';
@@ -138,7 +139,7 @@ export function TryonGradingModal({
           position: 'fixed',
           inset: 0,
           zIndex: 90,
-          background: 'var(--bg, #faf9f6)',
+          background: 'var(--paper)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -151,8 +152,8 @@ export function TryonGradingModal({
             width: 56,
             height: 56,
             borderRadius: '50%',
-            background: 'var(--ink, #171717)',
-            color: '#fff',
+            background: 'var(--ink)',
+            color: 'var(--paper)',
             display: 'grid',
             placeItems: 'center',
           }}
@@ -174,8 +175,8 @@ export function TryonGradingModal({
         position: 'fixed',
         inset: 0,
         zIndex: 90,
-        background: 'var(--bg, #faf9f6)',
-        color: 'var(--ink, #171717)',
+        background: 'var(--paper)',
+        color: 'var(--ink)',
         display: 'flex',
         flexDirection: 'column',
         maxHeight: '100dvh',
@@ -188,8 +189,8 @@ export function TryonGradingModal({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '10px 14px',
-          borderBottom: '1px solid var(--line, #e5e5e0)',
+          padding: 'max(10px, env(safe-area-inset-top)) 14px 10px',
+          borderBottom: '1px solid var(--line)',
           flexShrink: 0,
         }}
       >
@@ -227,13 +228,13 @@ export function TryonGradingModal({
                   width: active ? 12 : 9,
                   height: active ? 12 : 9,
                   borderRadius: '50%',
-                  border: active ? '2px solid var(--ink, #171717)' : '1px solid var(--line, #c8c8c2)',
+                  border: active ? '2px solid var(--ink)' : '1px solid var(--mute)',
                   background: isChosen
-                    ? '#c2415c'
+                    ? 'var(--acc)'
                     : done && !c.failed
-                      ? 'var(--ink, #171717)'
+                      ? 'var(--ink)'
                       : c.failed
-                        ? '#d4d4ce'
+                        ? 'var(--surf2)'
                         : 'transparent',
                   padding: 0,
                   cursor: 'pointer',
@@ -281,7 +282,7 @@ export function TryonGradingModal({
                 maxHeight: '100%',
                 objectFit: 'contain',
                 borderRadius: 10,
-                background: '#f2f1ec',
+                background: 'var(--photo)',
               }}
             />
           ) : (
@@ -291,11 +292,11 @@ export function TryonGradingModal({
                 maxWidth: 280,
                 aspectRatio: '3 / 4',
                 borderRadius: 10,
-                border: '1px dashed var(--line, #ccc)',
+                border: '1px dashed var(--line)',
                 display: 'grid',
                 placeItems: 'center',
                 fontSize: 13,
-                color: 'var(--muted, #666)',
+                color: 'var(--mute)',
               }}
             >
               Image failed to generate
@@ -318,27 +319,12 @@ export function TryonGradingModal({
             {current?.label}
           </span>
           {current && !current.failed && current.imageUrl && (
-            <button
-              type="button"
-              onClick={() => setChosenLabel(current.label)}
-              aria-pressed={chosenLabel === current.label}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                border: chosenLabel === current.label ? '1px solid #c2415c' : '1px solid var(--line, #d4d4ce)',
-                background: chosenLabel === current.label ? '#fdf2f4' : '#fff',
-                color: chosenLabel === current.label ? '#c2415c' : 'var(--ink, #171717)',
-                borderRadius: 999,
-                padding: '4px 12px',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Icon name="heart" size={14} />
+            <Chip on={chosenLabel === current.label} onClick={() => setChosenLabel(current.label)}>
+              <span className={chosenLabel === current.label ? 'grade-chosen-heart' : undefined}>
+                <Icon name="heart" size={16} filled={chosenLabel === current.label} />
+              </span>
               Use
-            </button>
+            </Chip>
           )}
         </div>
       </div>
@@ -364,15 +350,15 @@ export function TryonGradingModal({
               height: 52,
               borderRadius: 6,
               overflow: 'hidden',
-              border: idx === activeIndex ? '2px solid var(--ink, #171717)' : '1px solid var(--line, #d4d4ce)',
-              background: '#f2f1ec',
+              border: idx === activeIndex ? '2px solid var(--ink)' : '1px solid var(--line)',
+              background: 'var(--photo)',
               padding: 0,
               cursor: 'pointer',
               display: 'grid',
               placeItems: 'center',
               fontSize: 11,
               fontWeight: 600,
-              color: 'var(--muted, #666)',
+              color: 'var(--mute)',
             }}
           >
             {!c.failed && c.imageUrl ? (
@@ -403,48 +389,30 @@ export function TryonGradingModal({
             flexShrink: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 56, fontSize: 12, fontWeight: 600, color: 'var(--muted, #666)' }}>Face</span>
+          <div className="grade-row">
+            <span className="grade-label">Face</span>
             {MATCH_OPTIONS.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => updateDraft(current.label, { face: opt })}
-                aria-pressed={draft.face === opt}
-                style={chipStyle(draft.face === opt)}
-              >
+              <Chip key={opt} on={draft.face === opt} onClick={() => updateDraft(current.label, { face: opt })}>
                 {opt}
-              </button>
+              </Chip>
             ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 56, fontSize: 12, fontWeight: 600, color: 'var(--muted, #666)' }}>Clothes</span>
+          <div className="grade-row">
+            <span className="grade-label">Clothes</span>
             {MATCH_OPTIONS.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => updateDraft(current.label, { clothes: opt })}
-                aria-pressed={draft.clothes === opt}
-                style={chipStyle(draft.clothes === opt)}
-              >
+              <Chip key={opt} on={draft.clothes === opt} onClick={() => updateDraft(current.label, { clothes: opt })}>
                 {opt}
-              </button>
+              </Chip>
             ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 56, fontSize: 12, fontWeight: 600, color: 'var(--muted, #666)' }}>Overall</span>
+          <div className="grade-row">
+            <span className="grade-label">Overall</span>
             {OVERALL_OPTIONS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => updateDraft(current.label, { overall: n })}
-                aria-pressed={draft.overall === n}
-                style={chipStyle(draft.overall === n, true)}
-              >
+              <Chip key={n} on={draft.overall === n} onClick={() => updateDraft(current.label, { overall: n })}>
                 {n}
-              </button>
+              </Chip>
             ))}
           </div>
 
@@ -456,30 +424,14 @@ export function TryonGradingModal({
                 onChange={(e) => updateDraft(current.label, { note: e.target.value })}
                 placeholder="Note (optional)"
                 maxLength={240}
-                style={{
-                  width: '100%',
-                  fontSize: 12,
-                  padding: '6px 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--line, #d4d4ce)',
-                  background: '#fff',
-                }}
+                aria-label="Grading note"
+                className="inp grade-note"
               />
             ) : (
               <button
                 type="button"
                 onClick={() => setNoteOpen(true)}
-                style={{
-                  border: '1px dashed var(--line, #c8c8c2)',
-                  background: 'transparent',
-                  borderRadius: 8,
-                  padding: '4px 10px',
-                  fontSize: 12,
-                  color: 'var(--muted, #666)',
-                  cursor: 'pointer',
-                  width: '100%',
-                  textAlign: 'left',
-                }}
+                className="inp grade-note grade-add-note"
               >
                 Add note
               </button>
@@ -489,7 +441,7 @@ export function TryonGradingModal({
       )}
 
       {error && (
-        <div style={{ padding: '2px 14px', fontSize: 12, color: '#b91c1c', textAlign: 'center' }}>
+        <div style={{ padding: '2px 14px', fontSize: 12, color: 'var(--bad)', textAlign: 'center' }}>
           {error}
         </div>
       )}
@@ -498,7 +450,7 @@ export function TryonGradingModal({
       <div
         style={{
           padding: '8px 14px max(12px, env(safe-area-inset-bottom))',
-          borderTop: '1px solid var(--line, #e5e5e0)',
+          borderTop: '1px solid var(--line)',
           flexShrink: 0,
         }}
       >
@@ -506,20 +458,7 @@ export function TryonGradingModal({
           type="button"
           onClick={() => void handleSave()}
           disabled={!canSave}
-          style={{
-            width: '100%',
-            maxWidth: 460,
-            margin: '0 auto',
-            display: 'block',
-            padding: '12px 16px',
-            borderRadius: 10,
-            border: 'none',
-            background: canSave ? 'var(--ink, #171717)' : '#d4d4ce',
-            color: canSave ? '#fff' : '#666',
-            fontSize: 14,
-            fontWeight: 600,
-            cursor: canSave ? 'pointer' : 'not-allowed',
-          }}
+          className="btn grade-save"
         >
           {saving ? 'Saving…' : 'Save grades'}
         </button>
@@ -528,18 +467,3 @@ export function TryonGradingModal({
   );
 }
 
-function chipStyle(selected: boolean, compact = false): React.CSSProperties {
-  return {
-    flex: compact ? 1 : undefined,
-    minWidth: compact ? 0 : 62,
-    padding: compact ? '6px 0' : '6px 12px',
-    borderRadius: 999,
-    border: selected ? '1px solid var(--ink, #171717)' : '1px solid var(--line, #d4d4ce)',
-    background: selected ? 'var(--ink, #171717)' : '#fff',
-    color: selected ? '#fff' : 'var(--ink, #171717)',
-    fontSize: 12,
-    fontWeight: 600,
-    cursor: 'pointer',
-    textAlign: 'center',
-  };
-}

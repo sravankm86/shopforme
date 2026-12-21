@@ -628,3 +628,15 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 
 .stylist .ifm .r1 .ph{grid-template: minmax(0,1fr) / minmax(0,1fr)}
 .stylist .ifm .r1 .ph img{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain}
+
+/* Blind try-on grading uses the same palette and controls as the Stylist sheets. */
+.stylist .tryon-grade-screen .grade-row{display:flex;align-items:center;gap:6px}
+.stylist .tryon-grade-screen .grade-label{flex:0 0 56px;font-size:13px;font-weight:500;color:var(--mute)}
+.stylist .tryon-grade-screen .grade-row .chip{flex:1;min-width:0;justify-content:center;padding:0 4px}
+.stylist .tryon-grade-screen .grade-chosen-heart{color:var(--acc)}
+.stylist .tryon-grade-screen .grade-note{height:38px;padding:0 12px;color:var(--ink);font-size:16px}
+.stylist .tryon-grade-screen .grade-note::placeholder{color:var(--mute);opacity:1}
+.stylist .tryon-grade-screen .grade-add-note{text-align:left;color:var(--mute);font-size:14px}
+.stylist .tryon-grade-screen .grade-save{max-width:460px;margin:0 auto}
+.stylist .tryon-grade-screen .grade-save:disabled{background:var(--surf2);color:var(--mute);opacity:1}
+.stylist .tryon-grade-screen button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
