@@ -305,6 +305,7 @@ export async function POST(req: NextRequest) {
         weather: data.weather ?? null,
         anchorItemId: data.anchorItemId ?? null,
         count: data.count ?? null,
+        autoTryon: data.autoTryon ?? false,
         note: data.note?.trim() ?? '',
         trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
         force: data.job === 'judge_watchlist',
