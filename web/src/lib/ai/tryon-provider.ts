@@ -1,4 +1,3 @@
-// REMOVE WITH TRYON_BLIND_GRADING
 // Unified try-on candidate provider interface so Gemini, Meta Muse, and future
 // fallbacks (e.g. gemini-3-pro-image, OpenAI GPT Image 2.6) slot in cleanly.
 import { costUsd, type GeminiUsage } from './gemini.ts';

@@ -145,8 +145,19 @@ function hasKeyForModel(key: TryonModelKey, env: NodeJS.ProcessEnv): boolean {
   return Boolean(env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || env.GEMINI_API_KEY?.trim());
 }
 
+/**
+ * Dec 21: Sravan locked try-on to Muse Image 2 after the blind tests (Muse beat Nano Banana 3
+ * and GPT Image 2.6 in every graded pair). New try-on grading sets are off even while
+ * TRYON_BLIND_GRADING=1 keeps Admin showing the earlier grades. Set TRYON_GRADING_RESTART=1
+ * to run a new try-on test.
+ */
+export function isTryonGradingRestarted(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.TRYON_GRADING_RESTART === '1';
+}
+
 export function isTryonGradingAvailable(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!isTryonGradingKillSwitchOn(env)) return false;
+  if (!isTryonGradingRestarted(env)) return false;
   const [a, b] = getTryonGradePair(env);
   return hasKeyForModel(a, env) && hasKeyForModel(b, env);
 }

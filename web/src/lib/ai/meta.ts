@@ -1,4 +1,4 @@
-// REMOVE WITH TRYON_BLIND_GRADING
+// Meta Muse image client: the production try-on model since Dec 21 (Muse Image 2).
 // Meta Model API image edit provider for Muse Image 2 (`muse-image-2.0`).
 // Server-only: META_MODEL_API_KEY is never logged or exposed to the client.
 
@@ -39,6 +39,11 @@ export class MetaImageError extends Error {
  * then garment photos in priority order (warm layer is already ordered first),
  * then any previous attempt image if space remains.
  */
+/** True for Meta Muse image models (e.g. muse-image-2.0), which the try-on job sends to Meta. */
+export function isMetaImageModel(model: string): boolean {
+  return /^muse-image-/.test(model.trim());
+}
+
 export function selectMetaInputImages(
   images: MetaInputImage[],
   max = META_MAX_INPUT_IMAGES,
