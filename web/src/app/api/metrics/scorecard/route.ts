@@ -23,6 +23,7 @@ export async function GET() {
     watchlistRows,
     discoverRows,
     tryonRows,
+    tryonRunRows,
     latestDistribution,
     latestCorrelation,
     harvestCounts,
@@ -97,13 +98,22 @@ export async function GET() {
     memberIds.length
       ? db.execute(sql`
           SELECT prompt_version,
-                 SUM(total_runs)::int AS total_runs,
-                 SUM(failed_runs)::int AS failed_runs,
                  SUM(first_try_seen)::int AS first_try_seen,
                  SUM(first_try_accepted)::int AS first_try_accepted,
                  SUM(fix_attempts_seen)::int AS fix_attempts_seen,
                  SUM(fix_attempts_accepted)::int AS fix_attempts_accepted
             FROM v_metric_tryon
+           WHERE ${userIdAnySql(memberIds)}
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(total_runs)::int AS total_runs,
+                 SUM(failed_runs)::int AS failed_runs
+            FROM v_metric_tryon_runs
            WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
@@ -158,6 +168,7 @@ export async function GET() {
     watchlistRows,
     discoverRows,
     tryonRows,
+    tryonRunRows,
     latestDistribution,
     latestCorrelation,
     harvestCounts,
@@ -173,12 +184,46 @@ export async function GET() {
     watchlistRows,
     discoverRows,
     tryonRows,
+    tryonRunRows,
     latestDistribution,
     latestCorrelation,
     harvestCounts,
     pendingPolicies,
     rollouts,
   } = data;
+
+  const tryonByVersion = new Map<string, Record<string, unknown>>();
+  for (const r of tryonRunRows.rows as Record<string, unknown>[]) {
+    const pv = String(r.prompt_version ?? '');
+    tryonByVersion.set(pv, {
+      prompt_version: pv,
+      total_runs: Number(r.total_runs) || 0,
+      failed_runs: Number(r.failed_runs) || 0,
+      first_try_seen: 0,
+      first_try_accepted: 0,
+      fix_attempts_seen: 0,
+      fix_attempts_accepted: 0,
+    });
+  }
+  for (const r of tryonRows.rows as Record<string, unknown>[]) {
+    const pv = String(r.prompt_version ?? '');
+    const cur = tryonByVersion.get(pv) ?? {
+      prompt_version: pv,
+      total_runs: 0,
+      failed_runs: 0,
+      first_try_seen: 0,
+      first_try_accepted: 0,
+      fix_attempts_seen: 0,
+      fix_attempts_accepted: 0,
+    };
+    tryonByVersion.set(pv, {
+      ...cur,
+      first_try_seen: Number(r.first_try_seen) || 0,
+      first_try_accepted: Number(r.first_try_accepted) || 0,
+      fix_attempts_seen: Number(r.fix_attempts_seen) || 0,
+      fix_attempts_accepted: Number(r.fix_attempts_accepted) || 0,
+    });
+  }
 
   const distPayload = (latestDistribution[0]?.payload ?? {}) as { flaggedSlices?: unknown[] };
   const corrPayload = (latestCorrelation[0]?.payload ?? {}) as { entries?: unknown[] };
@@ -193,7 +238,7 @@ export async function GET() {
       build_outfits: outfitRows.rows,
       judge_watchlist: watchlistRows.rows,
       discover_shopping: discoverRows.rows,
-      generate_tryon: tryonRows.rows,
+      generate_tryon: [...tryonByVersion.values()],
     },
     costGuardrail: costRows.rows,
     flaggedSlices: distPayload.flaggedSlices ?? [],

@@ -11,6 +11,7 @@ const ALLOWED_VIEWS: Record<string, { hasJob: boolean; hasPromptVersion: boolean
   v_metric_watchlist_judge: { hasJob: true, hasPromptVersion: true },
   v_metric_discover_shopping: { hasJob: true, hasPromptVersion: true },
   v_metric_tryon: { hasJob: true, hasPromptVersion: true },
+  v_metric_tryon_runs: { hasJob: true, hasPromptVersion: true },
   v_metric_tryon_tag_share: { hasJob: false, hasPromptVersion: true },
   v_metric_cost_guardrail: { hasJob: true, hasPromptVersion: true },
 };
@@ -21,6 +22,7 @@ const VIEW_ALIASES: Record<string, string> = {
   watchlist: 'v_metric_watchlist_judge',
   discover: 'v_metric_discover_shopping',
   tryon: 'v_metric_tryon',
+  tryon_runs: 'v_metric_tryon_runs',
   tryon_tags: 'v_metric_tryon_tag_share',
   cost: 'v_metric_cost_guardrail',
 };

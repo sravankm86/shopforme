@@ -62,7 +62,11 @@ test('scorecard and correlation queries only reference columns defined by v_metr
     },
     v_metric_tryon: {
       sql: tryonSql,
-      cols: ['prompt_version', 'category', 'total_runs', 'failed_runs', 'first_try_seen', 'first_try_accepted', 'fix_attempts_seen', 'fix_attempts_accepted', 'user_id', 'week'],
+      cols: ['prompt_version', 'category', 'pattern_type', 'first_try_seen', 'first_try_accepted', 'fix_attempts_seen', 'fix_attempts_accepted', 'user_id', 'week'],
+    },
+    v_metric_tryon_runs: {
+      sql: tryonSql,
+      cols: ['week', 'model', 'prompt_version', 'job', 'user_id', 'total_runs', 'failed_runs', 'failure_rate'],
     },
   };
 
@@ -73,6 +77,17 @@ test('scorecard and correlation queries only reference columns defined by v_metr
     }
   }
 
+  // Also ensure the standalone split migration defines the exact same views cleanly
+  const splitSql = loadViewSql('schema/migrations/split_tryon_runs_view.sql');
+  const splitRunsCols = viewColumnsFromSql(splitSql, 'v_metric_tryon_runs');
+  for (const col of ['week', 'model', 'prompt_version', 'job', 'user_id', 'total_runs', 'failed_runs', 'failure_rate']) {
+    assert.ok(splitRunsCols.has(col), `Column "${col}" missing from split v_metric_tryon_runs`);
+  }
+  const tryonCols = viewColumnsFromSql(tryonSql, 'v_metric_tryon');
+  assert.ok(!tryonCols.has('total_runs'), 'v_metric_tryon must not include total_runs');
+  assert.ok(!tryonCols.has('failed_runs'), 'v_metric_tryon must not include failed_runs');
+  assert.ok(!tryonCols.has('failure_rate'), 'v_metric_tryon must not include failure_rate');
+
   // Ensure the buggy legacy names are gone from scorecard and correlation sources
   const scorecardSrc = readFileSync(join(repoRoot, 'web/src/app/api/metrics/scorecard/route.ts'), 'utf8');
   const corrSrc = readFileSync(join(repoRoot, 'web/src/inngest/eval-loop-jobs.ts'), 'utf8');
@@ -80,4 +95,5 @@ test('scorecard and correlation queries only reference columns defined by v_metr
   assert.doesNotMatch(scorecardSrc, /SUM\(agreed_count\)/);
   assert.doesNotMatch(scorecardSrc, /SUM\(saved_picks\)/);
   assert.doesNotMatch(corrSrc, /SUM\(agreed_count\)/);
+  assert.match(scorecardSrc, /FROM v_metric_tryon_runs/);
 });

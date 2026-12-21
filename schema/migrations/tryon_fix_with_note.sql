@@ -67,7 +67,26 @@ FROM ai_outputs o
 LEFT JOIN ai_runs r ON r.id = o.run_id
 WHERE o.kind = 'tryon_image';
 
--- 5. Updated v_metric_tryon (replaces redo_rate with fix metrics)
+-- 5a. Try-on run counts (one row per week, model, prompt_version, job, user_id)
+CREATE OR REPLACE VIEW v_metric_tryon_runs AS
+SELECT
+  date_trunc('week', r.created_at)::date AS week,
+  r.model,
+  r.prompt_version,
+  r.job,
+  r.user_id,
+  COUNT(*)::int AS total_runs,
+  COUNT(*) FILTER (WHERE r.status IN ('no_output', 'failed'))::int AS failed_runs,
+  ROUND(
+    COUNT(*) FILTER (WHERE r.status IN ('no_output', 'failed'))::numeric
+    / NULLIF(COUNT(*), 0),
+    4
+  ) AS failure_rate
+FROM ai_runs r
+WHERE r.job = 'generate_tryon'
+GROUP BY date_trunc('week', r.created_at)::date, r.model, r.prompt_version, r.job, r.user_id;
+
+-- 5b. Updated v_metric_tryon (per-category/pattern_type output metrics only; no run_stats join)
 DROP VIEW IF EXISTS v_metric_tryon;
 CREATE OR REPLACE VIEW v_metric_tryon AS
 WITH tryon_base AS (
@@ -107,19 +126,6 @@ accepted_chains AS (
   FROM tryon_base
   WHERE is_seen AND NOT has_fix
 ),
-run_stats AS (
-  SELECT
-    date_trunc('week', r.created_at)::date AS week,
-    r.model,
-    r.prompt_version,
-    r.job,
-    r.user_id,
-    COUNT(*)::int AS total_runs,
-    COUNT(*) FILTER (WHERE r.status IN ('no_output', 'failed'))::int AS failed_runs
-  FROM ai_runs r
-  WHERE r.job = 'generate_tryon'
-  GROUP BY date_trunc('week', r.created_at)::date, r.model, r.prompt_version, r.job, r.user_id
-),
 output_stats AS (
   SELECT
     week, model, prompt_version, job, user_id, source, category, pattern_type,
@@ -139,17 +145,14 @@ chain_stats AS (
   GROUP BY week, model, prompt_version, job, user_id, source, category, pattern_type
 )
 SELECT
-  COALESCE(rs.week, os.week) AS week,
-  COALESCE(rs.model, os.model) AS model,
-  COALESCE(rs.prompt_version, os.prompt_version) AS prompt_version,
-  COALESCE(rs.job, os.job) AS job,
-  COALESCE(os.user_id, rs.user_id) AS user_id,
+  os.week,
+  os.model,
+  os.prompt_version,
+  os.job,
+  os.user_id,
   COALESCE(os.source, 'tryon') AS source,
   os.category,
   os.pattern_type,
-  COALESCE(rs.total_runs, 0) AS total_runs,
-  COALESCE(rs.failed_runs, 0) AS failed_runs,
-  ROUND(COALESCE(rs.failed_runs, 0)::numeric / NULLIF(rs.total_runs, 0), 4) AS failure_rate,
   COALESCE(os.first_try_seen, 0) AS first_try_seen,
   COALESCE(os.first_try_accepted, 0) AS first_try_accepted,
   ROUND(COALESCE(os.first_try_accepted, 0)::numeric / NULLIF(os.first_try_seen, 0), 4) AS first_try_accept_rate,
@@ -158,13 +161,7 @@ SELECT
   ROUND(COALESCE(os.fix_attempts_accepted, 0)::numeric / NULLIF(os.fix_attempts_seen, 0), 4) AS fix_success_rate,
   cs.avg_attempts_to_accept,
   cs.p90_attempts_to_accept
-FROM run_stats rs
-FULL OUTER JOIN output_stats os
-  ON rs.week = os.week
- AND rs.model = os.model
- AND rs.prompt_version = os.prompt_version
- AND rs.job = os.job
- AND rs.user_id = os.user_id
+FROM output_stats os
 LEFT JOIN chain_stats cs
   ON cs.week = os.week
  AND cs.model = os.model

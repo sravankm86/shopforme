@@ -18,6 +18,7 @@ const REQUIRED_VIEWS = [
   'v_metric_watchlist_judge',
   'v_metric_discover_shopping',
   'v_metric_tryon',
+  'v_metric_tryon_runs',
   'v_metric_tryon_tag_share',
   'v_metric_cost_guardrail',
 ] as const;
