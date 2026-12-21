@@ -68,6 +68,8 @@ test('four ranked chips remain visible, and a weather-restricted occasion presel
  const markup=render(GenerateSheet,{scenarios,items,initialScenario:'sc',initialWeather:'Cold',onClose:noop,trigger:asyncNoop});
  assert.match(markup,/aria-pressed="true"[^>]*>[^<]*<svg/);
  assert.match(markup,/aria-pressed="false" disabled=""/);
+ assert.match(markup,/type="range" min="1" max="5"[^>]*value="2"/);
+ assert.match(markup,/Note \(optional\)/);assert.doesNotMatch(markup,/Styling context/);
  const opts=Array.from({length:5},(_,i)=>({id:String(i),label:'Category'+i,count:10-i}));
  const chips=render(FilterChips,{options:opts,selected:'',onChange:noop});
  assert.match(chips,/Category3/);assert.doesNotMatch(chips,/Category4/);assert.match(chips,/More/);

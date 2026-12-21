@@ -4,10 +4,11 @@ import { Icon } from './StylistIcons';
 import { CardDrawing,Chip,Overlay,Photo,itemLabel,itemMedia,itemText,matchText,request,sortedMedia,wardrobeVisible } from './StylistUI';
 import { uploadMediaFile } from './format';
 import { groupOccasions,occasionGroup,occasionGroupId,resolveOccasion,groupedWeather,occasionCandidates,occasionContext } from './occasion-groups';
+import {anchorWeather,generationPlan,type GenerationWeather,type GenerationTarget} from './generation-plan';
 import { GARMENT_CATEGORIES,GARMENT_LAYERS,REJECTION_REASONS,type ActivityRecord,type ItemRecord,type MemberRecord,type OutfitRecord,type OutfitEdge,type ScenarioRecord,type ItemStage,type PieceStatus } from './types';
 import { manualOutfitPieceIssue,manualOutfitPieceWarnings } from '../lib/manual-outfit-validation';
 
-export type Trigger=(job:string,extra?:Record<string,unknown>)=>Promise<string>;
+export type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
 const statuses:PieceStatus[]=['Unconfirmed','Kept','Return started','Returned','Worn out','Outgrown','Passed on','Out of style'];
 export const retireReasons:PieceStatus[]=['Outgrown','Worn out','Returned','Passed on','Out of style'];
 const fixes=['Face changed','Color','Print','Fit','Item missing','Item added','Other'];
@@ -44,18 +45,26 @@ export function TryonSheet({onClose,onSubmit}:{onClose:()=>void;onSubmit:(note:s
  const [note,setNote]=useState(''),[tags,setTags]=useState<string[]>([]);const {busy,error,run}=useSubmit(onClose);
  return <Overlay title="New try-on" onClose={onClose}><div className="sub">Pick what was wrong with this one, or leave it blank for a fresh take.</div><Choices values={opts(fixes)} selected={tags} onClick={v=>setTags(toggle(tags,v))}/><textarea className="inp" style={{marginTop:12}} value={note} placeholder="The shirt should be pale blue, not white" aria-label="Fix note" maxLength={2000} onChange={e=>setNote(e.target.value)}/><Err text={error}/><div className="btns"><button className="btn" disabled={busy} onClick={()=>run(()=>onSubmit(note,tags))}><Icon name="spark" size={18}/>Generate</button></div></Overlay>
 }
-export function GenerateSheet({scenarios,items,initialAnchor,initialScenario='',initialWeather='All',onClose,trigger}:{scenarios:ScenarioRecord[];items:ItemRecord[];initialAnchor?:ItemRecord;initialScenario?:string;initialWeather?:string;onClose:()=>void;trigger:Trigger}){
- const [occasion,setOccasion]=useState(occasionGroupId(scenarios,initialScenario)),[weather,setWeather]=useState(initialWeather==='All'?'':initialWeather),[anchor,setAnchor]=useState(initialAnchor),[count,setCount]=useState(5),[note,setNote]=useState(''),[picking,setPicking]=useState(false),[query,setQuery]=useState('');
- const [contextId,setContextId]=useState('');const {busy,error,run}=useSubmit(onClose);const watched=anchor?.stage==='watchlist';const lockedWeather=occasionWeather(scenarios,occasion);const effectiveWeather=lockedWeather??weather;const split=(occasionGroup(scenarios,occasion)?.variants.length??0)>1;const resolved=resolveOccasion(scenarios,occasion,effectiveWeather,contextId);
+export function GenerateSheet({scenarios,items,initialAnchor,initialScenario='',initialWeather='All',onClose,trigger,triggerBuild}:{scenarios:ScenarioRecord[];items:ItemRecord[];initialAnchor?:ItemRecord;initialScenario?:string;initialWeather?:string;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string)=>Promise<unknown>}){
+ const initialBand=occasionWeather(scenarios,initialScenario);
+ const [occasions,setOccasions]=useState<string[]>(initialScenario?[occasionGroupId(scenarios,initialScenario)]:[]),[weather,setWeather]=useState<GenerationWeather[]>(anchorWeather(initialAnchor).length===1?anchorWeather(initialAnchor):initialBand?[initialBand]:initialWeather==='Hot'||initialWeather==='Cold'?[initialWeather]:[]),[anchor,setAnchor]=useState(initialAnchor),[count,setCount]=useState(2),[note,setNote]=useState(''),[picking,setPicking]=useState(false),[query,setQuery]=useState('');
+ const {busy,error,run}=useSubmit(onClose);const watched=anchor?.stage==='watchlist';
+ const groupBands=occasions.map(id=>occasionWeather(scenarios,id));
+ const allowed=anchorWeather(anchor).filter(w=>!occasions.length||groupBands.some(b=>!b||b===w));
+ const available=weather.filter(w=>allowed.includes(w));
+ const targets=generationPlan(scenarios,occasions,available,watched?2:count,watched?undefined:anchor);
+ const chooseOccasion=(id:string)=>{const next=watched?(occasions.includes(id)?[]:[id]):toggle(occasions,id);setOccasions(next);const bands=next.map(g=>occasionWeather(scenarios,g));if(bands.length&&bands.every(b=>b===bands[0])&&bands[0]&&anchorWeather(anchor).includes(bands[0]))setWeather([bands[0]])};
+ const setItem=(i?:ItemRecord)=>{setAnchor(i);if(anchorWeather(i).length===1)setWeather(anchorWeather(i));setPicking(false)};
+ const both=available.length===2;
  return <Overlay title={picking?'Build around an item':'Generate outfits'} onClose={picking?()=>setPicking(false):onClose}>
- {picking?<><input className="inp" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search items"/><div className="g4" style={{marginTop:12}}>{items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'&&matchText(itemText(i),query)&&(!effectiveWeather||i.weatherMode==='All'||i.weatherMode===effectiveWeather)).map(i=><button className="pc" key={i.id} aria-label={itemLabel(i)} onClick={()=>{setAnchor(i);setPicking(false)}}><Photo id={itemMedia(i)}/></button>)}</div><button className="btn ghost" onClick={()=>{setAnchor(undefined);setPicking(false)}}>Any item</button></>:<>
- <div className="lbl" style={{marginTop:0}}>Occasion</div><Choices values={scOpts(scenarios)} selected={[occasion]} onClick={v=>{const next=occasion===v?'':v;setOccasion(next);setContextId('');const band=occasionWeather(scenarios,next);if(band)setWeather(band)}}/>
- {(!watched||split)&&<><div className="lbl">Weather</div><Choices values={['Hot','Cold'].map(v=>({value:v,label:<><Icon name={v==='Hot'?'sun':'snow'} size={16}/>{v}</>}))} selected={[effectiveWeather]} locked={lockedWeather} onClick={v=>setWeather(weather===v?'':v)}/></>}
- <ContextChoice scenarios={occasionCandidates(scenarios,occasion,effectiveWeather)} selected={contextId} onChange={setContextId}/>
+ {picking?<><input className="inp" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search items"/><div className="g4" style={{marginTop:12}}>{items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'&&matchText(itemText(i),query)).map(i=><button className="pc" key={i.id} aria-label={itemLabel(i)} onClick={()=>setItem(i)}><Photo id={itemMedia(i)}/></button>)}</div><button className="btn ghost" onClick={()=>setItem(undefined)}>Any item</button></>:<>
+ <div className="lbl" style={{marginTop:0}}>Occasion</div><Choices values={scOpts(scenarios)} selected={occasions} onClick={chooseOccasion}/>
+ <div className="lbl">Weather</div><div className="wrap">{(['Hot','Cold'] as const).map(w=><Chip key={w} on={available.includes(w)} disabled={!allowed.includes(w)} onClick={()=>setWeather(old=>watched?[w]:old.includes(w)?old.filter(x=>x!==w):[...old,w])}><Icon name={w==='Hot'?'sun':'snow'} size={16}/>{w}</Chip>)}{!watched&&<Chip on={both} disabled={allowed.length<2} onClick={()=>setWeather(both?[]:['Hot','Cold'])}>Both</Chip>}</div>
  <div className="lbl">Build around</div><button className="pick1" disabled={watched} onClick={()=>setPicking(true)}>{anchor?<span className="pc"><Photo id={itemMedia(anchor)}/></span>:<span className="pl"><Icon name="plus"/></span>}<span>{anchor?itemLabel(anchor):'Any item'}<small>{watched?'Watched item':anchor?'Tap to change':'Optional'}</small></span></button>
- <div className="lbl">How many</div>{watched?<span className="chip on">2</span>:<Choices values={opts(['3','5','10'])} selected={[String(count)]} onClick={v=>setCount(Number(v))}/>}
- {!watched&&<><div className="lbl">Note</div><textarea className="inp" style={{height:64}} placeholder="Keep it dressy, no sneakers" value={note} onChange={e=>setNote(e.target.value)} maxLength={1000}/></>}
- <Err text={error}/><div className="btns"><button className="btn" disabled={busy||!resolved||(!watched&&!effectiveWeather)} onClick={()=>run(()=>watched?trigger('judge_watchlist',{itemId:anchor!.id,scenarioId:resolved!.id}):trigger('build_outfits',{scenarioId:resolved!.id,weather:effectiveWeather,anchorItemId:anchor?.id,count,note}))}><Icon name="spark" size={18}/>Generate outfits</button></div></>}
+ <label className="lbl count-label" htmlFor="outfit-count">How many outfits <strong>{watched?2:count}</strong></label>{!watched&&<div className="count-slider"><input id="outfit-count" type="range" min={1} max={5} step={1} value={count} onChange={e=>setCount(Number(e.target.value))} aria-label="Total outfits"/><div><span>1</span><span>5</span></div></div>}
+ {!watched&&<><div className="lbl">Note (optional)</div><textarea className="inp" style={{height:64}} placeholder="Keep it dressy, no sneakers" value={note} onChange={e=>setNote(e.target.value)} maxLength={1000}/></>}
+ {occasions.length>0&&available.length>0&&!targets.length&&<Err text="Choose a weather that matches the selected occasion and item."/>}
+ <Err text={error}/><div className="btns"><button className="btn" disabled={busy||!targets.length} onClick={()=>run(()=>watched?trigger('judge_watchlist',{itemId:anchor!.id,scenarioId:targets[0].scenarioId}):triggerBuild(targets,anchor,note.trim()))}><Icon name="spark" size={18}/>Generate outfits</button></div></>}
  </Overlay>
 }
 export function FindSheet({member,scenarios,onClose,trigger}:{member:MemberRecord;scenarios:ScenarioRecord[];onClose:()=>void;trigger:Trigger}){

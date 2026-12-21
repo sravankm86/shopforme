@@ -160,7 +160,7 @@ test('discover prompts: hard filters, preferences, thin categories, and zero gap
   assert.ok(!('gap' in DiscoveryPickSchemaV2.shape));
 });
 
-test('build_outfits inputs: TriggerSchema validates weather, anchorItemId, count (3/5/10), note', () => {
+test('build_outfits inputs: TriggerSchema validates weather, anchorItemId, count (1–5, legacy 10), note', () => {
   const ok = TriggerSchema.safeParse({
     userId: USER_ID,
     job: 'build_outfits',
@@ -186,9 +186,10 @@ test('build_outfits inputs: TriggerSchema validates weather, anchorItemId, count
     userId: USER_ID,
     job: 'build_outfits',
     scenarioId: SCENARIO_ID,
-    count: 4,
+    count: 6,
   });
   assert.equal(badCount.success, false);
+  for (const count of [1,2,3,4,5]) assert.equal(TriggerSchema.safeParse({userId:USER_ID,job:"build_outfits",scenarioId:SCENARIO_ID,count}).success,true);
 });
 
 test('build_outfits prompt: enforces anchor, count, weather override, note, and cap block', () => {
