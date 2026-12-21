@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -841,6 +842,26 @@ export const easyIntakeJob = inngest.createFunction(
 // 2. Build Outfits (Job 1) with deterministic preflightCandidates gate
 // ───────────────────────────────────────────────────────────────────────────
 
+/** Queue a durable classic try-on for each newly created, still-visible outfit. */
+async function autoTryonEvents(parentRunId:string,householdId:string,userId:string) {
+  const db=getDb();
+  const [parent]=await db.select({payload:activityLog.payload,status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,parentRunId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
+  const payload=parent?.payload as {autoTryon?:boolean;createdOutfitIds?:string[]}|undefined;
+  if(!payload?.autoTryon||!['succeeded','partial'].includes(parent?.status??'')||!payload.createdOutfitIds?.length)return [];
+  const rows=await db.select({id:outfits.id,isLocked:outfits.isLocked,isRejected:outfits.isRejected,isRetired:outfits.isRetired}).from(outfits).where(and(eq(outfits.householdId,householdId),eq(outfits.userId,userId),inArray(outfits.id,payload.createdOutfitIds)));
+  const events=[];
+  for(const row of rows){
+    if(row.isLocked||row.isRejected||row.isRetired)continue;
+    const hex=createHash('sha256').update('auto-tryon:'+parentRunId+':'+row.id).digest('hex');
+    const id=[hex.slice(0,8),hex.slice(8,12),'4'+hex.slice(13,16),'8'+hex.slice(17,20),hex.slice(20,32)].join('-');
+    const [existing]=await db.select({id:activityLog.id}).from(activityLog).where(and(eq(activityLog.householdId,householdId),eq(activityLog.userId,userId),eq(activityLog.outfitId,row.id),eq(activityLog.jobName,'generate_tryon'),inArray(activityLog.status,['queued','running']))).limit(1);
+    if(existing&&existing.id!==id)continue;
+    await db.insert(activityLog).values({id,householdId,userId,kind:'agent_run',status:'queued',title:'Generate AI try-on',jobName:'generate_tryon',triggerSource:'auto',outfitId:row.id,payload:{parentRunId,tryonMode:'classic'}}).onConflictDoNothing({target:activityLog.id});
+    events.push({id,name:'wardrobe/tryon.generate' as const,data:{runId:id,householdId,userId,outfitId:row.id,trigger:'auto',tryonMode:'classic'}});
+  }
+  return events;
+}
+
 export const buildOutfitsJob = inngest.createFunction(
   { id: 'build-outfits', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('build_outfits') },
   { event: 'wardrobe/outfits.build' },
@@ -1162,7 +1183,7 @@ export const buildOutfitsJob = inngest.createFunction(
           step.run('generate-model-b', () => runOneModel('B', compareModels.B)),
         ]);
 
-        return await step.run('merge-and-save-compare-outfits', async () => {
+        const compareResult=await step.run('merge-and-save-compare-outfits', async () => {
           const merged = mergeAndDedupeCompareLooks(resA.accepted, resB.accepted);
           const shuffled = seededShuffle(merged, compareGroupId);
           const insertedIds: string[] = [];
@@ -1273,6 +1294,9 @@ export const buildOutfitsJob = inngest.createFunction(
 
           return { createdCount: insertedIds.length, rejectedCount: totalFiltered };
         });
+        const events=await step.run('queue-auto-tryons',()=>autoTryonEvents(runId,householdId,userId));
+        if(events.length)await step.sendEvent('dispatch-auto-tryons',events);
+        return compareResult;
       }
 
       const result = await step.run('generate-and-validate-outfits', async () => {
@@ -1545,6 +1569,8 @@ export const buildOutfitsJob = inngest.createFunction(
         return { createdCount: insertedIds.length, rejectedCount: totalFiltered };
       });
 
+      const events=await step.run('queue-auto-tryons',()=>autoTryonEvents(runId,householdId,userId));
+      if(events.length)await step.sendEvent('dispatch-auto-tryons',events);
       return result;
     } catch (err) {
       // Inngest owns retries; onFailure records only a terminal error.
@@ -1776,6 +1802,8 @@ export const judgeWatchlistJob = inngest.createFunction(
         return { createdCount: createdIds.length };
       });
 
+      const events=await step.run('queue-auto-tryons',()=>autoTryonEvents(runId,householdId,userId));
+      if(events.length)await step.sendEvent('dispatch-auto-tryons',events);
       return outcome;
     } catch (err) {
       // Inngest owns retries; onFailure records only a terminal error.
