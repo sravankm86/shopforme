@@ -48,7 +48,7 @@ export const PROMPT_VERSIONS = {
   build_outfits: 'outfits-v2',
   judge_watchlist: 'watchlist-v3',
   discover_shopping: 'discovery-v2',
-  generate_tryon: 'tryon-v1',
+  generate_tryon: 'tryon-v2',
 } as const;
 
 export function priceBand(priceCents: number | null | undefined): string {

@@ -44,6 +44,7 @@ import {
   buildDiscoveryPromptByVersion,
   buildIntakePromptByVersion,
   buildOutfitPromptByVersion,
+  buildTryonPartsByVersion,
   buildWatchlistPromptByVersion,
 } from '@/lib/ai/prompt-registry';
 import {
@@ -1301,11 +1302,20 @@ export const generateTryonJob = inngest.createFunction(
 
         const refInlineParts: { inline_data: { mime_type: string; data: string } }[] = [];
         for (const ref of refPhotos.slice(0, 3)) {
-          if (ref.storageUrl.startsWith('http')) continue;
+          if (ref.storageUrl.startsWith('http')) {
+            throw new Error(
+              'Reference photo is stored as an external URL and could not be loaded as a private R2 object. Re-upload 3 reference photos in Settings.',
+            );
+          }
           const obj = await getObjectBuffer(ref.storageUrl);
           refInlineParts.push({
             inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
           });
+        }
+        if (refInlineParts.length < 3) {
+          throw new Error(
+            `Expected 3 loaded reference photos for try-on, got ${refInlineParts.length}. Check reference photos in Settings before regenerating.`,
+          );
         }
 
         // G: On fix runs, find previous image & target its specific layer (sortOrder 0=Base, 1=Warm)
@@ -1378,6 +1388,7 @@ export const generateTryonJob = inngest.createFunction(
         }, null);
         const rollout = await resolveJobRollout({
           householdId,
+          userId,
           job: 'generate_tryon',
           defaultPromptVersion: PROMPT_VERSIONS.generate_tryon,
           defaultModel: tryonModel,
@@ -1392,16 +1403,26 @@ export const generateTryonJob = inngest.createFunction(
         for (const spec of layerSpecs) {
           const specItemIds = new Set(spec.layerEdges.map((e) => e.itemId));
           const specPieces = pieceRows.filter((p) => specItemIds.has(p.id));
-          const inlineParts = [...refInlineParts];
+          const garmentInputs: {
+            category: string;
+            brandName: string | null;
+            name: string;
+            image: { inline_data: { mime_type: string; data: string } } | null;
+          }[] = [];
           for (const p of specPieces) {
             const media = primaryByItem.get(p.id);
-            if (!media || media.storageUrl.startsWith('http')) continue;
+            if (!media || media.storageUrl.startsWith('http')) {
+              garmentInputs.push({ category: p.category, brandName: p.brandName, name: p.name, image: null });
+              continue;
+            }
             const obj = await getObjectBuffer(media.storageUrl);
-            inlineParts.push({
-              inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
+            garmentInputs.push({
+              category: p.category,
+              brandName: p.brandName,
+              name: p.name,
+              image: { inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') } },
             });
           }
-          if (prevInlinePart) inlineParts.push(prevInlinePart);
 
           const pieceDesc = spec.layerEdges
             .map((e) => {
@@ -1426,10 +1447,20 @@ export const generateTryonJob = inngest.createFunction(
               : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
-              ? `\n\nFIX INSTRUCTIONS (The LAST attached image is the previous attempt #${Math.max(1, attemptNumber - 1)} that had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
+              ? `\n\nFIX INSTRUCTIONS (The PREVIOUS ATTEMPT image had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
                 (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
                 (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
               : '';
+
+          const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
+            pieceDesc,
+            layerNote,
+            stylingDirection: outfit.rejectReason || null,
+            fixInstruction,
+            refImages: refInlineParts,
+            garments: garmentInputs,
+            prevImage: prevInlinePart,
+          });
 
           const tryonInputSnapshot = {
             outfitId,
@@ -1450,21 +1481,7 @@ export const generateTryonJob = inngest.createFunction(
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      {
-                        text:
-                          'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
-                          pieceDesc +
-                          layerNote +
-                          (outfit.rejectReason ? '\nStyling direction (do not change the listed pieces): ' + outfit.rejectReason : '') +
-                          fixInstruction,
-                      },
-                      ...inlineParts,
-                    ],
-                  },
-                ],
+                contents: [{ parts: builtTryon.parts }],
                 generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
               }),
             },
@@ -1479,7 +1496,7 @@ export const generateTryonJob = inngest.createFunction(
               userId,
               trigger,
               model: effectiveTryonModel,
-              promptVersion: rollout.promptVersion,
+              promptVersion: builtTryon.version,
               latencyMs,
               status: 'failed',
               error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
@@ -1513,7 +1530,7 @@ export const generateTryonJob = inngest.createFunction(
               userId,
               trigger,
               model: effectiveTryonModel,
-              promptVersion: rollout.promptVersion,
+              promptVersion: builtTryon.version,
               usage,
               costUsd: costUsd(effectiveTryonModel, usage, false),
               latencyMs,
@@ -1531,7 +1548,7 @@ export const generateTryonJob = inngest.createFunction(
             userId,
             trigger,
             model: effectiveTryonModel,
-            promptVersion: rollout.promptVersion,
+            promptVersion: builtTryon.version,
             usage,
             costUsd: costUsd(effectiveTryonModel, usage, false),
             latencyMs,

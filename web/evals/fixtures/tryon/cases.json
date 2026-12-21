@@ -24,7 +24,9 @@
     "cable-cardigan": "Flat-lay product photo of a toddler cream cable-knit cardigan with horn buttons, on a dark grey background.",
     "black-jeans": "Flat-lay product photo of toddler loose fit black denim jeans, on a white background.",
     "navy-sneakers": "Product photo of a pair of toddler navy sneakers with two hook-and-loop straps and white soles, side view, on a white background.",
-    "tan-sandals": "Product photo of a pair of toddler tan leather sandals with a buckle strap, on a white background."
+    "tan-sandals": "Product photo of a pair of toddler tan leather sandals with a buckle strap, on a white background.",
+    "model-sweater-forest": "E-commerce product photo of a made-up fair-skinned toddler boy with curly blonde hair wearing a forest green crewneck knit sweater with raglan sleeves, smiling at camera against a light beige studio background.",
+    "model-jacket-denim": "E-commerce product photo of a made-up toddler girl with braided dark hair wearing a light-wash button-up denim jacket with brass buttons and chest pockets, looking at camera against a white studio background."
   },
   "cases": [
     { "id": "cardigan-over-tee", "person": "toddler", "garments": ["white-tee", "brown-cords", "fox-cardigan", "white-sneakers"], "focus": "layering and a small knitted motif" },
@@ -38,6 +40,8 @@
     { "id": "polo-shorts", "person": "mannequin", "garments": ["mint-polo", "khaki-shorts", "tan-sandals"], "focus": "pale colours and polo placket" },
     { "id": "cable-over-stripes", "person": "mannequin", "garments": ["breton-tee", "cable-cardigan", "black-jeans", "navy-sneakers"], "focus": "cable knit over stripes" },
     { "id": "graphic-tee", "person": "mannequin", "garments": ["dino-tee", "khaki-shorts", "white-sneakers"], "focus": "large print accuracy" },
-    { "id": "all-dark", "person": "mannequin", "garments": ["black-tee", "black-jeans", "navy-sneakers"], "focus": "detail in a dark tonal outfit" }
+    { "id": "all-dark", "person": "mannequin", "garments": ["black-tee", "black-jeans", "navy-sneakers"], "focus": "detail in a dark tonal outfit" },
+    { "id": "model-photo-sweater", "person": "toddler", "garments": ["model-sweater-forest", "brown-cords", "white-sneakers"], "focus": "identity preserved when garment photo shows a different child model" },
+    { "id": "model-photo-jacket", "person": "toddler", "garments": ["white-tee", "model-jacket-denim", "black-jeans", "navy-sneakers"], "focus": "identity preserved when outerwear photo shows a different child model" }
   ]
 }

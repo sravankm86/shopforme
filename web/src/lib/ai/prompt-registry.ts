@@ -128,3 +128,99 @@ export function buildDiscoveryPromptByVersion(
       'Convert these shopping research notes into JSON picks. Copy product URLs exactly as written; use null when none is given.',
   };
 }
+
+export interface TryonInlineImage {
+  inline_data: { mime_type: string; data: string };
+}
+
+export type TryonRequestPart = { text: string } | TryonInlineImage;
+
+export interface TryonGarmentInput {
+  category: string;
+  brandName?: string | null;
+  name: string;
+  image?: TryonInlineImage | null;
+}
+
+export interface TryonPromptInput {
+  pieceDesc: string;
+  layerNote?: string;
+  stylingDirection?: string | null;
+  fixInstruction?: string;
+  refImages: TryonInlineImage[];
+  garments: TryonGarmentInput[];
+  prevImage?: TryonInlineImage | null;
+}
+
+export function buildTryonPartsByVersion(version: string, input: TryonPromptInput): {
+  version: string;
+  parts: TryonRequestPart[];
+} {
+  if (version === 'tryon-v1') {
+    const garmentImgs = input.garments.map((g) => g.image).filter((x): x is TryonInlineImage => Boolean(x));
+    return {
+      version: 'tryon-v1',
+      parts: [
+        {
+          text:
+            'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
+            input.pieceDesc +
+            (input.layerNote ?? '') +
+            (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
+            (input.fixInstruction ?? ''),
+        },
+        ...input.refImages,
+        ...garmentImgs,
+        ...(input.prevImage ? [input.prevImage] : []),
+      ],
+    };
+  }
+
+  const refCount = input.refImages.length;
+  const parts: TryonRequestPart[] = [
+    {
+      text: [
+        'Identity is the top priority. The person must be the same individual as in the reference photos: same face shape, eyes, nose, mouth, skin tone, hair colour and style, age and body proportions.',
+        'Never take a face or body from a garment photo or invent a new one.',
+        'If garments and identity conflict, keep the identity and adjust how the garment sits.',
+        'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
+        input.pieceDesc +
+          (input.layerNote ?? '') +
+          (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
+          (input.fixInstruction ?? ''),
+      ].join('\n'),
+    },
+  ];
+
+  input.refImages.forEach((img, idx) => {
+    parts.push({
+      text: `REFERENCE PHOTO ${idx + 1} of ${refCount}: the person to dress. Use this face and body.`,
+    });
+    parts.push(img);
+  });
+
+  for (const g of input.garments) {
+    if (!g.image) continue;
+    const label = [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim();
+    parts.push({
+      text: `GARMENT PHOTO: ${label}. Use ONLY the clothing. Ignore any person, face, mannequin or background in this photo.`,
+    });
+    parts.push(g.image);
+  }
+
+  if (input.prevImage) {
+    parts.push({
+      text: 'PREVIOUS ATTEMPT: keep what is right; the fix notes say what to change. Identity still comes from the reference photos.',
+    });
+    parts.push(input.prevImage);
+  }
+
+  parts.push({
+    text: 'Final check: the face must match the reference photos.',
+  });
+
+  return {
+    version: 'tryon-v2',
+    parts,
+  };
+}

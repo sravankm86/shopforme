@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T01:41:02.347Z",
+  "generatedAt": "2026-12-21T03:34:54.404Z",
   "entries": [
     {
       "id": "intake:zara-cargo-url-only",
@@ -812,6 +812,34 @@
         "pattern_type": "plain",
         "recommendation": null
       }
+    },
+    {
+      "id": "tryon:model-photo-sweater",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:model-photo-jacket",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
     }
   ],
   "countsBySlice": {
@@ -868,6 +896,6 @@
     "build_outfits|weather=Cold": 1,
     "build_outfits|occasion=Event": 1,
     "generate_tryon|pattern_type=print": 8,
-    "generate_tryon|pattern_type=plain": 4
+    "generate_tryon|pattern_type=plain": 6
   }
 }
