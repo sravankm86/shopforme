@@ -607,7 +607,15 @@ export const buildOutfitsJob = inngest.createFunction(
         const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
-          candidateMeta.map((c) => ({ scenarioId: c.scenarioId, scenarioSlug: scById.get(c.scenarioId)?.slug, items: c.items })),
+          candidateMeta.map((c) => {
+            const band = scById.get(c.scenarioId)?.weatherBand;
+            return {
+              scenarioId: c.scenarioId,
+              scenarioSlug: scById.get(c.scenarioId)?.slug,
+              weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
+              items: c.items,
+            };
+          }),
           caps,
         );
 
@@ -814,11 +822,15 @@ export const judgeWatchlistJob = inngest.createFunction(
         const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
-          res.object.tentativeOutfits.map((o) => ({
-            scenarioId: o.scenarioId,
-            scenarioSlug: scById.get(o.scenarioId)?.slug,
-            items: o.items,
-          })),
+          res.object.tentativeOutfits.map((o) => {
+            const band = scById.get(o.scenarioId)?.weatherBand;
+            return {
+              scenarioId: o.scenarioId,
+              scenarioSlug: scById.get(o.scenarioId)?.slug,
+              weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
+              items: o.items,
+            };
+          }),
           caps,
           new Set([target.id]),
         );

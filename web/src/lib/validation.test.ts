@@ -62,6 +62,26 @@ test('preflightCandidates enforces caps, weather conflicts, rejections, and Home
   assert.ok(res.rejected[2].reasons.includes('rejected_exact'));
 });
 
+test('preflightCandidates allows empty scenarioIds (any occasion) and enforces outfit weatherMode', () => {
+  const items: GuardItem[] = [
+    { id: 'any_tee', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [] },
+    { id: 'cold_pants', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'Cold', isRejected: false, scenarioIds: [] },
+    { id: 'shoe', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [] },
+  ];
+  const res = preflightCandidates(
+    items,
+    [],
+    [
+      { scenarioId: 'office', weatherMode: 'Cold', items: [{ itemId: 'any_tee', role: 'base' }, { itemId: 'cold_pants', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
+      { scenarioId: 'office', weatherMode: 'Hot', items: [{ itemId: 'any_tee', role: 'base' }, { itemId: 'cold_pants', role: 'base' }, { itemId: 'shoe', role: 'base' }] },
+    ],
+    { overall: 5, perScenario: { office: 5 }, exemptCategories: ['Shoes'] },
+  );
+  assert.deepEqual(res.accepted.map((a) => a.index), [0]);
+  assert.deepEqual(res.rejected.map((r) => r.index), [1]);
+  assert.ok(res.rejected[0].reasons.some((r) => r.startsWith('weather_conflict:cold_pants:Cold!=Hot')));
+});
+
 test('structureIssues flags doubled or incomplete outfits', () => {
   const it = (id: string, category: string, layer = 'Base'): GuardItem => ({ id, stage: 'owned', status: 'Kept', category, layer, weatherMode: 'All', isRejected: false, scenarioIds: [] });
   assert.deepEqual(structureIssues([it('a', 'Shirts'), it('b', 'Pants'), it('c', 'Shoes', 'Shoes')], false), []);

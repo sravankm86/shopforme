@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Field } from './ItemDetailsEditor';
-import { manualOutfitPieceIssue } from '../lib/manual-outfit-validation';
+import { manualOutfitPieceIssue, manualOutfitPieceWarnings } from '../lib/manual-outfit-validation';
 import { runDelayed, statusLabel, canCancelQueuedRun, visibleSheetBounds } from './ui-model';
 import {
   BagIcon,
@@ -371,8 +371,14 @@ export function OutfitEditorSheet({
   onSaved: () => Promise<void>;
 }) {
   const activeScenarios = scenarios.filter((s) => s.isActive);
+  const initialScenario = activeScenarios.find((s) => s.id === existing?.scenarioId) ?? activeScenarios[0] ?? scenarios[0];
   const [scenarioId, setScenarioId] = useState(
     existing?.scenarioId || activeScenarios[0]?.id || scenarios[0]?.id || '',
+  );
+  const [outfitWeather, setOutfitWeather] = useState<'All' | 'Hot' | 'Cold'>(
+    initialScenario?.weatherBand === 'Hot' || initialScenario?.weatherBand === 'Cold'
+      ? initialScenario.weatherBand
+      : 'All',
   );
   const [outfitName,setOutfitName]=useState(existing?.name??'');
   const [edges, setEdges] = useState<OutfitEdge[]>(existing?.items || []);
@@ -402,7 +408,12 @@ export function OutfitEditorSheet({
   const chosenScenario=activeScenarios.find(s=>s.id===scenarioId);
   const pieceIssues=edges.map(e=>({edge:e,issue:manualOutfitPieceIssue(itemById.get(e.itemId),chosenScenario,e.role)})).filter(e=>e.issue);
   const issueById=new Map(pieceIssues.map(({edge,issue})=>[edge.itemId,issue]));
+  const warningsById=new Map(
+    edges.map(e=>[e.itemId,manualOutfitPieceWarnings(itemById.get(e.itemId),chosenScenario,outfitWeather)]),
+  );
+  const totalWarnings=[...warningsById.values()].reduce((acc,arr)=>acc+arr.length,0);
   const pickerItems = ownedEligible.filter((i) => {
+    // Allow user to pick ANY owned/confirmed piece in the matching layer; show warnings for weather/occasion mismatches.
     if(!addingRole || manualOutfitPieceIssue(i,chosenScenario,addingRole))return false;
     if (catFilter !== 'All' && i.category !== catFilter) return false;
     const q = search.trim().toLowerCase();
@@ -506,6 +517,9 @@ export function OutfitEditorSheet({
                     {it.weatherMode === 'Cold' && <SnowflakeIcon size={12} className="shrink-0" />}
                   </div>
                   {issueById.get(it.id)&&<p className="mt-1 text-xs text-[var(--caution)]">{issueById.get(it.id)}</p>}
+                  {(warningsById.get(it.id)??[]).map((w)=>(
+                    <p key={w} className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">⚠ {w}</p>
+                  ))}
                 </div>
                 <button
                   type="button"
@@ -569,6 +583,11 @@ export function OutfitEditorSheet({
         <button type="button" onClick={() => setAddingRole(null)} className="h-11 w-full rounded-xl bg-[var(--ink)] text-[13px] font-semibold text-[var(--bg)]">Done</button>
       ) : (
         <div className="space-y-2">
+          {totalWarnings > 0 && !error && (
+            <p role="status" className="text-[12px] font-medium text-amber-600 dark:text-amber-400">
+              ⚠ {totalWarnings} weather/occasion {totalWarnings === 1 ? 'mismatch' : 'mismatches'} — you can still save.
+            </p>
+          )}
           {error && <p role="alert" className="text-[12px] font-medium text-[var(--caution)]">{error}</p>}
           <button type="button" disabled={busy} onClick={handleSave} className="h-12 w-full rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50">{busy ? 'Saving…' : existing ? 'Save' : 'Create'}</button>
         </div>
@@ -614,7 +633,9 @@ export function OutfitEditorSheet({
             <p className="py-10 text-center text-[13px] text-[var(--muted)]">No matching items</p>
           ) : (
             <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">
-              {pickerItems.map((it) => (
+              {pickerItems.map((it) => {
+                const warnings = manualOutfitPieceWarnings(it, chosenScenario, outfitWeather);
+                return (
                 <div key={it.id} className="flex items-center gap-3 p-2.5">
                   {renderThumb(it)}
                   <div className="min-w-0 flex-1">
@@ -628,6 +649,11 @@ export function OutfitEditorSheet({
                       {it.weatherMode === 'Hot' && <SunIcon size={12} className="shrink-0" />}
                       {it.weatherMode === 'Cold' && <SnowflakeIcon size={12} className="shrink-0" />}
                     </div>
+                    {warnings.map((w) => (
+                      <p key={w} className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        ⚠ {w}
+                      </p>
+                    ))}
                   </div>
                   <button
                     type="button"
@@ -638,7 +664,8 @@ export function OutfitEditorSheet({
                     <PlusIcon size={16} />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -656,7 +683,11 @@ export function OutfitEditorSheet({
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => {setError(null);setScenarioId(s.id)}}
+                  onClick={() => {
+                    setError(null);
+                    setScenarioId(s.id);
+                    setOutfitWeather(s.weatherBand === 'Hot' || s.weatherBand === 'Cold' ? s.weatherBand : 'All');
+                  }}
                   aria-pressed={scenarioId===s.id}
                   className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
                     scenarioId === s.id
@@ -666,6 +697,32 @@ export function OutfitEditorSheet({
                 >
                   <ScenarioIcon name={s.name} slug={s.slug} size={13} />
                   <span>{s.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Weather mode (separate from occasion) */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Weather mode
+            </p>
+            <div className="flex gap-1.5">
+              {(['All', 'Hot', 'Cold'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setOutfitWeather(mode)}
+                  aria-pressed={outfitWeather === mode}
+                  className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                    outfitWeather === mode
+                      ? 'bg-[var(--ink)] text-[var(--bg)]'
+                      : 'border border-[var(--line-strong)] text-[var(--muted)]'
+                  }`}
+                >
+                  {mode === 'Hot' && <SunIcon size={13} />}
+                  {mode === 'Cold' && <SnowflakeIcon size={13} />}
+                  <span>{mode}</span>
                 </button>
               ))}
             </div>

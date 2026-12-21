@@ -59,8 +59,10 @@ erDiagram
 Every live or tentative outfit must satisfy all rules in [`rules.md`](rules.md):
 1. **Required base:** ≥1 `Base` item and ≥1 `Shoes` item, except `Home` looks which need no shoes (`R-L1`).
 2. **Role alignment:** `base` holds `Base`/`Shoes`/`Dress Jacket`; `warm` holds `Warm` (`R-L2`). (`Insulation` is retired — functional gear, not dress styling.)
-3. **Weather & Occasion are orthogonal:** `Scenario` (`occasion`) is *why* you're dressing; `weather_mode` (`Hot`/`Cold`/`All`) is *temperature*. Base and shoes match the target `Hot` or `Cold` mode (`All` fits both; mixed `Hot`+`Cold` exclusive bases are invalid, `R-W3`). Cold outfits include a `Warm` layer.
-4. **Scenario eligibility:** Every linked `Item` allows the outfit's `Scenario` via `item_scenarios` (`R-S1`; empty = untagged, ineligible without an explicitly recorded exception).
+3. **Weather & Occasion are separate attributes (on both pieces and outfits):** Every piece has `weather_mode` (`Hot`/`Cold`/`All`) and `scenario_ids` (occasion preferences; **empty = OK with any occasion**). Every outfit has an `occasion` (`scenario_id`) and a `weather_mode` (`Hot`/`Cold`/`All`). A piece's `weather_mode` must include the outfit's `weather_mode` (`All` includes both `Hot` and `Cold`; mixed `Hot`+`Cold` exclusive bases are invalid, `R-W3`). Cold outfits include a `Warm` layer.
+4. **Occasion eligibility:** If a piece has non-empty `scenario_ids`, the outfit's `occasion` (`scenario_id`) must be included in it; **empty `scenario_ids` means OK with any occasion** (`R-S1`).
+   - **AI outfit creation:** Strictly enforces both weather and occasion rules.
+   - **User outfit creation/edit:** User may select any owned/confirmed piece; weather or occasion mismatches show a warning, and the user can still save.
 5. **Lifecycle & status eligibility:** Every non-watchlist item is `stage IN ('owned', 'ordered')`, `NOT is_rejected`, and `status IN ('Kept', 'Unconfirmed')` (confirmed `ordered` only); `Out of style` and `archived` items are never styled (`R-L4`).
 6. **Repeat caps & hard policies:** No non-exempt item exceeds per-scenario or overall limits (`R-R1`–`R-R3`), and every active scoped `Policy(kind = 'must')` passes (`R-S2`).
 7. **Exclusive judgment:** `NOT (is_locked AND is_rejected)`.

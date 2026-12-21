@@ -25,6 +25,7 @@ export interface GuardOutfit {
   id?: string;
   scenarioId: string;
   scenarioSlug?: string;
+  weatherMode?: 'Hot' | 'Cold' | 'All';
   items: { itemId: string; role: Role }[];
   isLocked?: boolean;
   isRejected?: boolean;
@@ -225,10 +226,19 @@ export function preflightCandidates(
       }
       if (it.stage === 'watchlist') isTentative = true;
       if (!isItemEligible(it)) reasons.push(`ineligible:${it.id}`);
+      // Empty occasion preference = OK with any occasion; non-empty must include the outfit's occasion.
       if (it.scenarioIds.length > 0 && !it.scenarioIds.includes(cand.scenarioId)) {
         reasons.push(`scenario_violation:${it.id}`);
-      } else if (it.scenarioIds.length === 0 && !blankExceptions.has(it.id)) {
-        reasons.push(`untagged:${it.id}`);
+      }
+      void blankExceptions;
+      // Weather compatibility: piece's weatherMode must include the outfit's weatherMode.
+      if (
+        cand.weatherMode &&
+        cand.weatherMode !== 'All' &&
+        it.weatherMode !== 'All' &&
+        it.weatherMode !== cand.weatherMode
+      ) {
+        reasons.push(`weather_conflict:${it.id}:${it.weatherMode}!=${cand.weatherMode}`);
       }
       if (edge.role === 'base') {
         if (it.layer === 'Shoes' || it.category === 'Shoes') hasShoes = true;

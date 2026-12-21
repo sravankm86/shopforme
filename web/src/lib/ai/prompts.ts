@@ -15,7 +15,7 @@ Hard rules (violations are rejected automatically):
 2. Role mapping: 'base' = Base, Dress Jacket, or Shoes; 'warm' = Warm layer (required for Cold outfits; Insulation is retired).
 3. Non-Home outfits MUST include Shoes in role 'base' plus at least one Base garment.
 4. Never combine Hot-only and Cold-only pieces in role 'base'.
-5. Every item used in a scenario MUST already be tagged for that scenario (or untagged only if allowed).
+5. Occasion and weather mode are separate: if an item has occasion preferences, the outfit occasion must be included (empty occasion preference = OK with any occasion). Every item's weather mode must include the outfit's weather mode (All fits Hot and Cold).
 6. Never duplicate an existing live outfit or recreate any rejected composition.
 7. Respect every active must/limit/preference policy and stay strictly within remaining repeat capacity.
 8. Keep outfit names concise (3-6 words), practical, and grounded in the actual pieces.`;
@@ -330,7 +330,7 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
     requested += want;
     const band = s.weatherBand;
     const pieces = c.ownedEligible.filter((i) => {
-      if (!i.scenarioIds.includes(s.id)) return false; // untagged pieces are never eligible
+      if (i.scenarioIds.length > 0 && !i.scenarioIds.includes(s.id)) return false; // empty occasion preference = OK with any occasion
       if (band === 'Hot' && i.weatherMode === 'Cold') return false;
       if (band === 'Cold' && i.weatherMode === 'Hot') return false;
       if (band === 'Hot' && i.layer === 'Warm') return false;

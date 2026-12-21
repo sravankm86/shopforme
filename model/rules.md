@@ -56,7 +56,7 @@ Fields: `Rule ID` (stable slug, never reused), `Statement`, `Strength` (`Must`/`
 - **R-W6 Missing optional layer ≠ gap:** Absence of Warm or Insulation alone never invalidates a Cold look or creates a Gap (flag outdoor trip protection separately).
 
 ### Occasions & Limits
-- **R-S1 Scenario preference:** Nonblank owned tags bind all new looks. Blank = untagged (ineligible absent documented pre-tagging or explicit unrestricted Rule/Decision). Propose tags individually with evidence; watchlist scenarios stay separate (`model/execution-contract.md`).
+- **R-S1 Occasion preference (separate from weather mode):** Non-empty piece occasion preferences (`scenario_ids`) must include the outfit's occasion. **Empty occasion preference means OK with any occasion.** AI outfit creation strictly enforces both occasion and weather compatibility; during user creation/edit, mismatched pieces show a warning and may still be saved.
 - **R-S2 Person's words:** Occasion names come from `Terms`/`Dressing Scenarios`; scenario `Brief` binds its looks.
 - **R-R1 Configurable caps:** Read scoped Config `outfit_repeat_cap_overall` (default `5`), `outfit_repeat_cap_exempt_categories` (JSON list; default `["Shoes"]` only when unset; `[]` = none), and per-scenario `Repeat cap` (default `3`). Ask before large builds if unreadable.
 - **R-R2 Exempt categories:** Categories on the resolved exempt list ignore both overall and scenario repeat caps. No category is hard-coded exempt.
