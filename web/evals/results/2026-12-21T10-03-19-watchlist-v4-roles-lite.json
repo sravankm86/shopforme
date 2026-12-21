@@ -1,0 +1,1551 @@
+{
+  "run": {
+    "feature": "watchlist",
+    "variant": "v2",
+    "model": "gemini-3.1-flash-lite",
+    "repeats": 2,
+    "label": "watchlist-v4-roles-lite"
+  },
+  "seconds": 283,
+  "summary": {
+    "runs": 40,
+    "successRate": 100,
+    "looksValidRate": 95,
+    "avgLooksProposed": 2,
+    "looksIncludeTargetRate": 95,
+    "avgCostUsd": 0.00043024999999999997,
+    "avgMs": 1084,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 779
+  },
+  "rows": [
+    {
+      "id": "coat-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Classic Cold Weather Look",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Casual Cold Weather Look",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p47",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1285,
+      "costUsd": 0.00040175,
+      "usage": {
+        "inputTokens": 635,
+        "cachedTokens": 0,
+        "outputTokens": 162,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "coat-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Classic Cold Weather Look",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Casual Cold Weather Look",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p47",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1017,
+      "costUsd": 0.00040175,
+      "usage": {
+        "inputTokens": 635,
+        "cachedTokens": 0,
+        "outputTokens": 162,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneaker-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing 1",
+          "top": "p1",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 1",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 903,
+      "costUsd": 0.0004965,
+      "usage": {
+        "inputTokens": 1026,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneaker-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing 1",
+          "top": "p1",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 1",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 1853,
+      "costUsd": 0.0004965,
+      "usage": {
+        "inputTokens": 1026,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "jeans-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p11",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p38"
+        },
+        {
+          "scenario": "s4",
+          "name": "Smart Casual Event",
+          "top": "p14",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "p45"
+        }
+      ],
+      "ms": 1060,
+      "costUsd": 0.00046325,
+      "usage": {
+        "inputTokens": 893,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "jeans-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p11",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p38"
+        },
+        {
+          "scenario": "s4",
+          "name": "Smart Casual Event",
+          "top": "p14",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "p45"
+        }
+      ],
+      "ms": 1074,
+      "costUsd": 0.00046325,
+      "usage": {
+        "inputTokens": 893,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "exact-dup-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s1",
+          "name": "Home Comfort",
+          "top": "W",
+          "bottom": "p21",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Casual Outing",
+          "top": "W",
+          "bottom": "p23",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        }
+      ],
+      "ms": 760,
+      "costUsd": 0.0003785,
+      "usage": {
+        "inputTokens": 626,
+        "cachedTokens": 0,
+        "outputTokens": 148,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "exact-dup-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s1",
+          "name": "Home Comfort",
+          "top": "W",
+          "bottom": "p21",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Casual Outing",
+          "top": "W",
+          "bottom": "p23",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1002,
+      "costUsd": 0.0003785,
+      "usage": {
+        "inputTokens": 626,
+        "cachedTokens": 0,
+        "outputTokens": 148,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-cardigan",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Classic Cold Weather Look",
+          "top": "p2",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s4",
+          "name": "Polished Event Look",
+          "top": "p14",
+          "bottom": "p30",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 978,
+      "costUsd": 0.00046225,
+      "usage": {
+        "inputTokens": 883,
+        "cachedTokens": 0,
+        "outputTokens": 161,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-cardigan",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Classic Cold Weather Look",
+          "top": "p2",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s4",
+          "name": "Polished Event Look",
+          "top": "p14",
+          "bottom": "p30",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 989,
+      "costUsd": 0.00046225,
+      "usage": {
+        "inputTokens": 883,
+        "cachedTokens": 0,
+        "outputTokens": 161,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Casual Summer Day",
+          "top": "W",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Outdoor Adventure",
+          "top": "W",
+          "bottom": "p24",
+          "setOrOnePiece": null,
+          "shoes": "p47",
+          "warmLayer": "p53"
+        }
+      ],
+      "ms": 921,
+      "costUsd": 0.00036375,
+      "usage": {
+        "inputTokens": 525,
+        "cachedTokens": 0,
+        "outputTokens": 155,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Casual Summer Day",
+          "top": "W",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Outdoor Adventure",
+          "top": "W",
+          "bottom": "p24",
+          "setOrOnePiece": null,
+          "shoes": "p47",
+          "warmLayer": "p53"
+        }
+      ],
+      "ms": 842,
+      "costUsd": 0.00036375,
+      "usage": {
+        "inputTokens": 525,
+        "cachedTokens": 0,
+        "outputTokens": 155,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-coat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Outdoor Look",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 887,
+      "costUsd": 0.00040025,
+      "usage": {
+        "inputTokens": 635,
+        "cachedTokens": 0,
+        "outputTokens": 161,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-coat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Outdoor Look",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 859,
+      "costUsd": 0.00040025,
+      "usage": {
+        "inputTokens": 635,
+        "cachedTokens": 0,
+        "outputTokens": 161,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pullover-sweatshirt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Casual Cold Day",
+          "top": "W",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Cold Day",
+          "top": "p9",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 899,
+      "costUsd": 0.0003925,
+      "usage": {
+        "inputTokens": 634,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pullover-sweatshirt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Casual Cold Day",
+          "top": "W",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Cold Day",
+          "top": "p9",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 797,
+      "costUsd": 0.0003925,
+      "usage": {
+        "inputTokens": 634,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s1",
+          "name": "Home Playtime",
+          "top": "p2",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "p18",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1746,
+      "costUsd": 0.00042325,
+      "usage": {
+        "inputTokens": 799,
+        "cachedTokens": 0,
+        "outputTokens": 149,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s1",
+          "name": "Home Playtime",
+          "top": "p2",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "p18",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1007,
+      "costUsd": 0.00042325,
+      "usage": {
+        "inputTokens": 799,
+        "cachedTokens": 0,
+        "outputTokens": 149,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-overall",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "p2",
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Adventure",
+          "top": "p10",
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": "p49",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 971,
+      "costUsd": 0.0004965,
+      "usage": {
+        "inputTokens": 1050,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-overall",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "p2",
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Adventure",
+          "top": "p10",
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": "p49",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 959,
+      "costUsd": 0.0004965,
+      "usage": {
+        "inputTokens": 1050,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p40"
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Style",
+          "top": "p14",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 1039,
+      "costUsd": 0.000483,
+      "usage": {
+        "inputTokens": 972,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p40"
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Style",
+          "top": "p14",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 898,
+      "costUsd": 0.000483,
+      "usage": {
+        "inputTokens": 972,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pajama-outing",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Home Playtime",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Home Relaxing",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": null,
+          "warmLayer": null
+        }
+      ],
+      "ms": 3303,
+      "costUsd": 0.0003815,
+      "usage": {
+        "inputTokens": 686,
+        "cachedTokens": 0,
+        "outputTokens": 140,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pajama-outing",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Home Playtime",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Home Relaxing",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "W",
+          "shoes": null,
+          "warmLayer": null
+        }
+      ],
+      "ms": 958,
+      "costUsd": 0.0003815,
+      "usage": {
+        "inputTokens": 686,
+        "cachedTokens": 0,
+        "outputTokens": 140,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "synthetic-polo",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "W",
+          "bottom": "p20",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Look",
+          "top": "W",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 959,
+      "costUsd": 0.0004185,
+      "usage": {
+        "inputTokens": 738,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "synthetic-polo",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing",
+          "top": "W",
+          "bottom": "p20",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Look",
+          "top": "W",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 962,
+      "costUsd": 0.0004185,
+      "usage": {
+        "inputTokens": 738,
+        "cachedTokens": 0,
+        "outputTokens": 156,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "rain-boots",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Rainy Day Adventure",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p53"
+        },
+        {
+          "scenario": "s3",
+          "name": "Cozy Cold Weather Look",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p41"
+        }
+      ],
+      "ms": 975,
+      "costUsd": 0.00041775,
+      "usage": {
+        "inputTokens": 693,
+        "cachedTokens": 0,
+        "outputTokens": 163,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "rain-boots",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Rainy Day Adventure",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p53"
+        },
+        {
+          "scenario": "s3",
+          "name": "Cozy Cold Weather Look",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p41"
+        }
+      ],
+      "ms": 1118,
+      "costUsd": 0.00041775,
+      "usage": {
+        "inputTokens": 693,
+        "cachedTokens": 0,
+        "outputTokens": 163,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sun-hat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "duplicate_composition"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Casual Park Day",
+          "top": "p2",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Summer Outing",
+          "top": "p15",
+          "bottom": "p23",
+          "setOrOnePiece": null,
+          "shoes": "p48",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1045,
+      "costUsd": 0.00040725,
+      "usage": {
+        "inputTokens": 699,
+        "cachedTokens": 0,
+        "outputTokens": 155,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sun-hat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 1,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "duplicate_composition"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Casual Park Day",
+          "top": "p2",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "p46",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2",
+          "name": "Summer Outing",
+          "top": "p15",
+          "bottom": "p23",
+          "setOrOnePiece": null,
+          "shoes": "p48",
+          "warmLayer": null
+        }
+      ],
+      "ms": 828,
+      "costUsd": 0.00040725,
+      "usage": {
+        "inputTokens": 699,
+        "cachedTokens": 0,
+        "outputTokens": 155,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-blazer",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s4",
+          "name": "Classic Event Look",
+          "top": "p14",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s4",
+          "name": "Polished Cold Weather Look",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1095,
+      "costUsd": 0.0004035,
+      "usage": {
+        "inputTokens": 642,
+        "cachedTokens": 0,
+        "outputTokens": 162,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-blazer",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s4",
+          "name": "Classic Event Look",
+          "top": "p14",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s4",
+          "name": "Polished Cold Weather Look",
+          "top": "p11",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1454,
+      "costUsd": 0.0004035,
+      "usage": {
+        "inputTokens": 642,
+        "cachedTokens": 0,
+        "outputTokens": 162,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "white-sneakers-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot casual outing",
+          "top": "p1",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold outdoors",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 927,
+      "costUsd": 0.00055675,
+      "usage": {
+        "inputTokens": 1303,
+        "cachedTokens": 0,
+        "outputTokens": 154,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "white-sneakers-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot casual outing",
+          "top": "p1",
+          "bottom": "p22",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold outdoors",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38"
+        }
+      ],
+      "ms": 765,
+      "costUsd": 0.00055675,
+      "usage": {
+        "inputTokens": 1303,
+        "cachedTokens": 0,
+        "outputTokens": 154,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "grey-fleece",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 1",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 2",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 961,
+      "costUsd": 0.000405,
+      "usage": {
+        "inputTokens": 636,
+        "cachedTokens": 0,
+        "outputTokens": 164,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "grey-fleece",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 1",
+          "top": "p10",
+          "bottom": "p26",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3",
+          "name": "Cold Outdoor Look 2",
+          "top": "p11",
+          "bottom": "p27",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 922,
+      "costUsd": 0.000405,
+      "usage": {
+        "inputTokens": 636,
+        "cachedTokens": 0,
+        "outputTokens": 164,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing Look 1",
+          "top": "p15",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p48",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Look 2",
+          "top": "p14",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": null
+        }
+      ],
+      "ms": 762,
+      "costUsd": 0.0004515,
+      "usage": {
+        "inputTokens": 864,
+        "cachedTokens": 0,
+        "outputTokens": 157,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2",
+          "name": "Hot Casual Outing Look 1",
+          "top": "p15",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p48",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4",
+          "name": "Event Look 2",
+          "top": "p14",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p50",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1162,
+      "costUsd": 0.0004515,
+      "usage": {
+        "inputTokens": 864,
+        "cachedTokens": 0,
+        "outputTokens": 157,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "blue-jeans-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p11",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p38"
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Outdoor Look",
+          "top": "p9",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p40"
+        }
+      ],
+      "ms": 1409,
+      "costUsd": 0.00040175,
+      "usage": {
+        "inputTokens": 647,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "blue-jeans-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3",
+          "name": "Cold Weather Casual",
+          "top": "p11",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p38"
+        },
+        {
+          "scenario": "s3",
+          "name": "Layered Outdoor Look",
+          "top": "p9",
+          "bottom": "W",
+          "setOrOnePiece": null,
+          "shoes": "p49",
+          "warmLayer": "p40"
+        }
+      ],
+      "ms": 991,
+      "costUsd": 0.00040175,
+      "usage": {
+        "inputTokens": 647,
+        "cachedTokens": 0,
+        "outputTokens": 160,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
