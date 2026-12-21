@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 
 interface ModelSummaryRow {
-  modelKey: 'nb3' | 'muse';
+  modelKey: 'nb3' | 'muse' | 'gpt';
   modelName: string;
   setsGraded: number;
   imagesGraded: number;
@@ -20,11 +20,20 @@ interface ModelSummaryRow {
 interface SummaryNote {
   setId: string;
   label: string;
-  modelKey: 'nb3' | 'muse';
+  modelKey: 'nb3' | 'muse' | 'gpt';
   modelName: string;
   mediaAssetId: string | null;
   note: string;
   gradedAt: string;
+}
+
+interface PairSummary {
+  pair: string;
+  title: string;
+  totalOutfitsGraded: number;
+  totalImagesGraded: number;
+  models: ModelSummaryRow[];
+  notes: SummaryNote[];
 }
 
 interface SummaryResponse {
@@ -32,6 +41,8 @@ interface SummaryResponse {
   totalImagesGraded: number;
   models: ModelSummaryRow[];
   notes: SummaryNote[];
+  current?: PairSummary | null;
+  earlier?: PairSummary[];
 }
 
 function pct(v: number): string {
@@ -62,8 +73,17 @@ export function TryonGradingSummary() {
     };
   }, []);
 
-  const modelA = data?.models.find((m) => m.modelKey === 'nb3');
-  const modelB = data?.models.find((m) => m.modelKey === 'muse');
+  const current: PairSummary | null = data
+    ? data.current ?? {
+        pair: '',
+        title: 'Current test',
+        totalOutfitsGraded: data.totalOutfitsGraded,
+        totalImagesGraded: data.totalImagesGraded,
+        models: data.models,
+        notes: data.notes,
+      }
+    : null;
+  const earlier = data?.earlier ?? [];
 
   return (
     <section
@@ -78,9 +98,9 @@ export function TryonGradingSummary() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Try-on model test</h2>
-        {data && (
+        {current && (
           <div style={{ fontSize: 12, color: 'var(--muted, #666)' }}>
-            Graded so far: {data.totalOutfitsGraded} outfits, {data.totalImagesGraded} images
+            Graded so far: {current.totalOutfitsGraded} outfits, {current.totalImagesGraded} images
           </div>
         )}
       </div>
@@ -88,68 +108,92 @@ export function TryonGradingSummary() {
       {loading && <p style={{ fontSize: 13, color: 'var(--muted, #666)', marginTop: 10 }}>Loading…</p>}
       {error && <p style={{ fontSize: 13, color: '#b91c1c', marginTop: 10 }}>{error}</p>}
 
-      {data && modelA && modelB && (
-        <>
-          <div style={{ overflowX: 'auto', marginTop: 12 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--line, #e5e5e0)', textAlign: 'left' }}>
-                  <th style={{ padding: '6px 8px' }} />
-                  <th style={{ padding: '6px 8px' }}>Model A ({modelA.modelName})</th>
-                  <th style={{ padding: '6px 8px' }}>Model B ({modelB.modelName})</th>
-                </tr>
-              </thead>
-              <tbody>
-                <Row label="Sets graded" a={String(modelA.setsGraded)} b={String(modelB.setsGraded)} />
-                <Row label="Face Match rate" a={pct(modelA.faceMatchRate)} b={pct(modelB.faceMatchRate)} />
-                <Row label="Clothes Match rate" a={pct(modelA.clothesMatchRate)} b={pct(modelB.clothesMatchRate)} />
-                <Row label="Avg overall" a={modelA.avgOverall.toFixed(1)} b={modelB.avgOverall.toFixed(1)} />
-                <Row label="Picked as best (heart)" a={pct(modelA.pickedAsBestRate)} b={pct(modelB.pickedAsBestRate)} />
-                <Row label="Failed generations" a={String(modelA.failedGenerations)} b={String(modelB.failedGenerations)} />
-                <Row label="Avg cost per image" a={`$${modelA.avgCostPerImage.toFixed(3)}`} b={`$${modelB.avgCostPerImage.toFixed(3)}`} />
-                <Row label="Avg seconds per image" a={`${modelA.avgSecondsPerImage.toFixed(1)}s`} b={`${modelB.avgSecondsPerImage.toFixed(1)}s`} />
-              </tbody>
-            </table>
-          </div>
+      {current && <PairTable pair={current} />}
 
-          {data.notes.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <h3 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700 }}>Notes</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {data.notes.map((n, idx) => (
-                  <div
-                    key={`${n.setId}-${n.label}-${idx}`}
-                    style={{
-                      display: 'flex',
-                      gap: 10,
-                      alignItems: 'flex-start',
-                      borderTop: idx > 0 ? '1px solid var(--line, #f0f0ec)' : 'none',
-                      paddingTop: idx > 0 ? 8 : 0,
-                      fontSize: 12,
-                    }}
-                  >
-                    {n.mediaAssetId && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`/api/media/${n.mediaAssetId}`}
-                        alt=""
-                        style={{ width: 40, height: 52, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
-                      />
-                    )}
-                    <div>
-                      <div style={{ fontWeight: 600 }}>
-                        {n.modelName} · Set {n.setId.slice(0, 6)} · {n.label}
-                      </div>
-                      <div style={{ marginTop: 2 }}>{n.note}</div>
-                    </div>
-                  </div>
-                ))}
+      {earlier.length > 0 && (
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--line, #e5e5e0)' }}>
+          {earlier.map((p) => (
+            <div key={p.pair} style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Earlier test: {p.title}</h3>
+                <div style={{ fontSize: 12, color: 'var(--muted, #666)' }}>
+                  {p.totalOutfitsGraded} outfits, {p.totalImagesGraded} images
+                </div>
               </div>
+              <PairTable pair={p} />
             </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
     </section>
+  );
+}
+
+function PairTable({ pair }: { pair: PairSummary }) {
+  const modelA = pair.models[0];
+  const modelB = pair.models[1];
+  if (!modelA || !modelB) return null;
+
+  return (
+    <>
+      <div style={{ overflowX: 'auto', marginTop: 12 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--line, #e5e5e0)', textAlign: 'left' }}>
+              <th style={{ padding: '6px 8px' }} />
+              <th style={{ padding: '6px 8px' }}>{modelA.modelName}</th>
+              <th style={{ padding: '6px 8px' }}>{modelB.modelName}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <Row label="Sets graded" a={String(modelA.setsGraded)} b={String(modelB.setsGraded)} />
+            <Row label="Face Match rate" a={pct(modelA.faceMatchRate)} b={pct(modelB.faceMatchRate)} />
+            <Row label="Clothes Match rate" a={pct(modelA.clothesMatchRate)} b={pct(modelB.clothesMatchRate)} />
+            <Row label="Avg overall" a={modelA.avgOverall.toFixed(1)} b={modelB.avgOverall.toFixed(1)} />
+            <Row label="Picked as best (heart)" a={pct(modelA.pickedAsBestRate)} b={pct(modelB.pickedAsBestRate)} />
+            <Row label="Failed generations" a={String(modelA.failedGenerations)} b={String(modelB.failedGenerations)} />
+            <Row label="Avg cost per image" a={`$${modelA.avgCostPerImage.toFixed(3)}`} b={`$${modelB.avgCostPerImage.toFixed(3)}`} />
+            <Row label="Avg seconds per image" a={`${modelA.avgSecondsPerImage.toFixed(1)}s`} b={`${modelB.avgSecondsPerImage.toFixed(1)}s`} />
+          </tbody>
+        </table>
+      </div>
+
+      {pair.notes.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700 }}>Notes</h4>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {pair.notes.map((n, idx) => (
+              <div
+                key={`${n.setId}-${n.label}-${idx}`}
+                style={{
+                  display: 'flex',
+                  gap: 10,
+                  alignItems: 'flex-start',
+                  borderTop: idx > 0 ? '1px solid var(--line, #f0f0ec)' : 'none',
+                  paddingTop: idx > 0 ? 8 : 0,
+                  fontSize: 12,
+                }}
+              >
+                {n.mediaAssetId && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/media/${n.mediaAssetId}`}
+                    alt=""
+                    style={{ width: 40, height: 52, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
+                  />
+                )}
+                <div>
+                  <div style={{ fontWeight: 600 }}>
+                    {n.modelName} · Set {n.setId.slice(0, 6)} · {n.label}
+                  </div>
+                  <div style={{ marginTop: 2 }}>{n.note}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

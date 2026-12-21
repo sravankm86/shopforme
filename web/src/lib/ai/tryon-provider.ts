@@ -4,9 +4,10 @@
 import { costUsd, type GeminiUsage } from './gemini.ts';
 import { readImageDimensions } from './image-dimensions.ts';
 import { generateMetaImageEdit, selectMetaInputImages, type MetaInputImage } from './meta.ts';
+import { generateOpenAiImageEdit } from './openai-image.ts';
 import type { TryonRequestPart } from './prompt-registry.ts';
 
-export type TryonProviderName = 'gemini' | 'meta';
+export type TryonProviderName = 'gemini' | 'meta' | 'openai';
 
 export interface TryonCandidateInput {
   provider: TryonProviderName;
@@ -15,6 +16,9 @@ export interface TryonCandidateInput {
   parts?: TryonRequestPart[];
   images: MetaInputImage[];
   apiKey?: string;
+  safetyIdentifier?: string;
+  quality?: string;
+  fetchImpl?: typeof fetch;
 }
 
 export interface TryonCandidateResult {
@@ -30,8 +34,8 @@ export interface TryonCandidateResult {
 
 /**
  * Shared wording naming each image by 1-based position so providers that take a
- * single prompt plus an ordered image list (e.g. Meta Muse) stay aligned with
- * inline-labeled providers (Gemini).
+ * single prompt plus an ordered image list (e.g. Meta Muse, OpenAI GPT Image)
+ * stay aligned with inline-labeled providers (Gemini).
  */
 export function formatTryonPositionLine(images: Pick<MetaInputImage, 'role' | 'label'>[]): string {
   const refIndices: number[] = [];
@@ -74,6 +78,38 @@ export async function generateTryonCandidate(
       costUsd: res.costUsd,
       latencyMs: res.latencyMs,
       droppedImages: res.droppedImages,
+    };
+  }
+
+  if (input.provider === 'openai') {
+    const posLine = formatTryonPositionLine(input.images);
+    const combinedPrompt = [posLine, input.prompt].filter(Boolean).join('\n\n');
+    const res = await generateOpenAiImageEdit({
+      model: input.model,
+      prompt: combinedPrompt,
+      images: input.images,
+      quality: input.quality,
+      safetyIdentifier: input.safetyIdentifier,
+      apiKey: input.apiKey,
+      fetchImpl: input.fetchImpl,
+    });
+    const dims = readImageDimensions(res.imageBuffer);
+    return {
+      imageBuffer: res.imageBuffer,
+      mimeType: res.mimeType,
+      width: dims?.width ?? null,
+      height: dims?.height ?? null,
+      usage: {
+        inputTokens: res.usage.inputTokens,
+        cachedTokens: 0,
+        outputTokens: res.usage.outputTokens,
+        thoughtTokens: 0,
+        toolTokens: 0,
+        searchQueries: 0,
+      },
+      costUsd: res.costUsd,
+      latencyMs: res.latencyMs,
+      droppedImages: [],
     };
   }
 
