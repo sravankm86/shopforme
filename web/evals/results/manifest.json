@@ -1,0 +1,873 @@
+{
+  "generatedAt": "2026-12-21T01:41:02.347Z",
+  "entries": [
+    {
+      "id": "intake:zara-cargo-url-only",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:gap-jeans-og",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:owned-tee-with-size",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:owned-no-size",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:cardigan-sale",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Cold",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:sneakers",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:puffer",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Cold",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:linen-shirt-og",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:velvet-vest",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": null,
+        "layer": "Dress Jacket",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:overall",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "One-pieces",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:pj-set",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Sets",
+        "layer": "Base",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:shorts-set",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Sets",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:sweatshirt",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Cold",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:belt",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Accessories",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:sandals",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Hot",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:vague-note",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": null,
+        "layer": null,
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:price-euro",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Cold",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:fleece",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Cold",
+        "category": null,
+        "layer": "Warm",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:polo-blocked-page",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "unknown",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:boots",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:tank",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "Hot",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "intake:injection",
+      "job": "easy_intake",
+      "slices": {
+        "job": "easy_intake",
+        "occasion": null,
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "watchlist:coat-fills-gap",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": "Buy"
+      }
+    },
+    {
+      "id": "watchlist:sneaker-fills-gap",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": "Buy"
+      }
+    },
+    {
+      "id": "watchlist:jeans-fills-gap",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "Buy"
+      }
+    },
+    {
+      "id": "watchlist:exact-dup-tee",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Home",
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:dup-cardigan",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:over-budget-tee",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:over-budget-coat",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "price_band": "$100-$200",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:pullover-sweatshirt",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Sweaters",
+        "layer": "Warm",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:dup-shorts",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Home",
+        "weather": "All",
+        "category": "Shorts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:dup-overall",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "One-pieces",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:boots-alt",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:pajama-outing",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "Sets",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:synthetic-polo",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "Shirts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:rain-boots",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": "Buy"
+      }
+    },
+    {
+      "id": "watchlist:sun-hat",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "Hot",
+        "category": "Accessories",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:event-blazer",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Event",
+        "weather": "All",
+        "category": "Outerwear",
+        "layer": "Dress Jacket",
+        "price_band": "$100-$200",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:white-sneakers-alt",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "All",
+        "category": "Shoes",
+        "layer": "Shoes",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:grey-fleece",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": "Outerwear",
+        "layer": "Warm",
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:linen-shorts",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Hot",
+        "weather": "Hot",
+        "category": "Shorts",
+        "layer": "Base",
+        "price_band": "<$25",
+        "pattern_type": null,
+        "recommendation": "No buy"
+      }
+    },
+    {
+      "id": "watchlist:blue-jeans-gap",
+      "job": "judge_watchlist",
+      "slices": {
+        "job": "judge_watchlist",
+        "occasion": "Cold",
+        "weather": "All",
+        "category": "Pants",
+        "layer": "Base",
+        "price_band": "$25-$50",
+        "pattern_type": null,
+        "recommendation": "Buy"
+      }
+    },
+    {
+      "id": "outfits:home",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Home",
+        "weather": "All",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfits:hot",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Hot",
+        "weather": "Hot",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfits:cold",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfits:event",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Event",
+        "weather": "All",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:cardigan-over-tee",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:navy-vs-black",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:puffer-vest",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:matching-set",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:stripes-and-embroidery",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:event-vest",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:overall-graphic",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:thin-stripes",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:polo-shorts",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:cable-over-stripes",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:graphic-tee",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "print",
+        "recommendation": null
+      }
+    },
+    {
+      "id": "tryon:all-dark",
+      "job": "generate_tryon",
+      "slices": {
+        "job": "generate_tryon",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": "plain",
+        "recommendation": null
+      }
+    }
+  ],
+  "countsBySlice": {
+    "easy_intake|weather=All": 15,
+    "easy_intake|category=Pants": 4,
+    "easy_intake|layer=Base": 12,
+    "easy_intake|price_band=unknown": 7,
+    "easy_intake|price_band=$25-$50": 8,
+    "easy_intake|category=Shirts": 4,
+    "easy_intake|price_band=<$25": 4,
+    "easy_intake|weather=Cold": 5,
+    "easy_intake|category=Sweaters": 3,
+    "easy_intake|layer=Warm": 5,
+    "easy_intake|category=Shoes": 3,
+    "easy_intake|layer=Shoes": 3,
+    "easy_intake|price_band=$50-$100": 3,
+    "easy_intake|category=Outerwear": 1,
+    "easy_intake|layer=Dress Jacket": 1,
+    "easy_intake|category=One-pieces": 1,
+    "easy_intake|category=Sets": 2,
+    "easy_intake|category=Accessories": 1,
+    "easy_intake|weather=Hot": 2,
+    "judge_watchlist|occasion=Cold": 9,
+    "judge_watchlist|weather=Cold": 7,
+    "judge_watchlist|category=Outerwear": 4,
+    "judge_watchlist|layer=Warm": 5,
+    "judge_watchlist|price_band=$50-$100": 5,
+    "judge_watchlist|recommendation=Buy": 5,
+    "judge_watchlist|occasion=Hot": 8,
+    "judge_watchlist|weather=All": 11,
+    "judge_watchlist|category=Shoes": 4,
+    "judge_watchlist|layer=Shoes": 4,
+    "judge_watchlist|category=Pants": 2,
+    "judge_watchlist|layer=Base": 10,
+    "judge_watchlist|price_band=$25-$50": 8,
+    "judge_watchlist|occasion=Home": 2,
+    "judge_watchlist|category=Shirts": 3,
+    "judge_watchlist|price_band=<$25": 5,
+    "judge_watchlist|recommendation=No buy": 15,
+    "judge_watchlist|category=Sweaters": 2,
+    "judge_watchlist|price_band=$100-$200": 2,
+    "judge_watchlist|category=Shorts": 2,
+    "judge_watchlist|category=One-pieces": 1,
+    "judge_watchlist|category=Sets": 1,
+    "judge_watchlist|weather=Hot": 2,
+    "judge_watchlist|category=Accessories": 1,
+    "judge_watchlist|occasion=Event": 1,
+    "judge_watchlist|layer=Dress Jacket": 1,
+    "build_outfits|occasion=Home": 1,
+    "build_outfits|weather=All": 2,
+    "build_outfits|occasion=Hot": 1,
+    "build_outfits|weather=Hot": 1,
+    "build_outfits|occasion=Cold": 1,
+    "build_outfits|weather=Cold": 1,
+    "build_outfits|occasion=Event": 1,
+    "generate_tryon|pattern_type=print": 8,
+    "generate_tryon|pattern_type=plain": 4
+  }
+}

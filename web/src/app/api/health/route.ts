@@ -1,6 +1,65 @@
 import { NextResponse } from 'next/server';
+import { sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { getTelemetryFailureStats } from '@/lib/ai/telemetry';
+
+const REQUIRED_TABLES = ['ai_runs', 'ai_outputs', 'feedback_events'] as const;
+const REQUIRED_VIEWS = [
+  'v_metric_intake_field_correction',
+  'v_metric_build_outfits',
+  'v_metric_watchlist_judge',
+  'v_metric_discover_shopping',
+  'v_metric_tryon',
+  'v_metric_tryon_tag_share',
+  'v_metric_cost_guardrail',
+] as const;
 
 export async function GET() {
+  let telemetry: {
+    schemaReady: boolean;
+    tables: Record<string, boolean>;
+    views: Record<string, boolean>;
+    writeFailures: ReturnType<typeof getTelemetryFailureStats>;
+    checkError?: string;
+  } = {
+    schemaReady: false,
+    tables: {},
+    views: {},
+    writeFailures: getTelemetryFailureStats(),
+  };
+
+  if (process.env.DATABASE_URL) {
+    try {
+      const db = getDb();
+      const tblRes = await db.execute(sql`
+        SELECT table_name
+          FROM information_schema.tables
+         WHERE table_schema = 'public'
+           AND table_name IN ('ai_runs', 'ai_outputs', 'feedback_events')
+      `);
+      const viewRes = await db.execute(sql`
+        SELECT table_name
+          FROM information_schema.views
+         WHERE table_schema = 'public'
+           AND table_name LIKE 'v_metric_%'
+      `);
+      const foundTables = new Set((tblRes.rows as { table_name: string }[]).map((r) => r.table_name));
+      const foundViews = new Set((viewRes.rows as { table_name: string }[]).map((r) => r.table_name));
+      const tables = Object.fromEntries(REQUIRED_TABLES.map((t) => [t, foundTables.has(t)]));
+      const views = Object.fromEntries(REQUIRED_VIEWS.map((v) => [v, foundViews.has(v)]));
+      telemetry = {
+        schemaReady:
+          REQUIRED_TABLES.every((t) => foundTables.has(t)) &&
+          REQUIRED_VIEWS.every((v) => foundViews.has(v)),
+        tables,
+        views,
+        writeFailures: getTelemetryFailureStats(),
+      };
+    } catch (err) {
+      telemetry.checkError = err instanceof Error ? err.message : 'schema_check_failed';
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     service: 'shopforme-web',
@@ -12,5 +71,6 @@ export async function GET() {
       workerEventKey: Boolean(process.env.INNGEST_EVENT_KEY),
       workerSigningKey: Boolean(process.env.INNGEST_SIGNING_KEY),
     },
+    telemetry,
   });
 }

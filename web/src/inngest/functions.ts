@@ -2,6 +2,7 @@ import type { FailureEventArgs } from 'inngest';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
+import { evalLoopFunctions } from './eval-loop-jobs';
 import { getDb, withTenantContext } from '@/db';
 import {
   activityLog,
@@ -1468,4 +1469,5 @@ export const functions = [
   discoverShoppingJob,
   generateTryonJob,
   checkWorkerConnection,
+  ...evalLoopFunctions,
 ];

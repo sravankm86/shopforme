@@ -1,10 +1,85 @@
 import { createHash } from 'crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { activityLog, aiOutputs, aiRuns, feedbackEvents } from '@/db/schema';
+import { activityLog, aiOutputs, aiRuns, feedbackEvents, jobRolloutConfigs } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import type { GeminiUsage } from './gemini';
 import type { LinkVerdict } from './links';
+import { buildSliceTags } from './slices';
+import { pickRolloutVariant } from './eval-loop';
+
+export interface TelemetryFailureStats {
+  recordAiRunFailures: number;
+  recordAiOutputFailures: number;
+  recordFeedbackEventFailures: number;
+  totalFailures: number;
+  lastFailureAt: string | null;
+  lastFailureOp: string | null;
+}
+
+const telemetryFailures = {
+  recordAiRun: 0,
+  recordAiOutput: 0,
+  recordFeedbackEvent: 0,
+  lastFailureAt: null as string | null,
+  lastFailureOp: null as string | null,
+};
+
+function countTelemetryFailure(op: 'recordAiRun' | 'recordAiOutput' | 'recordFeedbackEvent', err: unknown) {
+  telemetryFailures[op] += 1;
+  telemetryFailures.lastFailureAt = new Date().toISOString();
+  telemetryFailures.lastFailureOp = op;
+  console.warn(`[telemetry] ${op} failed (count=${telemetryFailures[op]}):`, err);
+}
+
+export function getTelemetryFailureStats(): TelemetryFailureStats {
+  return {
+    recordAiRunFailures: telemetryFailures.recordAiRun,
+    recordAiOutputFailures: telemetryFailures.recordAiOutput,
+    recordFeedbackEventFailures: telemetryFailures.recordFeedbackEvent,
+    totalFailures:
+      telemetryFailures.recordAiRun +
+      telemetryFailures.recordAiOutput +
+      telemetryFailures.recordFeedbackEvent,
+    lastFailureAt: telemetryFailures.lastFailureAt,
+    lastFailureOp: telemetryFailures.lastFailureOp,
+  };
+}
+
+/**
+ * Look up per-job rollout config (DB-backed canary/stable) and choose promptVersion + model.
+ * Falls back cleanly to defaults when no config row exists or the DB lookup fails.
+ */
+export async function resolveJobRollout(input: {
+  householdId: string;
+  job: string;
+  defaultPromptVersion: string;
+  defaultModel: string;
+  seedKey: string;
+}): Promise<{ promptVersion: string; model: string; isCandidate: boolean }> {
+  try {
+    const db = getDb();
+    const [cfg] = await db
+      .select()
+      .from(jobRolloutConfigs)
+      .where(
+        and(
+          eq(jobRolloutConfigs.householdId, input.householdId),
+          eq(jobRolloutConfigs.job, input.job),
+        ),
+      )
+      .limit(1);
+    const picked = pickRolloutVariant(cfg, input.seedKey);
+    if (picked) return picked;
+  } catch {
+    // Non-fatal: always fall back to default prompt & model.
+  }
+  return {
+    promptVersion: input.defaultPromptVersion,
+    model: input.defaultModel,
+    isCandidate: false,
+  };
+}
 
 export type AiTrigger = 'auto' | 'user' | 'retry' | 'fix';
 export type AiRunStatus = 'ok' | 'failed' | 'no_output';
@@ -28,7 +103,7 @@ export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismat
 export const PROMPT_VERSIONS = {
   easy_intake: 'intake-v2',
   build_outfits: 'outfits-v2',
-  judge_watchlist: 'watchlist-v2',
+  judge_watchlist: 'watchlist-v3',
   discover_shopping: 'discovery-v2',
   generate_tryon: 'tryon-v1',
 } as const;
@@ -151,7 +226,7 @@ export async function recordAiRun(input: {
       .returning({ id: aiRuns.id });
     return row?.id ?? null;
   } catch (err) {
-    console.warn('[telemetry] recordAiRun failed:', err);
+    countTelemetryFailure('recordAiRun', err);
     return null;
   }
 }
@@ -185,6 +260,16 @@ export async function recordAiOutput(input: {
 }): Promise<string | null> {
   try {
     const db = getDb();
+    const slice = buildSliceTags({
+      job: input.job,
+      occasion: input.occasion ?? null,
+      weather: input.weather ?? null,
+      category: input.category ?? null,
+      layer: input.layer ?? null,
+      priceBand: input.priceBand ?? null,
+      patternType: input.patternType ?? null,
+      recommendation: input.recommendation ?? null,
+    });
     const [row] = await db
       .insert(aiOutputs)
       .values({
@@ -198,19 +283,19 @@ export async function recordAiOutput(input: {
         anchorItemId: input.anchorItemId ?? null,
         parentOutputId: input.parentOutputId ?? null,
         attemptNumber: input.attemptNumber ?? 1,
-        patternType: input.patternType ?? null,
+        patternType: slice.pattern_type,
         source: input.source,
         aiValue: input.aiValue,
         inputHash: input.inputHash ?? null,
         fieldName: input.fieldName ?? null,
         sourceHadValue: input.sourceHadValue ?? null,
-        occasion: input.occasion ?? null,
-        weather: input.weather ?? null,
-        category: input.category ?? null,
-        layer: input.layer ?? null,
+        occasion: slice.occasion,
+        weather: slice.weather,
+        category: slice.category,
+        layer: slice.layer,
         brand: input.brand ?? null,
-        priceBand: input.priceBand ?? null,
-        recommendation: input.recommendation ?? null,
+        priceBand: slice.price_band,
+        recommendation: slice.recommendation,
         checkFlags: input.checkFlags ?? [],
       })
       .returning({ id: aiOutputs.id });
@@ -232,7 +317,7 @@ export async function recordAiOutput(input: {
 
     return row?.id ?? null;
   } catch (err) {
-    console.warn('[telemetry] recordAiOutput failed:', err);
+    countTelemetryFailure('recordAiOutput', err);
     return null;
   }
 }
@@ -264,7 +349,7 @@ export async function recordFeedbackEvent(input: {
     }
     return true;
   } catch (err) {
-    console.warn('[telemetry] recordFeedbackEvent failed:', err);
+    countTelemetryFailure('recordFeedbackEvent', err);
     return false;
   }
 }

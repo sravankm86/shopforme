@@ -111,7 +111,7 @@ export const watchlistVariants = {
     const p = watchlistPromptV2(input);
     const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
     add(m, r);
-    const looks = (r.object.recommendation === 'Buy' ? r.object.looks : []).slice(0, 2).map((l) => {
+    const looks = r.object.looks.slice(0, 2).map((l) => {
       const ids: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes].filter((c): c is string => !!c).map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
       if (l.warmLayer) ids.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
       return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: ids };

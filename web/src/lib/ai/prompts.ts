@@ -482,7 +482,7 @@ export const WatchlistJudgmentSchemaV2 = z.object({
     scenario: z.string(), name: z.string(),
     top: z.string().nullable(), bottom: z.string().nullable(), setOrOnePiece: z.string().nullable(),
     shoes: z.string().nullable(), warmLayer: z.string().nullable(),
-  })).describe('0-2 looks that use the candidate (code W) with owned pieces; [] when No buy'),
+  })).describe('always exactly 2 best looks that use the candidate (code W) with owned pieces, Buy or No buy'),
 });
 export type WatchlistJudgmentV2 = z.infer<typeof WatchlistJudgmentSchemaV2>;
 
@@ -522,7 +522,7 @@ export function watchlistPromptV2(input: WatchlistInput) {
       'A duplicate is the same kind of garment in a similar colour (e.g. another navy tee when a navy tee is owned). Owning several of a kind with no open gap also means No buy.',
       'Exception: when an open gap asks for a second or replacement piece of a kind ("need a second pair", "only one pair"), a candidate of that kind fills the gap and is not a duplicate.',
       'Fill the check fields first, then the recommendation.',
-      'Looks: only when Buy. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
+      'Looks: always return exactly 2 best looks, Buy or No buy. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
     ].join('\n'),
     prompt: [
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,

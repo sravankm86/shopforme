@@ -1,0 +1,179 @@
+import { NextResponse } from 'next/server';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { evalCases, evalSyncReports, jobRolloutConfigs, policies } from '@/db/schema';
+import { getTelemetryFailureStats } from '@/lib/ai/telemetry';
+import { requireAppSession, unauthorized } from '@/lib/session';
+
+export async function GET() {
+  const session = await requireAppSession();
+  if (!session) return unauthorized();
+
+  const memberIds = session.members.map((m) => m.id);
+  const db = getDb();
+
+  const [
+    costRows,
+    intakeRows,
+    outfitRows,
+    watchlistRows,
+    discoverRows,
+    tryonRows,
+    latestDistribution,
+    latestCorrelation,
+    harvestCounts,
+    pendingPolicies,
+    rollouts,
+  ] = await Promise.all([
+    memberIds.length
+      ? db.execute(sql`
+          SELECT job, prompt_version, model,
+                 SUM(total_runs)::int AS runs,
+                 SUM(total_cost_usd)::numeric(12,6) AS total_cost_usd,
+                 SUM(accepted_outputs)::int AS accepted_outputs
+            FROM v_metric_cost_guardrail
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY job, prompt_version, model
+           ORDER BY job
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(filled_count)::int AS filled,
+                 SUM(corrected_count)::int AS corrected,
+                 SUM(invented_count)::int AS invented
+            FROM v_metric_intake_field_correction
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(seen_looks)::int AS seen_looks,
+                 SUM(rejected_looks)::int AS rejected_looks,
+                 SUM(edited_looks)::int AS edited_looks
+            FROM v_metric_build_outfits
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(seen_judgments)::int AS seen_judgments,
+                 SUM(decided_judgments)::int AS decided_judgments,
+                 SUM(agreed_count)::int AS agreed_count,
+                 SUM(wrong_buy_count)::int AS wrong_buy_count,
+                 SUM(missed_buy_count)::int AS missed_buy_count
+            FROM v_metric_watchlist_judge
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(checked_count)::int AS checked_count,
+                 SUM(invalid_count)::int AS invalid_count,
+                 SUM(blocked_count)::int AS blocked_count,
+                 SUM(seen_picks)::int AS seen_picks,
+                 SUM(saved_picks)::int AS saved_picks
+            FROM v_metric_discover_shopping
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    memberIds.length
+      ? db.execute(sql`
+          SELECT prompt_version,
+                 SUM(total_runs)::int AS total_runs,
+                 SUM(failed_runs)::int AS failed_runs,
+                 SUM(first_try_seen)::int AS first_try_seen,
+                 SUM(first_try_accepted)::int AS first_try_accepted,
+                 SUM(fix_attempts_seen)::int AS fix_attempts_seen,
+                 SUM(fix_attempts_accepted)::int AS fix_attempts_accepted
+            FROM v_metric_tryon
+           WHERE user_id = ANY(${memberIds}::uuid[])
+             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+           GROUP BY prompt_version
+        `)
+      : Promise.resolve({ rows: [] }),
+    db
+      .select()
+      .from(evalSyncReports)
+      .where(
+        and(
+          eq(evalSyncReports.householdId, session.householdId),
+          eq(evalSyncReports.reportType, 'distribution'),
+        ),
+      )
+      .orderBy(desc(evalSyncReports.createdAt))
+      .limit(1),
+    db
+      .select()
+      .from(evalSyncReports)
+      .where(
+        and(
+          eq(evalSyncReports.householdId, session.householdId),
+          eq(evalSyncReports.reportType, 'correlation'),
+        ),
+      )
+      .orderBy(desc(evalSyncReports.createdAt))
+      .limit(1),
+    db
+      .select({
+        status: evalCases.status,
+        count: sql<number>`COUNT(*)::int`,
+      })
+      .from(evalCases)
+      .where(eq(evalCases.householdId, session.householdId))
+      .groupBy(evalCases.status),
+    db
+      .select({ id: policies.id, kind: policies.kind, title: policies.title, statement: policies.statement, createdAt: policies.createdAt })
+      .from(policies)
+      .where(and(eq(policies.householdId, session.householdId), eq(policies.status, 'proposed')))
+      .orderBy(desc(policies.createdAt))
+      .limit(20),
+    db
+      .select()
+      .from(jobRolloutConfigs)
+      .where(eq(jobRolloutConfigs.householdId, session.householdId)),
+  ]);
+
+  const distPayload = (latestDistribution[0]?.payload ?? {}) as { flaggedSlices?: unknown[] };
+  const corrPayload = (latestCorrelation[0]?.payload ?? {}) as { entries?: unknown[] };
+  const harvestByStatus = Object.fromEntries(harvestCounts.map((r) => [r.status, r.count]));
+
+  return NextResponse.json({
+    ok: true,
+    window: '4w',
+    generatedAt: new Date().toISOString(),
+    jobs: {
+      easy_intake: intakeRows.rows,
+      build_outfits: outfitRows.rows,
+      judge_watchlist: watchlistRows.rows,
+      discover_shopping: discoverRows.rows,
+      generate_tryon: tryonRows.rows,
+    },
+    costGuardrail: costRows.rows,
+    flaggedSlices: distPayload.flaggedSlices ?? [],
+    lastDistributionAt: latestDistribution[0]?.createdAt ?? null,
+    correlationEntries: corrPayload.entries ?? [],
+    lastCorrelationAt: latestCorrelation[0]?.createdAt ?? null,
+    harvestQueue: {
+      proposed: harvestByStatus.proposed ?? 0,
+      approved: harvestByStatus.approved ?? 0,
+      rejected: harvestByStatus.rejected ?? 0,
+    },
+    pendingRuleProposals: pendingPolicies,
+    rollouts,
+    telemetryWriteFailures: getTelemetryFailureStats(),
+  });
+}

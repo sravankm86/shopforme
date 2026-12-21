@@ -325,3 +325,78 @@ export const feedbackEvents = pgTable('feedback_events', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// =============================================================================
+// Closed Eval-Production Loop (private, household-scoped, RLS-enabled)
+// =============================================================================
+
+export const evalSyncReports = pgTable('eval_sync_reports', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  reportType: text('report_type').notNull(), // 'distribution' | 'correlation' | 'scorecard'
+  periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+  periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+  payload: jsonb('payload').default({}).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const evalCases = pgTable('eval_cases', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  job: text('job').notNull(),
+  sourceOutputId: uuid('source_output_id').references(() => aiOutputs.id, { onDelete: 'set null' }),
+  sourceEventId: uuid('source_event_id').references(() => feedbackEvents.id, { onDelete: 'set null' }),
+  sourceKind: text('source_kind').notNull(),
+  status: text('status').default('proposed').notNull(), // 'proposed' | 'approved' | 'rejected' | 'retired'
+  isHoldout: boolean('is_holdout').default(false).notNull(),
+  priority: integer('priority').default(100).notNull(),
+  sliceTags: jsonb('slice_tags').default({}).notNull(),
+  inputSnapshot: jsonb('input_snapshot').default({}).notNull(),
+  goldLabel: jsonb('gold_label').default({}).notNull(),
+  notes: text('notes').default('').notNull(),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const evalResults = pgTable('eval_results', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  caseId: uuid('case_id').notNull().references(() => evalCases.id, { onDelete: 'cascade' }),
+  runGroupId: uuid('run_group_id').notNull(),
+  job: text('job').notNull(),
+  promptVersion: text('prompt_version').notNull(),
+  model: text('model').notNull(),
+  passed: boolean('passed').default(false).notNull(),
+  score: text('score'), // mapped to numeric(6,4)
+  dimensionScores: jsonb('dimension_scores').default({}).notNull(),
+  outputSnapshot: jsonb('output_snapshot').default({}).notNull(),
+  inputTokens: integer('input_tokens').default(0).notNull(),
+  outputTokens: integer('output_tokens').default(0).notNull(),
+  thinkingTokens: integer('thinking_tokens').default(0).notNull(),
+  costUsd: text('cost_usd').default('0').notNull(), // mapped to numeric(12,6)
+  latencyMs: integer('latency_ms').default(0).notNull(),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const jobRolloutConfigs = pgTable('job_rollout_configs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  job: text('job').notNull(),
+  activePromptVersion: text('active_prompt_version').notNull(),
+  activeModel: text('active_model').notNull(),
+  candidatePromptVersion: text('candidate_prompt_version'),
+  candidateModel: text('candidate_model'),
+  candidateSharePct: integer('candidate_share_pct').default(0).notNull(),
+  maxCostUsdPerRun: text('max_cost_usd_per_run'), // mapped to numeric(12,6)
+  status: text('status').default('stable').notNull(), // 'stable' | 'canary' | 'rolled_back'
+  gateStatus: jsonb('gate_status').default({}).notNull(),
+  canaryStartedAt: timestamp('canary_started_at', { withTimezone: true }),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex('uq_job_rollout_configs_household_job').on(t.householdId, t.job)]);
+
+
