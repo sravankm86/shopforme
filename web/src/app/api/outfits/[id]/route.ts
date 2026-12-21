@@ -10,6 +10,7 @@ import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
 import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
+import { classifyHideLearnable, diffOutfitEdges } from '@/lib/ai/taste';
 import { upsertCompareLookGrade } from '@/lib/ai/outfit-compare-grades-db';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
@@ -145,16 +146,26 @@ export async function PATCH(
         event: 'seen',
         surface: 'outfit_decision',
       });
+      let shouldRebuildTaste = patch.notes !== undefined;
       if (patch.isRejected === true) {
+        const reasons = patch.rejectionReasons ?? updated.rejectionReasons ?? [];
+        const rejectReason = patch.rejectReason ?? updated.rejectReason;
+        const learnable = classifyHideLearnable({
+          reasons,
+          rejectReason,
+          note: updated.notes,
+        });
         await recordFeedbackEvent({
           outputId: latestLook.id,
           householdId: session.householdId,
           userId: existing.userId,
           event: 'rejected',
-          reasons: patch.rejectionReasons ?? updated.rejectionReasons ?? [],
-          newValue: { rejectReason: patch.rejectReason ?? updated.rejectReason },
+          reasons,
+          newValue: { rejectReason, note: updated.notes ?? '' },
           surface: 'pwa',
+          learnable,
         });
+        shouldRebuildTaste = true;
       } else if (patch.isRejected === false) {
         await recordFeedbackEvent({
           outputId: latestLook.id,
@@ -163,16 +174,26 @@ export async function PATCH(
           event: 'cleared',
           surface: 'pwa',
         });
+        shouldRebuildTaste = true;
       }
       if (isCompositionEdit) {
+        const edgeDiff = patch.items
+          ? diffOutfitEdges(beforeEdges, patch.items)
+          : { removedItemIds: [], addedItemIds: [] };
         await recordFeedbackEvent({
           outputId: latestLook.id,
           householdId: session.householdId,
           userId: existing.userId,
           event: 'edited',
-          newValue: { scenarioId: updated.scenarioId, items: patch.items ?? undefined },
+          newValue: {
+            scenarioId: updated.scenarioId,
+            items: patch.items ?? undefined,
+            removedItemIds: edgeDiff.removedItemIds,
+            addedItemIds: edgeDiff.addedItemIds,
+          },
           surface: 'pwa',
         });
+        shouldRebuildTaste = true;
       }
       // Keep (heart) is a grade too: log it so metrics and evals see kept looks.
       if (patch.isLocked === true && !existing.isLocked) {
@@ -183,6 +204,7 @@ export async function PATCH(
           event: 'saved',
           surface: 'pwa',
         });
+        shouldRebuildTaste = true;
       } else if (patch.isLocked === false && existing.isLocked) {
         await recordFeedbackEvent({
           outputId: latestLook.id,
@@ -192,6 +214,15 @@ export async function PATCH(
           newValue: { unkept: true },
           surface: 'pwa',
         });
+        shouldRebuildTaste = true;
+      }
+      if (shouldRebuildTaste) {
+        await inngest
+          .send({
+            name: 'wardrobe/taste.rebuild',
+            data: { householdId: session.householdId, userId: existing.userId },
+          })
+          .catch(() => undefined);
       }
       // REMOVE WITH OUTFIT_COMPARE_MODELS: every grade on a blind-compare look becomes an approved eval case.
       await upsertCompareLookGrade({
@@ -210,6 +241,13 @@ export async function PATCH(
             : undefined,
         },
       });
+    } else if (patch.notes !== undefined) {
+      await inngest
+        .send({
+          name: 'wardrobe/taste.rebuild',
+          data: { householdId: session.householdId, userId: existing.userId },
+        })
+        .catch(() => undefined);
     }
   }
 

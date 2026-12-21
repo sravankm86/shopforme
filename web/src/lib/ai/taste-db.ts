@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 import { withTenantContext } from '@/db';
 import {
   activityLog,
@@ -11,20 +12,121 @@ import {
   policies,
   scenarios,
 } from '@/db/schema';
+import { generateJson } from './gemini';
 import {
+  NOTE_FEATURE_SET,
+  NOTE_FEATURE_VOCABULARY,
   classifyHideLearnable,
   detectPolicyContradictions,
+  extractNoteFeaturesFallback,
+  hashNoteText,
   inferStyleTagsFallback,
   rebuildLearnedTaste,
   selectTasteLinesForPrompt,
   type ItemStyleTags,
   type LearnedTasteEvidence,
   type LearnedTasteLine,
+  type NoteFeatureCandidate,
   type TasteGradeEvent,
   type TasteItemInput,
   type TasteOverride,
   type TasteStatus,
 } from './taste';
+
+const noteFeatureCache = new Map<string, NoteFeatureCandidate[]>();
+
+const NoteFeaturesSchema = z.object({
+  features: z
+    .array(
+      z.object({
+        featureKey: z.string(),
+        direction: z.enum(['+', '-']),
+        reason: z.string().max(160),
+      }),
+    )
+    .max(3),
+});
+
+const StyleTagsSchema = z.object({
+  pattern: z.enum(['plain', 'print', 'tartan', 'stripe', 'graphic']),
+  formality: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  colorFamily: z.string().min(1).max(32),
+  shoeType: z.enum(['dress', 'sneaker_slim', 'sneaker_chunky', 'sandal', 'boot']).optional(),
+  bottomType: z.enum(['jeans_light', 'jeans_dark', 'chino', 'cord', 'jogger', 'shorts', 'tartan']).optional(),
+});
+
+/**
+ * Turns a look's note or typed hide reason into 0–3 candidate taste lines
+ * from the fixed NOTE_FEATURE_VOCABULARY, cached by note hash.
+ */
+export async function extractNoteFeatures(
+  note: string,
+  lookItems: { name: string; category: string; layer: string; color?: string }[] = [],
+  opts: { allowLlm?: boolean } = {},
+): Promise<NoteFeatureCandidate[]> {
+  const cleaned = (note ?? '').trim();
+  if (!cleaned) return [];
+  const cacheKey = hashNoteText(cleaned);
+  const cached = noteFeatureCache.get(cacheKey);
+  if (cached) return cached;
+
+  let result: NoteFeatureCandidate[] = [];
+  const allowLlm = opts.allowLlm !== false && Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+  if (allowLlm) {
+    try {
+      const model = process.env.GEMINI_STYLE_MODEL || 'gemini-3.1-flash-lite';
+      const itemDesc = lookItems.map((i) => `${i.name} (${i.category}/${i.layer}${i.color ? `, ${i.color}` : ''})`).join('; ');
+      const res = await generateJson({
+        model,
+        schema: NoteFeaturesSchema,
+        system:
+          'Map a user styling note or reject reason to 0-3 feature keys from the allowed vocabulary ONLY. Use "-" when the user dislikes/avoids it and "+" when they prefer it. Return an empty array if nothing clearly fits.',
+        prompt: [
+          `Allowed featureKey values:\n${NOTE_FEATURE_VOCABULARY.join('\n')}`,
+          itemDesc ? `Look items: ${itemDesc}` : '',
+          `Note: ${cleaned}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      });
+      result = (res.object.features ?? [])
+        .filter((f) => NOTE_FEATURE_SET.has(f.featureKey))
+        .slice(0, 3);
+    } catch {
+      result = extractNoteFeaturesFallback(cleaned);
+    }
+  } else {
+    result = extractNoteFeaturesFallback(cleaned);
+  }
+  if (!result.length) {
+    result = extractNoteFeaturesFallback(cleaned);
+  }
+  noteFeatureCache.set(cacheKey, result);
+  return result;
+}
+
+/** Tags an item's style_tags using Gemini 3.1 Flash-Lite, falling back deterministically on error. */
+export async function tagItemStyleWithAi(item: TasteItemInput): Promise<ItemStyleTags> {
+  const fallback = inferStyleTagsFallback(item);
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return fallback;
+  try {
+    const model = process.env.GEMINI_INTAKE_MODEL || 'gemini-3.1-flash-lite';
+    const res = await generateJson({
+      model,
+      schema: StyleTagsSchema,
+      system:
+        'Classify a single garment into concise style tags. formality: 1=casual/athletic/tee/shorts/sandal, 2=smart-casual/everyday, 3=dressy/blazer/oxford/wingtip/trouser. Only include shoeType for Shoes and bottomType for Pants/Shorts.',
+      prompt: `Name: ${item.name}\nCategory: ${item.category}\nLayer: ${item.layer}\nColor: ${item.color ?? ''}\nNotes: ${item.notes ?? ''}`,
+    });
+    return {
+      ...res.object,
+      ...(item.category === 'Shoes' ? {} : { shoeType: undefined }),
+      ...(item.category === 'Pants' || item.category === 'Shorts' ? {} : { bottomType: undefined }),
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export interface RecentExampleLook {
   outfitId: string;
@@ -292,6 +394,26 @@ export async function rebuildUserTasteInDb(
         learnable,
         items: lookItems,
       });
+      const combinedNote = [rejectReason, note].filter(Boolean).join('; ').trim();
+      if (combinedNote) {
+        const resolvedItems = lookItems
+          .map((e) => itemMap.get(e.itemId))
+          .filter((x): x is TasteItemInput => Boolean(x));
+        const extractedNotes = await extractNoteFeatures(combinedNote, resolvedItems);
+        for (const nf of extractedNotes) {
+          events.push({
+            outputId: `note:${out.id}:${nf.featureKey}`,
+            outfitId: out.outfitId,
+            event: 'note',
+            createdAt: fb.createdAt,
+            scenarioSlug: sc?.slug ?? null,
+            weather: out.weather ?? null,
+            items: lookItems,
+            extraFeatures: [nf.featureKey],
+            weightOverride: nf.direction === '+' ? 2 : -2,
+          });
+        }
+      }
     }
   }
 

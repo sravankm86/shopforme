@@ -724,37 +724,131 @@ export function rerankAndSelectOutfits<T extends { items: { itemId: string; role
     ...scoreCandidateByTaste(candidate.items, itemMap, lines, context),
   }));
 
-  const wantExplore = requestedCount >= 3 && scored.length >= 2;
-  let exploreIdx = -1;
-  if (wantExplore) {
+  const exploreTarget =
+    requestedCount >= 3
+      ? Math.min(scored.length, Math.max(1, Math.round(requestedCount / 5)))
+      : 0;
+  const exploreIndices = new Set<number>();
+  if (exploreTarget > 0) {
     const sortedForExplore = [...scored].sort(
       (a, b) =>
         b.unknownFeatureCount + b.negativeOrExpiredCount -
         (a.unknownFeatureCount + a.negativeOrExpiredCount),
     );
-    exploreIdx = sortedForExplore[0].idx;
+    for (const s of sortedForExplore.slice(0, exploreTarget)) {
+      exploreIndices.add(s.idx);
+    }
   }
 
-  const exploreEntry = exploreIdx >= 0 ? scored.find((s) => s.idx === exploreIdx) : undefined;
+  const exploreEntries = scored
+    .filter((s) => exploreIndices.has(s.idx))
+    .map((s) => ({ candidate: s.candidate, score: s.score, explore: true }));
   const others = scored
-    .filter((s) => s.idx !== exploreIdx)
+    .filter((s) => !exploreIndices.has(s.idx))
     .sort((a, b) => b.score - a.score);
 
-  const slotsForOthers = exploreEntry ? Math.max(0, requestedCount - 1) : requestedCount;
+  const slotsForOthers = Math.max(0, requestedCount - exploreEntries.length);
   const pickedOthers = others.slice(0, slotsForOthers).map((s) => ({
     candidate: s.candidate,
     score: s.score,
     explore: false,
   }));
 
-  const selected = exploreEntry
-    ? [...pickedOthers, { candidate: exploreEntry.candidate, score: exploreEntry.score, explore: true }]
-    : pickedOthers;
+  const selected = [...pickedOthers, ...exploreEntries];
 
   return {
     selected,
     droppedCount: Math.max(0, candidates.length - selected.length),
   };
+}
+
+/** Computes removedItemIds and addedItemIds between old and new outfit_items edges. */
+export function diffOutfitEdges(
+  beforeEdges: { itemId: string }[],
+  afterEdges: { itemId: string }[],
+): { removedItemIds: string[]; addedItemIds: string[] } {
+  const beforeSet = new Set(beforeEdges.map((e) => e.itemId));
+  const afterSet = new Set(afterEdges.map((e) => e.itemId));
+  return {
+    removedItemIds: [...beforeSet].filter((id) => !afterSet.has(id)),
+    addedItemIds: [...afterSet].filter((id) => !beforeSet.has(id)),
+  };
+}
+
+/** Fixed feature vocabulary for note-to-taste extraction (matches extractLookFeatures). */
+export const NOTE_FEATURE_VOCABULARY = [
+  'pattern:top=print&bottom=print',
+  'pattern:top=print&bottom=tartan',
+  'pattern:top=plain&bottom=tartan',
+  'formality_gap:shoes-base>=2',
+  'formality_gap:top-bottom>=2',
+  'color:top=bottom',
+  'shoes:dress&bottom=jeans_light',
+  'shoes:dress&bottom=jeans_dark',
+  'shoes:sneaker_chunky&bottom=shorts',
+  'bottomType:jeans_light',
+  'bottomType:jeans_dark',
+  'bottomType:jogger',
+  'bottomType:cord',
+  'bottomType:tartan',
+  'bottomType:shorts',
+] as const;
+
+export const NOTE_FEATURE_SET = new Set<string>(NOTE_FEATURE_VOCABULARY);
+
+/** Deterministic hash for caching extracted note features without external deps. */
+export function hashNoteText(text: string): string {
+  const normalized = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  let h1 = 0xdeadbeef ^ normalized.length;
+  let h2 = 0x41c6ce57 ^ normalized.length;
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(16).padStart(8, '0')}${(h1 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export interface NoteFeatureCandidate {
+  featureKey: string;
+  direction: TasteDirection;
+  reason: string;
+}
+
+/** Deterministic fallback mapper from free-text look note / reject reason to fixed vocabulary features. */
+export function extractNoteFeaturesFallback(note: string): NoteFeatureCandidate[] {
+  const t = note.trim().toLowerCase();
+  if (!t) return [];
+  const out: NoteFeatureCandidate[] = [];
+  const push = (featureKey: string, direction: TasteDirection, reason: string) => {
+    if (!NOTE_FEATURE_SET.has(featureKey)) return;
+    if (!out.some((x) => x.featureKey === featureKey)) out.push({ featureKey, direction, reason });
+  };
+
+  if (/\b(drawstring|jogger|sweat|casual pant).{0,40}\b(formal|dress|button[- ]?down|oxford|collared|nice shirt)\b/.test(t) ||
+      /\b(formal|dress|button[- ]?down|oxford|collared|nice shirt).{0,40}\b(drawstring|jogger|sweat|casual pant)\b/.test(t)) {
+    push('formality_gap:top-bottom>=2', '-', 'note: formality mismatch between top and bottom');
+  }
+  if (/\b(wingtip|dress shoe|oxford|derby|loafer).{0,40}\b(jean|tee|graphic|casual|short)\b/.test(t) ||
+      /\b(jean|tee|graphic|casual|short).{0,40}\b(wingtip|dress shoe|oxford|derby|loafer)\b/.test(t)) {
+    push('formality_gap:shoes-base>=2', '-', 'note: dress shoes clash with casual pieces');
+  }
+  if (/\b(pattern|print|busy|clash|tartan|plaid).{0,35}\b(pattern|print|tartan|plaid|top|bottom|shirt|pant)\b/.test(t)) {
+    push('pattern:top=print&bottom=print', '-', 'note: pattern clash');
+  }
+  if (/\b(chunky|9060|bulky|runner).{0,35}\b(short|hawaii|tropical)\b/.test(t)) {
+    push('shoes:sneaker_chunky&bottom=shorts', '-', 'note: chunky sneakers with shorts');
+  }
+  if (/\b(light blue|pale|light wash)\s+jeans?\b/.test(t)) {
+    const pos = /\b(love|like|great|good|prefer|keep)\b/.test(t) && !/\b(not|no|don't|avoid|hate)\b/.test(t);
+    push('bottomType:jeans_light', pos ? '+' : '-', 'note: light blue jeans');
+  }
+  if (/\b(same color|matchy|too much \w+|monochrome)\b/.test(t)) {
+    push('color:top=bottom', '-', 'note: matching color clash');
+  }
+  return out.slice(0, 3);
 }
 
 /** Detects strong learned-taste lines opposing a stated styling policy. */

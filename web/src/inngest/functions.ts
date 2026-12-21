@@ -46,7 +46,11 @@ import {
   type ItemStyleTags,
   type TasteItemInput,
 } from '@/lib/ai/taste';
-import { loadTasteContextForGenerate, rebuildUserTasteInDb } from '@/lib/ai/taste-db';
+import {
+  loadTasteContextForGenerate,
+  rebuildUserTasteInDb,
+  tagItemStyleWithAi,
+} from '@/lib/ai/taste-db';
 import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
@@ -677,6 +681,14 @@ export const easyIntakeJob = inngest.createFunction(
         const matchedScenarios = ctx.scenarios.filter(
           (s) => s.isActive && obj.suggestedScenarioSlugs.includes(s.slug),
         );
+        const computedStyleTags = await tagItemStyleWithAi({
+          id: 'new',
+          name: obj.name.trim(),
+          shortName: obj.shortName.trim(),
+          category: obj.category,
+          layer: obj.layer,
+          color: obj.color.trim(),
+        });
 
         const created = await withTenantContext(householdId, userId, async (tx) => {
           const [row] = await tx
@@ -700,6 +712,7 @@ export const easyIntakeJob = inngest.createFunction(
               currency: obj.currency.toUpperCase(),
               productUrl,
               notes: '',
+              styleTags: computedStyleTags,
             })
             .returning();
 
@@ -3154,6 +3167,29 @@ export const rebuildTasteJob = inngest.createFunction(
   },
 );
 
+export const rebuildTasteNightlyJob = inngest.createFunction(
+  {
+    id: 'rebuild-taste-nightly',
+    retries: 1,
+  },
+  { cron: 'TZ=America/Los_Angeles 0 3 * * *' },
+  async ({ step }) => {
+    const activeUsers = await step.run('list-active-users', async () => {
+      const db = getDb();
+      return db
+        .select({ id: users.id, householdId: users.householdId })
+        .from(users)
+        .where(eq(users.isActive, true));
+    });
+    const results: { userId: string; linesCount: number; activeCount: number }[] = [];
+    for (const u of activeUsers) {
+      const r = await step.run(`rebuild-${u.id}`, () => rebuildUserTasteInDb(u.householdId, u.id));
+      results.push({ userId: u.id, linesCount: r.linesCount, activeCount: r.activeCount });
+    }
+    return { usersProcessed: results.length, results };
+  },
+);
+
 export const functions = [
   easyIntakeJob,
   buildOutfitsJob,
@@ -3162,6 +3198,7 @@ export const functions = [
   generateTryonJob,
   checkWorkerConnection,
   rebuildTasteJob,
+  rebuildTasteNightlyJob,
   ...evalLoopFunctions,
 ];
 

@@ -4,7 +4,10 @@ import {
   FINICKY_WEIGHT,
   classifyHideLearnable,
   computeTasteAuc,
+  diffOutfitEdges,
   extractLookFeatures,
+  extractNoteFeaturesFallback,
+  hashNoteText,
   isTasteProfileEnabled,
   rebuildLearnedTaste,
   rerankAndSelectOutfits,
@@ -201,4 +204,37 @@ test('computeTasteAuc and kill switch TASTE_PROFILE=0', () => {
   assert.equal(computeTasteAuc([0.1, 0.2, 0.8, 0.9], [1, 1, 0, 0]), 0);
   assert.equal(isTasteProfileEnabled({ TASTE_PROFILE: '0' } as unknown as NodeJS.ProcessEnv), false);
   assert.equal(isTasteProfileEnabled({} as unknown as NodeJS.ProcessEnv), true);
+});
+
+test('extractNoteFeaturesFallback maps drawstring + formal shirts note to formality_gap:top-bottom>=2', () => {
+  const note = 'Typically drawstring pants are not good with formal shirts';
+  const feats = extractNoteFeaturesFallback(note);
+  assert.ok(feats.some((f) => f.featureKey === 'formality_gap:top-bottom>=2' && f.direction === '-'));
+  assert.equal(hashNoteText(note), hashNoteText('  typically drawstring pants are not good with formal shirts  '));
+});
+
+test('diffOutfitEdges records one removed and one added id when swapping shoes', () => {
+  const before = [{ itemId: 'shirt-1' }, { itemId: 'pants-1' }, { itemId: 'shoe-old' }];
+  const after = [{ itemId: 'shirt-1' }, { itemId: 'pants-1' }, { itemId: 'shoe-new' }];
+  assert.deepEqual(diffOutfitEdges(before, after), {
+    removedItemIds: ['shoe-old'],
+    addedItemIds: ['shoe-new'],
+  });
+});
+
+test('rerankAndSelectOutfits uses max(1, round(count / 5)) explore slots when count >= 3', () => {
+  const itemMap = makeItems();
+  const candidates = Array.from({ length: 12 }, (_, idx) => ({
+    items: [
+      { itemId: idx % 2 === 0 ? 'plain-top' : 'print-top', role: 'base' },
+      { itemId: idx % 3 === 0 ? 'light-jeans' : 'dark-jeans', role: 'base' },
+      { itemId: idx % 2 === 0 ? 'sandal' : 'wingtip', role: 'base' },
+    ],
+  }));
+  const res10 = rerankAndSelectOutfits(candidates, 10, itemMap, []);
+  assert.equal(res10.selected.length, 10);
+  assert.equal(res10.selected.filter((s) => s.explore).length, 2);
+
+  const res2 = rerankAndSelectOutfits(candidates, 2, itemMap, []);
+  assert.equal(res2.selected.filter((s) => s.explore).length, 0);
 });

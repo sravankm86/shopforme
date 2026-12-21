@@ -341,6 +341,7 @@ export async function recordFeedbackEvent(input: {
   reasons?: string[];
   newValue?: Record<string, unknown> | null;
   surface?: string;
+  learnable?: 'full' | 'finicky' | null;
 }): Promise<boolean> {
   try {
     const values = {
@@ -351,6 +352,7 @@ export async function recordFeedbackEvent(input: {
       reasons: input.reasons ?? [],
       newValue: input.newValue ?? null,
       surface: input.surface ?? 'pwa',
+      ...(input.learnable !== undefined ? { learnable: input.learnable } : {}),
     };
     await withTenantContext(input.householdId, input.userId, async (tx) => {
       if (input.event === 'seen') {
