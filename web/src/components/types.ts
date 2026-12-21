@@ -212,6 +212,9 @@ export interface ActivityRecord {
     count?: number;
     createdCount?: number;
     requestedCount?: number;
+    createdOutfitIds?: string[];
+    createdItemIds?: string[];
+    createdMediaIds?: string[];
     // REMOVE WITH TRYON_BLIND_GRADING
     gradingSetId?: string;
     tryonMode?: 'classic' | 'grading';

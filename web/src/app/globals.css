@@ -604,6 +604,49 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .toast button{flex:none}
 .stylist .slot .photo-empty{width:auto}
 .stylist .fs .bd .slot{min-height:0}
+
+/* Waiting is an independent modal: returning never resets the source grid/viewer. */
+.stylist .wait-screen{position:absolute;inset:0;z-index:46;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);overflow:hidden;outline:0}
+.stylist .wait-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(10px,env(safe-area-inset-top)) 14px 8px;flex:none}
+.stylist .wait-head strong{font-size:16px;font-weight:600;text-align:center;min-width:0}
+.stylist .wait-head .ib,.stylist .wait-spark{width:40px;flex:none;display:grid;place-items:center}
+.stylist .wait-spark{color:var(--acc)}
+.stylist .wait-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8px 20px;overflow:auto;overscroll-behavior:contain}
+.stylist .wait-status{display:flex;align-items:center;gap:7px;color:var(--mute);font-size:13px;flex:none}
+.stylist .wait-status i{width:6px;height:6px;border-radius:50%;background:var(--acc);animation:sty-wait-breathe 2.5s ease-in-out infinite}
+@keyframes sty-wait-breathe{0%,100%{opacity:.45}50%{opacity:1}}
+.stylist .wait-illustration{width:min(100%,270px);flex:1;min-height:150px;max-height:330px;display:flex;justify-content:center;align-items:center}
+.stylist .wait-figure{display:block;width:100%;height:100%;max-height:330px;overflow:visible}
+.stylist .wait-garment{animation:sty-wait-clothe .7s ease-out both;transform-origin:center;transform-box:fill-box}
+.stylist .wait-top{animation-delay:.12s}.stylist .wait-shoe{animation-delay:.24s}.stylist .wait-layer{animation-delay:.36s}
+@keyframes sty-wait-clothe{from{opacity:.78;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.stylist .wait-quote{font-family:Georgia,serif;font-size:20px;line-height:1.3;letter-spacing:-.015em;text-align:center;max-width:290px;margin:0;min-height:52px;display:grid;place-items:center}
+.stylist .wait-secondary{font-size:12px;text-align:center;line-height:1.4;color:var(--mute);margin:0}
+.stylist .wait-offer{max-width:100%;justify-content:center;white-space:normal;text-align:center;height:auto;min-height:40px;padding:8px 14px}
+.stylist .wait-footer{flex:none;display:grid;gap:8px;padding:12px 16px max(14px,env(safe-area-inset-bottom));background:var(--paper)}
+.stylist .wait-activity{width:min(100%,340px);display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.stylist .wait-activity h3{font:22px/1.2 Georgia,serif;margin:0}
+.stylist .wait-activity p{margin:0;line-height:1.45}
+.stylist .wait-pair{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stylist .wait-pair>div,.stylist .wait-pair>button,.stylist .wait-anchor{background:var(--surf);border-radius:14px;overflow:hidden;min-width:0}
+.stylist .wait-pair>button{padding:6px;display:grid;gap:7px;border:1px solid var(--line);color:var(--ink);font-size:12px;text-align:center}
+.stylist .wait-pair>button[aria-pressed=true]{border:2px solid var(--acc)}
+.stylist .wait-pair img,.stylist .wait-anchor img{width:100%;aspect-ratio:1;object-fit:contain;display:block;border-radius:10px;background:var(--photo)}
+.stylist .wait-anchor{width:min(34vw,112px)}
+.stylist .wait-results{justify-content:flex-start;padding:4px 16px 5px}
+.stylist .wait-result-photo{flex:1;min-height:0;width:100%;display:grid;place-items:center;background:var(--surf);border-radius:18px;overflow:hidden}
+.stylist .wait-result-photo>img{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.stylist .wait-result-photo>.col{height:100%;width:100%;min-height:0}
+.stylist .wait-result-label{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;text-align:left}
+.stylist .wait-result-label span{white-space:nowrap;color:var(--mute)}
+.stylist .wait-thumbs{display:flex;gap:6px;overflow:auto;max-width:100%;width:100%;padding:2px 1px 5px;scrollbar-width:none;flex:none}
+.stylist .wait-thumbs button{flex:0 0 54px;aspect-ratio:3/4;overflow:hidden;border-radius:8px;background:var(--photo);border:2px solid transparent}
+.stylist .wait-thumbs button.on{border-color:var(--ink)}
+.stylist .wait-thumbs img{width:100%;height:100%;object-fit:contain;display:block}
+.stylist .wait-message{margin:auto;display:grid;justify-items:center;gap:12px;text-align:center;color:var(--mute);font-size:14px}
+.stylist .wait-message h3{margin:0;color:var(--ink);font-size:18px}
+.stylist .wait-message p{margin:0;line-height:1.5}
+@media(max-height:680px){.stylist .wait-body{gap:7px}.stylist .wait-quote{font-size:17px;min-height:40px}.stylist .wait-illustration{max-height:240px}.stylist .wait-activity{gap:8px}.stylist .wait-pair img{max-height:100px}.stylist .wait-anchor{width:86px}}
 .stylist .sh .fld select{min-height:24px}
 .stylist .info .lnk{max-width:100%;overflow-wrap:anywhere}
 

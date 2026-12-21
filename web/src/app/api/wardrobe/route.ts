@@ -294,6 +294,9 @@ export async function GET(req: NextRequest) {
           count?: number;
           createdCount?: number;
           requestedCount?: number;
+          createdOutfitIds?: string[];
+          createdItemIds?: string[];
+          assets?: {id?: string}[];
           aiFilledFields?: string[];
           needsClarification?: string | null;
           // REMOVE WITH TRYON_BLIND_GRADING
@@ -306,6 +309,9 @@ export async function GET(req: NextRequest) {
             count: p.count,
             ...(p.createdCount !== undefined ? { createdCount: p.createdCount } : {}),
             ...(p.requestedCount !== undefined ? { requestedCount: p.requestedCount } : {}),
+            ...(Array.isArray(p.createdOutfitIds) ? { createdOutfitIds: p.createdOutfitIds.filter(id=>typeof id==='string') } : {}),
+            ...(Array.isArray(p.createdItemIds) ? { createdItemIds: p.createdItemIds.filter(id=>typeof id==='string') } : {}),
+            ...(Array.isArray(p.assets) ? { createdMediaIds: p.assets.flatMap(a=>typeof a?.id==='string'?[a.id]:[]) } : {}),
             // REMOVE WITH TRYON_BLIND_GRADING
             ...(p.gradingSetId ? { gradingSetId: p.gradingSetId } : {}),
           },
