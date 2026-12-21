@@ -6,7 +6,6 @@ import { evalLoopFunctions } from './eval-loop-jobs';
 import { getDb, withTenantContext } from '@/db';
 import {
   activityLog,
-  insights,
   itemOwners,
   itemScenarios,
   items,
@@ -53,6 +52,8 @@ import {
   EasyIntakeSchemaV2,
   WatchlistJudgmentSchemaV2,
   codeOnly,
+  computeAiFilledFields,
+  computeThinCategories,
   decodeOutfitsV2,
   discoveryPromptV2,
   intakePromptV2,
@@ -155,7 +156,7 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     .limit(1);
   if (!userRow) throw new Error('User not found in household');
 
-  const [scRows, ownerRows, allItems, outfitRows, policyRows, openInsights] = await Promise.all([
+  const [scRows, ownerRows, allItems, outfitRows, policyRows] = await Promise.all([
     db
       .select()
       .from(scenarios)
@@ -180,16 +181,6 @@ async function loadWardrobeContext(householdId: string, userId: string) {
           eq(policies.householdId, householdId),
           eq(policies.userId, userId),
           eq(policies.status, 'active'),
-        ),
-      ),
-    db
-      .select()
-      .from(insights)
-      .where(
-        and(
-          eq(insights.householdId, householdId),
-          eq(insights.userId, userId),
-          inArray(insights.status, ['Open', 'Accepted']),
         ),
       ),
   ]);
@@ -259,7 +250,6 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     items: userItems,
     outfits: outfitRows,
     policies: policyRows,
-    openInsights,
     guardItems,
     guardOutfits,
     scByItem,
@@ -286,11 +276,12 @@ export const easyIntakeJob = inngest.createFunction(
   { id: 'easy-intake-item', idempotency: 'event.data.runId', retries: 2, onFailure: failRunAfterRetries('easy_intake') },
   { event: 'wardrobe/item.intake' },
   async ({ event, step }) => {
-    const { runId, householdId, userId, rawInput, stage } = event.data as {
+    const { runId, householdId, userId, rawInput = '', photoMediaId = null, stage } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
-      rawInput: string;
+      rawInput?: string;
+      photoMediaId?: string | null;
       stage: 'owned' | 'watchlist';
     };
 
@@ -327,6 +318,24 @@ export const easyIntakeJob = inngest.createFunction(
             ...(Array.isArray(ctx.user.brands) ? (ctx.user.brands as unknown[]).map((b) => String(typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')) : []),
           ]),
         ].filter(Boolean).slice(0, 60);
+
+        const inlineImages: { mimeType: string; data: string }[] = [];
+        if (photoMediaId) {
+          const db = getDb();
+          const [asset] = await db
+            .select()
+            .from(mediaAssets)
+            .where(and(eq(mediaAssets.id, photoMediaId), eq(mediaAssets.householdId, householdId)))
+            .limit(1);
+          if (asset && !asset.storageUrl.startsWith('http')) {
+            const obj = await getObjectBuffer(asset.storageUrl);
+            inlineImages.push({
+              mimeType: obj.mimeType || asset.mimeType || 'image/jpeg',
+              data: obj.buffer.toString('base64'),
+            });
+          }
+        }
+
         const rollout = await resolveJobRollout({
           householdId,
           userId,
@@ -341,9 +350,17 @@ export const easyIntakeJob = inngest.createFunction(
           pageSnippet: pageHint.snippet,
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           knownBrands,
+          hasPhoto: inlineImages.length > 0,
         });
         const t0 = Date.now();
-        const result = await generateJson({ model: rollout.model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
+        const result = await generateJson({
+          model: rollout.model,
+          temperature: 0,
+          schema: p.schema,
+          system: p.system,
+          prompt: p.prompt,
+          inlineImages: inlineImages.length ? inlineImages : undefined,
+        });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'easy_intake',
@@ -359,6 +376,7 @@ export const easyIntakeJob = inngest.createFunction(
           inputSnapshot: {
             stage,
             rawInput,
+            photoMediaId,
             pageSnippet: pageHint.snippet,
             knownBrands,
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
@@ -428,6 +446,19 @@ export const easyIntakeJob = inngest.createFunction(
             );
           }
 
+          if (photoMediaId) {
+            await tx
+              .update(mediaAssets)
+              .set({
+                entityType: 'item',
+                entityId: row.id,
+                userId,
+                isPrimary: true,
+                sortOrder: 0,
+              })
+              .where(and(eq(mediaAssets.id, photoMediaId), eq(mediaAssets.householdId, householdId)));
+          }
+
           if (obj.needsClarification || dedupe.action === 'ask_user') {
             await tx.insert(activityLog).values({
               householdId,
@@ -484,7 +515,7 @@ export const easyIntakeJob = inngest.createFunction(
           });
         }
 
-        // A.1: Auto-judge immediately when an item enters the watchlist via Easy Add
+        // Auto-generate 2 outfits when an item enters the watchlist via Easy Add
         if (stage === 'watchlist') {
           await enqueueWatchlistJudge({
             householdId,
@@ -503,14 +534,29 @@ export const easyIntakeJob = inngest.createFunction(
           });
         }
 
+        const aiFilledFields = computeAiFilledFields(
+          obj,
+          matchedScenarios.map((s) => s.id),
+        );
+
         await markRunStatus(runId, 'succeeded', {
           body: `Added "${created.name}" to ${stage}.`,
           itemId: created.id,
           inputTokens: parsed.inputTokens,
           outputTokens: parsed.outputTokens,
-          payload: { parsed: obj, itemId: created.id },
+          payload: {
+            parsed: obj,
+            itemId: created.id,
+            aiFilledFields,
+            needsClarification: obj.needsClarification ?? null,
+          },
         });
-        return { action: 'created', itemId: created.id };
+        return {
+          action: 'created',
+          itemId: created.id,
+          aiFilledFields,
+          needsClarification: obj.needsClarification ?? null,
+        };
       });
 
       return outcome;
@@ -529,11 +575,24 @@ export const buildOutfitsJob = inngest.createFunction(
   { id: 'build-outfits', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('build_outfits') },
   { event: 'wardrobe/outfits.build' },
   async ({ event, step }) => {
-    const { runId, householdId, userId, scenarioId } = event.data as {
+    const {
+      runId,
+      householdId,
+      userId,
+      scenarioId,
+      weather = null,
+      anchorItemId = null,
+      count = null,
+      note = '',
+    } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
       scenarioId?: string | null;
+      weather?: 'Hot' | 'Cold' | null;
+      anchorItemId?: string | null;
+      count?: 3 | 5 | 10 | null;
+      note?: string;
     };
 
     try {
@@ -577,14 +636,27 @@ export const buildOutfitsJob = inngest.createFunction(
             guardOutfits: ctx.guardOutfits,
             scenarios: ctx.scenarios,
             targetScenarioId: scenarioId ?? null,
+            weather,
+            anchorItemId,
+            note: note?.trim() || null,
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
             policies: ctx.policies,
           },
-          { perScenario: scenarioId ? 5 : 3 },
+          {
+            perScenario: scenarioId ? 5 : 3,
+            count: count ?? undefined,
+            weather,
+            anchorItemId,
+            note: note?.trim() || null,
+          },
         );
         if (!p.requested) {
-          await markRunStatus(runId, 'partial', { body: 'Every occasion already has its target number of looks.' });
+          const msg = p.anchorBlockedReason || 'Every occasion already has its target number of looks.';
+          await markRunStatus(runId, 'partial', {
+            body: msg,
+            payload: { createdOutfitIds: [], rejectedCount: 0, ...(anchorItemId ? { anchorItemId } : {}) },
+          });
           return { createdCount: 0, rejectedCount: 0 };
         }
 
@@ -604,6 +676,10 @@ export const buildOutfitsJob = inngest.createFunction(
           status: 'ok',
           inputSnapshot: {
             targetScenarioId: scenarioId ?? null,
+            weather,
+            anchorItemId,
+            count,
+            note: note?.trim() || null,
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
             policies: ctx.policies.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
             catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
@@ -611,13 +687,17 @@ export const buildOutfitsJob = inngest.createFunction(
           },
         });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
-        const candidateMeta = p.decode(gen.object as never);
+        const rawCandidates = p.decode(gen.object as never);
+        const candidateMeta = anchorItemId
+          ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
+          : rawCandidates;
+        const droppedForMissingAnchor = rawCandidates.length - candidateMeta.length;
         // Deterministic gate only; the old second "repair" call is gone (evals: v2 first-pass validity ~100%).
         const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
           candidateMeta.map((c) => {
-            const band = scById.get(c.scenarioId)?.weatherBand;
+            const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
             return {
               scenarioId: c.scenarioId,
               scenarioSlug: scById.get(c.scenarioId)?.slug,
@@ -679,10 +759,11 @@ export const buildOutfitsJob = inngest.createFunction(
               job: 'build_outfits',
               kind: 'look',
               outfitId: created.id,
+              anchorItemId,
               source: 'build_outfits',
               aiValue: { name: created.name, items: [...uniqueEdges.values()] },
               occasion: sc?.name ?? null,
-              weather: baseModes.size === 1 ? [...baseModes][0] : 'All',
+              weather: weather ?? (baseModes.size === 1 ? [...baseModes][0] : 'All'),
               category: leadItem?.category ?? null,
               layer: leadItem?.layer ?? null,
               priceBand: priceBand(maxPriceCents),
@@ -691,17 +772,31 @@ export const buildOutfitsJob = inngest.createFunction(
           }
         }
 
+        const totalFiltered = gate.rejected.length + droppedForMissingAnchor;
+        const requestedCount = p.requested;
+        const bodyMsg =
+          insertedIds.length > 0
+            ? anchorItemId && insertedIds.length < requestedCount
+              ? `Created ${insertedIds.length} of ${requestedCount} requested outfit(s) with the anchor piece (limited by repeat caps or guardrails; ${totalFiltered} filtered).`
+              : `Created ${insertedIds.length} validated outfit(s). (${totalFiltered} candidate(s) filtered by guardrails.)`
+            : anchorItemId
+              ? 'No new compliant outfits fit current repeat caps with the selected anchor piece.'
+              : 'No new compliant outfits fit current repeat caps and scenario tags.';
+
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
-          body:
-            insertedIds.length > 0
-              ? `Created ${insertedIds.length} validated outfit(s). (${gate.rejected.length} candidate(s) filtered by guardrails.)`
-              : `No new compliant outfits fit current repeat caps and scenario tags.`,
+          body: bodyMsg,
           inputTokens: totalIn,
           outputTokens: totalOut,
-          payload: { createdOutfitIds: insertedIds, rejectedCount: gate.rejected.length },
+          payload: {
+            createdOutfitIds: insertedIds,
+            rejectedCount: totalFiltered,
+            ...(anchorItemId ? { anchorItemId } : {}),
+            ...(weather ? { weather } : {}),
+            ...(count ? { count } : {}),
+          },
         });
 
-        return { createdCount: insertedIds.length, rejectedCount: gate.rejected.length };
+        return { createdCount: insertedIds.length, rejectedCount: totalFiltered };
       });
 
       return result;
@@ -713,25 +808,26 @@ export const buildOutfitsJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 3. Judge Watchlist Item (Job 2)
+// 3. Watchlist: generate 2 best outfits (no AI verdict, no gaps)
 // ───────────────────────────────────────────────────────────────────────────
 
 export const judgeWatchlistJob = inngest.createFunction(
   { id: 'judge-watchlist-item', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('judge_watchlist') },
   { event: 'wardrobe/watchlist.judge' },
   async ({ event, step }) => {
-    const { runId, householdId, userId, itemId } = event.data as {
+    const { runId, householdId, userId, itemId, scenarioId = null } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
       itemId: string;
+      scenarioId?: string | null;
     };
 
     try {
       const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'judge_watchlist', getModelName('style')));
       if (!claimed) return { skipped: 'Task no longer queued' };
 
-      const outcome = await step.run('evaluate-watchlist-item', async () => {
+      const outcome = await step.run('generate-watchlist-outfits', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
         const target = ctx.items.find((i) => i.id === itemId);
         if (!target) throw new Error('Watchlist item not found');
@@ -752,6 +848,7 @@ export const judgeWatchlistJob = inngest.createFunction(
         const targetGuard = ctx.guardItems.find((i) => i.id === itemId);
         const rollout = await resolveJobRollout({
           householdId,
+          userId,
           job: 'judge_watchlist',
           defaultPromptVersion: PROMPT_VERSIONS.judge_watchlist,
           defaultModel: getModelName('style'),
@@ -771,15 +868,12 @@ export const judgeWatchlistJob = inngest.createFunction(
             scenarioIds: targetGuard?.scenarioIds ?? [],
           },
           owned: ownedItems,
-          openGaps: ctx.openInsights.map((g) => g.problem),
-          matchingGaps: ctx.openInsights
-            .filter((g) => (!g.category || g.category === target.category) && (!g.layer || g.layer === target.layer) && (g.category || g.layer))
-            .map((g) => g.problem),
           policies: [
             ...ctx.policies,
             ...(Array.isArray(ctx.user.budgetRules) ? (ctx.user.budgetRules as unknown[]).map((b) => ({ kind: 'budget', statement: typeof b === 'string' ? b : JSON.stringify(b) })) : []),
           ],
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
+          scenarioId,
         };
         const p = buildWatchlistPromptByVersion(rollout.promptVersion, watchlistInput);
         const t0 = Date.now();
@@ -798,30 +892,20 @@ export const judgeWatchlistJob = inngest.createFunction(
           status: 'ok',
           inputSnapshot: {
             target: watchlistInput.target,
+            scenarioId,
             owned: watchlistInput.owned.slice(0, 120),
-            openGaps: watchlistInput.openGaps,
-            matchingGaps: watchlistInput.matchingGaps,
             scenarios: watchlistInput.scenarios,
             policies: watchlistInput.policies.slice(0, 30),
           },
         });
-        // A.3: watchlist-v3 always returns the 2 best looks for Buy & No buy alike;
-        // watchlist-v2 canary variant drops looks on No buy.
-        const rawLooks =
-          p.alwaysReturnTwoLooks || judged.object.recommendation === 'Buy'
-            ? judged.object.looks
-            : [];
-        const tentative = rawLooks.slice(0, 2).map((l) => {
+        const tentative = judged.object.looks.slice(0, 2).map((l) => {
           const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
             .filter((c): c is string => !!c)
             .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
           if (l.warmLayer) edges.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
           return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: edges };
         });
-        const res = {
-          object: { recommendation: judged.object.recommendation, valueSummary: judged.object.valueSummary, tentativeOutfits: tentative },
-          usage: logTokens(judged.usage),
-        };
+        const usageTokens = logTokens(judged.usage);
 
         const caps = {
           overall: ctx.user.repeatCapOverall,
@@ -831,7 +915,7 @@ export const judgeWatchlistJob = inngest.createFunction(
         const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
-          res.object.tentativeOutfits.map((o) => {
+          tentative.map((o) => {
             const band = scById.get(o.scenarioId)?.weatherBand;
             return {
               scenarioId: o.scenarioId,
@@ -845,58 +929,25 @@ export const judgeWatchlistJob = inngest.createFunction(
         );
 
         const db = getDb();
-        const reasonPrefix = res.object.valueSummary.startsWith('Value:')
-          ? res.object.valueSummary
-          : `Value: ${res.object.valueSummary}`;
+        // Leave recommendation/reason columns in place; stop writing AI verdicts.
+        // items.reason is NOT NULL DEFAULT '' in Postgres so we write ''.
         await db
           .update(items)
           .set({
-            recommendation: res.object.recommendation,
-            reason: reasonPrefix,
+            recommendation: null,
+            reason: '',
             lastCheckedOn: new Date().toISOString().slice(0, 10),
             updatedAt: new Date(),
           })
           .where(eq(items.id, target.id));
 
-        const computedHash =
-          (event.data as { inputHash?: string }).inputHash ||
-          watchlistInputHash({
-            priceCents: target.priceCents,
-            currency: target.currency,
-            category: target.category,
-            layer: target.layer,
-            color: target.color,
-            scenarioIds: targetGuard?.scenarioIds ?? [],
-          });
         const pBand = priceBand(target.priceCents);
-        await recordAiOutput({
-          runId: aiRunId,
-          householdId,
-          userId,
-          job: 'judge_watchlist',
-          kind: 'judgment',
-          itemId: target.id,
-          anchorItemId: target.id,
-          source: 'watchlist_judge',
-          inputHash: computedHash,
-          supersedePriorForItem: true,
-          aiValue: { recommendation: res.object.recommendation, valueSummary: reasonPrefix },
-          occasion: targetGuard?.scenarioIds?.length ? (scById.get(targetGuard.scenarioIds[0])?.name ?? null) : null,
-          weather: target.weatherMode,
-          category: target.category,
-          layer: target.layer,
-          brand: target.brandName || null,
-          priceBand: pBand,
-          patternType: inferPatternType(`${target.name} ${target.color} ${target.notes}`),
-          recommendation: res.object.recommendation,
-        });
-
         const createdIds: string[] = [];
         if (gate.accepted.length) {
           const startNum = await allocateOutfitNumbers(userId, gate.accepted.length);
           let offset = 0;
           for (const acc of gate.accepted) {
-            const meta = res.object.tentativeOutfits[acc.index];
+            const meta = tentative[acc.index];
             const outfitNum = startNum + offset++;
             const [created] = await db
               .insert(outfits)
@@ -937,19 +988,19 @@ export const judgeWatchlistJob = inngest.createFunction(
               layer: target.layer,
               brand: target.brandName || null,
               priceBand: pBand,
-              recommendation: res.object.recommendation,
+              recommendation: null,
             });
           }
         }
 
         await markRunStatus(runId, 'succeeded', {
-          body: `${res.object.recommendation} — ${reasonPrefix} (${createdIds.length} tentative look(s) added.)`,
+          body: `Generated ${createdIds.length} outfit(s) for "${target.name}".`,
           itemId: target.id,
-          inputTokens: res.usage.inputTokens,
-          outputTokens: res.usage.outputTokens,
-          payload: { recommendation: res.object.recommendation, createdOutfitIds: createdIds },
+          inputTokens: usageTokens.inputTokens,
+          outputTokens: usageTokens.outputTokens,
+          payload: { createdOutfitIds: createdIds, ...(scenarioId ? { scenarioId } : {}) },
         });
-        return { recommendation: res.object.recommendation, createdCount: createdIds.length };
+        return { createdCount: createdIds.length };
       });
 
       return outcome;
@@ -961,17 +1012,33 @@ export const judgeWatchlistJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 4. Discover Shopping Picks with Google Search Grounding (Job 3)
+// 4. Find items (was Discover) with Google Search Grounding (Job 3)
 // ───────────────────────────────────────────────────────────────────────────
 
 export const discoverShoppingJob = inngest.createFunction(
   { id: 'discover-shopping-picks', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('discover_shopping') },
   { event: 'wardrobe/shopping.discover' },
   async ({ event, step }) => {
-    const { runId, householdId, userId } = event.data as {
+    const {
+      runId,
+      householdId,
+      userId,
+      scenarioId = null,
+      category = null,
+      weatherMode = null,
+      maxPriceCents = null,
+      brands: requestedBrands = [],
+      note = '',
+    } = event.data as {
       runId: string;
       householdId: string;
       userId: string;
+      scenarioId?: string | null;
+      category?: string | null;
+      weatherMode?: 'Hot' | 'Cold' | 'All' | null;
+      maxPriceCents?: number | null;
+      brands?: string[];
+      note?: string;
     };
 
     try {
@@ -980,15 +1047,23 @@ export const discoverShoppingJob = inngest.createFunction(
 
       const result = await step.run('search-and-save-picks', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
-        const gaps = ctx.openInsights.slice(0, 6).map((g) => ({
-          problem: g.problem,
-          solution: g.solution,
-          category: g.category,
-          layer: g.layer,
-          weatherBand: g.weatherBand,
-        }));
-        const favBrands = Array.isArray(ctx.user.brands) ? ctx.user.brands : [];
+        const savedBrands = Array.isArray(ctx.user.brands)
+          ? (ctx.user.brands as unknown[]).map((b) => (typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')).filter(Boolean)
+          : [];
+        const effectiveBrands = Array.isArray(requestedBrands) && requestedBrands.length
+          ? requestedBrands.map((b) => b.trim()).filter(Boolean)
+          : savedBrands;
         const budget = Array.isArray(ctx.user.budgetRules) ? ctx.user.budgetRules : [];
+        const targetScenario = scenarioId ? ctx.scenarios.find((s) => s.id === scenarioId && s.isActive) ?? null : null;
+        const hasExplicitFilters = Boolean(
+          category ||
+          (maxPriceCents !== null && maxPriceCents !== undefined) ||
+          (Array.isArray(requestedBrands) && requestedBrands.length > 0) ||
+          targetScenario ||
+          weatherMode ||
+          note?.trim(),
+        );
+        const thinCategories = hasExplicitFilters ? [] : computeThinCategories(ctx.guardItems);
 
         const rollout = await resolveJobRollout({
           householdId,
@@ -999,11 +1074,16 @@ export const discoverShoppingJob = inngest.createFunction(
           seedKey: runId,
         });
         const dp = buildDiscoveryPromptByVersion(rollout.promptVersion, {
-          gaps,
-          brands: (favBrands as unknown[]).map((b) => (typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')).filter(Boolean),
+          brands: effectiveBrands,
           budgetRules: (budget as unknown[]).map((b) => (typeof b === 'string' ? b : JSON.stringify(b))),
           scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
           sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
+          category,
+          scenarioName: targetScenario?.name ?? null,
+          weatherMode,
+          maxPriceCents,
+          note: note?.trim() || null,
+          thinCategories,
         });
         const prompt = dp.prompt;
         const t0 = Date.now();
@@ -1041,8 +1121,13 @@ export const discoverShoppingJob = inngest.createFunction(
           latencyMs,
           status: rawPicks.length > 0 ? 'ok' : 'no_output',
           inputSnapshot: {
-            gaps,
-            brands: favBrands,
+            category,
+            scenarioId,
+            weatherMode,
+            maxPriceCents,
+            brands: effectiveBrands,
+            note: note?.trim() || null,
+            thinCategories,
             budgetRules: budget,
             prompt,
           },
@@ -1145,7 +1230,7 @@ export const discoverShoppingJob = inngest.createFunction(
             .returning();
 
           const scMatches = ctx.scenarios.filter(
-            (s) => s.isActive && pick.scenarioSlugs.includes(s.slug),
+            (s) => s.isActive && (pick.scenarioSlugs.includes(s.slug) || (targetScenario && s.id === targetScenario.id)),
           );
           if (scMatches.length) {
             await db.insert(itemScenarios).values(
@@ -1165,12 +1250,13 @@ export const discoverShoppingJob = inngest.createFunction(
             });
           }
 
-          // A.1: Auto-judge immediately when Discover saves an item to the watchlist
+          // Auto-generate 2 outfits when Find items saves a pick to the watchlist
           await enqueueWatchlistJudge({
             householdId,
             userId,
             itemId: created.id,
             itemName: created.name,
+            scenarioId: targetScenario?.id ?? null,
             inputHash: watchlistInputHash({
               priceCents: created.priceCents,
               currency: created.currency,
@@ -1186,8 +1272,8 @@ export const discoverShoppingJob = inngest.createFunction(
         await markRunStatus(runId, createdIds.length > 0 ? 'succeeded' : 'partial', {
           body:
             createdIds.length > 0
-              ? `Added ${createdIds.length} grounded shopping pick(s) to Discovery.`
-              : 'No new deduplicated shopping picks found for current gaps.',
+              ? `Added ${createdIds.length} grounded pick(s) to Watchlist.`
+              : 'No new deduplicated shopping picks found for current filters.',
           inputTokens: totalIn,
           outputTokens: totalOut,
           payload: { createdItemIds: createdIds },

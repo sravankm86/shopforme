@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { asc, eq, and, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { activityLog, households, users } from '@/db/schema';
+import { activityLog, households, mediaAssets, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 import { resolveIntakeTarget } from '@/lib/intake-target';
@@ -10,6 +10,7 @@ import { resolveIntakeTarget } from '@/lib/intake-target';
 const IntakeSchema = z.object({
   url: z.string().max(2000).optional(),
   text: z.string().max(4000).optional(),
+  photoMediaId: z.string().uuid().optional(),
   stage: z.enum(['owned', 'watchlist']).optional().default('watchlist'),
   userId: z.string().uuid().optional(),
   userKey: z.string().max(60).optional(),
@@ -33,7 +34,10 @@ export async function POST(req: NextRequest) {
     return badRequest(parsed.error.issues[0]?.message ?? 'Invalid intake payload');
   }
   const rawInput = [parsed.data.url?.trim(), parsed.data.text?.trim()].filter(Boolean).join('\n');
-  if (!rawInput) return badRequest('Provide a product url or text description.');
+  const photoMediaId = parsed.data.photoMediaId ?? null;
+  if (!rawInput && !photoMediaId) {
+    return badRequest('Provide a product url, text description, or photo.');
+  }
 
   const db = getDb();
   let householdId = session?.householdId ?? '';
@@ -52,6 +56,15 @@ export async function POST(req: NextRequest) {
   const targetUser = resolveIntakeTarget(members, parsed.data.userId, parsed.data.userKey);
   if (!targetUser) return badRequest('Choose an active family member for this item.');
 
+  if (photoMediaId) {
+    const [media] = await db
+      .select({ id: mediaAssets.id })
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.id, photoMediaId), eq(mediaAssets.householdId, householdId)))
+      .limit(1);
+    if (!media) return badRequest('Uploaded photo not found for this household.');
+  }
+
   // Shortcuts and PWA requests share the same outstanding-request check.
   const pending = await db.select().from(activityLog).where(and(
     eq(activityLog.householdId, householdId), eq(activityLog.userId, targetUser.id),
@@ -59,8 +72,12 @@ export async function POST(req: NextRequest) {
     inArray(activityLog.status, ['queued','running']),
   ));
   const duplicate = pending.find(r => {
-    const payload = r.payload as { stage?: string; rawInput?: string };
-    return payload.stage === parsed.data.stage && payload.rawInput === rawInput;
+    const payload = r.payload as { stage?: string; rawInput?: string; photoMediaId?: string | null };
+    return (
+      payload.stage === parsed.data.stage &&
+      (payload.rawInput ?? '') === rawInput &&
+      (payload.photoMediaId ?? null) === photoMediaId
+    );
   });
   if (duplicate) return NextResponse.json({
     ok: true, runId: duplicate.id, user: targetUser.displayName,
@@ -75,10 +92,10 @@ export async function POST(req: NextRequest) {
       kind: 'agent_run',
       status: 'queued',
       title: `Easy add (${parsed.data.stage})`,
-      body: rawInput.slice(0, 200),
+      body: (rawInput || 'Photo upload').slice(0, 200),
       jobName: 'easy_intake',
       triggerSource: isShortcutAuth ? 'apple_shortcut' : 'pwa',
-      payload: { stage: parsed.data.stage, rawInput },
+      payload: { stage: parsed.data.stage, rawInput, photoMediaId },
     })
     .returning();
 
@@ -91,6 +108,7 @@ export async function POST(req: NextRequest) {
         householdId,
         userId: targetUser.id,
         rawInput,
+        photoMediaId,
         stage: parsed.data.stage,
       },
     });

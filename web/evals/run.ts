@@ -157,7 +157,7 @@ async function evalOutfits(run: PlanRun) {
   return { summary, rows };
 }
 
-// ── Judge watchlist ────────────────────────────────────────────────────────
+// ── Watchlist outfits (no AI verdict, no gaps) ─────────────────────────────
 async function evalWatchlist(run: PlanRun) {
   const variant = watchlistVariants[run.variant as keyof typeof watchlistVariants];
   const cfg: RunCfg = { model: run.model, thinking: run.thinking };
@@ -174,8 +174,6 @@ async function evalWatchlist(run: PlanRun) {
         {
           target: { id: tid, ...c.target, currency: 'USD' },
           owned: owned.map((i) => ({ id: i.id, name: i.shortName, category: i.category, layer: i.layer, color: i.color ?? '', weather: i.weatherMode, scenarios: i.scenarioIds })),
-          openGaps: W.openGaps,
-          matchingGaps: W.gapRecords.filter((g) => g.category === c.target.category && g.layer === c.target.layer).map((g) => g.problem),
           policies: [...W.policies, { kind: 'limit', statement: W.budgetRules[0] }],
           scenarios: W.scenarios.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
         },
@@ -184,12 +182,10 @@ async function evalWatchlist(run: PlanRun) {
       );
       const o = r.object;
       return {
-        id: c.id, ok: true as const, gold: c.gold, got: o.recommendation, correct: o.recommendation === c.gold,
-        summaryFormatOk: o.valueSummary.startsWith('Value:'),
+        id: c.id, ok: true as const,
         looksProposed: o.tentativeOutfits.length, looksValid: r.gate.accepted.length,
         looksIncludeTarget: o.tentativeOutfits.filter((l) => l.items.some((e) => e.itemId === tid)).length,
         rejectReasons: r.gate.rejected.flatMap((x) => x.reasons.map((s) => s.split(':')[0])),
-        valueSummary: o.valueSummary,
         rawLooks: (r as { rawLooks?: unknown }).rawLooks,
         ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage,
       };
@@ -198,15 +194,12 @@ async function evalWatchlist(run: PlanRun) {
     }
   });
   const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
-  const dupIds = new Set(['exact-dup-tee', 'dup-shorts', 'dup-overall', 'synthetic-polo']);
   const summary = {
     runs: rows.length,
     successRate: pct(good.length, rows.length),
-    agreement: pct(good.filter((r) => r.correct).length, good.length),
-    duplicateNoBuy: pct(good.filter((r) => dupIds.has(r.id) && r.got === 'No buy').length, good.filter((r) => dupIds.has(r.id)).length),
-    misses: good.filter((r) => !r.correct).map((r) => `${r.id}:${r.got}`),
-    summaryFormatOk: pct(good.filter((r) => r.summaryFormatOk).length, good.length),
     looksValidRate: pct(good.reduce((n, r) => n + r.looksValid, 0), good.reduce((n, r) => n + r.looksProposed, 0)),
+    avgLooksProposed: Math.round((10 * good.reduce((n, r) => n + r.looksProposed, 0)) / (good.length || 1)) / 10,
+    looksIncludeTargetRate: pct(good.reduce((n, r) => n + r.looksIncludeTarget, 0), good.reduce((n, r) => n + r.looksProposed, 0)),
     avgCostUsd: rows.reduce((n, r) => n + (r.costUsd ?? 0), 0) / rows.length,
     avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
     avgThoughtTokens: Math.round(good.reduce((n, r) => n + r.usage.thoughtTokens, 0) / (good.length || 1)),
@@ -215,15 +208,19 @@ async function evalWatchlist(run: PlanRun) {
   return { summary, rows };
 }
 
-// ── Discover shopping ──────────────────────────────────────────────────────
+// ── Discover shopping (no gaps) ────────────────────────────────────────────
 async function evalDiscovery(run: PlanRun) {
   const variant = (run.variant === 'v2' ? discoveryVariantsV2.v2 : discoveryVariants[run.variant as keyof typeof discoveryVariants]) as typeof discoveryVariants.v1;
   const cfg: RunCfg = { model: run.model, thinking: run.thinking, model2: run.model2 };
   const reps = run.repeats ?? 3;
   const input = {
-    gaps: W.openGaps.map((g) => ({ problem: g })),
     brands: W.brands, budgetRules: W.budgetRules,
     scenarioSlugs: W.scenarios.map((s) => s.slug),
+    thinCategories: [
+      { category: 'Outerwear', count: 0 },
+      { category: 'Shoes', count: 1 },
+      { category: 'Pants', count: 1 },
+    ],
   };
   const rows = await pool(Array.from({ length: reps }, (_, i) => i), 2, async () => {
     const t0 = Date.now();

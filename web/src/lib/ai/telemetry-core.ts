@@ -45,9 +45,9 @@ export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismat
 
 export const PROMPT_VERSIONS = {
   easy_intake: 'intake-v2',
-  build_outfits: 'outfits-v2',
-  judge_watchlist: 'watchlist-v3',
-  discover_shopping: 'discovery-v2',
+  build_outfits: 'outfits-v3',
+  judge_watchlist: 'watchlist-v4',
+  discover_shopping: 'discovery-v3',
   generate_tryon: 'tryon-v2',
 } as const;
 

@@ -105,9 +105,9 @@ export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismat
 
 export const PROMPT_VERSIONS = {
   easy_intake: 'intake-v2',
-  build_outfits: 'outfits-v2',
-  judge_watchlist: 'watchlist-v3',
-  discover_shopping: 'discovery-v2',
+  build_outfits: 'outfits-v3',
+  judge_watchlist: 'watchlist-v4',
+  discover_shopping: 'discovery-v3',
   generate_tryon: 'tryon-v2',
 } as const;
 
@@ -405,10 +405,11 @@ export async function enqueueWatchlistJudge(input: {
   inputHash: string;
   trigger: AiTrigger;
   force?: boolean;
+  scenarioId?: string | null;
 }): Promise<{ enqueued: boolean; runId?: string; reason?: string }> {
   try {
     const db = getDb();
-    if (!input.force) {
+    if (!input.force && !input.scenarioId) {
       const existing = await withTenantContext(input.householdId, input.userId, async (tx) => {
         const [row] = await tx
           .select({ id: aiOutputs.id })
@@ -424,7 +425,7 @@ export async function enqueueWatchlistJudge(input: {
           .limit(1);
         return row ?? null;
       });
-      if (existing) return { enqueued: false, reason: 'already_judged_same_hash' };
+      if (existing) return { enqueued: false, reason: 'already_generated_same_hash' };
     }
 
     const [run] = await db
@@ -434,11 +435,15 @@ export async function enqueueWatchlistJudge(input: {
         userId: input.userId,
         kind: 'agent_run',
         status: 'queued',
-        title: input.trigger === 'auto' ? `Auto-judge: ${input.itemName}` : `Re-judge: ${input.itemName}`,
+        title: `Generating outfits: ${input.itemName}`,
         jobName: 'judge_watchlist',
         triggerSource: input.trigger === 'auto' ? 'auto' : 'pwa',
         itemId: input.itemId,
-        payload: { trigger: input.trigger, inputHash: input.inputHash },
+        payload: {
+          trigger: input.trigger,
+          inputHash: input.inputHash,
+          scenarioId: input.scenarioId ?? null,
+        },
       })
       .returning({ id: activityLog.id });
 
@@ -449,6 +454,7 @@ export async function enqueueWatchlistJudge(input: {
         householdId: input.householdId,
         userId: input.userId,
         itemId: input.itemId,
+        scenarioId: input.scenarioId ?? null,
         trigger: input.trigger,
         inputHash: input.inputHash,
       },

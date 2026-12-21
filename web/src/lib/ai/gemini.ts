@@ -72,6 +72,7 @@ export interface CallOptions {
   search?: boolean;
   maxOutputTokens?: number;
   apiKey?: string;
+  inlineImages?: { mimeType: string; data: string }[];
 }
 
 function cleanSchema(node: unknown): unknown {
@@ -150,9 +151,15 @@ function buildBody(opts: CallOptions, json?: unknown) {
     generationConfig.responseMimeType = 'application/json';
     generationConfig.responseJsonSchema = json;
   }
+  const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [
+    { text: opts.prompt },
+    ...(opts.inlineImages ?? []).map((img) => ({
+      inlineData: { mimeType: img.mimeType, data: img.data },
+    })),
+  ];
   return {
     ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
-    contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
+    contents: [{ role: 'user', parts }],
     generationConfig,
     ...(opts.search ? { tools: [{ googleSearch: {} }] } : {}),
   };

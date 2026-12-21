@@ -49,7 +49,13 @@ export function buildIntakePromptByVersion(version: string, input: IntakeInput) 
 export function buildOutfitPromptByVersion(
   version: string,
   input: OutfitContextInput,
-  opts: { perScenario?: number } = {},
+  opts: {
+    perScenario?: number;
+    count?: number;
+    weather?: 'Hot' | 'Cold' | null;
+    anchorItemId?: string | null;
+    note?: string | null;
+  } = {},
 ) {
   if (version === 'outfits-v1') {
     const p = outfitPromptV1(input);
@@ -59,6 +65,7 @@ export function buildOutfitPromptByVersion(
       system: p.system,
       prompt: p.prompt,
       requested: p.ctx.targetScenarios.length,
+      anchorBlockedReason: null as string | null,
       decode: (raw: { outfits: { scenarioId: string; name: string; items: { itemId: string; role: 'base' | 'warm' }[] }[] }) =>
         raw.outfits,
     };
@@ -70,6 +77,7 @@ export function buildOutfitPromptByVersion(
     system: p.system,
     prompt: p.prompt,
     requested: p.requested,
+    anchorBlockedReason: p.anchorBlockedReason ?? null,
     decode: (raw: Parameters<typeof decodeOutfitsV2>[0]) => decodeOutfitsV2(raw, p),
   };
 }
@@ -82,26 +90,18 @@ export function buildWatchlistPromptByVersion(version: string, input: WatchlistI
       schema: WatchlistJudgmentSchema,
       system: p.system,
       prompt: p.prompt,
-      alwaysReturnTwoLooks: false,
+      alwaysReturnTwoLooks: true,
       alias: new Map<string, string>(),
       scAlias: new Map<string, string>(),
     };
   }
   const p = watchlistPromptV2(input);
-  // watchlist-v2 kept looks only on Buy; watchlist-v3 always returns 2 looks for Buy & No buy.
-  const alwaysReturnTwoLooks = version !== 'watchlist-v2';
-  const system = alwaysReturnTwoLooks
-    ? p.system
-    : p.system.replace(
-        'Looks: always return exactly 2 best looks, Buy or No buy.',
-        'Looks: only when Buy (return [] when No buy).',
-      );
   return {
     version,
     schema: WatchlistJudgmentSchemaV2,
-    system,
+    system: p.system,
     prompt: p.prompt,
-    alwaysReturnTwoLooks,
+    alwaysReturnTwoLooks: true,
     alias: p.alias,
     scAlias: p.scAlias,
   };

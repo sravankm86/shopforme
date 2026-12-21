@@ -69,16 +69,13 @@ export async function GET() {
       : Promise.resolve({ rows: [] }),
     memberIds.length
       ? db.execute(sql`
-          SELECT prompt_version,
-                 SUM(seen_judgments)::int AS seen_judgments,
-                 SUM(decided_judgments)::int AS decided_judgments,
-                 SUM(agree_count)::int AS agreed_count,
-                 SUM(wrong_buy_count)::int AS wrong_buy_count,
-                 SUM(missed_buy_count)::int AS missed_buy_count
-            FROM v_metric_watchlist_judge
-           WHERE ${userIdAnySql(memberIds)}
-             AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-           GROUP BY prompt_version
+          SELECT
+            COUNT(*) FILTER (WHERE decision = 'Liked')::int AS kept,
+            COUNT(*) FILTER (WHERE decision = 'Passed')::int AS hidden,
+            COUNT(*) FILTER (WHERE stage = 'owned' AND was_watchlisted = true)::int AS moved_to_wardrobe
+            FROM items
+           WHERE household_id = ${session.householdId}::uuid
+             AND ${userIdAnySql(memberIds)}
         `)
       : Promise.resolve({ rows: [] }),
     memberIds.length
@@ -229,6 +226,8 @@ export async function GET() {
   const corrPayload = (latestCorrelation[0]?.payload ?? {}) as { entries?: unknown[] };
   const harvestByStatus = Object.fromEntries(harvestCounts.map((r) => [r.status, r.count]));
 
+  const wlRow = (watchlistRows.rows[0] ?? {}) as { kept?: number; hidden?: number; moved_to_wardrobe?: number };
+
   return NextResponse.json({
     ok: true,
     window: '4w',
@@ -236,9 +235,14 @@ export async function GET() {
     jobs: {
       easy_intake: intakeRows.rows,
       build_outfits: outfitRows.rows,
-      judge_watchlist: watchlistRows.rows,
+      judge_watchlist: [],
       discover_shopping: discoverRows.rows,
       generate_tryon: [...tryonByVersion.values()],
+    },
+    watchlistOutcomes: {
+      kept: Number(wlRow.kept) || 0,
+      hidden: Number(wlRow.hidden) || 0,
+      movedToWardrobe: Number(wlRow.moved_to_wardrobe) || 0,
     },
     costGuardrail: costRows.rows,
     flaggedSlices: distPayload.flaggedSlices ?? [],

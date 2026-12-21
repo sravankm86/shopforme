@@ -1,0 +1,103 @@
+import { z } from 'zod';
+import { CATEGORIES } from './ai/prompts.ts';
+
+export const TriggerSchema = z.object({
+  userId: z.string().uuid(),
+  job: z.enum([
+    'build_outfits',
+    'judge_watchlist',
+    'discover_shopping',
+    'generate_tryon',
+    'easy_intake',
+    'check_connection',
+  ]),
+  retryRunId: z.string().uuid().optional(),
+  scenarioId: z.string().uuid().optional(),
+  itemId: z.string().uuid().optional(),
+  outfitId: z.string().uuid().optional(),
+  rawInput: z.string().max(4000).optional(),
+  stage: z.enum(['owned', 'watchlist']).optional().default('watchlist'),
+  // Find items (discover_shopping) inputs
+  category: z.enum(CATEGORIES).optional(),
+  weatherMode: z.enum(['Hot', 'Cold', 'All']).optional(),
+  maxPriceCents: z.number().int().nonnegative().nullable().optional(),
+  brands: z.array(z.string().max(120)).max(20).optional(),
+  // Generate outfits (build_outfits) inputs
+  weather: z.enum(['Hot', 'Cold']).optional(),
+  anchorItemId: z.string().uuid().optional(),
+  count: z.union([z.literal(3), z.literal(5), z.literal(10)]).optional(),
+  // Shared optional free-text note (discover_shopping & build_outfits)
+  note: z.string().max(1000).optional(),
+  // Try-on fix inputs
+  fixNote: z.string().max(2000).optional(),
+  fixTags: z.array(z.string().max(64)).optional().default([]),
+  parentOutputId: z.string().uuid().optional(),
+  parentMediaAssetId: z.string().uuid().optional(),
+});
+
+export type TriggerInput = z.infer<typeof TriggerSchema>;
+
+export const EVENT_BY_JOB = {
+  build_outfits: 'wardrobe/outfits.build',
+  judge_watchlist: 'wardrobe/watchlist.judge',
+  discover_shopping: 'wardrobe/shopping.discover',
+  generate_tryon: 'wardrobe/tryon.generate',
+  easy_intake: 'wardrobe/item.intake',
+  check_connection: 'wardrobe/connection.check',
+} as const;
+
+export const TITLE_BY_JOB = {
+  build_outfits: 'Build outfits',
+  judge_watchlist: 'Generating outfits',
+  discover_shopping: 'Find items',
+  generate_tryon: 'Generate AI try-on',
+  easy_intake: 'Easy add item',
+  check_connection: 'Check worker connection',
+} as const;
+
+export function buildTriggerPayload(data: TriggerInput): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    scenarioId: data.scenarioId ?? null,
+    stage: data.stage,
+  };
+  if (data.retryRunId) payload.retryOf = data.retryRunId;
+  if (data.job === 'easy_intake') payload.rawInput = data.rawInput?.trim();
+  if (data.job === 'discover_shopping') {
+    if (data.category !== undefined) payload.category = data.category;
+    if (data.weatherMode !== undefined) payload.weatherMode = data.weatherMode;
+    if (data.maxPriceCents !== undefined) payload.maxPriceCents = data.maxPriceCents;
+    if (data.brands !== undefined) payload.brands = data.brands;
+    if (data.note !== undefined) payload.note = data.note.trim();
+  }
+  if (data.job === 'build_outfits') {
+    if (data.weather !== undefined) payload.weather = data.weather;
+    if (data.anchorItemId !== undefined) payload.anchorItemId = data.anchorItemId;
+    if (data.count !== undefined) payload.count = data.count;
+    if (data.note !== undefined) payload.note = data.note.trim();
+  }
+  return payload;
+}
+
+export function restoreTriggerFromPayload(
+  base: { userId: string; job: TriggerInput['job']; retryRunId: string; itemId?: string | null; outfitId?: string | null },
+  payload: Record<string, unknown>,
+) {
+  return TriggerSchema.safeParse({
+    userId: base.userId,
+    job: base.job,
+    retryRunId: base.retryRunId,
+    itemId: base.itemId ?? undefined,
+    outfitId: base.outfitId ?? undefined,
+    scenarioId: payload.scenarioId ?? undefined,
+    stage: payload.stage ?? undefined,
+    rawInput: payload.rawInput ?? undefined,
+    category: payload.category ?? undefined,
+    weatherMode: payload.weatherMode ?? undefined,
+    maxPriceCents: payload.maxPriceCents ?? undefined,
+    brands: payload.brands ?? undefined,
+    weather: payload.weather ?? undefined,
+    anchorItemId: payload.anchorItemId ?? undefined,
+    count: payload.count ?? undefined,
+    note: payload.note ?? undefined,
+  });
+}

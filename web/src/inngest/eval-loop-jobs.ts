@@ -465,23 +465,21 @@ export const evalRunJob = inngest.createFunction(
             dimensionScores = { fieldName, key, predictedVal, expectedVal };
             outputSnapshot = norm;
           } else if (c.job === 'judge_watchlist') {
-            // Recommendation must match gold AND 2 valid looks come back
+            // Replay generates 2 valid outfits featuring the candidate (no AI verdict / no gaps).
             const target = snap.target as Parameters<typeof buildWatchlistPromptByVersion>[1]['target'] | undefined;
             if (!target) throw new Error('Missing target in harvested watchlist snapshot');
             const owned = (Array.isArray(snap.owned) ? snap.owned : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['owned'];
             const scenarios = (Array.isArray(snap.scenarios) ? snap.scenarios : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['scenarios'];
-            const openGaps = (Array.isArray(snap.openGaps) ? snap.openGaps : []) as string[];
-            const matchingGaps = (Array.isArray(snap.matchingGaps) ? snap.matchingGaps : []) as string[];
             const policiesList = (Array.isArray(snap.policies) ? snap.policies : []) as { kind: string; statement: string }[];
+            const scenarioId = typeof snap.scenarioId === 'string' ? snap.scenarioId : null;
 
-            const p = buildWatchlistPromptByVersion(promptVersion, { target, owned, openGaps, matchingGaps, policies: policiesList, scenarios });
+            const p = buildWatchlistPromptByVersion(promptVersion, { target, owned, policies: policiesList, scenarios, scenarioId });
             const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
             inputTokens = r.usage.inputTokens;
             outputTokens = r.usage.outputTokens;
             thinkingTokens = r.usage.thoughtTokens;
             cost = r.costUsd;
-            const obj = r.object as { recommendation: string; looks?: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null }[]; tentativeOutfits?: unknown[] };
-            const recMatch = obj.recommendation === String(gold.recommendation ?? '');
+            const obj = r.object as { looks?: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null }[]; tentativeOutfits?: unknown[] };
             const lookCount = Array.isArray(obj.looks) ? obj.looks.length : Array.isArray(obj.tentativeOutfits) ? obj.tentativeOutfits.length : 0;
             const decodedLooks = Array.isArray(obj.looks)
               ? obj.looks.slice(0, 2).map((l) => {
@@ -493,10 +491,10 @@ export const evalRunJob = inngest.createFunction(
                 })
               : [];
             const validLooks = decodedLooks.filter((l) => l.items.length >= 2 && !l.items.some((e) => e.itemId.startsWith('unknown:'))).length;
-            passed = recMatch && (!p.alwaysReturnTwoLooks || (lookCount >= 2 && validLooks >= 2));
-            score = (recMatch ? 0.6 : 0) + (Math.min(2, validLooks) / 2) * 0.4;
-            dimensionScores = { recMatch, expectedRec: gold.recommendation, gotRec: obj.recommendation, lookCount, validLooks };
-            outputSnapshot = { recommendation: obj.recommendation, lookCount, validLooks };
+            passed = lookCount >= 2 && validLooks >= 2;
+            score = Math.min(2, validLooks) / 2;
+            dimensionScores = { lookCount, validLooks };
+            outputSnapshot = { lookCount, validLooks };
           } else if (c.job === 'build_outfits') {
             // No structureIssues AND the rejected composition is not reproduced
             const guardItems = (Array.isArray(snap.guardItems) ? snap.guardItems : []) as GuardItem[];
