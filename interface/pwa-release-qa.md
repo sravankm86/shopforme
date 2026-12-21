@@ -11,7 +11,7 @@ Use an isolated, clearly named QA profile, three synthetic pieces (shirt, pants,
 | Shopping | Add watchlist item, edit metadata/price/photos, lock/unlock, pass with optional note, undo, mark ordered then received, confirm the item is in the correct wardrobe bucket and original links remain. No retail purchase. |
 | Insights & inbox | Expand evidence; correct occasion only with clear evidence; accept/dismiss/resolve insight and check links; answer test question, verify response. |
 | Activity | Reject requests lacking an active profile or required inputs. Submit safe connection test; observe queued → completed, reload, check timestamps and zero model tokens. Cancel a delayed synthetic queued run; ensure no background model call even if a stale event is delivered. Test duplicate request handling and clear errors from failed dispatch. |
-| Layout | Desktop and narrow mobile widths, long item names, empty collections, keyboard and touch actions, photo carousel, return navigation and filter resets. |
+| Layout | Desktop and narrow mobile widths, long item names, empty collections, actual iOS Safari/PWA and Android software keyboards: open the outfit editor, add a piece, type a query yielding many, exactly one and zero results while the keyboard remains open; tap the sole match and Done without dismissing the keyboard, verify draft and Save remain accessible, test rotation and keyboard dismissal. Check visual viewport panning, touch targets, photo carousel, return navigation and filter resets. |
 
 ## Worker health
 
