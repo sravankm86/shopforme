@@ -26,3 +26,12 @@ DROP POLICY IF EXISTS rls_tryon_grading_sets_household ON tryon_grading_sets;
 CREATE POLICY rls_tryon_grading_sets_household ON tryon_grading_sets
   USING (household_id = current_setting('app.household_id', true)::uuid)
   WITH CHECK (household_id = current_setting('app.household_id', true)::uuid);
+
+ALTER TABLE feedback_events
+  DROP CONSTRAINT IF EXISTS feedback_events_event_check;
+
+ALTER TABLE feedback_events
+  ADD CONSTRAINT feedback_events_event_check
+  CHECK (event = ANY (ARRAY[
+    'seen','edited','rejected','redo','saved','liked','passed','bought','cleared','link_checked','fix_requested','graded'
+  ]::text[]));
