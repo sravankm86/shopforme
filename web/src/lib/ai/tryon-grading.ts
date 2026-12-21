@@ -5,6 +5,7 @@ export const GRADING_LABELS = ['A', 'B', 'C', 'D'] as const;
 export type GradingLabel = (typeof GRADING_LABELS)[number];
 export type GradeChoice = 'Match' | 'Close' | 'Off';
 export type TryonModelKey = 'nb3' | 'muse';
+export type GradingLayer = 'Base' | 'Warm';
 export type TryonExecutionMode = 'classic' | 'grading';
 
 export interface StoredGradingCandidate {
@@ -13,6 +14,9 @@ export interface StoredGradingCandidate {
   mediaAssetId: string | null;
   runId: string | null;
   modelKey: TryonModelKey;
+  layer?: GradingLayer; // absent on historical single-layer comparison sets
+  compositionDigest?: string;
+  grade?: CandidateGradeInput;
   failed?: boolean;
   error?: string | null;
 }
@@ -32,6 +36,7 @@ export interface ClientGradingCandidate {
   label: GradingLabel;
   mediaAssetId: string | null;
   imageUrl: string | null;
+  layer?: GradingLayer;
   failed: boolean;
 }
 
@@ -144,6 +149,7 @@ export function toClientOpenGradingSet(set: StoredGradingSet): ClientGradingSet 
       mediaAssetId: c.failed ? null : (c.mediaAssetId ?? null),
       imageUrl: !c.failed && c.mediaAssetId ? `/api/media/${c.mediaAssetId}` : null,
       failed: Boolean(c.failed || !c.mediaAssetId),
+      ...(c.layer ? {layer:c.layer}:{}),
     }));
   return {
     id: set.id,
@@ -160,67 +166,58 @@ export function isGradePassed(g: Pick<CandidateGradeInput, 'face' | 'clothes' | 
 
 const VALID_CHOICES = new Set<string>(['Match', 'Close', 'Off']);
 
-/**
- * Validates a grade submission:
- * - Every non-failed candidate must have face, clothes, and overall (1..5).
- * - Exactly one non-failed candidate must have chosen: true (heart).
- */
+/** The same variant plan is used for each model, never two copies of the warm image. */
+export function gradingSlots<T extends {layerLabel:GradingLayer}>(specs:T[]){
+  return specs.flatMap(spec=>[
+    {spec,modelKey:'nb3' as const,provider:'gemini' as const},
+    {spec,modelKey:'muse' as const,provider:'meta' as const},
+  ]);
+}
+export function gradeGroup(c:{layer?:GradingLayer}){return c.layer??'Legacy'}
 export function validateGradesSubmission(
   grades: unknown,
   candidates: StoredGradingCandidate[],
-): { ok: true; grades: CandidateGradeInput[]; winner: StoredGradingCandidate } | { ok: false; error: string } {
-  if (!Array.isArray(grades)) {
-    return { ok: false, error: 'Grades must be an array.' };
-  }
-  const gradable = candidates.filter((c) => !c.failed && c.mediaAssetId);
-  if (!gradable.length) {
-    return { ok: false, error: 'No generated images are available to grade.' };
-  }
-
-  const byLabel = new Map<string, CandidateGradeInput>();
-  for (const raw of grades) {
-    if (!raw || typeof raw !== 'object') return { ok: false, error: 'Invalid grade entry.' };
-    const r = raw as Record<string, unknown>;
-    const label = String(r.label ?? '');
-    if (!GRADING_LABELS.includes(label as GradingLabel)) {
-      return { ok: false, error: `Invalid candidate label "${label}".` };
+): { ok:true; grades:CandidateGradeInput[]; winner:StoredGradingCandidate; winners:StoredGradingCandidate[] } | {ok:false;error:string} {
+  if(!Array.isArray(grades))return {ok:false,error:'Grades must be an array.'};
+  const gradable=candidates.filter(c=>!c.failed&&c.mediaAssetId);
+  if(!gradable.length)return {ok:false,error:'No generated images are available to grade.'};
+  const byLabel=new Map<string,CandidateGradeInput>();
+  for(const raw of grades){
+    if(!raw||typeof raw!=='object')return {ok:false,error:'Invalid grade entry.'};
+    const r=raw as Record<string,unknown>,label=String(r.label??'');
+    const candidate=candidates.find(c=>c.label===label);
+    if(!candidate||byLabel.has(label))return {ok:false,error:'Invalid or duplicate candidate label.'};
+    if(candidate.failed||!candidate.mediaAssetId){
+      if(r.chosen)return {ok:false,error:'A failed image cannot be selected.'};
+      continue;
     }
-    const face = String(r.face ?? '');
-    const clothes = String(r.clothes ?? '');
-    const overall = Number(r.overall);
-    if (!VALID_CHOICES.has(face)) return { ok: false, error: `Choose Face grade for ${label}.` };
-    if (!VALID_CHOICES.has(clothes)) return { ok: false, error: `Choose Clothes grade for ${label}.` };
-    if (!Number.isInteger(overall) || overall < 1 || overall > 5) {
-      return { ok: false, error: `Choose Overall 1–5 for ${label}.` };
-    }
-    const note = typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';
-    byLabel.set(label, {
-      label: label as GradingLabel,
-      face: face as GradeChoice,
-      clothes: clothes as GradeChoice,
-      overall,
-      note,
-      chosen: Boolean(r.chosen),
-    });
+    const face=String(r.face??''),clothes=String(r.clothes??''),overall=Number(r.overall);
+    if(!VALID_CHOICES.has(face))return {ok:false,error:`Choose Face grade for ${label}.`};
+    if(!VALID_CHOICES.has(clothes))return {ok:false,error:`Choose Clothes grade for ${label}.`};
+    if(!Number.isInteger(overall)||overall<1||overall>5)return {ok:false,error:`Choose Overall 1–5 for ${label}.`};
+    byLabel.set(label,{label:candidate.label,face:face as GradeChoice,clothes:clothes as GradeChoice,overall,note:typeof r.note==='string'?r.note.trim().slice(0,1000):'',chosen:r.chosen===true});
   }
-
-  const validated: CandidateGradeInput[] = [];
-  for (const c of gradable) {
-    const entry = byLabel.get(c.label);
-    if (!entry) return { ok: false, error: `Finish grading image ${c.label} before saving.` };
+  const validated:CandidateGradeInput[]=[];
+  for(const c of gradable){
+    const entry=byLabel.get(c.label);
+    if(!entry)return {ok:false,error:`Finish grading image ${c.label} before saving.`};
     validated.push(entry);
   }
-
-  const chosenEntries = validated.filter((g) => g.chosen);
-  if (chosenEntries.length !== 1) {
-    return { ok: false, error: 'Pick exactly one image with the heart to use.' };
+  const winners:StoredGradingCandidate[]=[];
+  for(const group of new Set(gradable.map(gradeGroup))){
+    const chosen=gradable.filter(c=>gradeGroup(c)===group&&byLabel.get(c.label)?.chosen);
+    if(chosen.length!==1)return {ok:false,error:group==='Legacy'?'Pick one image with Use.':`Pick one ${group.toLowerCase()}-layer image with Use.`};
+    winners.push(chosen[0]);
   }
-  const winner = gradable.find((c) => c.label === chosenEntries[0].label);
-  if (!winner || !winner.mediaAssetId) {
-    return { ok: false, error: 'Chosen image is not available.' };
-  }
-
-  return { ok: true, grades: validated, winner };
+  winners.sort((a,b)=>Number(b.layer==='Warm')-Number(a.layer==='Warm'));
+  return {ok:true,grades:validated,winner:winners[0],winners};
+}
+/** Never publish an incomplete or historical comparison as the current outfit set. */
+export function publishableGradingWinners(winners:StoredGradingCandidate[],hasWarmLayer:boolean,digest:string){
+  const layers:GradingLayer[]=hasWarmLayer?['Warm','Base']:['Base'];
+  if(winners.length!==layers.length)return [];
+  const ordered=layers.map(layer=>winners.find(c=>c.layer===layer&&c.compositionDigest===digest&&c.mediaAssetId&&!c.failed));
+  return ordered.every(Boolean)?ordered as StoredGradingCandidate[]:[];
 }
 
 export function buildGradePersistenceRecords(input: {
@@ -263,6 +260,7 @@ export function buildGradePersistenceRecords(input: {
         gradingSetId: input.setId,
         hasNote: Boolean(note),
         hasWarmLayer: input.hasWarmLayer,
+        layer:input.candidate.layer??null,
       },
       inputSnapshot: input.inputSnapshot,
       goldLabel: {
@@ -329,6 +327,7 @@ export function computeTryonGradingSummary(input: {
 
   const notes: GradingSummaryNote[] = [];
   let totalImagesGraded = 0;
+  let totalContests=0;
 
   const stats: Record<
     TryonModelKey,
@@ -351,6 +350,7 @@ export function computeTryonGradingSummary(input: {
   };
 
   for (const set of gradedSets) {
+    totalContests+=new Set(set.candidates.filter(c=>!c.failed&&c.mediaAssetId).map(gradeGroup)).size;
     for (const c of set.candidates) {
       const bucket = stats[c.modelKey];
       if (!bucket) continue;
@@ -369,9 +369,9 @@ export function computeTryonGradingSummary(input: {
       }
 
       const fb = c.outputId ? input.feedbackByOutputId.get(c.outputId) : undefined;
-      if (!fb) continue;
+      if (!fb&&!c.grade) continue;
 
-      const nv = fb.newValue ?? {};
+      const nv = c.grade??fb?.newValue??{};
       const overall = Number(nv.overall);
       if (!Number.isFinite(overall)) continue;
 
@@ -389,9 +389,9 @@ export function computeTryonGradingSummary(input: {
             ? set.gradedAt.toISOString()
             : set.gradedAt
               ? String(set.gradedAt)
-              : fb.createdAt instanceof Date
+              : fb?.createdAt instanceof Date
                 ? fb.createdAt.toISOString()
-                : String(fb.createdAt);
+                : String(fb?.createdAt??set.createdAt);
         notes.push({
           setId: set.id,
           outfitId: set.outfitId,
@@ -424,7 +424,7 @@ export function computeTryonGradingSummary(input: {
       faceMatchRate: pct(b.faceMatches, b.imagesGraded),
       clothesMatchRate: pct(b.clothesMatches, b.imagesGraded),
       avgOverall: b.imagesGraded > 0 ? Math.round((b.overallSum / b.imagesGraded) * 10) / 10 : 0,
-      pickedAsBestRate: pct(b.chosenCount, gradedSets.length),
+      pickedAsBestRate: pct(b.chosenCount, totalContests),
       failedGenerations: b.failedCount,
       avgCostPerImage: b.costCount > 0 ? Math.round((b.costSum / b.costCount) * 10000) / 10000 : 0,
       avgSecondsPerImage: b.latencyCount > 0 ? Math.round((b.latencyMsSum / b.latencyCount / 1000) * 10) / 10 : 0,

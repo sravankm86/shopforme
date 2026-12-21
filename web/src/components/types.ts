@@ -189,6 +189,7 @@ export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; need
 // REMOVE WITH TRYON_BLIND_GRADING
 export interface ClientGradingCandidate {
   label: 'A' | 'B' | 'C' | 'D';
+  layer?: 'Base' | 'Warm';
   imageUrl: string | null;
   failed: boolean;
 }

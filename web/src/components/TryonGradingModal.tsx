@@ -28,7 +28,7 @@ export function TryonGradingModal({
 }: {
   gradingSet: ClientGradingSet;
   onClose: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (published:boolean) => Promise<void> | void;
 }) {
   const candidates = gradingSet.candidates;
   const gradable = candidates.filter((c) => !c.failed && c.imageUrl);
@@ -41,7 +41,9 @@ export function TryonGradingModal({
     for (const c of candidates) init[c.label] = emptyDraft();
     return init;
   });
-  const [chosenLabel, setChosenLabel] = useState<ClientGradingCandidate['label'] | null>(null);
+  const [chosen, setChosen] = useState<Partial<Record<'Base'|'Warm'|'Legacy',ClientGradingCandidate['label']>>>({});
+  const group=(c:ClientGradingCandidate)=>c.layer??'Legacy';
+  const selected=(c:ClientGradingCandidate)=>chosen[group(c)]===c.label;
   const [noteOpen, setNoteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedDone, setSavedDone] = useState(false);
@@ -79,14 +81,17 @@ export function TryonGradingModal({
   }
 
   const allGraded = gradable.length > 0 && gradable.every(isComplete);
-  const canSave = allGraded && chosenLabel !== null && !saving;
+  const groups=[...new Set(gradable.map(group))];
+  const missing=groups.filter(g=>!chosen[g]);
+  const completedCount=gradable.filter(isComplete).length;
+  const canSave=allGraded&&!missing.length&&!saving;
 
   async function handleSave() {
-    if (!canSave || !chosenLabel) return;
+    if (!canSave) return;
     setSaving(true);
     setError(null);
     try {
-      const grades = candidates.map((c) => {
+      const grades = gradable.map((c) => {
         const d = drafts[c.label] ?? emptyDraft();
         return {
           label: c.label,
@@ -94,18 +99,18 @@ export function TryonGradingModal({
           clothes: c.failed ? null : d.clothes,
           overall: c.failed ? null : d.overall,
           note: d.note.trim(),
-          chosen: c.label === chosenLabel,
+          chosen: selected(c),
         };
       });
       const res = await fetch(`/api/tryon-grading/${encodeURIComponent(gradingSet.id)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grades, chosenLabel }),
+        body: JSON.stringify({ grades }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(()=>({}))) as { error?: string; published?:boolean };
       if (!res.ok) throw new Error(json.error || 'Could not save grades');
       setSavedDone(true);
-      await onSaved();
+      await onSaved(json.published===true);
       window.setTimeout(() => {
         onClose();
       }, 650);
@@ -217,7 +222,7 @@ export function TryonGradingModal({
           {candidates.map((c, idx) => {
             const done = isComplete(c);
             const active = idx === activeIndex;
-            const isChosen = chosenLabel === c.label;
+            const isChosen = selected(c);
             return (
               <button
                 key={c.label}
@@ -316,12 +321,12 @@ export function TryonGradingModal({
           }}
         >
           <span style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.04em' }}>
-            {current?.label}
+            {current?.label}{current?.layer?' · '+current.layer+' layer':''}
           </span>
           {current && !current.failed && current.imageUrl && (
-            <Chip on={chosenLabel === current.label} onClick={() => setChosenLabel(current.label)}>
-              <span className={chosenLabel === current.label ? 'grade-chosen-heart' : undefined}>
-                <Icon name="heart" size={16} filled={chosenLabel === current.label} />
+            <Chip on={selected(current)} onClick={() => setChosen(prev=>({...prev,[group(current)]:current.label}))}>
+              <span className={selected(current) ? 'grade-chosen-heart' : undefined}>
+                <Icon name="heart" size={16} filled={selected(current)} />
               </span>
               Use
             </Chip>
@@ -454,6 +459,7 @@ export function TryonGradingModal({
           flexShrink: 0,
         }}
       >
+        {!canSave&&!saving&&<p style={{textAlign:'center',fontSize:12,color:'var(--mute)',margin:'0 0 6px'}} aria-live="polite">{!allGraded?`Grade all images (${completedCount}/${gradable.length})`:missing.includes('Legacy')?'Tap Use on your preferred image.':`Tap Use on a ${missing.map(g=>g.toLowerCase()).join(' and ')}-layer image.`}</p>}
         <button
           type="button"
           onClick={() => void handleSave()}
