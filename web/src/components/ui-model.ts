@@ -1,4 +1,4 @@
-import type { ActivityRecord, GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
+import type { ActivityRecord, ItemRecord, OutfitRecord } from './types';
 
 export type WardrobeBucket = 'owned' | 'ordered' | 'review' | 'archived';
 
@@ -15,24 +15,6 @@ export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
 export function pieceLooks(outfits: OutfitRecord[], itemId: string) {
   const linked = outfits.filter((o) => !o.isTentative && o.items.some((e) => e.itemId === itemId));
   return { live: linked.filter((o) => o.isLive), other: linked.filter((o) => !o.isLive) };
-}
-
-export function scenarioExplore(scenario: ScenarioRecord, outfits: OutfitRecord[], items: ItemRecord[]) {
-  const applicable = outfits.filter(o => o.scenarioId === scenario.id);
-  const live = applicable.filter(o => o.isLive);
-  const unlocked = live.filter(o => !o.isLocked);
-  const locked = live.filter(o => o.isLocked);
-  const tentative = applicable.filter(o => o.isTentative && !o.isRejected && !o.isRetired);
-  const activePicks = items.filter(i => i.stage === 'watchlist' && !i.isRejected && i.decision !== 'Passed');
-  const watchlist = activePicks.map(item => ({
-    item, outfits: tentative.filter(o => o.items.some(e => e.itemId === item.id)),
-  })).filter(x => x.outfits.length > 0 || x.item.scenarioIds.includes(scenario.id));
-  const repeated = items.filter(i => i.stage === 'owned' || i.stage === 'ordered').map(item => ({
-    item, outfits: live.filter(o => o.items.some(e => e.itemId === item.id)),
-  })).filter(x => x.outfits.length > 2).sort((a,b) => b.outfits.length - a.outfits.length || a.item.name.localeCompare(b.item.name));
-  const categories = new Map<GarmentCategory, typeof repeated>();
-  for (const x of repeated) categories.set(x.item.category, [...(categories.get(x.item.category) ?? []), x]);
-  return { live, locked, unlocked, watchlist, repeated, categories };
 }
 
 export function runIsActive(run: ActivityRecord) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Overlay } from './StylistUI';
 import { normalizeTryonMode } from './ui-model';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
@@ -20,6 +21,7 @@ export function SettingsModal({
   onClose,
   onRefresh,
   onSignOut,
+  onOpenTasks,
 }: {
   authEmail: string;
   members: MemberRecord[];
@@ -29,6 +31,7 @@ export function SettingsModal({
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
+  onOpenTasks?: () => void;
 }) {
   const [section, setSection] = useState<'profile' | 'scenarios' | 'preferences' | 'photos'>('profile');
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
@@ -172,30 +175,10 @@ export function SettingsModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
-      >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 dark:border-[var(--border)]">
-          <div>
-            <h2 className="text-base font-semibold">Family & Settings</h2>
-            <p className="text-[11px] opacity-60">{authEmail}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-lg opacity-70 hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="overflow-y-auto px-5 py-4 space-y-4 safe-pb">
+    <Overlay title="Settings" onClose={onClose}>
+      <div className="settings-content space-y-4">
+        <button className="mrow" onClick={onOpenTasks}>Tasks <span className="r">›</span></button>
+        <p className="text-xs text-[var(--mute)]">{authEmail}</p>
           {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
 
           {/* Family Member Switcher */}
@@ -222,7 +205,7 @@ export function SettingsModal({
           </div>
 
           {/* Section Pills */}
-          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[var(--border)]">
+          <div className="wrap">
             {(
               [
                 ['profile', 'Caps'],
@@ -235,11 +218,7 @@ export function SettingsModal({
                 key={k}
                 type="button"
                 onClick={() => setSection(k)}
-                className={`h-9 rounded-xl text-[11px] font-semibold ${
-                  section === k
-                    ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
-                    : 'opacity-70'
-                }`}
+                className={`chip ${section===k?'on':''}`}
               >
                 {label}
               </button>
@@ -618,7 +597,6 @@ export function SettingsModal({
             Sign Out
           </button>
         </div>
-      </div>
-    </div>
+    </Overlay>
   );
 }

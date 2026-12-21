@@ -109,16 +109,16 @@ export async function uploadMediaFile(
       entityType,
       entityId,
       userId,
-      contentType: file.type || 'image/jpeg',
+      mimeType: file.type || 'image/jpeg',
       isPrimary,
     }),
   });
   const data = (await presign.json()) as {
-    asset?: { id: string };
+    media?: { id: string };
     uploadUrl?: string;
     error?: string;
   };
-  if (!presign.ok || !data.uploadUrl || !data.asset) {
+  if (!presign.ok || !data.uploadUrl || !data.media) {
     throw new Error(data.error || 'Could not start photo upload');
   }
 
@@ -130,5 +130,5 @@ export async function uploadMediaFile(
   if (!putRes.ok) {
     throw new Error(`Upload to R2 failed (${putRes.status})`);
   }
-  return data.asset.id;
+  return data.media.id;
 }
