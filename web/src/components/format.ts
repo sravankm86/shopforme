@@ -15,6 +15,12 @@ export function sortedMedia<T extends { isPrimary: boolean; sortOrder?: number; 
   );
 }
 
+/** Slot 0 is the base-layer try-on; retain the signed primary as a legacy fallback. */
+export function outfitCoverMediaId(outfit: Pick<OutfitRecord,'media'|'verifiedTryonId'>): string|null {
+  const base=sortedMedia(outfit.media).find(m=>m.isGenerated&&m.sortOrder===0);
+  return base?.id??outfit.verifiedTryonId??primaryMediaId(outfit.media);
+}
+
 export function primaryMediaId(
   media: { id: string; isPrimary: boolean; sortOrder?: number; createdAt?: string }[],
 ): string | null {

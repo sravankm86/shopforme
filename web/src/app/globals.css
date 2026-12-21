@@ -703,3 +703,40 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .sketch-item:not(.sketch-anchor) .sketch-detail{animation:sketch-loop 7s .2s ease-in-out infinite}
 @keyframes sketch-loop{0%{stroke-dashoffset:1;fill-opacity:0}30%{stroke-dashoffset:0;fill-opacity:.24}88%{stroke-dashoffset:0;fill-opacity:.24}100%{stroke-dashoffset:1;fill-opacity:0}}
 @media(prefers-reduced-motion:reduce){.stylist .sketch-item:not(.sketch-anchor) path{animation:none!important}}
+
+/* Item viewers: compact item utilities and a separate outfit carousel. */
+.stylist .item-header-icons{display:flex;align-items:center;flex:none;gap:0}
+.stylist .item-header-icons .ib{width:39px;height:44px;position:relative}
+.stylist .item-header-icons .nd{position:absolute;top:8px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.stylist .item-details-row{display:flex;align-items:center;padding:5px 16px 10px;gap:5px;flex:none}
+.stylist .item-details-row .info{padding:0;flex:1;min-width:0;display:grid;gap:3px;font-size:13px}
+.stylist .item-details-row .info .t{font-size:12px}
+.stylist .item-decisions{display:flex;gap:3px;align-items:center}
+.stylist .item-decisions .qa{font-size:10px;min-width:54px}
+.stylist .item-decisions .c{width:36px;height:36px}
+.stylist .linked-outfits{border-top:1px solid var(--line);margin:0 16px;padding:10px 0 max(12px,env(safe-area-inset-bottom));flex:none}
+.stylist .linked-heading{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.stylist .linked-heading strong{font-size:13px;font-weight:600;flex:1;min-width:0}
+.stylist .linked-heading small{margin-left:4px;color:var(--mute);font-size:12px;font-weight:400}
+.stylist .linked-heading .hbtn{min-height:34px;padding:6px 12px;font-size:12px}
+.stylist .linked-carousel{padding:22px 0 0;gap:8px;min-height:126px;align-items:flex-start}
+.stylist .linked-pending,.stylist .linked-card{position:relative;flex:0 0 82px;width:82px;height:104px;border-radius:10px}
+.stylist .linked-pending{overflow:hidden;background:var(--surf)}
+.stylist .linked-card button{width:100%;height:100%;position:relative;overflow:hidden}
+.stylist .look-new{position:absolute;bottom:calc(100% + 3px);left:0;color:#267a50;background:none;border:1px solid currentColor;border-radius:14px;padding:0 6px;font-size:11px;line-height:16px;font-weight:500;white-space:nowrap}
+.stylist .look-lock,.stylist .grid-lock{position:absolute;top:5px;right:5px;display:grid;place-items:center;color:#267a50;pointer-events:none;filter:drop-shadow(0 0 1px #fff)}
+.stylist .grid-cell{position:relative}
+.stylist .linked-rendering{position:absolute;inset:0;background:var(--surf);overflow:hidden}
+.stylist .outfit-context{margin:0 16px 5px;display:flex;align-items:center;gap:5px;background:var(--surf);border-radius:10px;padding:4px 6px;flex:none}
+.stylist .outfit-context button{display:flex;align-items:center;gap:4px;min-height:40px;background:none;border:0;color:var(--ink);font:inherit}
+.stylist .outfit-context>button{flex:1;min-width:0;text-align:left}
+.stylist .outfit-context button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.stylist .outfit-context small{display:block;font-size:11px;color:var(--mute)}
+.stylist .outfit-context>div{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.stylist .outfit-context button:disabled{opacity:.3}
+.stylist .next-chevron{display:flex;transform:rotate(180deg)}
+@media(prefers-color-scheme:dark){.stylist .look-new{color:#91c7a7}}
+.stylist .linked-heading .sp{width:15px;height:15px;flex:none;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sty-spin 1s linear infinite}
+@media(prefers-reduced-motion:reduce){.stylist .linked-heading .sp{animation:none}}
+.stylist .look-cover{position:relative;display:block;width:100%;height:100%;overflow:hidden}
+.stylist .look-cover>.col{width:100%;height:100%}

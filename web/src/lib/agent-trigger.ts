@@ -25,6 +25,8 @@ export const TriggerSchema = z.object({
   // Generate outfits (build_outfits) inputs
   weather: z.enum(['Hot', 'Cold']).optional(),
   anchorItemId: z.string().uuid().optional(),
+  autoTryon: z.boolean().optional(),
+  batchId: z.string().uuid().optional(),
   count: z.union([z.number().int().min(1).max(5), z.literal(10)]).optional(),
   // Shared optional free-text note (discover_shopping & build_outfits)
   note: z.string().max(1000).optional(),
@@ -72,6 +74,10 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.brands !== undefined) payload.brands = data.brands;
     if (data.note !== undefined) payload.note = data.note.trim();
   }
+  if (data.job === 'build_outfits' || data.job === 'judge_watchlist') {
+    if (data.autoTryon !== undefined) payload.autoTryon = data.autoTryon;
+    if (data.batchId) payload.batchId = data.batchId;
+  }
   if (data.job === 'build_outfits') {
     if (data.weather !== undefined) payload.weather = data.weather;
     if (data.anchorItemId !== undefined) payload.anchorItemId = data.anchorItemId;
@@ -107,6 +113,8 @@ export function restoreTriggerFromPayload(
     weather: payload.weather ?? undefined,
     anchorItemId: payload.anchorItemId ?? undefined,
     count: payload.count ?? undefined,
+    autoTryon: payload.autoTryon ?? undefined,
+    batchId: payload.batchId ?? undefined,
     note: payload.note ?? undefined,
     fixNote:payload.fixNote??undefined,
     fixTags:payload.fixTags??undefined,
