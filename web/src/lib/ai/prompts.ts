@@ -589,11 +589,12 @@ export function intakePromptV2(input: IntakeInput) {
 }
 
 // ── Watchlist outfits v2 (no AI verdict, no gaps) ──────────────────────────
+const slotCode = (what: string) => z.string().nullable().describe(`${what}: a code only (W or a p-code such as p12), never a name; null if unused`);
 export const WatchlistJudgmentSchemaV2 = z.object({
   looks: z.array(z.object({
-    scenario: z.string(), name: z.string(),
-    top: z.string().nullable(), bottom: z.string().nullable(), setOrOnePiece: z.string().nullable(),
-    shoes: z.string().nullable(), warmLayer: z.string().nullable(),
+    scenario: z.string().describe('a scenario code only, such as s2'), name: z.string(),
+    top: slotCode('top'), bottom: slotCode('bottom'), setOrOnePiece: slotCode('set or one-piece'),
+    shoes: slotCode('shoes'), warmLayer: slotCode('warm layer'),
   })).describe('always return the 2 best looks that use the candidate (code W) with owned pieces'),
 });
 export const WatchlistOutfitsSchema = WatchlistJudgmentSchemaV2;
@@ -636,6 +637,7 @@ export function watchlistPromptV2(input: WatchlistInput) {
       'You are a family wardrobe stylist. Given a candidate garment W, generate the 2 best complete outfits that pair W with owned pieces.',
       'Respect every policy and budget preference.',
       'Looks: always return exactly 2 best looks. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
+      'Write every slot as a code only: W for the candidate, p-codes for owned pieces, an s-code for the scenario. Never write a name or description in a slot.',
     ].join('\n'),
     prompt: [
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,

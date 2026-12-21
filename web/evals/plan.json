@@ -1,8 +1,7 @@
 {
-  "note": "Redesign check (Dec 21): new input evals and the no-verdict watchlist on the production model. Free tier, about 40 calls.",
+  "note": "Re-run after the watchlist slot-code fix (Dec 21). Free tier, about 30 calls.",
   "runs": [
-    { "feature": "outfit-inputs", "variant": "v3", "model": "gemini-3.1-flash-lite", "repeats": 1, "label": "outfit-inputs-v3-lite" },
-    { "feature": "outfits", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 1, "mode": "each", "label": "outfits-v3prompt-lite" },
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v4-lite" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v4-codes-lite" },
+    { "feature": "outfit-inputs", "variant": "v3", "model": "gemini-3.1-flash-lite", "repeats": 1, "label": "outfit-inputs-v3-lite-2" }
   ]
 }

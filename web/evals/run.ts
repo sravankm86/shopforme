@@ -190,7 +190,9 @@ async function evalOutfitInputs(run: PlanRun) {
       const someOk = (c.mustIncludeInSome ?? []).every((n) => looks.some((l) => l.names.includes(n)));
       const noteFollowed = c.note ? someOk && looks.every((l) => l.excludedOk && l.allOk) && looks.length > 0 : null;
       const blockedOk = c.expectBlocked ? looks.length === 0 && !!r.anchorBlockedReason : null;
-      const countMet = c.expectBlocked ? null : looks.length >= Math.min(c.count, 3);
+      // Repeat caps can legitimately cut a request short (production returns fewer and says so).
+      const capped = r.firstGate.rejected.filter((x) => x.reasons.every((w) => /_cap\b|cap:/.test(w.split(':')[0]) || w.startsWith('scenario_cap') || w.startsWith('overall_cap'))).length;
+      const countMet = c.expectBlocked ? null : looks.length + capped >= Math.min(c.count, 3);
       return {
         id: c.id, ok: true as const, looks, accepted: looks.length, requested: c.count,
         anchorBlockedReason: r.anchorBlockedReason, droppedForMissingAnchor: r.droppedForMissingAnchor,
