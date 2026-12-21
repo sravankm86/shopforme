@@ -127,7 +127,6 @@ export function OutfitCard({
   const pickLatest = (list: typeof generatedPhotos) =>
     (outfit.verifiedTryonId ? list.find((m) => m.id === outfit.verifiedTryonId) : undefined) ??
     list.find((m) => m.isPrimary) ??
-    list[0] ??
     null;
   const baseTryon = pickLatest(generatedPhotos.filter((m) => (m.sortOrder ?? 0) !== 1));
   const warmTryon = hasWarmLayer ? pickLatest(generatedPhotos.filter((m) => m.sortOrder === 1)) : null;
