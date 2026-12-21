@@ -16,6 +16,7 @@ export const PRICES: Record<string, { in: number; out: number; cachedIn: number;
   'gemini-3.1-flash-lite': { in: 0.25, out: 1.5, cachedIn: 0.025, searchPer1k: 14, searchPerPrompt: false },
   'gemini-3.5-flash': { in: 1.5, out: 9, cachedIn: 0.15, searchPer1k: 14, searchPerPrompt: false },
   'gemini-3.1-pro-preview': { in: 2, out: 12, cachedIn: 0.2, searchPer1k: 14, searchPerPrompt: false },
+  'gemini-3.1-flash-image': { in: 0.5, out: 60, cachedIn: 0.05, searchPer1k: 14, searchPerPrompt: false },
 };
 
 export interface GeminiUsage {
@@ -44,7 +45,13 @@ export function addUsage(a: GeminiUsage, b: GeminiUsage): GeminiUsage {
 
 /** Estimated USD for one call. Search fee ignores the free daily allowance (worst case). */
 export function costUsd(model: string, u: GeminiUsage, grounded = false): number {
-  const p = PRICES[model] ?? PRICES['gemini-2.5-pro'];
+  const known = PRICES[model];
+  if (!known) {
+    const msg = `[gemini] Unknown model "${model}" missing from PRICES; falling back to gemini-2.5-pro rates.`;
+    if (process.env.STRICT_PRICING === '1') throw new Error(msg);
+    console.warn(msg);
+  }
+  const p = known ?? PRICES['gemini-2.5-pro'];
   const freshIn = Math.max(0, u.inputTokens - u.cachedTokens) + u.toolTokens;
   let usd = (freshIn * p.in + u.cachedTokens * p.cachedIn + (u.outputTokens + u.thoughtTokens) * p.out) / 1e6;
   if (grounded) usd += ((p.searchPerPrompt ? 1 : Math.max(1, u.searchQueries)) * p.searchPer1k) / 1000;

@@ -40,7 +40,12 @@ import {
   type AiTrigger,
 } from '@/lib/ai/telemetry';
 import { inferPatternType } from '@/lib/ai/slices';
-import { buildWatchlistPromptByVersion } from '@/lib/ai/prompt-registry';
+import {
+  buildDiscoveryPromptByVersion,
+  buildIntakePromptByVersion,
+  buildOutfitPromptByVersion,
+  buildWatchlistPromptByVersion,
+} from '@/lib/ai/prompt-registry';
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
@@ -321,22 +326,23 @@ export const easyIntakeJob = inngest.createFunction(
             ...(Array.isArray(ctx.user.brands) ? (ctx.user.brands as unknown[]).map((b) => String(typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')) : []),
           ]),
         ].filter(Boolean).slice(0, 60);
-        const p = intakePromptV2({
+        const rollout = await resolveJobRollout({
+          householdId,
+          userId,
+          job: 'easy_intake',
+          defaultPromptVersion: PROMPT_VERSIONS.easy_intake,
+          defaultModel: getModelName('intake'),
+          seedKey: runId,
+        });
+        const p = buildIntakePromptByVersion(rollout.promptVersion, {
           stage,
           rawInput,
           pageSnippet: pageHint.snippet,
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           knownBrands,
         });
-        const rollout = await resolveJobRollout({
-          householdId,
-          job: 'easy_intake',
-          defaultPromptVersion: PROMPT_VERSIONS.easy_intake,
-          defaultModel: getModelName('intake'),
-          seedKey: runId,
-        });
         const t0 = Date.now();
-        const result = await generateJson({ model: rollout.model, temperature: 0, schema: EasyIntakeSchemaV2, ...p });
+        const result = await generateJson({ model: rollout.model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'easy_intake',
@@ -344,7 +350,7 @@ export const easyIntakeJob = inngest.createFunction(
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
           model: rollout.model,
-          promptVersion: rollout.promptVersion,
+          promptVersion: p.version,
           usage: result.usage,
           costUsd: result.costUsd,
           latencyMs,
@@ -357,7 +363,7 @@ export const easyIntakeJob = inngest.createFunction(
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           },
         });
-        return { object: normalizeIntake(result.object), aiRunId, ...logTokens(result.usage) };
+        return { object: p.normalize(result.object), aiRunId, ...logTokens(result.usage) };
       });
 
       const outcome = await step.run('dedupe-and-save-item', async () => {
@@ -554,7 +560,16 @@ export const buildOutfitsJob = inngest.createFunction(
           perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
           exemptCategories: ctx.user.repeatExemptCats,
         };
-        const p = outfitPromptV2(
+        const rollout = await resolveJobRollout({
+          householdId,
+          userId,
+          job: 'build_outfits',
+          defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
+          defaultModel: getModelName('style'),
+          seedKey: runId,
+        });
+        const p = buildOutfitPromptByVersion(
+          rollout.promptVersion,
           {
             guardItems: ctx.guardItems,
             shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
@@ -572,15 +587,8 @@ export const buildOutfitsJob = inngest.createFunction(
           return { createdCount: 0, rejectedCount: 0 };
         }
 
-        const rollout = await resolveJobRollout({
-          householdId,
-          job: 'build_outfits',
-          defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
-          defaultModel: getModelName('style'),
-          seedKey: runId,
-        });
         const t0 = Date.now();
-        const gen = await generateJson({ model: rollout.model, schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+        const gen = await generateJson({ model: rollout.model, schema: p.schema, system: p.system, prompt: p.prompt });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'build_outfits',
@@ -588,7 +596,7 @@ export const buildOutfitsJob = inngest.createFunction(
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
           model: rollout.model,
-          promptVersion: rollout.promptVersion,
+          promptVersion: p.version,
           usage: gen.usage,
           costUsd: gen.costUsd,
           latencyMs,
@@ -602,7 +610,7 @@ export const buildOutfitsJob = inngest.createFunction(
           },
         });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
-        const candidateMeta = decodeOutfitsV2(gen.object, p);
+        const candidateMeta = p.decode(gen.object as never);
         // Deterministic gate only; the old second "repair" call is gone (evals: v2 first-pass validity ~100%).
         const gate = preflightCandidates(
           ctx.guardItems,
@@ -981,20 +989,22 @@ export const discoverShoppingJob = inngest.createFunction(
         const favBrands = Array.isArray(ctx.user.brands) ? ctx.user.brands : [];
         const budget = Array.isArray(ctx.user.budgetRules) ? ctx.user.budgetRules : [];
 
-        const prompt = discoveryPromptV2({
+        const rollout = await resolveJobRollout({
+          householdId,
+          userId,
+          job: 'discover_shopping',
+          defaultPromptVersion: PROMPT_VERSIONS.discover_shopping,
+          defaultModel: getModelName('search'),
+          seedKey: runId,
+        });
+        const dp = buildDiscoveryPromptByVersion(rollout.promptVersion, {
           gaps,
           brands: (favBrands as unknown[]).map((b) => (typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')).filter(Boolean),
           budgetRules: (budget as unknown[]).map((b) => (typeof b === 'string' ? b : JSON.stringify(b))),
           scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
           sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
         });
-        const rollout = await resolveJobRollout({
-          householdId,
-          job: 'discover_shopping',
-          defaultPromptVersion: PROMPT_VERSIONS.discover_shopping,
-          defaultModel: getModelName('search'),
-          seedKey: runId,
-        });
+        const prompt = dp.prompt;
         const t0 = Date.now();
         let usage = emptyUsage();
         let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
@@ -1010,7 +1020,7 @@ export const discoverShoppingJob = inngest.createFunction(
           const st = await generateJson({
             model: getModelName('intake'),
             schema: DiscoveryPicksSchemaV2,
-            system: 'Convert these shopping research notes into JSON picks. Copy product URLs exactly as written; use null when none is given.',
+            system: dp.structureSystem,
             prompt: g.text + (g.sources.length ? `\n\nSources:\n${g.sources.map((x) => `${x.title}: ${x.uri}`).join('\n')}` : ''),
           });
           usage = addUsage(usage, st.usage);
@@ -1024,7 +1034,7 @@ export const discoverShoppingJob = inngest.createFunction(
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
           model: rollout.model,
-          promptVersion: rollout.promptVersion,
+          promptVersion: dp.version,
           usage,
           costUsd: costUsd(rollout.model, usage, true),
           latencyMs,

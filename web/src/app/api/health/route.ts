@@ -27,48 +27,63 @@ export async function GET() {
     schemaReady: boolean;
     tables: Record<string, boolean>;
     views: Record<string, boolean>;
+    columns: Record<string, boolean>;
     writeFailures: ReturnType<typeof getTelemetryFailureStats>;
     checkError?: string;
   } = {
     schemaReady: false,
     tables: {},
     views: {},
+    columns: {},
     writeFailures: getTelemetryFailureStats(),
   };
 
   if (process.env.DATABASE_URL) {
     try {
       const db = getDb();
-      const tblRes = await db.execute(sql`
-        SELECT table_name
-          FROM information_schema.tables
-         WHERE table_schema = 'public'
-           AND table_name IN (
-             'ai_runs',
-             'ai_outputs',
-             'feedback_events',
-             'eval_cases',
-             'eval_results',
-             'eval_sync_reports',
-             'job_rollout_configs'
-           )
-      `);
-      const viewRes = await db.execute(sql`
-        SELECT table_name
-          FROM information_schema.views
-         WHERE table_schema = 'public'
-           AND table_name LIKE 'v_metric_%'
-      `);
+      const [tblRes, viewRes, colRes] = await Promise.all([
+        db.execute(sql`
+          SELECT table_name
+            FROM information_schema.tables
+           WHERE table_schema = 'public'
+             AND table_name IN (
+               'ai_runs',
+               'ai_outputs',
+               'feedback_events',
+               'eval_cases',
+               'eval_results',
+               'eval_sync_reports',
+               'job_rollout_configs'
+             )
+        `),
+        db.execute(sql`
+          SELECT table_name
+            FROM information_schema.views
+           WHERE table_schema = 'public'
+             AND table_name LIKE 'v_metric_%'
+        `),
+        db.execute(sql`
+          SELECT column_name
+            FROM information_schema.columns
+           WHERE table_schema = 'public'
+             AND table_name = 'ai_runs'
+             AND column_name = 'input_snapshot'
+        `),
+      ]);
       const foundTables = new Set((tblRes.rows as { table_name: string }[]).map((r) => r.table_name));
       const foundViews = new Set((viewRes.rows as { table_name: string }[]).map((r) => r.table_name));
+      const hasInputSnapshot = colRes.rows.length > 0;
       const tables = Object.fromEntries(REQUIRED_TABLES.map((t) => [t, foundTables.has(t)]));
       const views = Object.fromEntries(REQUIRED_VIEWS.map((v) => [v, foundViews.has(v)]));
+      const columns = { 'ai_runs.input_snapshot': hasInputSnapshot };
       telemetry = {
         schemaReady:
           REQUIRED_TABLES.every((t) => foundTables.has(t)) &&
-          REQUIRED_VIEWS.every((v) => foundViews.has(v)),
+          REQUIRED_VIEWS.every((v) => foundViews.has(v)) &&
+          hasInputSnapshot,
         tables,
         views,
+        columns,
         writeFailures: getTelemetryFailureStats(),
       };
     } catch (err) {

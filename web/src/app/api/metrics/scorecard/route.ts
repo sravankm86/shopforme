@@ -32,7 +32,7 @@ export async function GET() {
     memberIds.length
       ? db.execute(sql`
           SELECT job, prompt_version, model,
-                 SUM(total_runs)::int AS runs,
+                 SUM(run_count)::int AS runs,
                  SUM(total_cost_usd)::numeric(12,6) AS total_cost_usd,
                  SUM(accepted_outputs)::int AS accepted_outputs
             FROM v_metric_cost_guardrail
@@ -71,7 +71,7 @@ export async function GET() {
           SELECT prompt_version,
                  SUM(seen_judgments)::int AS seen_judgments,
                  SUM(decided_judgments)::int AS decided_judgments,
-                 SUM(agreed_count)::int AS agreed_count,
+                 SUM(agree_count)::int AS agreed_count,
                  SUM(wrong_buy_count)::int AS wrong_buy_count,
                  SUM(missed_buy_count)::int AS missed_buy_count
             FROM v_metric_watchlist_judge
@@ -87,7 +87,7 @@ export async function GET() {
                  SUM(invalid_count)::int AS invalid_count,
                  SUM(blocked_count)::int AS blocked_count,
                  SUM(seen_picks)::int AS seen_picks,
-                 SUM(saved_picks)::int AS saved_picks
+                 SUM(saved_seen_picks)::int AS saved_picks
             FROM v_metric_discover_shopping
            WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date

@@ -52,23 +52,26 @@ export function getTelemetryFailureStats(): TelemetryFailureStats {
  */
 export async function resolveJobRollout(input: {
   householdId: string;
+  userId?: string;
   job: string;
   defaultPromptVersion: string;
   defaultModel: string;
   seedKey: string;
 }): Promise<{ promptVersion: string; model: string; isCandidate: boolean }> {
   try {
-    const db = getDb();
-    const [cfg] = await db
-      .select()
-      .from(jobRolloutConfigs)
-      .where(
-        and(
-          eq(jobRolloutConfigs.householdId, input.householdId),
-          eq(jobRolloutConfigs.job, input.job),
-        ),
-      )
-      .limit(1);
+    const cfg = await withTenantContext(input.householdId, input.userId ?? '', async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(jobRolloutConfigs)
+        .where(
+          and(
+            eq(jobRolloutConfigs.householdId, input.householdId),
+            eq(jobRolloutConfigs.job, input.job),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    });
     const picked = pickRolloutVariant(cfg, input.seedKey);
     if (picked) return picked;
   } catch {
@@ -363,25 +366,27 @@ export async function recordFeedbackEvent(input: {
 
 export async function latestOutputForSubject(input: {
   householdId: string;
+  userId?: string;
   kind: AiOutputKind;
   itemId?: string;
   outfitId?: string;
 }): Promise<typeof aiOutputs.$inferSelect | null> {
   try {
-    const db = getDb();
-    const conds = [
-      eq(aiOutputs.householdId, input.householdId),
-      eq(aiOutputs.kind, input.kind),
-    ];
-    if (input.itemId) conds.push(eq(aiOutputs.itemId, input.itemId));
-    if (input.outfitId) conds.push(eq(aiOutputs.outfitId, input.outfitId));
-    const [row] = await db
-      .select()
-      .from(aiOutputs)
-      .where(and(...conds))
-      .orderBy(desc(aiOutputs.createdAt))
-      .limit(1);
-    return row ?? null;
+    return await withTenantContext(input.householdId, input.userId ?? '', async (tx) => {
+      const conds = [
+        eq(aiOutputs.householdId, input.householdId),
+        eq(aiOutputs.kind, input.kind),
+      ];
+      if (input.itemId) conds.push(eq(aiOutputs.itemId, input.itemId));
+      if (input.outfitId) conds.push(eq(aiOutputs.outfitId, input.outfitId));
+      const [row] = await tx
+        .select()
+        .from(aiOutputs)
+        .where(and(...conds))
+        .orderBy(desc(aiOutputs.createdAt))
+        .limit(1);
+      return row ?? null;
+    });
   } catch {
     return null;
   }
@@ -404,18 +409,21 @@ export async function enqueueWatchlistJudge(input: {
   try {
     const db = getDb();
     if (!input.force) {
-      const [existing] = await db
-        .select({ id: aiOutputs.id })
-        .from(aiOutputs)
-        .where(
-          and(
-            eq(aiOutputs.householdId, input.householdId),
-            eq(aiOutputs.itemId, input.itemId),
-            eq(aiOutputs.kind, 'judgment'),
-            eq(aiOutputs.inputHash, input.inputHash),
-          ),
-        )
-        .limit(1);
+      const existing = await withTenantContext(input.householdId, input.userId, async (tx) => {
+        const [row] = await tx
+          .select({ id: aiOutputs.id })
+          .from(aiOutputs)
+          .where(
+            and(
+              eq(aiOutputs.householdId, input.householdId),
+              eq(aiOutputs.itemId, input.itemId),
+              eq(aiOutputs.kind, 'judgment'),
+              eq(aiOutputs.inputHash, input.inputHash),
+            ),
+          )
+          .limit(1);
+        return row ?? null;
+      });
       if (existing) return { enqueued: false, reason: 'already_judged_same_hash' };
     }
 

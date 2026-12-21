@@ -716,7 +716,7 @@ export const evalCorrelationJob = inngest.createFunction(
             tx.execute(sql`
               SELECT prompt_version, occasion, weather, category,
                      SUM(decided_judgments)::int AS total,
-                     SUM(agreed_count)::int AS ok
+                     SUM(agree_count)::int AS ok
                 FROM v_metric_watchlist_judge
                WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
                GROUP BY prompt_version, occasion, weather, category
