@@ -30,8 +30,19 @@ WITH pick_state AS (
       ORDER BY fe.created_at DESC LIMIT 1) AS link_result,
     EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'seen') AS is_seen,
     EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'saved') AS is_saved,
-    EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event IN ('liked', 'bought')) AS is_kept,
-    EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'passed') AS is_hidden,
+    -- Latest decision wins, so Undo ('cleared') and a change of mind count once; To wardrobe always counts as kept.
+    (
+      EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'bought')
+      OR (SELECT fe.event FROM feedback_events fe
+           WHERE fe.output_id = o.id AND fe.event IN ('liked', 'passed', 'cleared')
+           ORDER BY fe.created_at DESC LIMIT 1) = 'liked'
+    ) AS is_kept,
+    (
+      NOT EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'bought')
+      AND (SELECT fe.event FROM feedback_events fe
+            WHERE fe.output_id = o.id AND fe.event IN ('liked', 'passed', 'cleared')
+            ORDER BY fe.created_at DESC LIMIT 1) = 'passed'
+    ) AS is_hidden,
     EXISTS (SELECT 1 FROM feedback_events fe WHERE fe.output_id = o.id AND fe.event = 'bought') AS is_moved,
     NULL::text AS reason
   FROM ai_outputs o
