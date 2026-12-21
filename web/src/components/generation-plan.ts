@@ -14,7 +14,7 @@ export function generationPlan(scenarios:ScenarioRecord[],occasionIds:string[],w
  for(let round=0;round<weather.length;round++)for(let i=0;i<groups.length;i++){
   const w=weather[(round+i)%weather.length];
   if(!anchorWeather(anchor).includes(w))continue;
-  const candidates=groups[i].variants.filter(v=>(v.weatherBand==='Both'||v.weatherBand===w)&&(!anchor?.scenarioIds.length||anchor.scenarioIds.includes(v.id)));
+  const candidates=groups[i].variants.filter(v=>v.weatherBand==='Both'||v.weatherBand===w);
   // Prefer the anchor's saved occasion, then the exact weather band, then stable configured order.
   candidates.sort((a,b)=>Number(!!anchor?.scenarioIds.includes(b.id))-Number(!!anchor?.scenarioIds.includes(a.id))||Number(b.weatherBand===w)-Number(a.weatherBand===w)||a.sortOrder-b.sortOrder||a.id.localeCompare(b.id));
   if(candidates[0])targets.push({scenarioId:candidates[0].id,weather:w,count:0});
