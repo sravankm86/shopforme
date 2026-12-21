@@ -5,7 +5,7 @@ export type OutfitModelSlot = 'A' | 'B';
 export type OutfitExecutionMode = 'classic' | 'compare';
 
 export const DEFAULT_OUTFIT_COMPARE_MODEL_A = 'gemini-3.5-flash';
-export const DEFAULT_OUTFIT_COMPARE_MODEL_B = 'gemini-3.1-pro-preview';
+export const DEFAULT_OUTFIT_COMPARE_MODEL_B = 'muse-spark-1.3';
 export const DEFAULT_OUTFIT_COMPARE_DAILY_CAP = 30;
 
 export function isOutfitCompareKillSwitchOn(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -180,6 +180,7 @@ export interface OutfitCompareModelStats {
   looksWithNote: number;
   ties: number;
   avgCostPerGenerate: number;
+  avgCostPerLook: number;
   avgSecondsPerGenerate: number;
   failedGenerates: number;
 }
@@ -202,6 +203,8 @@ export interface ClassicBaselineStats {
 
 export interface OutfitCompareSummary {
   models: OutfitCompareModelStats[];
+  /** Models tested earlier in a slot (e.g. Gemini 3.1 Pro before Muse Spark), kept for reference. */
+  earlier: OutfitCompareModelStats[];
   baseline: ClassicBaselineStats;
   notes: OutfitCompareNote[];
 }
@@ -220,9 +223,10 @@ export function computeOutfitCompareSummary(input: {
   const modelNames = input.models ?? getOutfitCompareModels();
   const slots: OutfitModelSlot[] = ['A', 'B'];
 
-  const models: OutfitCompareModelStats[] = slots.map((slot) => {
-    const slotRuns = input.runs.filter((r) => r.modelSlot === slot);
-    const slotLooks = input.looks.filter((l) => l.modelSlot === slot);
+  const statsFor = (slot: OutfitModelSlot, modelName: string, sharedTies?: number): OutfitCompareModelStats => {
+    // Group by the model that actually ran, so a slot's earlier model doesn't mix into the current one.
+    const slotRuns = input.runs.filter((r) => r.modelSlot === slot && r.model === modelName);
+    const slotLooks = input.looks.filter((l) => l.modelSlot === slot && l.model === modelName);
     const seenLooks = slotLooks.filter((l) => l.wasSeen);
     const rejectedByGate = slotRuns.reduce((sum, r) => sum + (r.rejectedCount || 0), 0);
     const looksMade = slotLooks.length;
@@ -231,11 +235,12 @@ export function computeOutfitCompareSummary(input: {
     const failedRuns = slotRuns.filter((r) => r.status === 'failed').length;
     const costSum = slotRuns.reduce((sum, r) => sum + (Number.isFinite(r.costUsd) ? r.costUsd : 0), 0);
     const latencySum = okRuns.reduce((sum, r) => sum + (Number.isFinite(r.latencyMs) ? r.latencyMs : 0), 0);
-    const ties = input.looks.filter((l) => l.isTie).length;
+    // A tie is one look both models made, so it counts for both sides of the current pair.
+    const ties = sharedTies ?? slotLooks.filter((l) => l.isTie).length;
 
     return {
       modelSlot: slot,
-      modelName: modelNames[slot],
+      modelName,
       generates: slotRuns.length,
       looksMade,
       looksRejectedByGate: rejectedByGate,
@@ -247,10 +252,21 @@ export function computeOutfitCompareSummary(input: {
       looksWithNote: slotLooks.filter((l) => l.note.trim().length > 0).length,
       ties,
       avgCostPerGenerate: slotRuns.length > 0 ? Math.round((costSum / slotRuns.length) * 10000) / 10000 : 0,
+      avgCostPerLook: looksMade > 0 ? Math.round((costSum / looksMade) * 10000) / 10000 : 0,
       avgSecondsPerGenerate: okRuns.length > 0 ? Math.round((latencySum / okRuns.length / 1000) * 10) / 10 : 0,
       failedGenerates: failedRuns,
     };
-  });
+  };
+
+  const currentTies = input.looks.filter(
+    (l) => l.isTie && (l.model === modelNames.A || l.model === modelNames.B),
+  ).length;
+  const models: OutfitCompareModelStats[] = slots.map((slot) => statsFor(slot, modelNames[slot], currentTies));
+  const earlier: OutfitCompareModelStats[] = [];
+  for (const slot of slots) {
+    const others = [...new Set(input.runs.filter((r) => r.modelSlot === slot && r.model !== modelNames[slot]).map((r) => r.model))];
+    for (const m of others) earlier.push(statsFor(slot, m));
+  }
 
   const baseSeen = input.baselineLooks.filter((l) => l.wasSeen);
   const baseline: ClassicBaselineStats = {
@@ -272,5 +288,5 @@ export function computeOutfitCompareSummary(input: {
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  return { models, baseline, notes };
+  return { models, earlier, baseline, notes };
 }

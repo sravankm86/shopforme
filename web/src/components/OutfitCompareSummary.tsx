@@ -17,6 +17,7 @@ interface ModelStats {
   looksWithNote: number;
   ties: number;
   avgCostPerGenerate: number;
+  avgCostPerLook?: number;
   avgSecondsPerGenerate: number;
   failedGenerates: number;
 }
@@ -32,6 +33,7 @@ interface CompareNote {
 
 interface CompareSummaryResponse {
   models: ModelStats[];
+  earlier?: ModelStats[];
   baseline: {
     modelName: string;
     looksSeen: number;
@@ -111,6 +113,7 @@ export function OutfitCompareSummary() {
                 <Row label="Looks with a note" a={String(modelA.looksWithNote)} b={String(modelB.looksWithNote)} />
                 <Row label="Ties (same look from both)" a={String(modelA.ties)} b={String(modelB.ties)} />
                 <Row label="Avg cost per Generate" a={`$${modelA.avgCostPerGenerate.toFixed(3)}`} b={`$${modelB.avgCostPerGenerate.toFixed(3)}`} />
+                <Row label="Avg cost per look" a={`$${(modelA.avgCostPerLook ?? 0).toFixed(4)}`} b={`$${(modelB.avgCostPerLook ?? 0).toFixed(4)}`} />
                 <Row label="Avg seconds per Generate" a={`${modelA.avgSecondsPerGenerate.toFixed(1)}s`} b={`${modelB.avgSecondsPerGenerate.toFixed(1)}s`} />
               </tbody>
             </table>
@@ -119,6 +122,16 @@ export function OutfitCompareSummary() {
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted, #666)' }}>
             Reference (not blind, last 30 days, {data.baseline.modelName}): {data.baseline.looksSeen} seen · Kept {pct(data.baseline.keptRate)} · Hidden {pct(data.baseline.hiddenRate)}
           </div>
+
+          {(data.earlier?.length ?? 0) > 0 && (
+            <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted, #666)' }}>
+              {data.earlier!.map((m) => (
+                <div key={`${m.modelSlot}-${m.modelName}`} style={{ marginTop: 4 }}>
+                  Earlier in slot {m.modelSlot} ({m.modelName}): {m.generates} Generates · {m.looksSeen} seen · Kept {pct(m.keptRate)} · Hidden {pct(m.hiddenRate)} · ${m.avgCostPerGenerate.toFixed(3)} per Generate
+                </div>
+              ))}
+            </div>
+          )}
 
           {data.notes.length > 0 && (
             <div style={{ marginTop: 14 }}>

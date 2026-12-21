@@ -46,6 +46,12 @@ import {
   type Role,
 } from '@/lib/validation';
 import { generateGroundedText, generateJson, emptyUsage, addUsage, costUsd, type GeminiUsage } from '@/lib/ai/gemini';
+// REMOVE WITH OUTFIT_COMPARE_MODELS: compare slots may be Gemini or Meta Muse Spark.
+import { generateMetaJson, isMetaTextModel } from '@/lib/ai/meta-text';
+const generateCompareJson: typeof generateJson = (opts) =>
+  isMetaTextModel(opts.model)
+    ? generateMetaJson({ model: opts.model, system: opts.system, prompt: opts.prompt, schema: opts.schema })
+    : generateJson(opts);
 import {
   PROMPT_VERSIONS,
   classifyLinkCheck,
@@ -989,7 +995,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
           const t0 = Date.now();
           try {
-            const gen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: p.prompt });
+            const gen = await generateCompareJson({ model: modelName, schema: p.schema, system: p.system, prompt: p.prompt });
             const latencyMs = Date.now() - t0;
             let totalIn = logTokens(gen.usage).inputTokens;
             let totalOut = logTokens(gen.usage).outputTokens;
@@ -1037,7 +1043,7 @@ export const buildOutfitsJob = inngest.createFunction(
                 .filter(Boolean)
                 .join('\n\n');
               try {
-                const retryGen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: retryPrompt });
+                const retryGen = await generateCompareJson({ model: modelName, schema: p.schema, system: p.system, prompt: retryPrompt });
                 const rt = logTokens(retryGen.usage);
                 totalIn += rt.inputTokens;
                 totalOut += rt.outputTokens;
