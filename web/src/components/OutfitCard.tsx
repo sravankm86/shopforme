@@ -252,14 +252,12 @@ export function OutfitCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
             <h3 title={shortSummary} className="text-sm font-semibold leading-snug tracking-[-0.01em]">
-              {shortSummary || `Outfit #${outfit.outfitNumber}`}
+              <span className="mr-1.5 whitespace-nowrap tabular-nums font-medium text-[var(--muted)]">#{outfit.outfitNumber}</span>{shortSummary || "Outfit"}
             </h3>
             {reviewingAccuracy && outfit.name && outfit.name!==shortSummary && <details className="text-[11px] text-[var(--muted)]"><summary className="cursor-pointer">Original saved title</summary><p>{outfit.name}</p></details>}
             {collagePieces.length!==outfit.items.length && <p className="text-xs text-[var(--caution)]">Some linked pieces are unavailable.</p>}
             {!regenerating && outfit.tryonTaskStatus==="failed" && <p role="status" className="text-xs text-[var(--caution)]">Try-on failed · retry in Activity.</p>}
-            {historicalSlides.length>0 && <p className="text-[11px] text-[var(--muted)]">{historicalSlides.some(m=>m.id===outfit.staleTryonId)?'Outdated AI image':'Historical AI image not verified against linked pieces'}</p>}
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
-              <span className="tabular-nums font-medium">#{outfit.outfitNumber}</span>
               {scenario && (
                 <span
                   title={`Occasion: ${scenario.name}`}
