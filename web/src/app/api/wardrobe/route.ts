@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { getDb } from '@/db';
+import { getDb, withTenantContext } from '@/db';
 import { tryonVerification } from '@/lib/outfit-integrity';
+import { expireQueuedRuns } from '@/lib/queued-runs';
 import { filterWardrobeForUi } from '@/lib/wardrobe-filter';
 import {
   activityLog,
+  aiOutputs,
+  feedbackEvents,
   itemOwners,
   itemScenarios,
   items,
@@ -33,6 +36,7 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const hhId = session.householdId;
   const uid = activeUser.id;
+  await expireQueuedRuns(hhId,uid);
 
   const [
     userScenarios,
@@ -42,6 +46,7 @@ export async function GET(req: NextRequest) {
     userPolicies,
     userActivity,
     householdMedia,
+    seenPickRows,
   ] = await Promise.all([
     db
       .select()
@@ -64,10 +69,11 @@ export async function GET(req: NextRequest) {
         id, household_id, user_id, scenario_id, outfit_number, name,
         is_locked, is_rejected, reject_reason, rejection_reasons, is_retired,
         tryon_signature, tryon_generated_by, last_updated_by,
-        is_tentative, is_broken, is_live, created_at, updated_at
+        is_tentative, is_broken, is_live, created_at, updated_at,
+        (SELECT notes FROM outfits WHERE outfits.id = v_outfits_classified.id) AS notes
       FROM v_outfits_classified
       WHERE household_id = ${hhId}::uuid AND user_id = ${uid}::uuid
-      ORDER BY outfit_number ASC
+      ORDER BY outfit_number DESC
     `),
     db
       .select()
@@ -95,10 +101,16 @@ export async function GET(req: NextRequest) {
         isPrimary: mediaAssets.isPrimary,
         isGenerated: mediaAssets.isGenerated,
         mimeType: mediaAssets.mimeType,
+        createdAt: mediaAssets.createdAt,
       })
       .from(mediaAssets)
       .where(eq(mediaAssets.householdId, hhId))
-      .orderBy(asc(mediaAssets.sortOrder), desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt)),
+      .orderBy(desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt), asc(mediaAssets.sortOrder)),
+    withTenantContext(hhId,uid,tx=>tx.selectDistinct({itemId:aiOutputs.itemId}).from(feedbackEvents)
+      .innerJoin(aiOutputs,eq(feedbackEvents.outputId,aiOutputs.id))
+      .where(and(eq(feedbackEvents.householdId,hhId),eq(feedbackEvents.userId,uid),
+        eq(feedbackEvents.event,'seen'),eq(aiOutputs.householdId,hhId),eq(aiOutputs.userId,uid),eq(aiOutputs.kind,'pick')))),
+
   ]);
 
   const sharedItemIds = new Set(sharedOwnerRows.map((r) => r.itemId));
@@ -136,11 +148,17 @@ export async function GET(req: NextRequest) {
     edgesByOutfit.set(row.outfitId, arr);
   }
 
-  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number }[]>();
+  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number; createdAt: string }[]>();
   for (const m of householdMedia) {
     const key = `${m.entityType}:${m.entityId}`;
     const arr = mediaByEntity.get(key) ?? [];
-    arr.push({ id: m.id, isPrimary: m.isPrimary, isGenerated: m.isGenerated, sortOrder: m.sortOrder });
+    arr.push({
+      id: m.id,
+      isPrimary: m.isPrimary,
+      isGenerated: m.isGenerated,
+      sortOrder: m.sortOrder,
+      createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : String(m.createdAt ?? ''),
+    });
     mediaByEntity.set(key, arr);
   }
 
@@ -175,6 +193,7 @@ export async function GET(req: NextRequest) {
       isLocked: Boolean(o.is_locked),
       isRejected: Boolean(o.is_rejected),
       rejectReason: String(o.reject_reason ?? ''),
+      notes: String(o.notes ?? ''),
       rejectionReasons: reasons,
       isRetired: Boolean(o.is_retired),
       isTentative: Boolean(o.is_tentative),
@@ -182,7 +201,7 @@ export async function GET(req: NextRequest) {
       isLive,
       tryonTaskStatus: taskStatus,
       tryonSignature: o.tryon_signature ? String(o.tryon_signature) : null,
-      ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.reject_reason ?? "")),
+      ...tryonVerification(o.tryon_signature ? String(o.tryon_signature) : null, rawEdgesByOutfit.get(id) ?? [], String(o.notes ?? "")),
       tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,
       lastUpdatedBy: String(o.last_updated_by ?? ''),
       items: edges,
@@ -193,7 +212,6 @@ export async function GET(req: NextRequest) {
   const formattedItems = scopedItems.map((it) => ({
     ...it,
     recommendation: null,
-    reason: '',
     scenarioIds: scenariosByItem.get(it.id) ?? [],
     media: mediaByEntity.get(`item:${it.id}`) ?? [],
     liveUsageCount: liveUsage.get(it.id)?.size ?? 0,
@@ -223,17 +241,26 @@ export async function GET(req: NextRequest) {
     policies: userPolicies,
     insights: visible.insights,
     questions: userActivity.filter((a) => a.kind === 'question'),
+    seenPickIds: seenPickRows.map(r=>r.itemId).filter((id):id is string=>!!id),
     agentRuns: userActivity
       .filter((a) => a.kind === 'agent_run')
       .map(({ payload, ...a }) => {
         const p = (payload ?? {}) as {
           retryOf?: string;
+          count?: number;
+          createdCount?: number;
+          requestedCount?: number;
           aiFilledFields?: string[];
           needsClarification?: string | null;
         };
         return {
           ...a,
           retryOf: p.retryOf ?? null,
+          payload: {
+            count: p.count,
+            ...(p.createdCount !== undefined ? { createdCount: p.createdCount } : {}),
+            ...(p.requestedCount !== undefined ? { requestedCount: p.requestedCount } : {}),
+          },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),
         };

@@ -1,4 +1,4 @@
-import type { ActivityRecord, GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
+import type { ActivityRecord, ItemRecord, OutfitRecord } from './types';
 
 export type WardrobeBucket = 'owned' | 'ordered' | 'review' | 'archived';
 
@@ -15,24 +15,6 @@ export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
 export function pieceLooks(outfits: OutfitRecord[], itemId: string) {
   const linked = outfits.filter((o) => !o.isTentative && o.items.some((e) => e.itemId === itemId));
   return { live: linked.filter((o) => o.isLive), other: linked.filter((o) => !o.isLive) };
-}
-
-export function scenarioExplore(scenario: ScenarioRecord, outfits: OutfitRecord[], items: ItemRecord[]) {
-  const applicable = outfits.filter(o => o.scenarioId === scenario.id);
-  const live = applicable.filter(o => o.isLive);
-  const unlocked = live.filter(o => !o.isLocked);
-  const locked = live.filter(o => o.isLocked);
-  const tentative = applicable.filter(o => o.isTentative && !o.isRejected && !o.isRetired);
-  const activePicks = items.filter(i => i.stage === 'watchlist' && !i.isRejected && i.decision !== 'Passed');
-  const watchlist = activePicks.map(item => ({
-    item, outfits: tentative.filter(o => o.items.some(e => e.itemId === item.id)),
-  })).filter(x => x.outfits.length > 0 || x.item.scenarioIds.includes(scenario.id));
-  const repeated = items.filter(i => i.stage === 'owned' || i.stage === 'ordered').map(item => ({
-    item, outfits: live.filter(o => o.items.some(e => e.itemId === item.id)),
-  })).filter(x => x.outfits.length > 2).sort((a,b) => b.outfits.length - a.outfits.length || a.item.name.localeCompare(b.item.name));
-  const categories = new Map<GarmentCategory, typeof repeated>();
-  for (const x of repeated) categories.set(x.item.category, [...(categories.get(x.item.category) ?? []), x]);
-  return { live, locked, unlocked, watchlist, repeated, categories };
 }
 
 export function runIsActive(run: ActivityRecord) {
@@ -58,6 +40,21 @@ export function runDelayed(run: ActivityRecord, now = Date.now()): boolean {
   return runIsActive(run) && age >= (run.status === 'queued' || run.status === 'pending' ? 10 : 60) * 60_000;
 }
 
+/** Delayed/terminal runs never occupy progress tiles, even while a local trigger is pending. */
+export function visibleRunCount(runs:ActivityRecord[],pending:Record<string,{job:string;count:number}>,job:string,now=Date.now(),fallback=5) {
+  return runs.filter(r=>r.jobName===job&&runIsActive(r)&&!runDelayed(r,now)).reduce((n,r)=>n+(pending[r.id]?.count??r.payload?.count??fallback),0)
+    +Object.entries(pending).filter(([id,p])=>p.job===job&&!runs.some(r=>r.id===id)).reduce((n,[,p])=>n+p.count,0);
+}
+export function hasUnseenNewPick(items:ItemRecord[],local:Set<string>,server:string[]=[]) {
+  return items.some(i=>i.stage==='watchlist'&&!i.isRejected&&i.decision===null&&!local.has(i.id)&&!server.includes(i.id));
+}
+export function profileLoadTarget(requested:string|undefined,current:string,saved:string|null) {
+  return requested||current||saved||undefined;
+}
+export function outfitHideRestore(o:OutfitRecord) {
+  return {isRejected:o.isRejected,rejectionReasons:o.rejectionReasons,rejectReason:o.rejectReason,isLocked:o.isLocked};
+}
+
 export function activitySummary(runs: ActivityRecord[], now = Date.now()) {
   const queued = runs.filter(r => ['queued', 'pending'].includes(r.status)).length;
   const running = runs.filter(r => ['running', 'in_progress'].includes(r.status)).length;
@@ -75,7 +72,7 @@ export function canCancelQueuedRun(run:ActivityRecord, now=Date.now()) {
 /** Stored composition titles are historical claims, not the source of truth. */
 export function outfitAccuracyFlags(outfit: OutfitRecord, itemById: Map<string,ItemRecord>) {
   const flags:string[]=[];
-  if(outfit.items.length===0 || outfit.items.some(e=>!itemById.has(e.itemId))) flags.push('Missing linked pieces');
+  if(outfit.items.length===0 || outfit.items.some(e=>!itemById.has(e.itemId))) flags.push('Missing linked items');
   if(outfit.media?.some(m=>m.isGenerated && m.id===outfit.staleTryonId)) flags.push('Outdated AI image');
   if(outfit.media?.some(m=>m.isGenerated && m.id!==outfit.verifiedTryonId && m.id!==outfit.staleTryonId)) flags.push('Unverified historical AI image');
   // Legacy enumerated titles can claim a different composition. Flag for review, not automatic correction.

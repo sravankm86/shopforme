@@ -59,6 +59,7 @@ export interface MediaThumb {
   isPrimary: boolean;
   isGenerated: boolean;
   sortOrder?: number;
+  createdAt?: string;
 }
 
 export interface MemberRecord {
@@ -134,6 +135,7 @@ export interface OutfitEdge {
 }
 
 export interface OutfitRecord {
+  notes?: string;
   id: string;
   userId: string;
   scenarioId: string;
@@ -179,7 +181,13 @@ export interface InsightRecord {
   resolverItemIds: string[];
 }
 
+export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; needsClarification?: unknown }
+
 export interface ActivityRecord {
+  aiFilledFields?: string[];
+  needsClarification?: string | null;
+  result?: IntakeResult;
+  payload?: { result?: IntakeResult; count?: number; createdCount?: number; requestedCount?: number };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
   status: string;
@@ -210,4 +218,5 @@ export interface WardrobePayload {
   insights: InsightRecord[];
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
+  seenPickIds?: string[];
 }

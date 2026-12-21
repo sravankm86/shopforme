@@ -4,9 +4,22 @@ export function mediaUrl(assetId: string): string {
   return `/api/media/${assetId}`;
 }
 
-export function primaryMediaId(media: { id: string; isPrimary: boolean }[]): string | null {
+export function sortedMedia<T extends { isPrimary: boolean; sortOrder?: number; createdAt?: string }>(
+  media: T[],
+): T[] {
+  return [...media].sort(
+    (a, b) =>
+      Number(b.isPrimary) - Number(a.isPrimary) ||
+      (b.createdAt ?? '').localeCompare(a.createdAt ?? '') ||
+      (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
+  );
+}
+
+export function primaryMediaId(
+  media: { id: string; isPrimary: boolean; sortOrder?: number; createdAt?: string }[],
+): string | null {
   if (!media.length) return null;
-  return (media.find((m) => m.isPrimary) ?? media[0]).id;
+  return sortedMedia(media)[0].id;
 }
 
 export function formatMoney(cents: number | null | undefined, currency = 'USD'): string {
@@ -95,6 +108,46 @@ export function estimateGeminiCostUsd(inputTokens: number, outputTokens: number,
   return `$${cost.toFixed(4)}`;
 }
 
+export const UPLOAD_PHOTO_ERROR = "Couldn't upload the photo. Try again.";
+
+const RESIZE_THRESHOLD_BYTES = 2.5 * 1024 * 1024;
+const MAX_UPLOAD_DIMENSION = 1600;
+
+async function preparePhotoForUpload(file: File): Promise<File> {
+  if (
+    file.size <= RESIZE_THRESHOLD_BYTES ||
+    typeof document === 'undefined' ||
+    typeof createImageBitmap === 'undefined'
+  ) {
+    return file;
+  }
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_UPLOAD_DIMENSION / Math.max(bmp.width, bmp.height));
+    const width = Math.max(1, Math.round(bmp.width * scale));
+    const height = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bmp.close();
+      return file;
+    }
+    ctx.drawImage(bmp, 0, 0, width, height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg') || 'photo.jpg', {
+      type: 'image/jpeg',
+    });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadMediaFile(
   file: File,
   entityType: 'user_reference' | 'item' | 'outfit_tryon',
@@ -102,33 +155,31 @@ export async function uploadMediaFile(
   userId?: string,
   isPrimary = false,
 ): Promise<string> {
-  const presign = await fetch('/api/media/upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      entityType,
-      entityId,
-      userId,
-      contentType: file.type || 'image/jpeg',
-      isPrimary,
-    }),
-  });
-  const data = (await presign.json()) as {
-    asset?: { id: string };
-    uploadUrl?: string;
-    error?: string;
-  };
-  if (!presign.ok || !data.uploadUrl || !data.asset) {
-    throw new Error(data.error || 'Could not start photo upload');
+  const ready = await preparePhotoForUpload(file);
+  const form = new FormData();
+  form.append('file', ready);
+  form.append('entityType', entityType);
+  form.append('entityId', entityId);
+  if (userId) form.append('userId', userId);
+  form.append('isPrimary', String(Boolean(isPrimary)));
+
+  let res: Response;
+  try {
+    res = await fetch('/api/media/upload', {
+      method: 'POST',
+      body: form,
+    });
+  } catch {
+    throw new Error(UPLOAD_PHOTO_ERROR);
   }
 
-  const putRes = await fetch(data.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type || 'image/jpeg' },
-    body: file,
-  });
-  if (!putRes.ok) {
-    throw new Error(`Upload to R2 failed (${putRes.status})`);
+  const data = (await res.json().catch(() => ({}))) as {
+    media?: { id: string };
+    error?: string;
+  };
+  if (!res.ok || !data.media?.id) {
+    const msg = data.error && !/failed to fetch/i.test(data.error) ? data.error : UPLOAD_PHOTO_ERROR;
+    throw new Error(msg);
   }
-  return data.asset.id;
+  return data.media.id;
 }

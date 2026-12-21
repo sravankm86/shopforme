@@ -1,451 +1,152 @@
 'use client';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {Icon,type IconName} from './StylistIcons';
+import {Action,Chip,Collage,FilterChips,LookPhoto,Loom,Overlay,Photo,Price,Search,Viewer,WeatherChips,itemLabel,itemLooks,itemMedia,itemText,lookCold,lookLabel,lookText,lookVisible,matchText,matchesLookWeather,ownedLook,request,shopVisible,sortedMedia,wardrobeVisible,type Slide} from './StylistUI';
+import {AddComposer,FindSheet,GenerateSheet,ItemForm,NoteSheet,OutfitEditor,ReasonSheet,TryonSheet,type Trigger} from './StylistForms';
+import {SettingsModal} from './SettingsModal';
+import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,profileLoadTarget,outfitHideRestore} from './ui-model';
+import {estimateGeminiCostUsd} from './format';
+import {isPolicyBlockReason} from '../lib/ai/brief-d-guards';
+import {GARMENT_CATEGORIES,type ActivityRecord,type ItemRecord,type OutfitRecord,type WardrobePayload} from './types';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { outfitMatchesWeather } from './format';
-import {
-  BagIcon,
-  BellIcon,
-  ChevronDownIcon,
-  FilterIcon,
-  GridIcon,
-  PlusIcon,
-  SettingsGearIcon,
-  SparklesIcon,
-} from './Icons';
-import { GalleryNavigationContext, OutfitGallery } from './OutfitGallery';
-import { Explore } from './Explore';
-import { activitySummary, runIsActive, statusLabel, outfitAccuracyFlags } from './ui-model';
-import { SettingsModal } from './SettingsModal';
-import {
-  AddItemSheet,
-  FilterSheet,
-  InboxAgentsSheet,
-  OutfitEditorSheet,
-  RejectionSheet,
-  type OutfitStatusFilter,
-} from './Sheets';
-import { ShoppingTab } from './ShoppingTab';
-import type { ItemRecord, OutfitRecord, RejectionReason, WardrobePayload } from './types';
-import { WardrobeTab } from './WardrobeTab';
+type Tab='outfits'|'wardrobe'|'shop';
+type Selection={type:'outfit'|'item';id:string};
+type Sheet={type:'people'|'questions'|'settings'|'tasks'|'generate'|'find'|'add'|'edit-item'|'edit-outfit'|'hide'|'retire'|'note'|'tryon'|'more';id?:string;stage?:'owned'|'watchlist';kind?:'outfit'|'item'};
+type Toast={message:string;label?:string;action?:()=>Promise<unknown>;cancel?:()=>Promise<unknown>;persistent?:boolean};
+const jobs=new Set(['build_outfits','judge_watchlist','discover_shopping','generate_tryon','easy_intake','check_connection']);
+const dateToday=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const runTitle=(r:ActivityRecord)=>r.jobName==='judge_watchlist'?'Generating outfits':r.jobName==='discover_shopping'?'Find items':r.title||r.jobName||'Task';
+export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
+ const deepLinkHandled=useRef(false);
+ const [seenPicks,setSeenPicks]=useState<Set<string>>(new Set());
+ const [data,setData]=useState<WardrobePayload|null>(null),[error,setError]=useState(''),[tab,setTab]=useState<Tab>('outfits'),[queries,setQueries]=useState<Record<Tab,string>>({outfits:'',wardrobe:'',shop:''}),[weather,setWeather]=useState<'All'|'Hot'|'Cold'>('All'),[occasion,setOccasion]=useState(''),[category,setCategory]=useState(''),[shopFilter,setShopFilter]=useState(''),[selection,setSelection]=useState<Selection[]>([]),[sheet,setSheet]=useState<Sheet|null>(null),[toast,setToast]=useState<Toast|null>(null),[parentMediaId,setParentMediaId]=useState<string|undefined>(),[pendingRunIds,setPendingRunIds]=useState<Record<string,{job:string;count:number}>>({});
+ const user=useRef(''),version=useRef(0),seen=useRef(new Set<string>()),pending=useRef(new Set<string>()),failedSeen=useRef(new Set<string>()),doneSeen=useRef(new Set<string>()),doneInitFor=useRef(''),main=useRef<HTMLDivElement>(null),scroll=useRef<Record<Tab,number>>({outfits:0,wardrobe:0,shop:0});
+ const notify=useCallback((message:string,label?:string,action?:()=>Promise<unknown>)=>{setToast({message,label,action})},[]);
+ useEffect(()=>{if(!toast)return;if(toast.persistent)return;const t=setTimeout(()=>setToast(null),toast.label?8500:3500);return()=>clearTimeout(t)},[toast]);
+ const load=useCallback(async(uid?:string)=>{const target=profileLoadTarget(uid,user.current,localStorage.getItem('shopforme:userId'));if(user.current&&target!==user.current)return;const v=++version.current;try{const result=await request<WardrobePayload>('/api/wardrobe?ui=2'+(target?'&userId='+encodeURIComponent(target):''));if(v!==version.current||(user.current&&target!==user.current))return;user.current=result.activeUserId;localStorage.setItem('shopforme:userId',result.activeUserId);setData(result);setError('')}catch(e){if(v===version.current)setError(e instanceof Error?e.message:'Could not load wardrobe')}},[]);
+ useEffect(()=>{void load(localStorage.getItem('shopforme:userId')||undefined);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>undefined)},[load]);
+ const uid=data?.activeUserId??'';
+ const refresh=useCallback(()=>load(uid||undefined),[load,uid]);
+ const activeRuns=data?.agentRuns.filter(r=>runIsActive(r)&&!runDelayed(r))??[];
+ useEffect(()=>{if(!uid)return;try{setSeenPicks(new Set(JSON.parse(localStorage.getItem('shopforme:seen:'+uid)||'[]')))}catch{setSeenPicks(new Set())}},[uid]);
+ useEffect(()=>{if(!uid)return;const timer=setInterval(()=>{if(!document.hidden)void load(uid)},activeRuns.length||Object.keys(pendingRunIds).length?2500:15000);return()=>clearInterval(timer)},[uid,activeRuns.length,pendingRunIds,load]);
+ useEffect(()=>{if(!data)return;setPendingRunIds(old=>{const next=Object.fromEntries(Object.entries(old).filter(([id])=>!data.agentRuns.some(r=>r.id===id&&(!runIsActive(r)||runDelayed(r)))));return Object.keys(next).length===Object.keys(old).length?old:next})},[data]);
+ const switchMember=(id:string)=>{user.current=id;doneInitFor.current='';doneSeen.current.clear();localStorage.setItem('shopforme:userId',id);setData(null);setTab('outfits');setQueries({outfits:'',wardrobe:'',shop:''});setWeather('All');setOccasion('');setCategory('');setShopFilter('');setSelection([]);setSheet(null);setToast(null);setPendingRunIds({});setSeenPicks(new Set());scroll.current={outfits:0,wardrobe:0,shop:0};void load(id)};
+ const trigger:Trigger=useCallback(async(job,extra={})=>{const target=user.current;const key=JSON.stringify([target,job,extra]);if(pending.current.has(key))throw new Error('Task already starting');pending.current.add(key);try{const r=await request<{runId:string}>('/api/agents/trigger','POST',{userId:target,job,...extra});if(user.current===target){setPendingRunIds(p=>({...p,[r.runId]:{job,count:Number(extra.count??(job==='discover_shopping'?2:5))}}));await load(target)}return r.runId}finally{pending.current.delete(key)}},[load]);
+ const retry=useCallback((r:ActivityRecord)=>trigger(r.jobName??'',{retryRunId:r.id}),[trigger]);
+ useEffect(()=>{if(!data)return;const delayed=data.agentRuns.find(r=>r.status==='queued'&&runDelayed(r)&&jobs.has(r.jobName??'')&&!data.agentRuns.some(n=>n.retryOf===r.id)&&!failedSeen.current.has(r.id));const failed=delayed??data.agentRuns.find(r=>r.status==='failed'&&jobs.has(r.jobName??'')&&!data.agentRuns.some(n=>n.retryOf===r.id)&&!failedSeen.current.has(r.id));if(failed){failedSeen.current.add(failed.id);const timeout=!!delayed||failed.body.includes('never claimed');const cancel=async()=>{if(failed.status==='queued'){try{await request('/api/agents/'+failed.id+'/cancel','POST',{userId:uid})}catch(e){await load(uid);throw e}}await load(uid)};setToast({message:timeout?(failed.jobName==='build_outfits'?'Generating outfits':runTitle(failed))+' is taking too long':runTitle(failed)+' failed',label:'Retry',persistent:timeout,action:async()=>{if(failed.status==='queued')await cancel();await retry(failed)},cancel:timeout?(failed.status==='queued'?cancel:async()=>undefined):undefined})}},[data,retry,load,uid]);
+ useEffect(()=>{if(!data||!uid)return;if(doneInitFor.current!==uid){doneInitFor.current=uid;for(const r of data.agentRuns){if(r.status==='succeeded'||r.status==='partial')doneSeen.current.add(r.id)}return}const doneBuild=data.agentRuns.find(r=>r.jobName==='build_outfits'&&(r.status==='succeeded'||r.status==='partial')&&!doneSeen.current.has(r.id));if(doneBuild){doneSeen.current.add(doneBuild.id);const reqCount=doneBuild.payload?.requestedCount??doneBuild.payload?.count;const madeCount=doneBuild.payload?.createdCount;if(doneBuild.body&&(doneBuild.status==='partial'||(typeof reqCount==='number'&&typeof madeCount==='number'&&madeCount<reqCount))){notify(doneBuild.body)}}},[data,uid,notify]);
 
-export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
-  const [data, setData] = useState<WardrobePayload | null>(null);
-  const [activeUserId, setActiveUserId] = useState<string>('');
-  const galleryNavigation=useMemo(()=>new Map(),[activeUserId]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'outfits' | 'wardrobe' | 'shopping'>('outfits');
-
-  const [scenarioFilter, setScenarioFilter] = useState<string>('all');
-  const [weatherFilter, setWeatherFilter] = useState<'All' | 'Hot' | 'Cold'>('All');
-  const [accuracyOnly,setAccuracyOnly]=useState(false);
-  const [statusFilter, setStatusFilter] = useState<OutfitStatusFilter>('live');
-
-  const [exploring, setExploring] = useState(false);
-  const [compact, setCompact] = useState(false);
-  const [selectedWatchlist, setSelectedWatchlist] = useState<ItemRecord | null>(null);
-  const [watchlistScenarioId, setWatchlistScenarioId] = useState<string | null>(null);
-  const [showProfiles, setShowProfiles] = useState(false);
-  const [inboxTab, setInboxTab] = useState<'questions' | 'agents' | undefined>();
-  const [showGenerate, setShowGenerate] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<string | null>(null);
-  const currentUser = useRef('');
-  const requestVersion = useRef(0);
-  const pendingJobs = useRef(new Set<string>());
-  const [selectedPiece, setSelectedPiece] = useState<ItemRecord | null>(null);
-  const [showFilterSheet, setShowFilterSheet] = useState(false);
-  const [showAddItem, setShowAddItem] = useState<'owned' | 'watchlist' | null>(null);
-  const [editingOutfit, setEditingOutfit] = useState<OutfitRecord | 'new' | null>(null);
-  const [rejectingOutfit, setRejectingOutfit] = useState<OutfitRecord | null>(null);
-  const [showInbox, setShowInbox] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  type View = {tab: typeof tab; piece: ItemRecord|null; watch: ItemRecord|null; scope: string|null; exploring: boolean; scroll: number};
-  const backStack = useRef<View[]>([]);
-  const tabScroll = useRef<Record<string,number>>({});
-  const scrollTarget = useRef<number|null>(null);
-  const [backLabel,setBackLabel] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
-
-  const flashToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
-  }, []);
-
-  const loadWardrobe = useCallback(async (uid?: string) => {
-    if (uid && currentUser.current && uid !== currentUser.current) return;
-    const version = ++requestVersion.current;
-    try {
-      const qs = uid ? `?userId=${encodeURIComponent(uid)}` : '';
-      const res = await fetch(`/api/wardrobe${qs}`, { cache: 'no-store' });
-      const json = (await res.json()) as WardrobePayload & { error?: string };
-      if (!res.ok) throw new Error(json.error || `Load failed (${res.status})`);
-      if (version !== requestVersion.current) return;
-      currentUser.current = json.activeUserId;
-      setData(json);
-      setActiveUserId(json.activeUserId);
-      setLoadError(null);
-    } catch (err) {
-      if (version === requestVersion.current) setLoadError(err instanceof Error ? err.message : 'Load failed');
-    } finally {
-      if (version === requestVersion.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const savedUser =
-      typeof window !== 'undefined' ? window.localStorage.getItem('shopforme:userId') ?? '' : '';
-    loadWardrobe(savedUser || undefined);
-
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-    }
-  }, [loadWardrobe]);
-
-  const handleSwitchMember = useCallback(
-    async (uid: string) => {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('shopforme:userId', uid);
-      }
-      currentUser.current = uid;
-      setActiveUserId(uid);
-      setData(null);
-      setScenarioFilter('all');
-      setWeatherFilter('All');
-      setStatusFilter('live');setAccuracyOnly(false);
-      setSelectedPiece(null);
-      setSelectedWatchlist(null);
-      setWatchlistScenarioId(null);
-      setExploring(false);
-      setShowProfiles(false);
-      setTab('outfits');
-      backStack.current=[];tabScroll.current={};scrollTarget.current=0;setBackLabel('');
-      setLoading(true);
-      await loadWardrobe(uid);
-    },
-    [loadWardrobe],
-  );
-
-  const activeRuns = (data?.agentRuns ?? []).filter(runIsActive);
-  const hasActiveRuns = activeRuns.length > 0;
-  useEffect(() => {
-    if (!activeUserId || (!hasActiveRuns && !showInbox)) return;
-    const timer = window.setInterval(() => { if (!document.hidden) void loadWardrobe(activeUserId); }, 8000);
-    return () => window.clearInterval(timer);
-  }, [activeUserId, hasActiveRuns, showInbox, loadWardrobe]);
-  useEffect(() => {
-    if(scrollTarget.current!==null){const y=scrollTarget.current;scrollTarget.current=null;requestAnimationFrame(()=>window.scrollTo({top:y,behavior:'instant'}));}
-  }, [tab, exploring, selectedPiece?.id, selectedWatchlist?.id]);
-  const captureView = ():View => ({tab,piece:selectedPiece,watch:selectedWatchlist,scope:watchlistScenarioId,exploring,scroll:window.scrollY});
-  const labelFor = (v:View) => v.tab==='outfits'?(v.exploring?'Explore':'Outfits'):v.tab==='shopping'?(v.watch?'Product':'Shopping'):(v.piece?'Piece':'Wardrobe');
-  const openItem = (item: ItemRecord, scope?: string) => {
-    if((tab==='shopping'&&item.stage==='watchlist'&&selectedWatchlist?.id===item.id)||(tab==='wardrobe'&&selectedPiece?.id===item.id)) return;
-    const prev=captureView();backStack.current.push(prev);setBackLabel(labelFor(prev));scrollTarget.current=0;
-    if(item.stage==='watchlist'){setSelectedWatchlist(item);setSelectedPiece(null);setWatchlistScenarioId(scope??null);setTab('shopping');}
-    else{setSelectedPiece(item);setSelectedWatchlist(null);setWatchlistScenarioId(null);setTab('wardrobe');}
-  };
-  const goBack = () => {
-    const prev=backStack.current.pop();
-    if(!prev){setSelectedPiece(null);setSelectedWatchlist(null);setWatchlistScenarioId(null);scrollTarget.current=0;return;}
-    scrollTarget.current=prev.scroll;setSelectedPiece(prev.piece);setSelectedWatchlist(prev.watch);setWatchlistScenarioId(prev.scope);
-    setTab(prev.tab);setExploring(prev.exploring);
-    setBackLabel(backStack.current.length?labelFor(backStack.current[backStack.current.length-1]):'');
-  };
-  const navigate = (next: typeof tab) => {
-    if(tab===next&&!selectedPiece&&!selectedWatchlist&&!exploring)return;
-    tabScroll.current[tab]=window.scrollY;backStack.current=[];setBackLabel('');scrollTarget.current=tabScroll.current[next]??0;
-    setTab(next);setSelectedPiece(null);setSelectedWatchlist(null);setWatchlistScenarioId(null);setExploring(false);
-  };
-  const openInbox = (mode?: 'questions'|'agents') => {setInboxTab(mode);setShowInbox(true);};
-  const resetFilters = () => {setAccuracyOnly(false);setScenarioFilter('all');setWeatherFilter('All');setStatusFilter('live');};
-
-  const itemById = useMemo(
-    () => new Map((data?.items ?? []).map((i) => [i.id, i])),
-    [data?.items],
-  );
-  const scenarioById = useMemo(
-    () => new Map((data?.scenarios ?? []).map((s) => [s.id, s])),
-    [data?.scenarios],
-  );
-
-  const activeMember = useMemo(
-    () => data?.members.find((m) => m.id === activeUserId) ?? data?.members[0] ?? null,
-    [data?.members, activeUserId],
-  );
-
-  const activeScenarios = useMemo(
-    () => (data?.scenarios ?? []).filter((s) => s.isActive),
-    [data?.scenarios],
-  );
-
-  const visibleOutfits = useMemo(() => {
-    const list = data?.outfits ?? [];
-    return list.filter((o) => {
-      // Section B: looks containing any watchlist item appear ONLY in that watchlist item's detail view
-      if (o.isTentative) return false;
-      // Returned / retired / broken outfits are never valid and must not appear on the Outfits page
-      if (o.isRetired || o.isBroken) return false;
-      if (scenarioFilter !== 'all' && o.scenarioId !== scenarioFilter) return false;
-      if (!outfitMatchesWeather(o, itemById, weatherFilter)) return false;
-      if (accuracyOnly && !outfitAccuracyFlags(o, itemById).length) return false;
-      if (statusFilter === 'live') return o.isLive;
-      if (statusFilter === 'locked') return o.isLocked && o.isLive;
-      if (statusFilter === 'rejected') return o.isRejected;
-      return true;
-    });
-  }, [data?.outfits, scenarioFilter, weatherFilter, statusFilter, itemById, accuracyOnly]);
-
-  const openQuestionsCount = useMemo(
-    () => (data?.questions ?? []).filter((q) => q.status === 'open').length,
-    [data?.questions],
-  );
-
-  const openInsightsCount = useMemo(
-    () => (data?.insights ?? []).filter((g) => g.status === 'Open' || g.status === 'Accepted').length,
-    [data?.insights],
-  );
-
-  const patchOutfit = useCallback(
-    async (id: string, body: Record<string, unknown>) => {
-      const res = await fetch(`/api/outfits/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Update failed');
-      await loadWardrobe(activeUserId);
-    },
-    [activeUserId, loadWardrobe],
-  );
-
-  const triggerAgent = useCallback(
-    async (
-      job: 'build_outfits' | 'judge_watchlist' | 'discover_shopping' | 'generate_tryon' | 'check_connection',
-      extra: {
-        scenarioId?: string;
-        itemId?: string;
-        outfitId?: string;
-        fixNote?: string;
-        fixTags?: string[];
-        parentMediaAssetId?: string;
-      } = {},
-    ) => {
-      const key = JSON.stringify([activeUserId, job, extra.scenarioId, extra.itemId, extra.outfitId]);
-      if (pendingJobs.current.has(key)) return;
-      pendingJobs.current.add(key);
-      try {
-        const res = await fetch('/api/agents/trigger', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: activeUserId, job, ...extra }),
-        });
-        const json = (await res.json()) as { error?: string; alreadyQueued?: boolean };
-        if (!res.ok) throw new Error(json.error || 'Could not start task');
-        flashToast(json.alreadyQueued?'Task already queued · check Activity':'Task queued · check Activity');
-        await loadWardrobe(activeUserId);
-      } finally {
-        pendingJobs.current.delete(key);
-      }
-    },
-    [activeUserId, flashToast, loadWardrobe],
-  );
-
-  const outfitCardHandlers = useMemo(
-    () => ({
-      onToggleLock: async (o: OutfitRecord) => {
-        await patchOutfit(o.id, { isLocked: !o.isLocked });
-      },
-      onOpenReject: (o: OutfitRecord) => setRejectingOutfit(o),
-      onUndoReject: async (o: OutfitRecord) => {
-        await patchOutfit(o.id, { isRejected: false, rejectionReasons: [] });
-      },
-      onSaveNote: async (o: OutfitRecord, note: string) => {
-        await patchOutfit(o.id, { rejectReason: note });
-      },
-      onEdit: (o: OutfitRecord) => setEditingOutfit(o),
-      onGenerateTryon: async (o: OutfitRecord, fix?: { fixNote?: string; fixTags?: string[]; parentMediaAssetId?: string }) => {
-        await triggerAgent('generate_tryon', { outfitId: o.id, ...(fix ?? {}) });
-      },
-    }),
-    [patchOutfit, triggerAgent],
-  );
-
-  if (loading && !data) {
-    return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-6">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
-      </div>
-    );
-  }
-
-  if (loadError && !data) {
-    return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-[13px] font-medium text-[var(--caution)]">{loadError}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setLoading(true);
-            loadWardrobe(activeUserId || undefined);
-          }}
-          className="h-10 rounded-full bg-[var(--ink)] px-5 text-[13px] font-semibold text-[var(--bg)]"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (!data || !activeMember) return null;
-
-  const screenTitle = tab === 'outfits' ? 'Outfits' : tab === 'wardrobe' ? 'Wardrobe' : 'Shop';
-  const latestRun = data.agentRuns[0];
-  const activityRun = activeRuns[0] ?? latestRun;
-  const activity = activitySummary(data.agentRuns);
-  const activityText = [activity.queued ? `${activity.queued} queued` : '', activity.running ? `${activity.running} running` : '', activity.delayed ? `${activity.delayed} delayed` : ''].filter(Boolean).join(' · ');
-  const statusNames: Record<OutfitStatusFilter,string> = {live:'Active',locked:'Locked',tentative:'Watchlist outfits',rejected:'Rejected',all:'All statuses'};
-  const accuracyCount=data.outfits.filter(o=>o.isLive&&outfitAccuracyFlags(o,itemById).length>0).length;
-  const filtersChanged = accuracyOnly || scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
-  return (
-    <GalleryNavigationContext.Provider value={galleryNavigation}>
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <div className="min-w-0">
-            <div className="relative">
-              <button type="button" aria-expanded={showProfiles} onClick={()=>setShowProfiles(v=>!v)} className="flex items-center gap-1 text-xs text-[var(--muted)] font-semibold">{activeMember.displayName}<ChevronDownIcon size={13}/></button>
-              {showProfiles && <div className="absolute left-0 top-7 z-40 min-w-48 ui-panel shadow-xl space-y-1">
-                {data.members.filter(m=>m.isActive).map(m=><button type="button" key={m.id} className="flex w-full justify-between rounded-lg p-2 text-sm hover:bg-[var(--surface)]" onClick={()=>m.id===activeUserId?setShowProfiles(false):void handleSwitchMember(m.id)}>{m.displayName}{m.id===activeUserId?'✓':''}</button>)}
-                <button type="button" className="w-full text-left p-2 text-xs text-[var(--muted)]" onClick={()=>{setShowProfiles(false);setShowSettings(true)}}>Manage family</button>
-              </div>}
-            </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.04em]">{screenTitle}</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label="Inbox" title="Inbox" onClick={()=>openInbox()} className="ui-button ui-icon relative"><BellIcon size={18}/>{openQuestionsCount>0&&<span className="absolute -top-1 -right-1 rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white">{openQuestionsCount}</span>}</button>
-            <button type="button" aria-label="Settings" title="Settings" onClick={()=>setShowSettings(true)} className="ui-button ui-icon"><SettingsGearIcon size={18}/></button>
-            <button type="button" className="ui-button ui-primary" onClick={()=>tab==='outfits'?setEditingOutfit('new'):setShowAddItem(tab==='wardrobe'?'owned':'watchlist')}><PlusIcon size={16}/><span>{tab==='outfits'?'Outfit':tab==='wardrobe'?'Piece':'Item'}</span></button>
-          </div>
-        </div>
-      </header>
-      <main className="app-main space-y-5">
-        {loadError && <div className="activity-strip" role="alert"><span>Could not refresh: {loadError}</span><button type="button" className="ui-button" onClick={()=>loadWardrobe(activeUserId)}>Retry</button></div>}
-        {activityRun && (activeRuns.length>0 || activityRun.status==='failed' || activityRun.status==='partial') && <button type="button" className="task-indicator" onClick={()=>openInbox('agents')}><span>{activityText || statusLabel(activityRun.status)}</span><span>Activity →</span></button>}
-        {exploring && <div hidden={tab!=='outfits'}><Explore scenarios={activeScenarios} outfits={data.outfits} items={data.items} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onClose={()=>{scrollTarget.current=0;setExploring(false)}} onSelectItem={openItem} onOpenWatchlist={openItem}/></div>}
-        {!exploring && <div hidden={tab!=='outfits'} className="space-y-5">
-            <div className="toolbar outfit-tools">
-              <button type="button" className="ui-button" onClick={()=>setShowFilterSheet(true)}><FilterIcon size={16}/>Filters{filtersChanged?' •':''}</button>
-              <button type="button" aria-label="Grid view" aria-pressed={compact} className="ui-chip" onClick={()=>setCompact(v=>!v)}><GridIcon size={16}/>Grid</button>
-              <button type="button" className="ui-button" onClick={()=>{scrollTarget.current=0;setExploring(true)}}>Explore →</button>
-              <button type="button" aria-label="Generate outfits" className="ui-button ui-primary ml-auto" onClick={()=>{setGenerateError(null);setShowGenerate(true)}}><SparklesIcon size={16}/><span className="generate-label">Generate</span></button>
-            </div>
-            {(accuracyCount>0||accuracyOnly)&&<button type="button" className="ui-chip" aria-pressed={accuracyOnly} onClick={()=>{setAccuracyOnly(v=>!v);setStatusFilter('live');setScenarioFilter('all');setWeatherFilter('All')}}>Review outfit accuracy · {accuracyCount}</button>}
-            <div className="occasion-toolbar">
-              <button type="button" className="ui-chip" aria-pressed={scenarioFilter==='all'} onClick={()=>setScenarioFilter('all')}>All occasions</button>
-              {activeScenarios.map(sc=><button key={sc.id} type="button" className="ui-chip" aria-pressed={scenarioFilter===sc.id} onClick={()=>setScenarioFilter(sc.id)}>{sc.name}</button>)}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-[var(--muted)]"><strong className="text-[var(--fg)]">{visibleOutfits.length} outfits</strong> · {statusNames[statusFilter]}{weatherFilter!=='All'?' · '+weatherFilter:''}</p>{filtersChanged&&<button type="button" className="text-xs underline" onClick={resetFilters}>Reset filters</button>}</div>
-            {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery key={`${scenarioFilter}:${weatherFilter}:${statusFilter}:${accuracyOnly}:${compact}`} outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact} reviewingAccuracy={accuracyOnly}/>}
-          </div>}
-        {<div hidden={tab!=='wardrobe'}><WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):goBack()} backLabel={backLabel||'Wardrobe'} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/></div>}
-        {<div hidden={tab!=='shopping'}><ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={it=>it?openItem(it):goBack()} backLabel={backLabel||'Shopping'} watchlistScenarioId={watchlistScenarioId} onSelectLinkedItem={openItem} onBackFromExplore={goBack} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/></div>}
-      </main>
-      {toast && <div role="status" className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--bg)] shadow-lg">{toast}</div>}
-      <nav aria-label="Primary navigation" className="app-nav">
-        <div className="nav-brand">ShopForMe</div>
-        <div className="app-nav-inner">{([['outfits',SparklesIcon,'Outfits',0],['wardrobe',GridIcon,'Wardrobe',0],['shopping',BagIcon,'Shop',openInsightsCount]] as const).map(([key,Icon,label,badge])=><button key={key} type="button" aria-current={tab===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={22}/><span>{label}</span>{badge>0&&<span className="rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white">{badge}</span>}</button>)}</div>
-      </nav>
-      {showGenerate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={()=>!generating&&setShowGenerate(false)}><section role="dialog" aria-modal="true" aria-label="Generate outfits" className="ui-panel w-full max-w-md space-y-4 shadow-xl" onClick={e=>e.stopPropagation()}>
-        <h2 className="text-xl font-semibold">Generate outfits</h2><p className="text-sm text-[var(--muted)]">Create outfit suggestions for {scenarioFilter==='all'?'all occasions':scenarioById.get(scenarioFilter)?.name??'this occasion'}. Track progress in Activity.</p>
-        {generateError&&<p role="alert" className="text-sm text-[var(--caution)]">{generateError}</p>}
-        <div className="toolbar justify-end"><button type="button" className="ui-button" disabled={generating} onClick={()=>setShowGenerate(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={generating} onClick={async()=>{setGenerating(true);setGenerateError(null);try{await triggerAgent('build_outfits',{scenarioId:scenarioFilter==='all'?undefined:scenarioFilter});setShowGenerate(false)}catch(e){setGenerateError(e instanceof Error?e.message:'Could not start task')}finally{setGenerating(false)}}}>{generating?'Starting…':'Generate'}</button></div>
-      </section></div>}
-      {/* Sheets & Modals */}
-      {showFilterSheet && (
-        <FilterSheet
-          scenarios={activeScenarios}
-          scenario={scenarioFilter}
-          weather={weatherFilter}
-          status={statusFilter}
-          onChangeScenario={setScenarioFilter}
-          onChangeWeather={setWeatherFilter}
-          onChangeStatus={setStatusFilter}
-          onClearAll={() => {
-            setScenarioFilter('all');
-            setWeatherFilter('All');
-            setStatusFilter('live');
-          }}
-          onClose={() => setShowFilterSheet(false)}
-        />
-      )}
-
-      {showAddItem && (
-        <AddItemSheet
-          userId={activeUserId}
-          defaultStage={showAddItem}
-          scenarios={data.scenarios}
-          onClose={() => setShowAddItem(null)}
-          onSaved={() => loadWardrobe(activeUserId)}
-        />
-      )}
-
-      {editingOutfit && (
-        <OutfitEditorSheet
-          userId={activeUserId}
-          scenarios={data.scenarios}
-          items={data.items}
-          existing={editingOutfit === 'new' ? null : editingOutfit}
-          onClose={() => setEditingOutfit(null)}
-          onSaved={() => loadWardrobe(activeUserId)}
-        />
-      )}
-
-      {rejectingOutfit && (
-        <RejectionSheet
-          title={`Reject #${rejectingOutfit.outfitNumber}`}
-          initialReasons={rejectingOutfit.rejectionReasons}
-          initialNote={rejectingOutfit.rejectReason}
-          onClose={() => setRejectingOutfit(null)}
-          onConfirm={async (reasons: RejectionReason[], note: string) => {
-            await patchOutfit(rejectingOutfit.id, {
-              isRejected: true,
-              rejectionReasons: reasons,
-              rejectReason: note,
-            });
-          }}
-        />
-      )}
-
-      {showInbox && (
-        <InboxAgentsSheet
-          userId={activeUserId}
-          questions={data.questions}
-          agentRuns={data.agentRuns}
-          initialTab={inboxTab}
-          onClose={() => setShowInbox(false)}
-          onRefresh={() => loadWardrobe(activeUserId)}
-          onTriggerAgent={triggerAgent}
-        />
-      )}
-
-      {showSettings && (
-        <SettingsModal
-          authEmail={data.authEmail}
-          members={data.members}
-          activeMember={activeMember}
-          scenarios={data.scenarios}
-          onSelectMember={(uid) => {
-            setShowSettings(false);
-            handleSwitchMember(uid);
-          }}
-          onClose={() => setShowSettings(false)}
-          onRefresh={() => loadWardrobe(activeUserId)}
-          onSignOut={onSignOut}
-        />
-      )}
-    </div>
-    </GalleryNavigationContext.Provider>
-  );
+ const feedback=useCallback((payload:Record<string,unknown>,target=uid)=>request('/api/feedback','POST',{userId:target,...payload}),[uid]);
+ const items=data?.items??[],outfits=data?.outfits??[],scenarios=data?.scenarios??[];
+ const itemMap=useMemo(()=>new Map(items.map(i=>[i.id,i])),[data?.items]);
+ const visibleOutfits=outfits.filter(o=>ownedLook(o,itemMap)).sort((a,b)=>b.outfitNumber-a.outfitNumber);
+ // Broken but non-hidden outfits can still be repaired through an explicit editor entry.
+ const repairOutfits=outfits.filter(o=>lookVisible(o)&&o.isBroken&&!o.isTentative&&!o.isLocked);
+ const watched=items.filter(shopVisible),wardrobe=items.filter(wardrobeVisible);
+ const filteredLooks=visibleOutfits.filter(o=>matchesLookWeather(o,itemMap,weather)&&matchText(lookText(o,itemMap,scenarios),queries.outfits));
+ const filteredItems=wardrobe.filter(i=>(weather==='All'||i.weatherMode==='All'||i.weatherMode===weather)&&matchText(itemText(i),queries.wardrobe));
+ useEffect(()=>{if(occasion&&!filteredLooks.some(o=>o.scenarioId===occasion))setOccasion('');if(category&&!filteredItems.some(i=>i.category===category))setCategory('')},[occasion,category,data,weather,queries]);
+ const shownLooks=filteredLooks.filter(o=>!occasion||o.scenarioId===occasion);
+ const shownItems=filteredItems.filter(i=>!category||i.category===category);
+ const shownShop=watched.filter(i=>(!shopFilter||(shopFilter==='New'?i.decision===null:i.decision==='Liked'))&&matchText(itemText(i),queries.shop));
+ // Only log seen once a card actually enters the visible grid (not every row downloaded).
+ useEffect(()=>{const el=main.current;if(!el||!uid||typeof IntersectionObserver==='undefined')return;const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;const target=entry.target as HTMLElement;const id=target.dataset.seenId;const kind=target.dataset.seenKind;if(!id||!kind)continue;const key=uid+':'+kind+':'+id;if(seen.current.has(key))continue;seen.current.add(key);observer.unobserve(target);if(kind==='pick'){setSeenPicks(prev=>{const next=new Set(prev).add(id);try{localStorage.setItem('shopforme:seen:'+uid,JSON.stringify([...next]))}catch{}return next})}void feedback({kind,event:'seen',surface:kind==='pick'?'discovery':'outfits_grid',...(kind==='pick'?{itemId:id}:{outfitId:id})}).catch(()=>seen.current.delete(key));if(kind==='look'&&target.dataset.tryon)void feedback({kind:'tryon_image',event:'seen',surface:'outfits_grid',outfitId:id}).catch(()=>undefined)}},{root:el,threshold:0.25});el.querySelectorAll('[data-seen-id]').forEach(x=>observer.observe(x));return()=>observer.disconnect()},[uid,tab,queries,weather,occasion,shopFilter,category,data,feedback]);
+ const changeTab=(next:Tab)=>{if(tab===next)return;scroll.current[tab]=main.current?.scrollTop??0;setTab(next);setSelection([]);requestAnimationFrame(()=>{if(main.current)main.current.scrollTop=scroll.current[next]})};
+ const open=(type:Selection['type'],id:string)=>{setParentMediaId(undefined);setSelection(prev=>[...prev,{type,id}])};
+ const closeView=()=>{setParentMediaId(undefined);setSelection(prev=>prev.slice(0,-1))};
+ const closeSheet=()=>setSheet(null);
+ const update=async(kind:'item'|'outfit',id:string,body:Record<string,unknown>)=>{
+  const target=user.current;const key=kind+id;if(pending.current.has(key))throw new Error('Update already in progress');pending.current.add(key);
+  const original=kind==='item'?items.find(i=>i.id===id):outfits.find(o=>o.id===id);++version.current;
+  setData(d=>d?{...d,[kind==='item'?'items':'outfits']:(kind==='item'?d.items:d.outfits).map(r=>r.id===id?{...r,...body}:r)}:d);
+  try{await request('/api/'+(kind==='item'?'items':'outfits')+'/'+id,'PATCH',body);await load(target)}
+  catch(e){if(user.current===target&&original)setData(d=>d?{...d,[kind==='item'?'items':'outfits']:(kind==='item'?d.items:d.outfits).map(r=>r.id===id?original:r)}:d);throw e}finally{pending.current.delete(key)}
+ };
+ const handle=async(fn:()=>Promise<unknown>)=>{try{await fn()}catch(e){notify(e instanceof Error?e.message:'Could not save')}};
+ const selectSheet=(type:Sheet['type'],id?:string,kind?:Sheet['kind'])=>setSheet({type,id,kind});
+ const watchedAction=async(i:ItemRecord,decision:'Liked'|null)=>{notify(decision==='Liked'?'Kept':'No longer kept');await update('item',i.id,{decision,isRejected:false});await feedback({kind:'pick',itemId:i.id,event:decision?'liked':'cleared',surface:'shop'}).catch(()=>undefined)};
+ const toWardrobe=async(i:ItemRecord)=>{await update('item',i.id,{stage:'owned',status:'Kept',purchasedOn:i.purchasedOn??dateToday()});if(i.stage==='watchlist')await feedback({kind:'pick',itemId:i.id,event:'bought',surface:'shop'}).catch(()=>undefined);closeView();notify('Added to wardrobe')};
+ const hide=async(kind:'item'|'outfit',id:string,reasons:string[],note:string)=>{
+  const target=user.current;
+  const i=items.find(x=>x.id===id),o=outfits.find(x=>x.id===id);
+  const linked=kind==='item'&&i?itemLooks(i,outfits,itemMap):[];
+  const linkedIds=new Set(linked.map(l=>l.id));
+  const original=kind==='item'?{decision:i?.decision??null,isRejected:i?.isRejected??false,rejectionReasons:i?.rejectionReasons??[],rejectReason:i?.rejectReason??''}:(o?outfitHideRestore(o):{});
+  const patchBody={isRejected:true,rejectionReasons:reasons,rejectReason:note,...(kind==='item'?{decision:'Passed'}:{isLocked:false})};
+  const snapshot=data;
+  ++version.current;
+  setData(d=>d?{
+   ...d,
+   items:kind==='item'?d.items.map(r=>r.id===id?{...r,decision:'Passed',isRejected:true,rejectionReasons:reasons as ItemRecord['rejectionReasons'],rejectReason:note}:r):d.items,
+   outfits:kind==='outfit'?d.outfits.map(r=>r.id===id?{...r,isRejected:true,isLocked:false,rejectionReasons:reasons as OutfitRecord['rejectionReasons'],rejectReason:note}:r):d.outfits.map(r=>linkedIds.has(r.id)?{...r,isRetired:true,isLocked:false}:r),
+  }:d);
+  closeView();
+  const persist=(async()=>{
+   try{
+    await request('/api/'+(kind==='item'?'items':'outfits')+'/'+id,'PATCH',patchBody);
+    if(kind==='item')await feedback({kind:'pick',itemId:id,event:'passed',reasons,surface:'shop'}).catch(()=>undefined);
+    await load(target);
+   }catch(e){
+    if(user.current===target&&snapshot)setData(snapshot);
+    notify(e instanceof Error?e.message:'Could not hide '+kind);
+   }
+  })();
+  notify(kind==='item'?'Item hidden':'Outfit hidden','Undo',async()=>{
+   await persist;
+   await update(kind,id,original);
+   if(kind==='item'){for(const l of linked)await request('/api/outfits/'+l.id,'PATCH',{isRetired:false});await refresh()}
+   if(kind==='item')await feedback({kind:'pick',itemId:id,event:'cleared',surface:'shop'}).catch(()=>undefined);
+  });
+ };
+ const retire=async(i:ItemRecord,reason:string)=>{const linked=itemLooks(i,outfits,itemMap);await update('item',i.id,{stage:'archived',status:reason});closeView();notify('Item retired','Undo',async()=>{await update('item',i.id,{stage:i.stage,status:i.status,isRejected:i.isRejected,rejectionReasons:i.rejectionReasons});if(reason==='Returned'){for(const l of linked){await request('/api/outfits/'+l.id,'PATCH',{isRetired:false});if(l.isLocked)await request('/api/outfits/'+l.id,'PATCH',{isLocked:true})}await refresh()}})};
+ useEffect(()=>{if(!data||deepLinkHandled.current)return;deepLinkHandled.current=true;const id=new URLSearchParams(location.search).get('outfit');if(id&&data.outfits.some(o=>o.id===id&&lookVisible(o)&&!o.isTentative))setSelection([{type:'outfit',id}])},[data]);
+ const member=data?.members.find(m=>m.id===uid);
+ if(!data||!member)return <main className="stylist"><div className="empty">{error?<><p role="alert">{error}</p><button className="btn" style={{width:'auto',padding:'0 22px'}} onClick={()=>load(user.current||undefined)}>Retry</button></>:<div className="loom" style={{width:70}}><i/><i/><i/></div>}</div></main>;
+ const current=selection.at(-1);const o=current?.type==='outfit'?outfits.find(x=>x.id===current.id):undefined;const i=current?.type==='item'?items.find(x=>x.id===current.id):undefined;
+ const sheetItem=sheet?.id?items.find(x=>x.id===sheet.id):undefined,sheetOutfit=sheet?.id?outfits.find(x=>x.id===sheet.id):undefined;
+ const questionCount=data.questions.filter(q=>q.status==='open').length;
+ const title=tab==='outfits'?'Outfits':tab==='wardrobe'?'Wardrobe':'Shop';
+ const running=(job:string)=>activeRuns.filter(r=>r.jobName===job).length+Object.entries(pendingRunIds).filter(([id,p])=>p.job===job&&!data.agentRuns.some(r=>r.id===id)).length;
+ const loomCount=visibleRunCount(data.agentRuns,pendingRunIds,'build_outfits');
+ const outfitSlides=(look:OutfitRecord):Slide[]=>[...sortedMedia(look.media).map(m=>({key:m.id,title:lookLabel(look,itemMap),content:<Photo id={m.id} alt={lookLabel(look,itemMap)}/>,thumb:<Photo id={m.id}/>,mediaId:m.id})),{key:'collage',title:lookLabel(look,itemMap),content:<Collage outfit={look} items={itemMap}/>,thumb:<Collage outfit={look} items={itemMap}/>},...look.items.flatMap(e=>{const it=itemMap.get(e.itemId);return it?[{key:'item-'+it.id,title:itemLabel(it),content:<Photo id={itemMedia(it)} alt={itemLabel(it)}/>,thumb:<Photo id={itemMedia(it)}/>,product:true,open:()=>open('item',it.id)}]:[]})];
+ const itemSlides=(it:ItemRecord):Slide[]=>[...(it.media.length?sortedMedia(it.media):[{id:'',isPrimary:true,isGenerated:false}]).map((m,idx)=>({key:m.id||'empty',title:itemLabel(it)+(idx?' · Photo '+(idx+1):''),content:<Photo id={m.id} alt={itemLabel(it)}/>,thumb:<Photo id={m.id}/>,product:true})),...(it.stage==='watchlist'?itemLooks(it,outfits,itemMap).slice(0,2).map((l,idx)=>({key:l.id,title:'Outfit '+(idx+1)+' with it',content:<LookPhoto outfit={l} items={itemMap}/>,thumb:<LookPhoto outfit={l} items={itemMap}/>,open:()=>open('outfit',l.id)})):[])];
+ const outfitTile=(look:OutfitRecord)=><div className="grid-cell" key={look.id}><button className="tile" data-seen-id={look.id} data-seen-kind="look" data-tryon={look.media.length?'1':undefined} aria-label={'Open '+lookLabel(look,itemMap)} onClick={()=>open('outfit',look.id)}><LookPhoto outfit={look} items={itemMap}/></button>{look.isLocked&&<span className="grid-meta" aria-label="Kept"><Icon name="heart" size={13} filled/></span>}</div>;
+ return <div className="stylist">
+ <header className="hd"><button className="av" aria-label={member.displayName+': people, questions and settings'} onClick={()=>selectSheet('people')}>{member.referenceMedia.length?<Photo id={member.referenceMedia[0].id}/>:member.displayName[0]}{questionCount>0&&<span className="qd" aria-label={questionCount+' questions'}/>}</button><h2>{title}</h2>{tab!=='wardrobe'&&<button className="hbtn pri" onClick={()=>selectSheet(tab==='outfits'?'generate':'find')}><Icon name="spark" size={16}/>{tab==='outfits'?'Generate outfits':'Find items'}</button>}<button className="hbtn sec" onClick={()=>tab==='outfits'?selectSheet('edit-outfit'):setSheet({type:'add',stage:tab==='shop'?'watchlist':'owned'})}><Icon name="plus" size={16} width={2}/>Add</button></header>
+ <Search query={queries[tab]} setQuery={q=>setQueries(v=>({...v,[tab]:q}))} placeholder={tab==='outfits'?'Search outfits':tab==='wardrobe'?'Search items':'Search watching'}>{tab==='shop'?['New','Kept'].map(v=><Chip key={v} on={shopFilter===v} onClick={()=>setShopFilter(shopFilter===v?'':v)}>{v}</Chip>):<WeatherChips value={weather} onChange={setWeather}/>}</Search>
+ {tab==='outfits'&&<FilterChips key="occasions" options={scenarios.map(s=>({id:s.id,label:s.name,count:filteredLooks.filter(o=>o.scenarioId===s.id).length}))} selected={occasion} onChange={setOccasion}/>}
+ {tab==='wardrobe'&&<FilterChips key="categories" options={GARMENT_CATEGORIES.map(c=>({id:c,label:c,count:filteredItems.filter(i=>i.category===c).length}))} selected={category} onChange={setCategory}/>}
+ {error&&<div className="err" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
+ <main className="main" ref={main}>
+ {tab==='outfits'?<><div className="g3"><Loom count={loomCount}/>{shownLooks.map(outfitTile)}</div>{!shownLooks.length&&!loomCount&&<div className="empty" style={{height:'60%'}}>No outfits match</div>}{repairOutfits.length>0&&<details className="lbl"><summary>Outfits with unavailable items ({repairOutfits.length})</summary>{repairOutfits.map(l=><button key={l.id} className="mrow" onClick={()=>selectSheet('edit-outfit',l.id)}>{lookLabel(l,itemMap)}<Icon name="pen" size={16}/></button>)}</details>}</>:tab==='wardrobe'?<><div className="g4">{shownItems.map(it=><div className="grid-cell" key={it.id}><button className="pc" aria-label={itemLabel(it)} onClick={()=>open('item',it.id)}>{itemMedia(it)?<Photo id={itemMedia(it)} lazy/>:<span className="no-photo-name">{itemLabel(it)}</span>}</button>{!itemMedia(it)&&<button className="no-photo-edit" aria-label={'Add photo for '+itemLabel(it)} onClick={()=>selectSheet('edit-item',it.id)}><Icon name="camera" size={16}/></button>}{(it.stage==='ordered'||it.status==='Unconfirmed')&&<span className="grid-meta"><small>{it.stage==='ordered'?'Ordered':'Unconfirmed'}</small></span>}</div>)}</div>{!shownItems.length&&<div className="empty" style={{height:'60%'}}>No items match</div>}</>:<><div className="g2"><Loom count={running('discover_shopping')*2}/>{shownShop.map(it=><button className="wi" key={it.id} data-seen-id={it.id} data-seen-kind="pick" aria-label={itemLabel(it)} onClick={()=>open('item',it.id)}><span className="pc"><Photo id={itemMedia(it)} lazy/></span><span className="row"><Price item={it}/>{it.decision==='Liked'&&<span className="lk" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span></button>)}</div>{!shownShop.length&&!running('discover_shopping')&&<div className="empty" style={{height:'60%'}}>Nothing matches</div>}</>}
+ </main><nav className="tb" aria-label="Primary navigation">{([['outfits','looks','Outfits'],['wardrobe','hanger','Wardrobe'],['shop','bag','Shop']] as [Tab,IconName,string][]).map(([k,icon,label])=><button key={k} className={tab===k?'on':''} aria-current={tab===k?'page':undefined} onClick={()=>changeTab(k)}><Icon name={icon} size={24} width={tab===k?1.9:1.5}/>{label}{k==='shop'&&hasUnseenNewPick(watched,seenPicks,data.seenPickIds)&&<span className="dot"/>}</button>)}</nav>
+ {o&&lookVisible(o)&&<Viewer key={o.id} title={lookLabel(o,itemMap)} weather={lookCold(o,itemMap)?'Cold':'Hot'} slides={outfitSlides(o)} onClose={closeView} onSlide={s=>setParentMediaId(s.mediaId)} more={()=>selectSheet('more',o.id,'outfit')} busy={activeRuns.some(r=>r.jobName==='generate_tryon'&&r.outfitId===o.id)} actions={<><div className="grp"><Action icon="spark" label="Try on" dot={!!o.staleTryonId} disabled={activeRuns.some(r=>r.jobName==='generate_tryon'&&r.outfitId===o.id)} onClick={()=>o.media.length?selectSheet('tryon',o.id,'outfit'):void handle(()=>trigger('generate_tryon',{outfitId:o.id}))}/><Action icon="pen" label="Edit" disabled={o.isTentative} onClick={()=>selectSheet('edit-outfit',o.id)}/><Action icon="note" label="Note" dot={!!o.notes} onClick={()=>selectSheet('note',o.id,'outfit')}/></div><div className="dec"><Action icon="eyeoff" label="Hide" onClick={()=>selectSheet('hide',o.id,'outfit')}/><Action icon="heart" label="Keep" primary kept={o.isLocked} onClick={()=>handle(()=>update('outfit',o.id,{isLocked:!o.isLocked}))}/></div></>}/>}
+ {i&&(wardrobeVisible(i)||shopVisible(i))&&<Viewer key={i.id} title={itemLabel(i)} slides={itemSlides(i)} onClose={closeView} busy={activeRuns.some(r=>r.jobName==='judge_watchlist'&&r.itemId===i.id)} more={i.stage==='watchlist'?()=>selectSheet('generate',i.id,'item'):undefined} below={<><div className="info">{i.stage==='watchlist'?<><div><strong><Price item={i}/></strong> <span className="t">· {i.sizeLabel}</span></div><div className="t">{[i.brandName,i.color].filter(Boolean).join(' · ')}</div></>:<><div>{[i.brandName,i.sizeLabel,i.color].filter(Boolean).join(' · ')}</div><div className="t">{i.weatherMode==='All'?'All weather':i.weatherMode} · {i.category} · {i.layer}</div></>}{i.productUrl&&/^https?:\/\//i.test(i.productUrl)&&<a className="lnk" href={i.productUrl} target="_blank" rel="noreferrer"><Icon name="link" size={14}/>{i.productUrl.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'')}</a>}</div>{i.stage==='watchlist'&&itemLooks(i,outfits,itemMap).length===0&&isPolicyBlockReason(i.reason)&&<div className="warn" style={{margin:'0 16px 8px'}} role="status">{i.reason}</div>}{i.stage!=='watchlist'&&itemLooks(i,outfits,itemMap).length>0&&<div className="orow" aria-label="Outfits using item">{itemLooks(i,outfits,itemMap).map(l=><button key={l.id} aria-label={lookLabel(l,itemMap)} onClick={()=>open('outfit',l.id)}><LookPhoto outfit={l} items={itemMap}/></button>)}</div>}</>} actions={<><div className="grp"><Action icon={i.stage==='watchlist'||i.stage==='ordered'?'hanger':'spark'} label={i.stage==='watchlist'||i.stage==='ordered'?'To wardrobe':'Generate outfits'} onClick={()=>i.stage==='watchlist'||i.stage==='ordered'?void handle(()=>toWardrobe(i)):selectSheet('generate',i.id,'item')}/><Action icon="pen" label="Edit" onClick={()=>selectSheet('edit-item',i.id)}/><Action icon="note" label="Note" dot={!!i.notes} onClick={()=>selectSheet('note',i.id,'item')}/></div><div className="dec">{i.stage==='watchlist'?<><Action icon="eyeoff" label="Hide" onClick={()=>selectSheet('hide',i.id,'item')}/><Action icon="heart" label="Keep" primary kept={i.decision==='Liked'} onClick={()=>handle(()=>watchedAction(i,i.decision==='Liked'?null:'Liked'))}/></>:<Action icon="retire" label="Retire" onClick={()=>selectSheet('retire',i.id,'item')}/>}</div></>}/>}
+ {sheet?.type==='people'&&<Overlay title="People" onClose={closeSheet}>{data.members.filter(m=>m.isActive).map(m=><button key={m.id} className="mrow" onClick={()=>m.id===uid?closeSheet():switchMember(m.id)}><span className="av">{m.referenceMedia.length?<Photo id={m.referenceMedia[0].id}/>:m.displayName[0]}</span>{m.displayName}{m.id===uid&&<span className="r"><Icon name="check"/></span>}</button>)}<button className="mrow" onClick={()=>selectSheet('questions')}><Icon name="note"/>Questions<span className="r" style={{color:'var(--acc)'}}>{questionCount||''}</span></button><button className="mrow" onClick={()=>selectSheet('settings')}><Icon name="gear"/>Settings</button></Overlay>}
+ {sheet?.type==='settings'&&<SettingsModal authEmail={data.authEmail} members={data.members} activeMember={member} scenarios={scenarios} onSelectMember={switchMember} onClose={closeSheet} onRefresh={refresh} onSignOut={onSignOut} onOpenTasks={()=>selectSheet('tasks')}/>}
+ {sheet?.type==='questions'&&<Questions questions={data.questions} onClose={closeSheet} refresh={refresh}/>}
+ {sheet?.type==='tasks'&&<Tasks userId={uid} runs={data.agentRuns} onClose={()=>selectSheet('settings')} refresh={refresh} trigger={trigger} retry={retry}/>}
+ {sheet?.type==='generate'&&<GenerateSheet initialAnchor={sheetItem} initialScenario={occasion} initialWeather={weather} items={items} scenarios={scenarios} onClose={closeSheet} trigger={trigger}/>}
+ {sheet?.type==='find'&&<FindSheet member={member} scenarios={scenarios} onClose={closeSheet} trigger={trigger}/>}
+ {sheet?.type==='add'&&<AddComposer member={member} stage={sheet.stage??'owned'} scenarios={scenarios} items={items} runs={data.agentRuns} onClose={closeSheet} onRefresh={refresh} onRetry={retry}/>}
+ {sheet?.type==='edit-item'&&sheetItem&&<ItemForm item={sheetItem} stage={sheetItem.stage} member={member} scenarios={scenarios} onClose={closeSheet} onSaved={refresh}/>}
+ {sheet?.type==='edit-outfit'&&<OutfitEditor existing={sheetOutfit} member={member} scenarios={scenarios} items={items} onClose={closeSheet} onSaved={refresh} trigger={trigger}/>}
+ {sheet?.type==='hide'&&sheet.id&&sheet.kind&&<ReasonSheet kind={sheet.kind} onClose={closeSheet} onSubmit={(r,n)=>hide(sheet.kind!,sheet.id!,r,n)}/>}
+ {sheet?.type==='retire'&&sheetItem&&<ReasonSheet kind="retire" uses={itemLooks(sheetItem,outfits,itemMap).length} kept={itemLooks(sheetItem,outfits,itemMap).filter(l=>l.isLocked).length} onClose={closeSheet} onSubmit={r=>retire(sheetItem,r[0])}/>}
+ {sheet?.type==='note'&&sheet.id&&sheet.kind&&<NoteSheet value={sheet.kind==='item'?sheetItem?.notes??'':sheetOutfit?.notes??''} onClose={closeSheet} onSave={n=>update(sheet.kind!,sheet.id!,{notes:n})}/>}
+ {sheet?.type==='tryon'&&sheetOutfit&&<TryonSheet onClose={closeSheet} onSubmit={(fixNote,fixTags)=>trigger('generate_tryon',{outfitId:sheetOutfit.id,fixNote,fixTags,parentMediaAssetId:parentMediaId??sheetOutfit.verifiedTryonId??sortedMedia(sheetOutfit.media)[0]?.id})}/>}
+ {sheet?.type==='more'&&sheetOutfit&&<Overlay title={lookLabel(sheetOutfit,itemMap)} onClose={closeSheet}><button className="mrow" onClick={()=>handle(async()=>{await navigator.clipboard.writeText(window.location.origin+'/?outfit='+sheetOutfit.id);closeSheet();notify('Link copied')})}><Icon name="link"/>Copy link</button></Overlay>}
+ {toast&&<div className={'toast'+(!toast.label?' solo':'')} role="status">{toast.message}{toast.cancel&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.cancel?.()??Promise.resolve())}}>Cancel</button>}{toast.label&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.action?.()??Promise.resolve())}}>{toast.label}</button>}</div>}
+ </div>
 }
-
+function Questions({questions,onClose,refresh}:{questions:ActivityRecord[];onClose:()=>void;refresh:()=>Promise<unknown>}){
+ const [answers,setAnswers]=useState<Record<string,string>>({}),[busy,setBusy]=useState(''),[error,setError]=useState('');
+ const respond=async(q:ActivityRecord,status:'answered'|'dismissed')=>{setBusy(q.id);setError('');try{await request('/api/questions/'+q.id,'PATCH',{status,answerText:answers[q.id]??''});await refresh()}catch(e){setError(String(e))}finally{setBusy('')}};
+ return <Overlay title="Questions" onClose={onClose}>{questions.filter(q=>q.status==='open').map(q=><div key={q.id} className="task" style={{display:'block'}}><strong>{q.title}</strong><p>{q.body}</p><input className="inp" placeholder="Your answer" value={answers[q.id]??''} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))}/><div className="btns"><button className="btn ghost" disabled={!!busy} onClick={()=>respond(q,'dismissed')}>Dismiss</button><button className="btn" disabled={!!busy||!answers[q.id]?.trim()} onClick={()=>respond(q,'answered')}>Answer</button></div></div>)}{!questions.some(q=>q.status==='open')&&<div className="empty">All caught up</div>}{error&&<p role="alert" className="err">{error}</p>}</Overlay>
+}
+function Tasks({userId,runs,onClose,refresh,trigger,retry}:{userId:string;runs:ActivityRecord[];onClose:()=>void;refresh:()=>Promise<unknown>;trigger:Trigger;retry:(r:ActivityRecord)=>Promise<string>}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');try{await fn();await refresh()}catch(e){setError(String(e))}finally{setBusy(false)}};
+ return <Overlay title="Tasks" onClose={onClose}><div className="wrap"><Chip onClick={()=>run(refresh)}>Refresh</Chip><Chip onClick={()=>run(()=>trigger('check_connection'))}>Test worker connection</Chip></div>{error&&<p className="err" role="alert">{error}</p>}{runs.map(r=><div className="task" key={r.id}>{runIsActive(r)?<span className="sp"/>:<span className="ok"><Icon name={r.status==='failed'?'x':'check'} size={15}/></span>}<div style={{flex:1}}><strong>{runTitle(r)}</strong><div><small>{statusLabel(r.status)}{runDelayed(r)?' · Delayed':''} · {new Date(r.createdAt).toLocaleString()}</small></div><details><summary>Details</summary><p>{r.body}</p><small>{r.inputTokens+r.outputTokens} tokens · {estimateGeminiCostUsd(r.inputTokens,r.outputTokens,r.modelName)}</small></details>{canCancelQueuedRun(r)&&<button className="chip" disabled={busy} onClick={()=>run(()=>request('/api/agents/'+r.id+'/cancel','POST',{userId}))}>Cancel queued task</button>}{['failed','dismissed'].includes(r.status)&&jobs.has(r.jobName??'')&&!runs.some(x=>x.retryOf===r.id)&&<button className="chip" disabled={busy} onClick={()=>run(()=>retry(r))}>Retry</button>}</div></div>)}{!runs.length&&<div className="empty">All quiet</div>}</Overlay>
+}

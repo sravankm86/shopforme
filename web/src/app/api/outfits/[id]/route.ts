@@ -8,6 +8,7 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
+import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
@@ -17,6 +18,8 @@ const PatchOutfitSchema = z.object({
   isRejected: z.boolean().optional(),
   isRetired: z.boolean().optional(),
   rejectReason: z.string().max(1000).optional(),
+  notes: z.string().max(1000).optional(),
+  deferTryon: z.boolean().optional(),
   rejectionReasons: z.array(z.enum(REJECTION_REASONS)).optional(),
   name: z.string().max(120).optional(),
   scenarioId: z.string().uuid().optional(),
@@ -56,14 +59,12 @@ export async function PATCH(
     return NextResponse.json({ error: 'Outfit not found' }, { status: 404 });
   }
 
-  // Enforce Locked composition protection
+  // Authenticated human edits preserve Keep. AI writers still enforce locked composition.
+  // Retirement is not an implicit unlock; an explicit Hide is atomic below.
   const isCompositionEdit =
     patch.items !== undefined || patch.scenarioId !== undefined || patch.name !== undefined;
-  if (existing.isLocked && (isCompositionEdit || patch.isRejected!==undefined || patch.isRetired!==undefined || patch.rejectReason!==undefined || patch.rejectionReasons!==undefined)) {
-    return NextResponse.json(
-      { error: 'Unlock this outfit before editing its pieces or occasion.' },
-      { status: 409 },
-    );
+  if (existing.isLocked && patch.isRetired === true) {
+    return NextResponse.json({ error: 'Unkeep this outfit before retiring it.' }, { status: 409 });
   }
 
   const beforeEdges=await db.select().from(outfitItems).where(eq(outfitItems.outfitId,id));
@@ -76,28 +77,14 @@ export async function PATCH(
     updatedAt: new Date(),
   };
 
-  // Enforce mutual exclusivity between Locked and Rejected while preserving contextual notes
-  if (patch.isLocked !== undefined) {
-    nextUpdate.isLocked = patch.isLocked;
-    if (patch.isLocked) {
-      nextUpdate.isRejected = false;
-      nextUpdate.rejectionReasons = [];
-    }
-  }
-  if (patch.isRejected !== undefined) {
-    nextUpdate.isRejected = patch.isRejected;
-    if (patch.isRejected) {
-      nextUpdate.isLocked = false;
-    } else if (patch.rejectionReasons === undefined) {
-      nextUpdate.rejectionReasons = [];
-    }
-  }
+  Object.assign(nextUpdate,humanOutfitDecisionPatch(patch));
   if (patch.isRetired !== undefined) nextUpdate.isRetired = patch.isRetired;
   if (patch.rejectReason !== undefined) nextUpdate.rejectReason = patch.rejectReason;
+  if (patch.notes !== undefined) nextUpdate.notes = patch.notes;
   if (patch.rejectionReasons !== undefined) nextUpdate.rejectionReasons = patch.rejectionReasons;
   if (patch.name !== undefined) nextUpdate.name = patch.name.trim();
   if (patch.scenarioId !== undefined) nextUpdate.scenarioId = patch.scenarioId;
-  if (isCompositionEdit) {
+  if (isCompositionEdit || patch.notes !== undefined) {
     nextUpdate.lastUpdatedBy = 'Manual';
   }
 
@@ -126,7 +113,7 @@ export async function PATCH(
   if (patch.isLocked === false) summaryParts.push('Unlocked');
   if (patch.isRejected === true) summaryParts.push('Rejected');
   if (patch.isRejected === false) summaryParts.push('Restored');
-  if (patch.rejectReason !== undefined && !summaryParts.length) summaryParts.push('Updated note');
+  if (patch.notes !== undefined) summaryParts.push('Updated note');
   if (isCompositionEdit) summaryParts.push('Edited composition');
 
   if (summaryParts.length) {
@@ -136,7 +123,7 @@ export async function PATCH(
       kind: 'decision',
       status: 'logged',
       title: `Outfit #${existing.outfitNumber}: ${summaryParts.join(', ')}`,
-      body: patch.rejectReason ?? existing.rejectReason ?? '',
+      body: patch.notes ?? patch.rejectReason ?? '',
       outfitId: id,
       triggerSource: 'pwa',
       payload: { patch },
@@ -181,11 +168,11 @@ export async function PATCH(
   }
 
   const afterEdges=patch.items ? [...new Map(patch.items.map(e=>[e.role+':'+e.itemId,e])).values()] : beforeEdges;
-  const digest=compositionDigest(afterEdges,updated.rejectReason);
-  const visualChange=digest!==compositionDigest(beforeEdges,existing.rejectReason) || updated.scenarioId!==existing.scenarioId;
+  const digest=compositionDigest(afterEdges,updated.notes);
+  const visualChange=digest!==compositionDigest(beforeEdges,existing.notes) || updated.scenarioId!==existing.scenarioId;
   // Only a visual edit of an active look triggers automatic AI (never a lock/reject or unchanged save).
   // Respect the profile's opt-out and the Home exclusion.
-  if(visualChange && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
+  if(visualChange && !patch.deferTryon && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
     const [member]=await db.select().from(users).where(and(eq(users.id,updated.userId),eq(users.householdId,session.householdId),eq(users.isActive,true))).limit(1);
     const [scenario]=await db.select().from(scenarios).where(and(eq(scenarios.id,updated.scenarioId),eq(scenarios.householdId,session.householdId))).limit(1);
     if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !['home','at home','at-home'].includes(scenario.slug.toLowerCase()) && !['home','at home'].includes(scenario.name.toLowerCase())){

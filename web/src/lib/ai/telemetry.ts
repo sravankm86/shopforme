@@ -364,6 +364,30 @@ export async function recordFeedbackEvent(input: {
   }
 }
 
+/**
+ * Point an AI output at the item it became (Find items pick -> watchlist item), so Keep / Hide /
+ * To wardrobe and "seen" on that item reach the pick's metrics. Never throws.
+ */
+export async function linkOutputToItem(input: {
+  outputId: string;
+  itemId: string;
+  householdId: string;
+  userId?: string;
+}): Promise<boolean> {
+  try {
+    await withTenantContext(input.householdId, input.userId ?? '', async (tx) => {
+      await tx
+        .update(aiOutputs)
+        .set({ itemId: input.itemId })
+        .where(and(eq(aiOutputs.id, input.outputId), eq(aiOutputs.householdId, input.householdId)));
+    });
+    return true;
+  } catch (err) {
+    countTelemetryFailure('recordAiOutput', err);
+    return false;
+  }
+}
+
 export async function latestOutputForSubject(input: {
   householdId: string;
   userId?: string;

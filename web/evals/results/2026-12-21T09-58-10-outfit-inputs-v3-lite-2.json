@@ -1,0 +1,540 @@
+{
+  "run": {
+    "feature": "outfit-inputs",
+    "variant": "v3",
+    "model": "gemini-3.1-flash-lite",
+    "repeats": 1,
+    "label": "outfit-inputs-v3-lite-2"
+  },
+  "seconds": 63,
+  "summary": {
+    "runs": 8,
+    "successRate": 100,
+    "anchorInEveryLook": 100,
+    "weatherFitRate": 100,
+    "rightOccasionRate": 100,
+    "noteFollowedRate": 100,
+    "blockedHandledRate": 100,
+    "countMetRate": 100,
+    "tastePassRate": 100,
+    "avgLooks": 2.8,
+    "misses": [],
+    "avgCostUsd": 0.0005505,
+    "avgMs": 1873
+  },
+  "rows": [
+    {
+      "id": "hot-outing-anchor-linen",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "White Linen Short-Sleeve Shirt",
+            "Navy Knit Shorts",
+            "Navy Velcro Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "White Linen Short-Sleeve Shirt",
+            "Olive Cargo Shorts",
+            "Tan Sandals"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "White Linen Short-Sleeve Shirt",
+            "Natural Linen Pants",
+            "White Canvas Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 3,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": null,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 2575,
+      "costUsd": 0.00062525,
+      "usage": {
+        "inputTokens": 941,
+        "cachedTokens": 0,
+        "outputTokens": 260,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "cold-anchor-jeans-fox-note",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "Rust Waffle Henley",
+            "Dark Wash Jeans",
+            "Brown Chelsea Boots",
+            "Fox Cardigan"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Graphic Truck Tee",
+            "Dark Wash Jeans",
+            "Brown Chelsea Boots",
+            "Bear Cardigan"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 2,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [
+        "scenario_cap"
+      ],
+      "noteFollowed": true,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 2400,
+      "costUsd": 0.00064475,
+      "usage": {
+        "inputTokens": 995,
+        "cachedTokens": 0,
+        "outputTokens": 264,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-cold-anchor-vest-loafers",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "Rust Waffle Henley",
+            "Dark Wash Jeans",
+            "Brown Loafers",
+            "Navy Velvet Vest",
+            "Brown Leather Belt",
+            "Fox Cardigan"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Green Plaid Poplin Shirt",
+            "Brown Corduroy Pants",
+            "Brown Loafers",
+            "Navy Velvet Vest",
+            "Bear Cardigan"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Chambray Button-Down",
+            "Dark Wash Jeans",
+            "Brown Loafers",
+            "Navy Velvet Vest",
+            "Brown Leather Belt",
+            "Cream Cable Cardigan"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 3,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": true,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 2606,
+      "costUsd": 0.00050875,
+      "usage": {
+        "inputTokens": 775,
+        "cachedTokens": 0,
+        "outputTokens": 210,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "home-hot-no-vests",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "White Short-Sleeve Tee",
+            "Grey Knit Shorts"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Red Stripe Short-Sleeve Tee",
+            "Red Lounge Shorts"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Graphic Truck Tee",
+            "Denim Pull-On Shorts"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 3,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": true,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 2047,
+      "costUsd": 0.0005495,
+      "usage": {
+        "inputTokens": 728,
+        "cachedTokens": 0,
+        "outputTokens": 245,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-hot-anchor-chino-shorts",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "White Linen Short-Sleeve Shirt",
+            "Khaki Chino Shorts",
+            "White Canvas Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Navy Pique Polo",
+            "Khaki Chino Shorts",
+            "Brown Loafers",
+            "Brown Leather Belt"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Mint Pique Polo",
+            "Khaki Chino Shorts",
+            "Brown Loafers",
+            "Navy Velvet Vest"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 3,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": null,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 1313,
+      "costUsd": 0.0005865,
+      "usage": {
+        "inputTokens": 702,
+        "cachedTokens": 0,
+        "outputTokens": 274,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "cold-anchor-sandals-blocked",
+      "ok": true,
+      "looks": [],
+      "accepted": 0,
+      "requested": 3,
+      "anchorBlockedReason": "Anchor piece is not compatible with the selected occasion or weather.",
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": null,
+      "blockedOk": true,
+      "countMet": null,
+      "ms": 1,
+      "costUsd": 0,
+      "usage": {
+        "inputTokens": 0,
+        "cachedTokens": 0,
+        "outputTokens": 0,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "hot-outing-dino-note-5",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "Yellow Dino Short-Sleeve Tee",
+            "Navy Knit Shorts",
+            "Navy Velcro Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Blue Tee and Shorts Set",
+            "Tan Sandals"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Linen Romper",
+            "White Canvas Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": [
+            "onepiece_without_top"
+          ]
+        },
+        {
+          "names": [
+            "Green Short-Sleeve Tee",
+            "Olive Cargo Shorts",
+            "Tan Sandals"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Navy Pique Polo",
+            "Natural Linen Pants",
+            "White Canvas Sneakers"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 5,
+      "requested": 5,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": true,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 2808,
+      "costUsd": 0.00084825,
+      "usage": {
+        "inputTokens": 927,
+        "cachedTokens": 0,
+        "outputTokens": 411,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "cold-no-cardigans-fleece",
+      "ok": true,
+      "looks": [
+        {
+          "names": [
+            "Blue Oxford Shirt",
+            "Dark Wash Jeans",
+            "Brown Chelsea Boots",
+            "Navy Zip Fleece"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Rust Waffle Henley",
+            "Loose Fit Black Jeans",
+            "Navy Velcro Sneakers",
+            "Navy Zip Fleece"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        },
+        {
+          "names": [
+            "Graphic Truck Tee",
+            "Olive Twill Pants",
+            "White Canvas Sneakers",
+            "Navy Zip Fleece"
+          ],
+          "hasAnchor": true,
+          "weatherFit": true,
+          "rightOccasion": true,
+          "excludedOk": true,
+          "allOk": true,
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "accepted": 3,
+      "requested": 3,
+      "anchorBlockedReason": null,
+      "droppedForMissingAnchor": 0,
+      "gateRejected": [],
+      "noteFollowed": true,
+      "blockedOk": null,
+      "countMet": true,
+      "ms": 1235,
+      "costUsd": 0.000641,
+      "usage": {
+        "inputTokens": 968,
+        "cachedTokens": 0,
+        "outputTokens": 266,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

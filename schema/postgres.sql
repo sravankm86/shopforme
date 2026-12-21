@@ -253,6 +253,7 @@ CREATE TABLE items (
   sku                   TEXT,
   -- Watchlist & feedback fields
   decision              watchlist_decision,
+  reason                TEXT NOT NULL DEFAULT '', -- concise zero-outfit note on watched items (Brief D)
   decided_on            DATE,
   last_checked_on       DATE,
   is_rejected           BOOLEAN NOT NULL DEFAULT false,
@@ -298,7 +299,8 @@ CREATE TABLE outfits (
   name                TEXT NOT NULL DEFAULT '',
   is_locked           BOOLEAN NOT NULL DEFAULT false,
   is_rejected         BOOLEAN NOT NULL DEFAULT false,
-  reject_reason       TEXT NOT NULL DEFAULT '', -- also holds contextual note on live looks
+  reject_reason       TEXT NOT NULL DEFAULT '', -- Hide reason only
+  notes               TEXT NOT NULL DEFAULT '', -- stylist direction
   rejection_reasons   rejection_reason[] NOT NULL DEFAULT ARRAY[]::rejection_reason[],
   is_retired          BOOLEAN NOT NULL DEFAULT false,
   tryon_signature     TEXT,

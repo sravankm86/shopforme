@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Overlay } from './StylistUI';
 import { normalizeTryonMode } from './ui-model';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
@@ -20,6 +21,7 @@ export function SettingsModal({
   onClose,
   onRefresh,
   onSignOut,
+  onOpenTasks,
 }: {
   authEmail: string;
   members: MemberRecord[];
@@ -29,8 +31,9 @@ export function SettingsModal({
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
+  onOpenTasks?: () => void;
 }) {
-  const [section, setSection] = useState<'profile' | 'scenarios' | 'preferences' | 'photos'>('profile');
+  
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
   const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
@@ -172,135 +175,69 @@ export function SettingsModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
-      >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 dark:border-[var(--border)]">
-          <div>
-            <h2 className="text-base font-semibold">Family & Settings</h2>
-            <p className="text-[11px] opacity-60">{authEmail}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-lg opacity-70 hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="overflow-y-auto px-5 py-4 space-y-4 safe-pb">
+    <Overlay title="Settings" onClose={onClose}>
+      <div className="settings-content space-y-4">
+        <button className="mrow" onClick={onOpenTasks}>Tasks <span className="r">›</span></button>
+        <p className="text-xs text-[var(--mute)]">{authEmail}</p>
           {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
 
-          {/* Family Member Switcher */}
-          <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider opacity-60">
-              Active Wardrobe Profile
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {members.filter(m=>m.isActive).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => onSelectMember(m.id)}
-                  className={`h-10 rounded-full px-4 text-xs font-semibold transition ${
-                    m.id === activeMember.id
-                      ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                      : 'border border-[var(--border)] bg-white dark:border-[var(--line-strong)] dark:bg-[var(--surface)]'
-                  }`}
-                >
-                  {m.displayName}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Section Pills */}
-          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[var(--border)]">
-            {(
-              [
-                ['profile', 'Caps'],
-                ['scenarios', 'Occasions'],
-                ['preferences', 'Sizes/Brands'],
-                ['photos', `Ref (${activeMember.referenceMedia.length})`],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setSection(k)}
-                className={`h-9 rounded-xl text-[11px] font-semibold ${
-                  section === k
-                    ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
-                    : 'opacity-70'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
+          <div className="lbl">Settings for {activeMember.displayName}</div>
           {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
 
           {/* CAPS & PROFILE */}
-          {section === 'profile' && (
+          <details className="settings-section" open><summary className="mrow">Profile and repeat limits</summary>
+
             <div className="space-y-4">
-              <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
+              <div className="ui-panel space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="space-y-1 text-xs">
-                    <span className="opacity-70">Overall Repeat Cap</span>
+                  <label className="fld">
+                    <small>Overall repeat cap</small>
                     <input
                       type="number"
                       min={1}
                       max={30}
                       value={repeatCapOverall}
                       onChange={(e) => setRepeatCapOverall(Number(e.target.value))}
-                      className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                      className="inp"
                     />
                   </label>
-                  <label className="space-y-1 text-xs">
-                    <span className="opacity-70">Currency</span>
+                  <label className="fld">
+                    <small>Currency</small>
                     <input
                       maxLength={3}
                       value={defaultCurrency}
                       onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())}
-                      className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                      className="inp"
                     />
                   </label>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="space-y-1 text-xs">
-                    <span className="opacity-70">AI Try-On Mode</span>
+                  <label className="fld">
+                    <small>AI try-on mode</small>
                     <select
                       value={tryonMode}
                       onChange={(e) => setTryonMode(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                      className="inp"
                     >
                       <option value="ai">On · refresh after edits</option>
                       <option value="off">Off</option>
                     </select>
                   </label>
-                  <label className="space-y-1 text-xs">
-                    <span className="opacity-70">Home Location</span>
+                  <label className="fld">
+                    <small>Home location</small>
                     <input
                       value={homeLocation}
                       onChange={(e) => setHomeLocation(e.target.value)}
                       placeholder="City / Climate"
-                      className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                      className="inp"
                     />
                   </label>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-xs opacity-70">Repeat-Exempt Categories</p>
+                  <p className="text-xs opacity-70">Repeat-exempt categories</p>
                   <div className="flex flex-wrap gap-1.5">
                     {GARMENT_CATEGORIES.map((cat) => {
                       const on = exemptCats.includes(cat);
@@ -313,11 +250,7 @@ export function SettingsModal({
                               on ? prev.filter((c) => c !== cat) : [...prev, cat],
                             )
                           }
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                            on
-                              ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                              : 'border border-[var(--border)] dark:border-[var(--line-strong)]'
-                          }`}
+                          className={`chip${on?' on':''}`} aria-pressed={on}
                         >
                           {cat}
                         </button>
@@ -340,9 +273,9 @@ export function SettingsModal({
                       defaultCurrency,
                     })
                   }}
-                  className="h-11 w-full rounded-xl bg-[var(--ink)] text-xs font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[var(--bg)]"
+                  className="btn"
                 >
-                  Save Profile Settings
+                  Save profile settings
                 </button>
               </div>
 
@@ -350,30 +283,31 @@ export function SettingsModal({
                 <button type="button" className="ui-button" onClick={()=>setArchiveConfirm(!archiveConfirm)}>Archive profile</button>
                 {archiveConfirm&&<><p className="text-xs">Hide {activeMember.displayName} from the active profile picker? Their wardrobe and history are preserved.</p><div className="toolbar"><button type="button" className="ui-button" onClick={()=>setArchiveConfirm(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+activeMember.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:false})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not archive profile');onSelectMember(members.find(m=>m.isActive&&m.id!==activeMember.id)!.id)}catch(e){setError(e instanceof Error?e.message:'Archive failed')}finally{setBusy(false)}}}>Confirm archive</button></div></>}
               </div>}
-              <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
-                <p className="text-xs font-semibold">Add Family Member</p>
+              <div className="ui-panel space-y-2">
+                <p className="text-xs font-semibold">Add family member</p>
                 <div className="flex gap-2">
                   <input
                     value={newMemberName}
                     onChange={(e) => setNewMemberName(e.target.value)}
                     placeholder="Display name (e.g. Kid's wardrobe)"
-                    className="h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <button
                     type="button"
                     disabled={busy}
                     onClick={handleAddMember}
-                    className="h-10 rounded-xl bg-[var(--ink)] px-4 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
+                    className="btn"
                   >
                     Add
                   </button>
                 </div>
               </div>
             </div>
-          )}
+          </details>
 
           {/* SCENARIOS */}
-          {section === 'scenarios' && (
+          <details className="settings-section"><summary className="mrow">Occasions</summary>
+
             <div className="space-y-3">
               <div className="space-y-2">
                 {scenarios.map((sc) => (
@@ -401,19 +335,19 @@ export function SettingsModal({
                 ))}
               </div>
 
-              <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
-                <p className="text-xs font-semibold">Add Occasion / Trip</p>
+              <div className="ui-panel space-y-2.5">
+                <p className="text-xs font-semibold">Add occasion / trip</p>
                 <input
                   value={newScName}
                   onChange={(e) => setNewScName(e.target.value)}
                   placeholder="Scenario name (e.g. Italy Summer Trip)"
-                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                  className="inp"
                 />
                 <div className="grid grid-cols-3 gap-2">
                   <select
                     value={newScWeather}
                     onChange={(e) => setNewScWeather(e.target.value as ScenarioWeatherBand)}
-                    className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   >
                     <option value="Both">Both</option>
                     <option value="Hot">Hot</option>
@@ -424,40 +358,41 @@ export function SettingsModal({
                     value={newScTarget}
                     onChange={(e) => setNewScTarget(Number(e.target.value))}
                     placeholder="Target"
-                    className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <input
                     type="number"
                     value={newScCap}
                     onChange={(e) => setNewScCap(Number(e.target.value))}
                     placeholder="Cap"
-                    className="h-10 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                 </div>
                 <input
                   value={newScBrief}
                   onChange={(e) => setNewScBrief(e.target.value)}
                   placeholder="Dress code / styling brief (optional)"
-                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                  className="inp"
                 />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handleAddScenario}
-                  className="h-10 w-full rounded-xl bg-[var(--ink)] text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
+                  className="btn"
                 >
-                  + Add Scenario
+                  Add occasion
                 </button>
               </div>
             </div>
-          )}
+          </details>
 
           {/* SIZES, BRANDS & BUDGETS */}
-          {section === 'preferences' && (
+          <details className="settings-section"><summary className="mrow">Sizes, brands and budgets</summary>
+
             <div className="space-y-3">
               {/* Brands */}
-              <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
-                <p className="text-xs font-semibold">Favourite Brands ({activeMember.brands.length})</p>
+              <div className="ui-panel space-y-2">
+                <p className="text-xs font-semibold">Favourite brands ({activeMember.brands.length})</p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeMember.brands.map((b, idx) => (
                     <span
@@ -473,7 +408,7 @@ export function SettingsModal({
                     value={newBrand}
                     onChange={(e) => setNewBrand(e.target.value)}
                     placeholder="Add brand (e.g. COS, Uniqlo)"
-                    className="h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <button
                     type="button"
@@ -483,7 +418,7 @@ export function SettingsModal({
                       setNewBrand('');
                       saveMemberSettings({ brands: next }, 'Brand added!');
                     }}
-                    className="h-10 rounded-xl bg-[var(--ink)] px-3.5 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
+                    className="btn"
                   >
                     Add
                   </button>
@@ -491,9 +426,9 @@ export function SettingsModal({
               </div>
 
               {/* Sizes */}
-              <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
+              <div className="ui-panel space-y-2">
                 <p className="text-xs font-semibold">Sizes ({activeMember.sizes.length})</p>
-                <div className="space-y-1 text-xs">
+                <div className="fld">
                   {activeMember.sizes.map((s, idx) => (
                     <div key={idx} className="flex justify-between rounded-lg bg-[var(--surface)] px-2.5 py-1.5 dark:bg-[var(--border)]">
                       <span>{String(s.category ?? s.brand ?? 'Item')}</span>
@@ -506,13 +441,13 @@ export function SettingsModal({
                     value={newSizeCat}
                     onChange={(e) => setNewSizeCat(e.target.value)}
                     placeholder="Category (e.g. Shirts)"
-                    className="h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <input
                     value={newSizeVal}
                     onChange={(e) => setNewSizeVal(e.target.value)}
                     placeholder="Size"
-                    className="h-10 w-20 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <button
                     type="button"
@@ -523,7 +458,7 @@ export function SettingsModal({
                       setNewSizeVal('');
                       saveMemberSettings({ sizes: next }, 'Size saved!');
                     }}
-                    className="h-10 rounded-xl bg-[var(--ink)] px-3 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
+                    className="btn"
                   >
                     Add
                   </button>
@@ -531,9 +466,9 @@ export function SettingsModal({
               </div>
 
               {/* Budgets */}
-              <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
-                <p className="text-xs font-semibold">Budget Rules ({activeMember.budgetRules.length})</p>
-                <div className="space-y-1 text-xs">
+              <div className="ui-panel space-y-2">
+                <p className="text-xs font-semibold">Budget rules ({activeMember.budgetRules.length})</p>
+                <div className="fld">
                   {activeMember.budgetRules.map((b, idx) => (
                     <div key={idx} className="flex justify-between rounded-lg bg-[var(--surface)] px-2.5 py-1.5 dark:bg-[var(--border)]">
                       <span>{String(b.category ?? b.scope ?? 'Rule')}</span>
@@ -546,13 +481,13 @@ export function SettingsModal({
                     value={newBudgetCat}
                     onChange={(e) => setNewBudgetCat(e.target.value)}
                     placeholder="Category"
-                    className="h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <input
                     value={newBudgetMax}
                     onChange={(e) => setNewBudgetMax(e.target.value)}
                     placeholder="Max $"
-                    className="h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs dark:border-[var(--line-strong)] dark:bg-[#161618]"
+                    className="inp"
                   />
                   <button
                     type="button"
@@ -563,21 +498,22 @@ export function SettingsModal({
                       setNewBudgetMax('');
                       saveMemberSettings({ budgetRules: next }, 'Budget rule saved!');
                     }}
-                    className="h-10 rounded-xl bg-[var(--ink)] px-3 text-xs font-semibold text-white dark:bg-white dark:text-[var(--bg)]"
+                    className="btn"
                   >
                     Add
                   </button>
                 </div>
               </div>
             </div>
-          )}
+          </details>
 
           {/* PRIVATE REFERENCE PHOTOS (R2) */}
-          {section === 'photos' && (
-            <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-white p-4 dark:border-[var(--border)] dark:bg-[var(--surface)]">
+          <details className="settings-section"><summary className="mrow">Reference photos</summary>
+
+            <div className="ui-panel space-y-3">
               <p className="text-xs leading-relaxed opacity-75">
                 Stored privately in Cloudflare R2 (never public). Upload at least 3 clear photos of{' '}
-                <strong>{activeMember.displayName}</strong> to enable Gemini Nano Banana AI Try-On.
+                <strong>{activeMember.displayName}</strong> to enable Gemini Nano Banana AI try-on.
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {activeMember.referenceMedia.map((m) => (
@@ -589,13 +525,13 @@ export function SettingsModal({
                     <img
                       src={mediaUrl(m.id)}
                       alt="Reference photo"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   </div>
                 ))}
               </div>
               <label className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#D6D3CD] text-xs font-semibold dark:border-[var(--line-strong)]">
-                <span>{busy ? 'Uploading...' : '📷 Upload Reference Photo'}</span>
+                <span>{busy ? 'Uploading...' : '📷 Upload reference photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -608,17 +544,16 @@ export function SettingsModal({
                 />
               </label>
             </div>
-          )}
+          </details>
 
           <button
             type="button"
             onClick={onSignOut}
             className="h-11 w-full rounded-2xl border border-[var(--border)] text-xs font-semibold opacity-75 hover:opacity-100 dark:border-[var(--line-strong)]"
           >
-            Sign Out
+            Sign out
           </button>
         </div>
-      </div>
-    </div>
+    </Overlay>
   );
 }

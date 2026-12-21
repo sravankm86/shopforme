@@ -17,10 +17,10 @@ DROP TABLE IF EXISTS insight_resolvers;
 DROP TABLE IF EXISTS insights;
 DROP TYPE IF EXISTS insight_status;
 
--- 4. Drop retired AI verdict columns on items and their enum
+-- 4. Drop retired AI verdict column on items and its enum.
+--    Keep items.reason (used since Brief D / #39 for zero-outfit messages on watched items).
 ALTER TABLE items
-  DROP COLUMN IF EXISTS recommendation,
-  DROP COLUMN IF EXISTS reason;
+  DROP COLUMN IF EXISTS recommendation;
 
 DROP TYPE IF EXISTS watchlist_recommendation;
 

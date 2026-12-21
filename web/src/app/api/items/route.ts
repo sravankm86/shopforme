@@ -120,6 +120,7 @@ export async function POST(req: NextRequest) {
       orderRef: data.orderRef?.trim() || null,
       sku: data.sku?.trim() || null,
       notes: data.notes.trim(),
+      reason: data.reason.trim(),
     })
     .returning();
 

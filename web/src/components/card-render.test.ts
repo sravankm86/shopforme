@@ -15,11 +15,8 @@ for (const extension of ['.tsx','.ts']) {
 }
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
-const {OutfitGallery}=require('./OutfitGallery.tsx');
-const {OutfitCard}=require('./OutfitCard.tsx');
-const {WardrobeTab}=require('./WardrobeTab.tsx');
-const {ShoppingTab}=require('./ShoppingTab.tsx');
-const {Explore}=require('./Explore.tsx');
+const {Action,Viewer,Chip,FilterChips,LookPhoto,ownedLook,itemLooks,wardrobeVisible,shopVisible,matchText}=require('./StylistUI.tsx');
+const {changedItemFields}=require('./StylistForms.tsx');
 const noop=()=>{};
 const asyncNoop=async()=>{};
 const scenario:ScenarioRecord={id:'sc',userId:'qa',name:'Casual',slug:'casual',icon:'',brief:'',kind:'Standing',weatherBand:'Both',targetOutfits:15,repeatCap:3,sortOrder:0,startDate:null,endDate:null,location:null,isActive:true};
@@ -27,53 +24,56 @@ const piece=(id:string,partial:Partial<ItemRecord>={}):ItemRecord=>({id,userId:'
 const shirt=piece('shirt'), pants=piece('pants',{category:'Pants'}), pick=piece('pick',{stage:'watchlist',decision:'Liked'});
 const outfit:OutfitRecord={id:'look',userId:'qa',scenarioId:'sc',outfitNumber:42,name:'Old name',isLocked:false,isRejected:false,rejectReason:'',rejectionReasons:[],isRetired:false,isTentative:false,isBroken:false,isLive:true,tryonSignature:null,tryonGeneratedBy:null,lastUpdatedBy:'Manual',items:[{itemId:shirt.id,role:'base'},{itemId:pants.id,role:'base'}],media:[]};
 const items=[shirt,pants,pick],itemById=new Map(items.map(i=>[i.id,i])),scenarioById=new Map([[scenario.id,scenario]]);
-const handlers={onToggleLock:asyncNoop,onOpenReject:noop,onUndoReject:asyncNoop,onSaveNote:asyncNoop,onEdit:noop,onGenerateTryon:asyncNoop};
-const shared={userId:'qa',items,outfits:[outfit],scenarios:[scenario],itemById,scenarioById,outfitCardHandlers:handlers,onRefresh:asyncNoop};
 const render=(component:unknown,props:Record<string,unknown>)=>renderToStaticMarkup(React.createElement(component,props)) as string;
-const input={outfit,scenario,itemById,...handlers,onSelectItem:noop,onOpen:noop};
-const assertGroups=(markup:string,left:RegExp,right:RegExp)=>{
-  const groups=[...markup.matchAll(/class="card-(primary-slot|action-icons)" role="group" aria-label="(?:Change|Feedback) actions">([\s\S]*?)<\/div>/g)];
-  const change=groups.find(g=>g[1]==='primary-slot'),feedback=groups.find(g=>g[1]==='action-icons');
-  assert.ok(change&&feedback&&change.index!<feedback.index!);
-  assert.match(change[2],left);assert.match(feedback[2],right);
-};
-const assertNoView=(markup:string)=>assert.doesNotMatch(markup,/>\s*View (?:outfit|details|piece)\s*</i);
-test('normal and compact outfit cards open from media and title instead of a View button',()=>{
-  const normal=render(OutfitGallery,{outfits:[outfit],scenarioById,itemById,handlers,onSelectItem:noop});
-  assertNoView(normal); assert.match(normal,/aria-label="Open outfit #42"/);
-  assert.match(normal,/card-primary-action[^>]*>.*Try on/);
-  assertGroups(normal,/Try on[\s\S]*aria-label="Edit outfit"/,/aria-label="Reject outfit"[\s\S]*aria-label="Lock outfit"[\s\S]*aria-label="Add comment"/);
-  assert.doesNotMatch(normal,/aria-label="More actions for Outfit|bg-\[var\(--positive\)\]/);
-  const compact=render(OutfitGallery,{outfits:[outfit],scenarioById,itemById,handlers,onSelectItem:noop,compact:true});
-  assertNoView(compact);assert.match(compact,/aria-label="Open outfit #42"/);assert.doesNotMatch(compact,/card-primary-action/);
+test('one action pattern stays neutral except the kept heart',()=>{
+ const markup=render(Action,{icon:'heart',label:'Keep',primary:true,kept:false,onClick:noop});
+ assert.match(markup,/class="qa pri"/);assert.match(markup,/aria-pressed="false"/);
+ assert.match(render(Action,{icon:'heart',label:'Keep',primary:true,kept:true,onClick:noop}),/class="qa pri on"/);
+ assert.match(render(Action,{icon:'pen',label:'Edit',disabled:true,onClick:noop}),/disabled/);
+ assert.doesNotMatch(render(Action,{icon:'eyeoff',label:'Hide',onClick:noop}),/pri on/);
 });
-test('outfit detail links exact garments; locked/rejected states use neutral action icons and correct gates',()=>{
-  const detail=render(OutfitCard,{...input,onOpen:undefined});
-  assert.match(detail,/aria-label="Open shirt"/);assert.match(detail,/aria-label="Open pants"/);assert.match(detail,/>Pieces</);
-  const locked=render(OutfitCard,{...input,outfit:{...outfit,isLocked:true}});
-  assert.match(locked,/aria-label="Unlock outfit"[^>]*aria-pressed="true"/);
-  assert.match(locked,/aria-label="Reject outfit"[^>]*disabled/);
-  assert.match(locked,/aria-label="Edit outfit"[^>]*disabled/);
-  assert.match(locked,/aria-label="Add comment"[^>]*disabled/);
-  assertGroups(locked,/Try on[\s\S]*aria-label="Edit outfit"/,/aria-label="Reject outfit"[\s\S]*aria-label="Unlock outfit"[\s\S]*aria-label="Add comment"/);
-  const commented=render(OutfitCard,{...input,outfit:{...outfit,rejectReason:'Example note'}});
-  assert.match(commented,/aria-label="Edit comment"/);
-  assert.doesNotMatch(locked,/bg-\[var\(--positive\)\]/);
-  const rejected=render(OutfitCard,{...input,outfit:{...outfit,isRejected:true,isLive:false}});
-  assert.match(rejected,/aria-label="Undo rejection"/);assert.doesNotMatch(rejected,/card-primary-action/);
+test('owned and watchlist outfits stay separate; hidden, archived and broken looks never browse',()=>{
+ assert.equal(ownedLook(outfit,itemById),true);
+ for(const patch of [{isRejected:true},{isRetired:true},{isBroken:true},{isTentative:true}])assert.equal(ownedLook({...outfit,...patch},itemById),false);
+ const tentative={...outfit,id:'tent',isTentative:true,items:[...outfit.items,{itemId:pick.id,role:'base' as const}]};
+ assert.deepEqual(itemLooks(shirt,[outfit,tentative],itemById).map((o:OutfitRecord)=>o.id),['look']);
+ assert.deepEqual(itemLooks(pick,[outfit,tentative],itemById).map((o:OutfitRecord)=>o.id),['tent']);
+ assert.equal(shopVisible({...pick,decision:'Passed'}),false);
+ assert.equal(wardrobeVisible({...shirt,stage:'archived'}),false);
+ assert.equal(wardrobeVisible({...shirt,stage:'ordered',status:'Unconfirmed'}),true);
 });
-test('wardrobe cards separate editing and feedback without invented locks',()=>{
-  const markup=render(WardrobeTab,{...shared,selectedItem:null,onSelectItem:noop,backLabel:'Wardrobe',onOpenAdd:noop});
-  assertNoView(markup);assert.match(markup,/aria-label="Open shirt"/);assertGroups(markup,/aria-label="Edit piece"/,/aria-label="Out of style"[\s\S]*aria-label="Add comment"/);assert.doesNotMatch(markup,/aria-label="More actions for shirt"/);
-  assert.doesNotMatch(markup,/aria-label="Lock outfit"|aria-label="Lock item/);
-  const detail=render(WardrobeTab,{...shared,selectedItem:shirt,onSelectItem:noop,backLabel:'Wardrobe',onOpenAdd:noop});
-  assertGroups(detail,/aria-label="Edit piece"/,/aria-label="Out of style"[\s\S]*aria-label="Add comment"/);assert.doesNotMatch(detail,/Save Changes/);
+test('filter chips rank by count; extra categories get More',()=>{
+ const options=[{id:'a',label:'A',count:4},{id:'b',label:'B',count:8},{id:'c',label:'C',count:3},{id:'d',label:'D',count:5},{id:'e',label:'E',count:2}];
+ const markup=render(FilterChips,{options,selected:'',onChange:noop});
+ assert.ok(markup.indexOf('B<span')<markup.indexOf('D<span'));
+ assert.match(markup,/More/);assert.doesNotMatch(markup,/E<span/);
+ assert.equal(matchText('Blue cotton Shirt','shirt blue'),true);
 });
-test('shopping separates Evaluate and Edit from Pass, Lock and Comment in browse and detail',()=>{
-  const props={...shared,insights:[],selectedWatchlist:null,onSelectWatchlist:noop,onSelectLinkedItem:noop,backLabel:'Shopping',onOpenAddWatchlist:noop,onTriggerAgent:asyncNoop};
-  const markup=render(ShoppingTab,props);
-  assertNoView(markup);assert.match(markup,/aria-label="Open pick"/);assert.match(markup,/card-primary-action[^>]*>.*Evaluate/);
-  assertGroups(markup,/Evaluate[\s\S]*aria-label="Edit item"/,/aria-label="Pass on item"[\s\S]*aria-label="Unlock item"[^>]*aria-pressed="true"[\s\S]*aria-label="Add comment"/);assert.doesNotMatch(markup,/aria-label="More actions for pick"/);
-  const detail=render(ShoppingTab,{...props,selectedWatchlist:pick});
-  assertNoView(detail);assertGroups(detail,/Evaluate[\s\S]*aria-label="Edit item"/,/aria-label="Pass on item"[\s\S]*aria-label="Unlock item"[\s\S]*aria-label="Add comment"/);assert.match(detail,/aria-label="More actions for pick"/);assert.doesNotMatch(detail,/aria-label="Open pick"/);
+test('viewer shows an image strip outside slides and stable actions',()=>{
+ const slides=[{key:'one',title:'Try on',content:React.createElement('img',{src:'/example.png'}),thumb:'One'},{key:'two',title:'Collage',content:'Collage',thumb:'Two'}];
+ const markup=render(Viewer,{slides,title:'Outfit',onClose:noop,actions:React.createElement(Action,{icon:'heart',label:'Keep',primary:true,kept:false,onClick:noop})});
+ assert.match(markup,/class="sw"/);assert.match(markup,/class="strip"/);assert.match(markup,/class="acts"/);
+ assert.ok(markup.indexOf('class="strip"')>markup.indexOf('class="sw"'));assert.ok(markup.indexOf('class="acts"')>markup.indexOf('class="strip"'));
+});
+test('Easy Add correction PATCH contains only changed item fields',()=>{
+ const d={name:shirt.name,shortName:shirt.shortName,productUrl:'',brandName:shirt.brandName,color:'Red',category:shirt.category,layer:shirt.layer,sizeLabel:shirt.sizeLabel,weatherMode:shirt.weatherMode,priceCents:'12',originalPriceCents:'',currency:shirt.currency,stage:shirt.stage,status:shirt.status,purchasedOn:'',orderRef:'',sku:'',scenarioIds:shirt.scenarioIds,notes:shirt.notes};
+ assert.deepEqual(changedItemFields(d,shirt),{color:'Red'});
+ assert.deepEqual(changedItemFields({...d,color:shirt.color,category:'Shoes'},shirt),{category:'Shoes',layer:'Shoes'});
+});
+
+test('four ranked chips remain visible, and a weather-restricted occasion preselects its band',()=>{
+ const {GenerateSheet,occasionWeather}=require('./StylistForms.tsx');
+ const scenarios=[{...scenario,weatherBand:'Hot' as const},{...scenario,id:'cold',name:'Cold outing',weatherBand:'Cold' as const}];
+ assert.equal(occasionWeather(scenarios,'sc'),'Hot');assert.equal(occasionWeather([scenario],'sc'),undefined);
+ const markup=render(GenerateSheet,{scenarios,items,initialScenario:'sc',initialWeather:'Cold',onClose:noop,trigger:asyncNoop});
+ assert.match(markup,/aria-pressed="true"[^>]*>[^<]*<svg/);
+ assert.match(markup,/aria-pressed="false" disabled=""/);
+ const opts=Array.from({length:5},(_,i)=>({id:String(i),label:'Category'+i,count:10-i}));
+ const chips=render(FilterChips,{options:opts,selected:'',onChange:noop});
+ assert.match(chips,/Category3/);assert.doesNotMatch(chips,/Category4/);assert.match(chips,/More/);
+});
+test('legacy untitled item label is normalized without changing source data',()=>{
+ const {itemLabel}=require('./StylistUI.tsx');
+ const item=piece('empty',{name:'Untitled piece',shortName:''});
+ assert.equal(itemLabel(item),'Untitled item');assert.equal(item.name,'Untitled piece');
 });

@@ -42,6 +42,8 @@
     { "id": "graphic-tee", "person": "mannequin", "garments": ["dino-tee", "khaki-shorts", "white-sneakers"], "focus": "large print accuracy" },
     { "id": "all-dark", "person": "mannequin", "garments": ["black-tee", "black-jeans", "navy-sneakers"], "focus": "detail in a dark tonal outfit" },
     { "id": "model-photo-sweater", "person": "toddler", "garments": ["model-sweater-forest", "brown-cords", "white-sneakers"], "focus": "identity preserved when garment photo shows a different child model" },
-    { "id": "model-photo-jacket", "person": "toddler", "garments": ["white-tee", "model-jacket-denim", "black-jeans", "navy-sneakers"], "focus": "identity preserved when outerwear photo shows a different child model" }
+    { "id": "model-photo-jacket", "person": "toddler", "garments": ["white-tee", "model-jacket-denim", "black-jeans", "navy-sneakers"], "focus": "identity preserved when outerwear photo shows a different child model" },
+    { "id": "cardigan-motif-over-stripes", "person": "toddler", "garments": ["fox-cardigan", "green-stripe-shirt", "dog-twill-pants", "navy-sneakers"], "focus": "warm layer (motif cardigan) clearly visible over striped print shirt; verify extraOrMissing is empty" },
+    { "id": "cardigan-motif-over-graphic", "person": "toddler", "garments": ["fox-cardigan", "dino-tee", "brown-cords", "navy-sneakers"], "focus": "warm layer (motif cardigan) clearly visible over graphic print shirt; verify extraOrMissing is empty" }
   ]
 }

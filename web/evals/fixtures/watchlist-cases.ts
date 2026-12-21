@@ -32,6 +32,7 @@ export const watchCases: WatchCase[] = [
   { id: 'grey-fleece', gold: 'No buy', why: 'second zip fleece, warm layers plentiful', target: t('Patagonia', 'Baby Synchilla Fleece Jacket', 'Outerwear', 'Warm', 'Grey', 6900, 'Cold', [S.cold]) },
   { id: 'linen-shorts', gold: 'No buy', why: 'six shorts owned, no gap', target: t('Zara', 'Linen Bermuda Shorts', 'Shorts', 'Base', 'Ecru', 2290, 'Hot', [S.hot, S.event]) },
   { id: 'blue-jeans-gap', gold: 'Buy', why: 'second pair of jeans fills the jeans gap; different wash', target: t('Gap', 'Pull-On Straight Jeans', 'Pants', 'Base', 'Medium Wash', 2995, 'All', [S.cold]) },
+  { id: 'half-zip-pullover', gold: 'No buy', why: 'half-zip pullover breaks easy-off layering rule', target: t('Janie and Jack', 'The Half Zip Sweater', 'Sweaters', 'Warm', 'Navy', 2799, 'Cold', [S.cold]) },
 ].map((c) => ({ ...c, gold: c.gold as 'Buy' | 'No buy' }));
 
 export const watchTargetId = (c: WatchCase) => fakeUuid(`watch-${c.id}`);

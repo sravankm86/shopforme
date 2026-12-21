@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { inngest } from './client';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { getDb, withTenantContext } from '@/db';
+import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
   activityLog,
   itemOwners,
@@ -35,6 +36,7 @@ import {
   recordAiRun,
   recordFeedbackEvent,
   resolveJobRollout,
+  linkOutputToItem,
   watchlistInputHash,
   type AiTrigger,
 } from '@/lib/ai/telemetry';
@@ -45,13 +47,15 @@ import {
   buildOutfitPromptByVersion,
   buildTryonPartsByVersion,
   buildWatchlistPromptByVersion,
+  resolveTryonFixSortOrder,
+  shouldMakeTryonPrimary,
 } from '@/lib/ai/prompt-registry';
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
   EasyIntakeSchemaV2,
   WatchlistJudgmentSchemaV2,
-  codeOnly,
+  decodeWatchlistLook,
   computeAiFilledFields,
   computeThinCategories,
   decodeOutfitsV2,
@@ -62,7 +66,20 @@ import {
   watchlistPromptV2,
 } from '@/lib/ai/prompts';
 import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
-import { productFactsFromHtml } from '@/lib/ai/page';
+import { extractProductFacts, type StockAvailability } from '@/lib/ai/page';
+import { downloadProductImageToR2 } from '@/lib/ai/media-download';
+import { isPortraitDimensions, readImageDimensions } from '@/lib/ai/image-dimensions';
+import {
+  candidateMatchesNoteConstraints,
+  extractCheckableNoteConstraints,
+  findMustPolicyConflict,
+  formatBuildOutfitsDoneMessage,
+  formatSavedSizes,
+  inferProfileAudience,
+  isSizeOnlyClarification,
+  isWrongAudiencePick,
+  resolveSavedSizeForCategory,
+} from '@/lib/ai/brief-d-guards';
 
 /**
  * Model per tier, overridable by env without code changes. Defaults chosen from the evals in
@@ -119,6 +136,7 @@ async function markRunStatus(
  * reaches the current worker after the user cancelled it must do nothing.
  */
 async function claimQueuedRun(runId: string, householdId: string, userId: string, jobName: string, modelName: string) {
+  await expireQueuedRuns(householdId,userId);
   const db = getDb();
   const [claimed] = await db.update(activityLog).set({ status: 'running', modelName })
     .where(and(
@@ -268,6 +286,116 @@ async function allocateOutfitNumbers(userId: string, count: number): Promise<num
   return count > 0 ? start : start;
 }
 
+const GroundedProductLookupSchema = z.object({
+  name: z.string().default(''),
+  brandName: z.string().default(''),
+  color: z.string().default(''),
+  price: z.number().nullable().default(null),
+  originalPrice: z.number().nullable().default(null),
+  currency: z.string().default('USD'),
+  availability: z.enum(['in_stock', 'out_of_stock', 'unknown']).default('unknown'),
+  imageUrl: z.string().nullable().default(null),
+  availableSizes: z.array(z.string()).default([]),
+});
+
+interface GroundedProductLookup {
+  name: string;
+  brandName: string;
+  color: string;
+  priceCents: number | null;
+  originalPriceCents: number | null;
+  currency: string;
+  availability: StockAvailability;
+  imageUrl: string | null;
+  availableSizes: string[];
+  snippet: string;
+  usage: GeminiUsage;
+}
+
+async function lookupProductMetadataViaGemini(
+  url: string,
+  hint = '',
+): Promise<GroundedProductLookup | null> {
+  const prompt = [
+    `Look up the exact product page and current retail listing for this URL: ${url}`,
+    hint ? `Additional context: ${hint}` : '',
+    'Return ONLY verified facts found for this exact product on the retailer website:',
+    '- price: current selling price as a number (e.g. 26.97), or null if not found',
+    '- originalPrice: regular / was / strikethrough price as a number (e.g. 90.00) if on sale, else null',
+    '- currency: 3-letter ISO code (e.g. USD)',
+    '- availability: "in_stock", "out_of_stock", or "unknown"',
+    '- imageUrl: direct HTTPS product photo URL (jpg/png/webp) from the retailer or CDN if found, else null',
+    '- availableSizes: list of size labels shown on the product page (e.g. ["2-3", "3-4", "4-5"]), or []',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const model = getModelName('search');
+  let res: Awaited<ReturnType<typeof generateJson<typeof GroundedProductLookupSchema>>>;
+  try {
+    res = await generateJson({
+      model,
+      search: true,
+      urlContext: true,
+      temperature: 0,
+      schema: GroundedProductLookupSchema,
+      prompt,
+    });
+  } catch {
+    try {
+      res = await generateJson({
+        model,
+        search: true,
+        temperature: 0,
+        schema: GroundedProductLookupSchema,
+        prompt,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  const o = res.object;
+  const priceCents =
+    typeof o.price === 'number' && Number.isFinite(o.price) && o.price > 0
+      ? Math.round(o.price * 100)
+      : null;
+  const rawOrig =
+    typeof o.originalPrice === 'number' && Number.isFinite(o.originalPrice) && o.originalPrice > 0
+      ? Math.round(o.originalPrice * 100)
+      : null;
+  const originalPriceCents =
+    rawOrig !== null && (priceCents === null || rawOrig > priceCents) ? rawOrig : null;
+  const currency = /^[A-Za-z]{3}$/.test(o.currency.trim()) ? o.currency.trim().toUpperCase() : 'USD';
+  const imageUrl = o.imageUrl && /^https?:\/\//i.test(o.imageUrl.trim()) ? o.imageUrl.trim() : null;
+  const availableSizes = o.availableSizes.map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  const snippet = [
+    o.name && `name: ${o.name}`,
+    o.brandName && `brand: ${o.brandName}`,
+    o.color && `color: ${o.color}`,
+    priceCents !== null && `price: ${(priceCents / 100).toFixed(2)} ${currency}`,
+    originalPriceCents !== null && `was: ${(originalPriceCents / 100).toFixed(2)} ${currency}`,
+    o.availability !== 'unknown' && `availability: ${o.availability}`,
+    availableSizes.length > 0 && `sizes: ${availableSizes.join(', ')}`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  return {
+    name: o.name.trim(),
+    brandName: o.brandName.trim(),
+    color: o.color.trim(),
+    priceCents,
+    originalPriceCents,
+    currency,
+    availability: o.availability,
+    imageUrl,
+    availableSizes,
+    snippet,
+    usage: res.usage,
+  };
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // 1. Easy Add from Link/Text (Jobs 9 & 11)
 // ───────────────────────────────────────────────────────────────────────────
@@ -291,8 +419,29 @@ export const easyIntakeJob = inngest.createFunction(
 
       const pageHint = await step.run('fetch-url-metadata', async () => {
         const match = rawInput.match(/https?:\/\/\S+/i);
-        if (!match) return { url: null as string | null, snippet: '' };
+        if (!match) {
+          return {
+            url: null as string | null,
+            snippet: '',
+            priceCents: null as number | null,
+            originalPriceCents: null as number | null,
+            currency: 'USD',
+            imageUrl: null as string | null,
+            availableSizes: [] as string[],
+            availability: 'unknown' as StockAvailability,
+            usedFallback: false,
+          };
+        }
         const url = match[0].replace(/[),.;]+$/, '');
+        let snippet = '';
+        let priceCents: number | null = null;
+        let originalPriceCents: number | null = null;
+        let currency = 'USD';
+        let imageUrl: string | null = null;
+        let availableSizes: string[] = [];
+        let availability: StockAvailability = 'unknown';
+        let blockedOrFailed = false;
+
         try {
           const res = await fetch(url, {
             headers: {
@@ -301,13 +450,59 @@ export const easyIntakeJob = inngest.createFunction(
             },
             signal: AbortSignal.timeout(8000),
           });
-          if (!res.ok) return { url, snippet: '' };
-          // Product JSON-LD often sits past the first 24 KB, so read further than before.
-          const html = (await res.text()).slice(0, 400_000);
-          return { url, snippet: productFactsFromHtml(html) };
+          if (!res.ok) {
+            blockedOrFailed = true;
+          } else {
+            // Product JSON-LD often sits past the first 24 KB, so read further than before.
+            const html = (await res.text()).slice(0, 400_000);
+            const facts = extractProductFacts(html, res.url || url);
+            snippet = facts.summary;
+            priceCents = facts.priceCents;
+            originalPriceCents = facts.originalPriceCents;
+            currency = facts.currency;
+            imageUrl = facts.imageUrl;
+            availableSizes = facts.sizes;
+            availability = facts.availability;
+            if (facts.isBlocked) blockedOrFailed = true;
+          }
         } catch {
-          return { url, snippet: '' };
+          blockedOrFailed = true;
         }
+
+        let usedFallback = false;
+        if (blockedOrFailed || (priceCents === null && !imageUrl)) {
+          const fallback = await lookupProductMetadataViaGemini(url, rawInput);
+          if (fallback) {
+            usedFallback = true;
+            if (priceCents === null && fallback.priceCents !== null) priceCents = fallback.priceCents;
+            if (originalPriceCents === null && fallback.originalPriceCents !== null) {
+              originalPriceCents = fallback.originalPriceCents;
+            }
+            if (currency === 'USD' && fallback.currency) currency = fallback.currency;
+            if (!imageUrl && fallback.imageUrl) imageUrl = fallback.imageUrl;
+            if (!availableSizes.length && fallback.availableSizes.length) {
+              availableSizes = fallback.availableSizes;
+            }
+            if (availability === 'unknown' && fallback.availability !== 'unknown') {
+              availability = fallback.availability;
+            }
+            if (fallback.snippet) {
+              snippet = [snippet, `grounded lookup: ${fallback.snippet}`].filter(Boolean).join(' | ').slice(0, 1800);
+            }
+          }
+        }
+
+        return {
+          url,
+          snippet,
+          priceCents,
+          originalPriceCents,
+          currency,
+          imageUrl,
+          availableSizes,
+          availability,
+          usedFallback,
+        };
       });
 
       const parsed = await step.run('parse-item-with-gemini', async () => {
@@ -344,6 +539,7 @@ export const easyIntakeJob = inngest.createFunction(
           defaultModel: getModelName('intake'),
           seedKey: runId,
         });
+        const savedSizes = formatSavedSizes(ctx.user.sizes);
         const p = buildIntakePromptByVersion(rollout.promptVersion, {
           stage,
           rawInput,
@@ -351,6 +547,8 @@ export const easyIntakeJob = inngest.createFunction(
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           knownBrands,
           hasPhoto: inlineImages.length > 0,
+          savedSizes,
+          availableSizes: pageHint.availableSizes,
         });
         const t0 = Date.now();
         const result = await generateJson({
@@ -387,8 +585,36 @@ export const easyIntakeJob = inngest.createFunction(
 
       const outcome = await step.run('dedupe-and-save-item', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
-        const obj = parsed.object;
+        const obj = { ...parsed.object };
         const productUrl = obj.productUrl || pageHint.url;
+
+        // Backfill verified price / was-price from extracted page metadata if model omitted them
+        if (obj.priceCents === null && pageHint.priceCents !== null) {
+          obj.priceCents = pageHint.priceCents;
+          if (pageHint.currency) obj.currency = pageHint.currency;
+        }
+        if (obj.originalPriceCents === null && pageHint.originalPriceCents !== null) {
+          if (obj.priceCents === null || pageHint.originalPriceCents > obj.priceCents) {
+            obj.originalPriceCents = pageHint.originalPriceCents;
+          }
+        }
+
+        // Prefill size from the profile's saved sizes when the input/page didn't specify one
+        let prefilledSavedSize: string | null = null;
+        if (!obj.sizeLabel.trim()) {
+          prefilledSavedSize = resolveSavedSizeForCategory(
+            ctx.user.sizes,
+            obj.category,
+            pageHint.availableSizes,
+          );
+          if (prefilledSavedSize) {
+            obj.sizeLabel = prefilledSavedSize;
+            if (isSizeOnlyClarification(obj.needsClarification)) {
+              obj.needsClarification = null;
+            }
+          }
+        }
+
         const dedupe = dedupeItem(ctx.guardItems, {
           brandName: obj.brandName,
           name: obj.name,
@@ -436,7 +662,7 @@ export const easyIntakeJob = inngest.createFunction(
               originalPriceCents: obj.originalPriceCents,
               currency: obj.currency.toUpperCase(),
               productUrl,
-              notes: `Added via Easy Add`,
+              notes: '',
             })
             .returning();
 
@@ -478,10 +704,25 @@ export const easyIntakeJob = inngest.createFunction(
           return row;
         });
 
+        // If added via link without a user-uploaded photo, download the page's product image into private R2
+        if (!photoMediaId && pageHint.imageUrl) {
+          await downloadProductImageToR2({
+            imageUrl: pageHint.imageUrl,
+            refererUrl: productUrl,
+            householdId,
+            userId,
+            itemId: created.id,
+            isPrimary: true,
+          });
+        }
+
         // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
         const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();
-        const sourceHasPrice = /\$\s*\d|price:\s*\d|\b\d+\.\d{2}\b/i.test(sourceText);
-        const sourceHasSize = /\bsize\b|\b(xs|xl|xxl|xxs|small|medium|large)\b|\b\d{1,2}\s?(?:t|y|m|w|l)\b/i.test(sourceText);
+        const sourceHasPrice = pageHint.priceCents !== null || /\$\s*\d|price:\s*\d|\b\d+\.\d{2}\b/i.test(sourceText);
+        const sourceHasSize =
+          Boolean(prefilledSavedSize) ||
+          Boolean(formatSavedSizes(ctx.user.sizes)) ||
+          /\bsize\b|\b(xs|xl|xxl|xxs|small|medium|large)\b|\b\d{1,2}\s?(?:t|y|m|w|l)\b/i.test(sourceText);
         const pBand = priceBand(created.priceCents);
         const fieldEntries: { name: string; value: string | number | null; sourceHadValue?: boolean }[] = [
           { name: 'brand', value: created.brandName || null },
@@ -686,13 +927,78 @@ export const buildOutfitsJob = inngest.createFunction(
             guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
           },
         });
-        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
+        let totalIn = logTokens(gen.usage).inputTokens;
+        let totalOut = logTokens(gen.usage).outputTokens;
         const rawCandidates = p.decode(gen.object as never);
-        const candidateMeta = anchorItemId
+        const anchorFiltered = anchorItemId
           ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
           : rawCandidates;
-        const droppedForMissingAnchor = rawCandidates.length - candidateMeta.length;
-        // Deterministic gate only; the old second "repair" call is gone (evals: v2 first-pass validity ~100%).
+        const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
+
+        // Enforce checkable user note constraints (e.g. "Pair it with dark denim", "No sneakers", easy-off layers)
+        const noteCatalog = ctx.items
+          .filter((it) => it.stage === 'owned' && !it.isRejected && it.status === 'Kept')
+          .map((it) => ({
+            id: it.id,
+            name: it.name,
+            shortName: it.shortName,
+            brandName: it.brandName,
+            category: it.category,
+            layer: it.layer,
+            color: it.color,
+            notes: it.notes,
+          }));
+        const noteConstraints = extractCheckableNoteConstraints(note, noteCatalog);
+        const hasCheckableNote =
+          noteConstraints.mustIncludeAll.length > 0 || noteConstraints.excludedIds.size > 0;
+
+        let candidateMeta = hasCheckableNote
+          ? anchorFiltered.filter((c) => candidateMatchesNoteConstraints(c, noteConstraints).ok)
+          : anchorFiltered;
+
+        // If checkable note constraints dropped candidates so we have fewer than requested, run one targeted retry
+        if (hasCheckableNote && candidateMeta.length < p.requested) {
+          const itemLabelById = (id: string) => itemLookup.get(id)?.shortName || itemLookup.get(id)?.name || id;
+          const mustDesc = noteConstraints.mustIncludeAll
+            .map((req) => `"${req.label}" (use one of: ${[...req.itemIds].slice(0, 6).map(itemLabelById).join(', ')})`)
+            .join('; ');
+          const exclDesc = noteConstraints.excludedIds.size
+            ? `Do NOT use: ${[...noteConstraints.excludedIds].slice(0, 8).map(itemLabelById).join(', ')}.`
+            : '';
+          const retryPrompt = [
+            p.prompt,
+            `CORRECTION: Your previous outfits missed the required user note ("${note.trim()}").`,
+            mustDesc ? `EVERY outfit MUST include: ${mustDesc}.` : '',
+            exclDesc,
+            `Return ${p.requested} compliant outfits now.`,
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+          try {
+            const retryGen = await generateJson({
+              model: rollout.model,
+              schema: p.schema,
+              system: p.system,
+              prompt: retryPrompt,
+            });
+            const rt = logTokens(retryGen.usage);
+            totalIn += rt.inputTokens;
+            totalOut += rt.outputTokens;
+            const retryDecoded = p.decode(retryGen.object as never);
+            const retryValid = retryDecoded.filter(
+              (c) =>
+                (!anchorItemId || c.items.some((e) => e.itemId === anchorItemId)) &&
+                candidateMatchesNoteConstraints(c, noteConstraints).ok,
+            );
+            if (retryValid.length > 0) {
+              candidateMeta = [...candidateMeta, ...retryValid];
+            }
+          } catch {
+            // Keep first-pass valid candidates if retry fails
+          }
+        }
+
+        // Deterministic gate
         const gate = preflightCandidates(
           ctx.guardItems,
           ctx.guardOutfits,
@@ -774,14 +1080,13 @@ export const buildOutfitsJob = inngest.createFunction(
 
         const totalFiltered = gate.rejected.length + droppedForMissingAnchor;
         const requestedCount = p.requested;
-        const bodyMsg =
-          insertedIds.length > 0
-            ? anchorItemId && insertedIds.length < requestedCount
-              ? `Created ${insertedIds.length} of ${requestedCount} requested outfit(s) with the anchor piece (limited by repeat caps or guardrails; ${totalFiltered} filtered).`
-              : `Created ${insertedIds.length} validated outfit(s). (${totalFiltered} candidate(s) filtered by guardrails.)`
-            : anchorItemId
-              ? 'No new compliant outfits fit current repeat caps with the selected anchor piece.'
-              : 'No new compliant outfits fit current repeat caps and scenario tags.';
+        const bodyMsg = formatBuildOutfitsDoneMessage({
+          createdCount: insertedIds.length,
+          requestedCount,
+          rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
+          anchorItemId,
+          anchorBlockedReason: p.anchorBlockedReason,
+        });
 
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,
@@ -789,6 +1094,8 @@ export const buildOutfitsJob = inngest.createFunction(
           outputTokens: totalOut,
           payload: {
             createdOutfitIds: insertedIds,
+            createdCount: insertedIds.length,
+            requestedCount,
             rejectedCount: totalFiltered,
             ...(anchorItemId ? { anchorItemId } : {}),
             ...(weather ? { weather } : {}),
@@ -833,6 +1140,28 @@ export const judgeWatchlistJob = inngest.createFunction(
         if (!target) throw new Error('Watchlist item not found');
 
         const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
+        const db = getDb();
+
+        // Check active must policies first (e.g. pullover warm layer when layers must come off easily)
+        const policyBlockReason = findMustPolicyConflict(target, ctx.policies);
+        if (policyBlockReason) {
+          await db
+            .update(items)
+            .set({
+              reason: policyBlockReason,
+              lastCheckedOn: new Date().toISOString().slice(0, 10),
+              updatedAt: new Date(),
+            })
+            .where(eq(items.id, target.id));
+
+          await markRunStatus(runId, 'succeeded', {
+            body: policyBlockReason,
+            itemId: target.id,
+            payload: { createdOutfitIds: [], blockedByPolicy: policyBlockReason, ...(scenarioId ? { scenarioId } : {}) },
+          });
+          return { createdCount: 0, blockedByPolicy: policyBlockReason };
+        }
+
         const ownedItems = ctx.items
           .filter((i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept')
           .map((i) => ({
@@ -899,11 +1228,8 @@ export const judgeWatchlistJob = inngest.createFunction(
           },
         });
         const tentative = judged.object.looks.slice(0, 2).map((l) => {
-          const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
-            .filter((c): c is string => !!c)
-            .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
-          if (l.warmLayer) edges.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-          return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: edges };
+          const d = decodeWatchlistLook(l, p);
+          return { scenarioId: d.scenarioId, name: d.name, items: d.items as { itemId: string; role: Role }[] };
         });
         const usageTokens = logTokens(judged.usage);
 
@@ -912,8 +1238,14 @@ export const judgeWatchlistJob = inngest.createFunction(
           perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
           exemptCategories: ctx.user.repeatExemptCats,
         };
+        // Watchlist looks do NOT count repeat caps and should allow explicit scenario overrides cleanly
+        const guardItemsForWatchlist = ctx.guardItems.map((g) =>
+          g.id === target.id && scenarioId
+            ? { ...g, scenarioIds: [...new Set([...g.scenarioIds, scenarioId])] }
+            : g,
+        );
         const gate = preflightCandidates(
-          ctx.guardItems,
+          guardItemsForWatchlist,
           ctx.guardOutfits,
           tentative.map((o) => {
             const band = scById.get(o.scenarioId)?.weatherBand;
@@ -928,10 +1260,16 @@ export const judgeWatchlistJob = inngest.createFunction(
           new Set([target.id]),
         );
 
-        const db = getDb();
+        // Leave recommendation null (no AI verdict). If 0 looks survived validation, save a concise
+        // one-line reason the Shop UI can show in place of outfits; otherwise clear reason.
+        const zeroOutfitsReason =
+          gate.accepted.length === 0
+            ? "Can't style this within your rules: no compatible wardrobe outfits matched its weather and occasions."
+            : '';
         await db
           .update(items)
           .set({
+            reason: zeroOutfitsReason,
             lastCheckedOn: new Date().toISOString().slice(0, 10),
             updatedAt: new Date(),
           })
@@ -1069,11 +1407,19 @@ export const discoverShoppingJob = inngest.createFunction(
           defaultModel: getModelName('search'),
           seedKey: runId,
         });
+        const audience = inferProfileAudience(ctx.user, ctx.items);
+        const savedSizes = formatSavedSizes(ctx.user.sizes);
+        const mustPolicies = ctx.policies
+          .filter((pl) => pl.kind === 'must')
+          .map((pl) => pl.statement)
+          .slice(0, 15);
         const dp = buildDiscoveryPromptByVersion(rollout.promptVersion, {
           brands: effectiveBrands,
           budgetRules: (budget as unknown[]).map((b) => (typeof b === 'string' ? b : JSON.stringify(b))),
           scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
-          sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
+          audience: audience.label,
+          sizes: savedSizes,
+          mustPolicies,
           category,
           scenarioName: targetScenario?.name ?? null,
           weatherMode,
@@ -1128,16 +1474,65 @@ export const discoverShoppingJob = inngest.createFunction(
             prompt,
           },
         });
-        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
+        // D.4 + Brief D: Filter wrong-audience & must-policy-breaking picks, verify every link,
+        // overwrite price/was-price from the live page (or grounded fallback if blocked), drop
+        // out-of-stock / dead / over-budget picks, and save the product image into private R2.
+        const checked: (typeof rawPicks[number] & {
+          productUrl: string | null;
+          linkCheck: string;
+          pickOutputId: string | null;
+          verifiedPriceCents: number | null;
+          verifiedOriginalPriceCents: number | null;
+          verifiedCurrency: string;
+          imageUrl: string | null;
+          availableSizes: string[];
+        })[] = [];
 
-        // D.4: Fetch every pick once, extract structured Product JSON-LD price (no model call),
-        // log pick output + link_checked event (valid | dead | wrong_product | price_mismatch | blocked).
-        const checked: (typeof rawPicks[number] & { productUrl: string | null; linkCheck: string; pickOutputId: string | null })[] = [];
-        for (const pk of rawPicks.slice(0, 3)) {
+        for (const pk of rawPicks.slice(0, 4)) {
+          if (isWrongAudiencePick(pk, audience.gender)) continue;
+          if (findMustPolicyConflict(pk, ctx.policies)) continue;
+
           const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;
           const link = await verifyProductLink(resolved, pk.brandName, pk.name);
           const expectedCents = pk.price === null ? null : Math.round(pk.price * 100);
           const classified = classifyLinkCheck(link.verdict, expectedCents, link.snapshot?.facts);
+
+          let verifiedPriceCents = link.snapshot?.factsData?.priceCents ?? classified.observedPriceCents;
+          let verifiedOriginalPriceCents = link.snapshot?.factsData?.originalPriceCents ?? null;
+          let verifiedCurrency =
+            link.snapshot?.factsData?.currency ??
+            (/^[A-Za-z]{3}$/.test(pk.currency) ? pk.currency.toUpperCase() : 'USD');
+          let availability: StockAvailability = link.snapshot?.factsData?.availability ?? 'unknown';
+          let imageUrl = link.snapshot?.factsData?.imageUrl ?? null;
+          let availableSizes = link.snapshot?.factsData?.sizes ?? [];
+
+          // When the retailer blocked direct fetch or didn't expose price/image/stock, use grounded fallback
+          if (
+            link.url &&
+            (link.verdict === 'unverifiable' ||
+              (link.verdict === 'ok' && (verifiedPriceCents === null || !imageUrl || availability === 'unknown')))
+          ) {
+            const fallback = await lookupProductMetadataViaGemini(link.url, `${pk.brandName} ${pk.name}`);
+            if (fallback) {
+              usage = addUsage(usage, fallback.usage);
+              if (verifiedPriceCents === null && fallback.priceCents !== null) {
+                verifiedPriceCents = fallback.priceCents;
+              }
+              if (verifiedOriginalPriceCents === null && fallback.originalPriceCents !== null) {
+                verifiedOriginalPriceCents = fallback.originalPriceCents;
+              }
+              if (fallback.currency) verifiedCurrency = fallback.currency;
+              if (availability === 'unknown' && fallback.availability !== 'unknown') {
+                availability = fallback.availability;
+              }
+              if (!imageUrl && fallback.imageUrl) imageUrl = fallback.imageUrl;
+              if (!availableSizes.length && fallback.availableSizes.length) {
+                availableSizes = fallback.availableSizes;
+              }
+            }
+          }
+
+          const finalPriceCents = verifiedPriceCents ?? expectedCents;
           const pickOutputId = await recordAiOutput({
             runId: aiRunId,
             householdId,
@@ -1145,12 +1540,20 @@ export const discoverShoppingJob = inngest.createFunction(
             job: 'discover_shopping',
             kind: 'pick',
             source: 'discover',
-            aiValue: { brandName: pk.brandName, name: pk.name, price: pk.price, url: link.url, linkResult: classified.result },
+            aiValue: {
+              brandName: pk.brandName,
+              name: pk.name,
+              price: finalPriceCents !== null ? finalPriceCents / 100 : pk.price,
+              originalPrice: verifiedOriginalPriceCents !== null ? verifiedOriginalPriceCents / 100 : null,
+              availability,
+              url: link.url,
+              linkResult: classified.result,
+            },
             weather: pk.weatherMode,
             category: pk.category,
             layer: pk.layer,
             brand: pk.brandName || null,
-            priceBand: priceBand(expectedCents),
+            priceBand: priceBand(finalPriceCents),
             patternType: inferPatternType(`${pk.name} ${pk.color}`),
           });
           if (pickOutputId) {
@@ -1161,7 +1564,9 @@ export const discoverShoppingJob = inngest.createFunction(
               event: 'link_checked',
               newValue: {
                 result: classified.result,
-                observedPriceCents: classified.observedPriceCents,
+                observedPriceCents: verifiedPriceCents,
+                observedOriginalPriceCents: verifiedOriginalPriceCents,
+                availability,
                 expectedPriceCents: expectedCents,
                 usedStructuredData: classified.usedStructuredData,
               },
@@ -1169,7 +1574,22 @@ export const discoverShoppingJob = inngest.createFunction(
             });
           }
           if (link.verdict !== 'ok' && link.verdict !== 'unverifiable') continue;
-          checked.push({ ...pk, productUrl: link.url, linkCheck: link.verdict, pickOutputId });
+          if (availability === 'out_of_stock') continue;
+          if (maxPriceCents !== null && maxPriceCents !== undefined && finalPriceCents !== null && finalPriceCents > maxPriceCents) {
+            continue;
+          }
+          checked.push({
+            ...pk,
+            productUrl: link.url,
+            linkCheck: link.verdict,
+            pickOutputId,
+            verifiedPriceCents: finalPriceCents,
+            verifiedOriginalPriceCents,
+            verifiedCurrency,
+            imageUrl,
+            availableSizes,
+          });
+          if (checked.length >= 3) break;
         }
         const structured = {
           object: {
@@ -1181,9 +1601,16 @@ export const discoverShoppingJob = inngest.createFunction(
               layer: pk.layer,
               color: pk.color,
               weatherMode: pk.weatherMode,
-              priceCents: pk.price === null ? null : Math.round(pk.price * 100),
-              currency: /^[A-Za-z]{3}$/.test(pk.currency) ? pk.currency : 'USD',
+              priceCents: pk.verifiedPriceCents,
+              originalPriceCents:
+                pk.verifiedOriginalPriceCents !== null &&
+                (pk.verifiedPriceCents === null || pk.verifiedOriginalPriceCents > pk.verifiedPriceCents)
+                  ? pk.verifiedOriginalPriceCents
+                  : null,
+              currency: /^[A-Za-z]{3}$/.test(pk.verifiedCurrency) ? pk.verifiedCurrency : 'USD',
               productUrl: pk.productUrl,
+              imageUrl: pk.imageUrl,
+              availableSizes: pk.availableSizes,
               whyItFits: pk.whyItFits,
               scenarioSlugs: [] as string[],
               pickOutputId: pk.pickOutputId,
@@ -1202,6 +1629,9 @@ export const discoverShoppingJob = inngest.createFunction(
           });
           if (dedupe.action !== 'create_new') continue;
 
+          const prefilledSize =
+            resolveSavedSizeForCategory(ctx.user.sizes, pick.category, pick.availableSizes) ?? '';
+
           const [created] = await db
             .insert(items)
             .values({
@@ -1216,14 +1646,27 @@ export const discoverShoppingJob = inngest.createFunction(
               category: pick.category,
               layer: pick.layer,
               color: pick.color.trim(),
+              sizeLabel: prefilledSize,
               weatherMode: pick.weatherMode,
               priceCents: pick.priceCents,
+              originalPriceCents: pick.originalPriceCents,
               currency: pick.currency.toUpperCase(),
               productUrl: pick.productUrl,
-              notes: pick.whyItFits,
+              reason: `Discovery (Job 3): ${pick.whyItFits}`,
               lastCheckedOn: new Date().toISOString().slice(0, 10),
             })
             .returning();
+
+          if (pick.imageUrl) {
+            await downloadProductImageToR2({
+              imageUrl: pick.imageUrl,
+              refererUrl: pick.productUrl,
+              householdId,
+              userId,
+              itemId: created.id,
+              isPrimary: true,
+            });
+          }
 
           const scMatches = ctx.scenarios.filter(
             (s) => s.isActive && (pick.scenarioSlugs.includes(s.slug) || (targetScenario && s.id === targetScenario.id)),
@@ -1236,6 +1679,7 @@ export const discoverShoppingJob = inngest.createFunction(
           createdIds.push(created.id);
 
           if (pick.pickOutputId) {
+            await linkOutputToItem({ outputId: pick.pickOutputId, itemId: created.id, householdId, userId });
             await recordFeedbackEvent({
               outputId: pick.pickOutputId,
               householdId,
@@ -1265,6 +1709,7 @@ export const discoverShoppingJob = inngest.createFunction(
           });
         }
 
+        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
         await markRunStatus(runId, createdIds.length > 0 ? 'succeeded' : 'partial', {
           body:
             createdIds.length > 0
@@ -1302,6 +1747,7 @@ export const generateTryonJob = inngest.createFunction(
       trigger = 'user',
       parentOutputId = null,
       parentMediaAssetId = null,
+      layer: requestedLayer = null,
       attemptNumber = 1,
       fixNote = '',
       fixTags = [],
@@ -1314,6 +1760,7 @@ export const generateTryonJob = inngest.createFunction(
       trigger?: AiTrigger;
       parentOutputId?: string | null;
       parentMediaAssetId?: string | null;
+      layer?: 'Base' | 'Warm' | null;
       attemptNumber?: number;
       fixNote?: string;
       fixTags?: string[];
@@ -1348,7 +1795,7 @@ export const generateTryonJob = inngest.createFunction(
           db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId)),
         ]);
 
-        if(expectedDigest && expectedDigest!==compositionDigest(edges,outfit.rejectReason)){
+        if(expectedDigest && expectedDigest!==compositionDigest(edges,outfit.notes)){
           await markRunStatus(runId,'succeeded',{body:'Superseded by a newer outfit edit; no AI image generated.'});
           return {skipped:'Superseded by newer composition'};
         }
@@ -1400,35 +1847,46 @@ export const generateTryonJob = inngest.createFunction(
           );
         }
 
-        // G: On fix runs, find previous image & target its specific layer (sortOrder 0=Base, 1=Warm)
+        const baseEdges = edges.filter((e) => e.role === 'base');
+        const warmEdges = edges.filter((e) => e.role === 'warm');
+        const hasWarmLayer = warmEdges.length > 0;
+
+        // On fix/redo runs, target the full outfit (sortOrder 1) whenever a warm layer exists,
+        // unless the caller explicitly requests layer: 'Base'. Never feed a Base-only render as
+        // PREVIOUS ATTEMPT when regenerating the full layered outfit.
         let prevAssetKey: string | null = null;
-        let fixTargetSortOrder: number | null = null;
-        if (trigger === 'fix' && parentMediaAssetId) {
-          const [prevAsset] = await db
-            .select()
-            .from(mediaAssets)
-            .where(and(eq(mediaAssets.id, parentMediaAssetId), eq(mediaAssets.householdId, householdId)))
-            .limit(1);
-          if (prevAsset && !prevAsset.storageUrl.startsWith('http')) {
-            prevAssetKey = prevAsset.storageUrl;
-            fixTargetSortOrder = prevAsset.sortOrder === 1 ? 1 : 0;
+        const fixTargetSortOrder: 0 | 1 | null =
+          trigger === 'fix'
+            ? resolveTryonFixSortOrder({ hasWarmLayer, requestedLayer })
+            : null;
+        if (trigger === 'fix' && fixTargetSortOrder !== null) {
+          if (parentMediaAssetId) {
+            const [prevAsset] = await db
+              .select()
+              .from(mediaAssets)
+              .where(and(eq(mediaAssets.id, parentMediaAssetId), eq(mediaAssets.householdId, householdId)))
+              .limit(1);
+            if (prevAsset && !prevAsset.storageUrl.startsWith('http') && prevAsset.sortOrder === fixTargetSortOrder) {
+              prevAssetKey = prevAsset.storageUrl;
+            }
           }
-        } else if (trigger === 'fix') {
-          const [latestAsset] = await db
-            .select()
-            .from(mediaAssets)
-            .where(
-              and(
-                eq(mediaAssets.householdId, householdId),
-                eq(mediaAssets.entityType, 'outfit_tryon'),
-                eq(mediaAssets.entityId, outfitId),
-              ),
-            )
-            .orderBy(desc(mediaAssets.createdAt))
-            .limit(1);
-          if (latestAsset && !latestAsset.storageUrl.startsWith('http')) {
-            prevAssetKey = latestAsset.storageUrl;
-            fixTargetSortOrder = latestAsset.sortOrder === 1 ? 1 : 0;
+          if (!prevAssetKey) {
+            const [latestSameLayer] = await db
+              .select()
+              .from(mediaAssets)
+              .where(
+                and(
+                  eq(mediaAssets.householdId, householdId),
+                  eq(mediaAssets.entityType, 'outfit_tryon'),
+                  eq(mediaAssets.entityId, outfitId),
+                  eq(mediaAssets.sortOrder, fixTargetSortOrder),
+                ),
+              )
+              .orderBy(desc(mediaAssets.createdAt))
+              .limit(1);
+            if (latestSameLayer && !latestSameLayer.storageUrl.startsWith('http')) {
+              prevAssetKey = latestSameLayer.storageUrl;
+            }
           }
         }
         const prevInlinePart = prevAssetKey
@@ -1440,12 +1898,10 @@ export const generateTryonJob = inngest.createFunction(
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
 
-        const baseEdges = edges.filter((e) => e.role === 'base');
-        const warmEdges = edges.filter((e) => e.role === 'warm');
         const allLayerSpecs = [
           { layerLabel: 'Base' as const, sortOrder: 0, layerEdges: baseEdges.length ? baseEdges : edges },
-          ...(warmEdges.length > 0
-            ? [{ layerLabel: 'Warm' as const, sortOrder: 1, layerEdges: edges }]
+          ...(hasWarmLayer
+            ? [{ layerLabel: 'Warm' as const, sortOrder: 1, layerEdges: [...warmEdges, ...baseEdges] }]
             : []),
         ];
         const layerSpecs =
@@ -1483,8 +1939,16 @@ export const generateTryonJob = inngest.createFunction(
         let totalOutputTokens = 0;
 
         for (const spec of layerSpecs) {
-          const specItemIds = new Set(spec.layerEdges.map((e) => e.itemId));
-          const specPieces = pieceRows.filter((p) => specItemIds.has(p.id));
+          const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
+          const seenPieceIds = new Set<string>();
+          const specPieces: (typeof pieceRows)[number][] = [];
+          for (const e of spec.layerEdges) {
+            if (seenPieceIds.has(e.itemId)) continue;
+            const found = pieceById.get(e.itemId);
+            if (!found) continue;
+            seenPieceIds.add(e.itemId);
+            specPieces.push(found);
+          }
           const garmentInputs: {
             category: string;
             brandName: string | null;
@@ -1508,7 +1972,7 @@ export const generateTryonJob = inngest.createFunction(
 
           const pieceDesc = spec.layerEdges
             .map((e) => {
-              const p = pieceRows.find((row) => row.id === e.itemId);
+              const p = pieceById.get(e.itemId);
               if (!p) throw new Error('Linked garment not found');
               return `- ${p.category} (${e.role}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`;
             })
@@ -1521,11 +1985,18 @@ export const generateTryonJob = inngest.createFunction(
           );
           const patternType = hasPattern ? 'print' : 'plain';
           const primaryCategory = specPieces[0]?.category ?? null;
+          const warmNames = warmEdges
+            .map((e) => {
+              const p = pieceById.get(e.itemId);
+              return p ? [p.brandName, p.color, p.name].filter(Boolean).join(' ') : '';
+            })
+            .filter(Boolean)
+            .join(', ');
           const layerNote =
-            warmEdges.length > 0
+            hasWarmLayer
               ? spec.layerLabel === 'Base'
                 ? '\nShow the BASE LAYER outfit only (do not add any outerwear/warm layer).'
-                : '\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.'
+                : `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
               : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
@@ -1537,7 +2008,7 @@ export const generateTryonJob = inngest.createFunction(
           const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
             pieceDesc,
             layerNote,
-            stylingDirection: outfit.rejectReason || null,
+            stylingDirection: outfit.notes || null,
             fixInstruction,
             refImages: refInlineParts,
             garments: garmentInputs,
@@ -1556,19 +2027,26 @@ export const generateTryonJob = inngest.createFunction(
             parentMediaAssetId,
           };
 
-          const t0 = Date.now();
-          const apiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: builtTryon.parts }],
-                generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
-              }),
-            },
-          );
-          const latencyMs = Date.now() - t0;
+          const callTryon = async (extraParts: { text: string }[] = []) => {
+            const t0 = Date.now();
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [...builtTryon.parts, ...extraParts] }],
+                  generationConfig: {
+                    responseModalities: ['IMAGE', 'TEXT'],
+                    imageConfig: { aspectRatio: '3:4' },
+                  },
+                }),
+              },
+            );
+            return { res, latencyMs: Date.now() - t0 };
+          };
+
+          let { res: apiRes, latencyMs } = await callTryon();
 
           if (!apiRes.ok) {
             const errText = await apiRes.text();
@@ -1588,12 +2066,12 @@ export const generateTryonJob = inngest.createFunction(
             throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
           }
 
-          const json = (await apiRes.json()) as {
+          let json = (await apiRes.json()) as {
             candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[];
             usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
           };
 
-          const usage: GeminiUsage = {
+          let usage: GeminiUsage = {
             inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
             cachedTokens: 0,
             outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
@@ -1601,11 +2079,42 @@ export const generateTryonJob = inngest.createFunction(
             toolTokens: 0,
             searchQueries: 0,
           };
+
+          let imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+          let imgBuffer = imgPart?.inlineData?.data ? Buffer.from(imgPart.inlineData.data, 'base64') : null;
+          let dims = imgBuffer ? readImageDimensions(imgBuffer) : null;
+
+          // Guard against wide/landscape try-on output (e.g. 16:9 on fixes): retry once with strict 3:4 portrait instruction
+          if (imgBuffer && !isPortraitDimensions(dims)) {
+            const retryCall = await callTryon([
+              {
+                text: 'IMPORTANT FRAMING CORRECTION: Output a vertical 3:4 portrait image (height strictly greater than width), never landscape or 16:9. Fill the vertical frame with the full-body subject.',
+              },
+            ]);
+            latencyMs += retryCall.latencyMs;
+            if (retryCall.res.ok) {
+              json = (await retryCall.res.json()) as typeof json;
+              usage = addUsage(usage, {
+                inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
+                cachedTokens: 0,
+                outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+                thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+                toolTokens: 0,
+                searchQueries: 0,
+              });
+              const retryImgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+              if (retryImgPart?.inlineData?.data) {
+                imgPart = retryImgPart;
+                imgBuffer = Buffer.from(retryImgPart.inlineData.data, 'base64');
+                dims = readImageDimensions(imgBuffer);
+              }
+            }
+          }
+
           totalInputTokens += usage.inputTokens;
           totalOutputTokens += usage.outputTokens;
 
-          const imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-          if (!imgPart?.inlineData?.data) {
+          if (!imgPart?.inlineData?.data || !imgBuffer) {
             await recordAiRun({
               job: 'generate_tryon',
               householdId,
@@ -1622,6 +2131,25 @@ export const generateTryonJob = inngest.createFunction(
               inputSnapshot: tryonInputSnapshot,
             });
             throw new Error(`Gemini did not return an image for the ${spec.layerLabel} layer try-on request.`);
+          }
+
+          if (!isPortraitDimensions(dims)) {
+            await recordAiRun({
+              job: 'generate_tryon',
+              householdId,
+              userId,
+              trigger,
+              model: effectiveTryonModel,
+              promptVersion: builtTryon.version,
+              usage,
+              costUsd: costUsd(effectiveTryonModel, usage, false),
+              latencyMs,
+              status: 'failed',
+              error: `Returned non-portrait try-on (${dims?.width}x${dims?.height})`,
+              parentOutputId,
+              inputSnapshot: tryonInputSnapshot,
+            });
+            throw new Error(`Generated try-on image came back landscape (${dims?.width}x${dims?.height}). Please try again.`);
           }
 
           const aiRunId = await recordAiRun({
@@ -1642,22 +2170,30 @@ export const generateTryonJob = inngest.createFunction(
           const mimeType = imgPart.inlineData.mimeType || 'image/png';
           const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
           const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${spec.layerLabel.toLowerCase()}-${Date.now()}.${ext}`;
-          await putObjectBuffer(objectKey, Buffer.from(imgPart.inlineData.data, 'base64'), mimeType);
+          await putObjectBuffer(objectKey, imgBuffer, mimeType);
 
-          // Replace only the existing primary try-on for THIS layer (sortOrder 0=Base, 1=Warm).
-          // Older images stay privately in DB/R2 for fix-chain provenance and evals.
-          await db
-            .update(mediaAssets)
-            .set({ isPrimary: false })
-            .where(
-              and(
-                eq(mediaAssets.householdId, householdId),
-                eq(mediaAssets.entityType, 'outfit_tryon'),
-                eq(mediaAssets.entityId, outfitId),
-                eq(mediaAssets.isGenerated, true),
-                eq(mediaAssets.sortOrder, spec.sortOrder),
-              ),
-            );
+          // Ensure strictly ONE primary try-on per outfit. On a fix (or single-layer run), the newly
+          // generated image becomes the sole primary so it always appears first in viewer and grid.
+          // On a multi-layer initial run, the full outfit (Warm, sortOrder 1) is the sole primary.
+          const makePrimary = shouldMakeTryonPrimary({
+            trigger,
+            layerSpecCount: layerSpecs.length,
+            sortOrder: spec.sortOrder,
+            hasWarmLayer,
+          });
+          if (makePrimary) {
+            await db
+              .update(mediaAssets)
+              .set({ isPrimary: false })
+              .where(
+                and(
+                  eq(mediaAssets.householdId, householdId),
+                  eq(mediaAssets.entityType, 'outfit_tryon'),
+                  eq(mediaAssets.entityId, outfitId),
+                  eq(mediaAssets.isGenerated, true),
+                ),
+              );
+          }
 
           const [asset] = await db
             .insert(mediaAssets)
@@ -1668,7 +2204,9 @@ export const generateTryonJob = inngest.createFunction(
               entityId: outfitId,
               storageUrl: objectKey,
               mimeType,
-              isPrimary: true,
+              width: dims?.width ?? null,
+              height: dims?.height ?? null,
+              isPrimary: makePrimary,
               isGenerated: true,
               sortOrder: spec.sortOrder,
             })
@@ -1703,13 +2241,13 @@ export const generateTryonJob = inngest.createFunction(
           generatedAssets.push({ id: asset.id, objectKey, layerLabel: spec.layerLabel, sortOrder: spec.sortOrder });
         }
 
-        // Sign the exact snapshot using the Base asset (or first generated asset) so the read API
-        // tracks composition staleness without breaking existing signature verification.
-        const primaryAsset = generatedAssets.find((a) => a.sortOrder === 0) ?? generatedAssets[0];
-        const signature = signedTryon(edges, outfit.rejectReason, primaryAsset.id);
+        // Sign the exact snapshot using the primary asset (Warm/full when present, else Base).
+        const primarySortOrder = hasWarmLayer ? 1 : 0;
+        const primaryAsset = generatedAssets.find((a) => a.sortOrder === primarySortOrder) ?? generatedAssets[0];
+        const signature = signedTryon(edges, outfit.notes, primaryAsset.id);
         const [latest] = await db.select().from(outfits).where(eq(outfits.id, outfitId)).limit(1);
         const latestEdges = await db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId));
-        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.rejectReason) === compositionDigest(edges, outfit.rejectReason)) {
+        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.notes) === compositionDigest(edges, outfit.notes)) {
           await db
             .update(outfits)
             .set({
@@ -1747,6 +2285,7 @@ export const checkWorkerConnection = inngest.createFunction(
       runId: string; householdId: string; userId: string;
     };
     return step.run('record-worker-connection', async () => {
+      await expireQueuedRuns(householdId,userId);
       const db = getDb();
       const [updated] = await db.update(activityLog).set({
         status: 'succeeded', body: 'Background worker connected successfully. No AI model was called.',
@@ -1770,3 +2309,4 @@ export const functions = [
   checkWorkerConnection,
   ...evalLoopFunctions,
 ];
+

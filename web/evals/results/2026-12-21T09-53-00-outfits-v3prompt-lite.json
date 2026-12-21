@@ -1,0 +1,348 @@
+{
+  "run": {
+    "feature": "outfits",
+    "variant": "v2",
+    "model": "gemini-3.1-flash-lite",
+    "repeats": 1,
+    "mode": "each",
+    "label": "outfits-v3prompt-lite"
+  },
+  "seconds": 30,
+  "summary": {
+    "runs": 4,
+    "successRate": 100,
+    "firstPassValidRate": 100,
+    "avgAcceptedPerRun": 5,
+    "runsWith3Plus": 100,
+    "repairRate": 0,
+    "tastePassRate": 100,
+    "tasteCleanRate": 95,
+    "guardRejectReasons": {},
+    "tasteIssues": {
+      "onepiece_without_top": 1
+    },
+    "avgCostUsd": 0.000804625,
+    "avgMs": 1388,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 852
+  },
+  "rows": [
+    {
+      "target": "home",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "home",
+          "name": "White Tee with Grey Shorts",
+          "items": [
+            "base:White Short-Sleeve Tee",
+            "base:Grey Knit Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Red Stripe with Red Shorts",
+          "items": [
+            "base:Red Stripe Short-Sleeve Tee",
+            "base:Red Lounge Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Green Tee with Denim Shorts",
+          "items": [
+            "base:Green Short-Sleeve Tee",
+            "base:Denim Pull-On Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Yellow Dino Tee Grey Shorts",
+          "items": [
+            "base:Yellow Dino Short-Sleeve Tee",
+            "base:Grey Knit Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "home",
+          "name": "Blue Sleeveless Vest Denim Shorts",
+          "items": [
+            "base:Blue Sleeveless Vest",
+            "base:Denim Pull-On Shorts"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "rejectedLooks": [],
+      "ms": 1488,
+      "costUsd": 0.0007795,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 718,
+        "cachedTokens": 0,
+        "outputTokens": 400,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "hot-outing",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "hot-outing",
+          "name": "Classic Navy Polo Khaki Look",
+          "items": [
+            "base:Navy Pique Polo",
+            "base:Khaki Chino Shorts",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Sunny Yellow Dino Active Look",
+          "items": [
+            "base:Yellow Dino Short-Sleeve Tee",
+            "base:Navy Knit Shorts",
+            "base:Navy Velcro Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Fresh Mint Polo Olive Look",
+          "items": [
+            "base:Mint Pique Polo",
+            "base:Olive Cargo Shorts",
+            "base:Tan Sandals"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Denim Overall Casual Summer Outfit",
+          "items": [
+            "base:Denim Overall",
+            "base:White Canvas Sneakers"
+          ],
+          "hard": [],
+          "soft": [
+            "onepiece_without_top"
+          ]
+        },
+        {
+          "scenario": "hot-outing",
+          "name": "Comfortable Blue Tee Shorts Set",
+          "items": [
+            "base:Blue Tee and Shorts Set",
+            "base:Navy Velcro Sneakers"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "rejectedLooks": [],
+      "ms": 1022,
+      "costUsd": 0.00067825,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 913,
+        "cachedTokens": 0,
+        "outputTokens": 300,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "cold-outdoors",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "cold-outdoors",
+          "name": "Navy Stripe Henley Rust Look",
+          "items": [
+            "base:Rust Waffle Henley",
+            "base:Dark Wash Jeans",
+            "base:Brown Chelsea Boots",
+            "warm:Fox Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Graphic Truck Denim Overall Look",
+          "items": [
+            "base:Graphic Truck Tee",
+            "base:Denim Overall",
+            "base:Brown Chelsea Boots",
+            "warm:Red Puffer Vest"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Navy Short Tee Black Jeans",
+          "items": [
+            "base:Navy Short-Sleeve Tee",
+            "base:Loose Fit Black Jeans",
+            "base:Navy Velcro Sneakers",
+            "warm:Navy Zip Fleece"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "Green Plaid Oxford Olive Pants",
+          "items": [
+            "base:Green Plaid Poplin Shirt",
+            "base:Olive Twill Pants",
+            "base:Brown Chelsea Boots",
+            "warm:Bear Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "cold-outdoors",
+          "name": "White Short Tee Khaki Chinos",
+          "items": [
+            "base:White Short-Sleeve Tee",
+            "base:Khaki Chinos",
+            "base:Navy Velcro Sneakers",
+            "warm:Cream Cable Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "rejectedLooks": [],
+      "ms": 1513,
+      "costUsd": 0.00088725,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 951,
+        "cachedTokens": 0,
+        "outputTokens": 433,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "target": "event",
+      "ok": true,
+      "proposed": 5,
+      "firstAccepted": 5,
+      "repaired": false,
+      "accepted": 5,
+      "rejectReasons": {},
+      "looks": [
+        {
+          "scenario": "event",
+          "name": "Navy Polo With Dark Jeans",
+          "items": [
+            "base:Navy Pique Polo",
+            "base:Dark Wash Jeans",
+            "base:Brown Loafers",
+            "base:Brown Leather Belt"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Rust Henley With Dark Denim",
+          "items": [
+            "base:Rust Waffle Henley",
+            "base:Dark Wash Jeans",
+            "base:Brown Chelsea Boots",
+            "warm:Fox Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Green Plaid With Khaki Chinos",
+          "items": [
+            "base:Green Plaid Poplin Shirt",
+            "base:Khaki Chinos",
+            "base:Brown Loafers",
+            "base:Brown Leather Belt"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Mint Polo And Corduroy Pants",
+          "items": [
+            "base:Mint Pique Polo",
+            "base:Brown Corduroy Pants",
+            "base:Brown Chelsea Boots",
+            "warm:Bear Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        },
+        {
+          "scenario": "event",
+          "name": "Chambray Shirt And Dark Jeans",
+          "items": [
+            "base:Chambray Button-Down",
+            "base:Dark Wash Jeans",
+            "base:Brown Loafers",
+            "warm:Cream Cable Cardigan"
+          ],
+          "hard": [],
+          "soft": []
+        }
+      ],
+      "rejectedLooks": [],
+      "ms": 1530,
+      "costUsd": 0.0008735,
+      "calls": 1,
+      "usage": {
+        "inputTokens": 824,
+        "cachedTokens": 0,
+        "outputTokens": 445,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

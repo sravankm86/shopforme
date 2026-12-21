@@ -70,6 +70,7 @@ export interface CallOptions {
   temperature?: number;
   thinking?: Thinking;
   search?: boolean;
+  urlContext?: boolean;
   maxOutputTokens?: number;
   apiKey?: string;
   inlineImages?: { mimeType: string; data: string }[];
@@ -157,11 +158,14 @@ function buildBody(opts: CallOptions, json?: unknown) {
       inlineData: { mimeType: img.mimeType, data: img.data },
     })),
   ];
+  const tools: Record<string, unknown>[] = [];
+  if (opts.search) tools.push({ googleSearch: {} });
+  if (opts.urlContext) tools.push({ urlContext: {} });
   return {
     ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
     contents: [{ role: 'user', parts }],
     generationConfig,
-    ...(opts.search ? { tools: [{ googleSearch: {} }] } : {}),
+    ...(tools.length ? { tools } : {}),
   };
 }
 

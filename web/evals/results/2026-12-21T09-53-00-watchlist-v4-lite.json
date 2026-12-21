@@ -1,0 +1,863 @@
+{
+  "run": {
+    "feature": "watchlist",
+    "variant": "v2",
+    "model": "gemini-3.1-flash-lite",
+    "label": "watchlist-v4-lite"
+  },
+  "seconds": 146,
+  "summary": {
+    "runs": 20,
+    "successRate": 100,
+    "looksValidRate": 25,
+    "avgLooksProposed": 2,
+    "looksIncludeTargetRate": 15,
+    "avgCostUsd": 0.00051005,
+    "avgMs": 1287,
+    "avgThoughtTokens": 0,
+    "avgInputTokens": 740
+  },
+  "rows": [
+    {
+      "id": "coat-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_item"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Navy and Denim",
+          "top": "p10 Navy Stripe Long-Sleeve Tee, Navy/White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "p47 Navy Velcro Sneakers, Navy",
+          "warmLayer": "Hanna Andersson Kids Puffer Jacket, Navy, Outerwear (warm), cold only, 78.00 USD"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Rugged Rust and Navy",
+          "top": "p11 Rust Waffle Henley, Rust, cold only",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "Hanna Andersson Kids Puffer Jacket, Navy, Outerwear (warm), cold only, 78.00 USD"
+        }
+      ],
+      "ms": 1234,
+      "costUsd": 0.000539,
+      "usage": {
+        "inputTokens": 596,
+        "cachedTokens": 0,
+        "outputTokens": 260,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sneaker-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_shoes",
+        "missing_item",
+        "missing_shoes"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Playtime",
+          "top": "p5 Yellow Dino Short-Sleeve Tee, Yellow",
+          "bottom": "p22 Denim Pull-On Shorts, Medium Wash, hot only",
+          "setOrOnePiece": null,
+          "shoes": "Stride Rite Made2Play Sneaker, Grey, Shoes (shoes), any weather, 54.95 USD",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Autumn Adventure",
+          "top": "p11 Rust Waffle Henley, Rust, cold only",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "Stride Rite Made2Play Sneaker, Grey, Shoes (shoes), any weather, 54.95 USD",
+          "warmLayer": "p38 Fox Cardigan, Navy, cold only"
+        }
+      ],
+      "ms": 1142,
+      "costUsd": 0.00061875,
+      "usage": {
+        "inputTokens": 987,
+        "cachedTokens": 0,
+        "outputTokens": 248,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "jeans-fills-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "wrong_role",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Cold Weather Casual",
+          "top": "p11 Rust Waffle Henley, Rust, cold only",
+          "bottom": "Zara Slim Dark Jeans, Dark Wash, Pants (bottom), any weather, 29.90 USD",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "p38 Fox Cardigan, Navy, cold only"
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Polished Event Look",
+          "top": "p14 Blue Oxford Shirt, Light Blue",
+          "bottom": "Zara Slim Dark Jeans, Dark Wash, Pants (bottom), any weather, 29.90 USD",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers, Brown",
+          "warmLayer": "p45 Navy Velvet Vest, Navy"
+        }
+      ],
+      "ms": 1173,
+      "costUsd": 0.000587,
+      "usage": {
+        "inputTokens": 854,
+        "cachedTokens": 0,
+        "outputTokens": 249,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "exact-dup-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s1 At home",
+          "name": "Relaxed Navy Home Look",
+          "top": "Primary Navy Short-Sleeve Tee",
+          "bottom": "p21 Grey Knit Shorts",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Classic Navy and Khaki Casual",
+          "top": "Primary Navy Short-Sleeve Tee",
+          "bottom": "p23 Khaki Chino Shorts",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1400,
+      "costUsd": 0.00041975,
+      "usage": {
+        "inputTokens": 587,
+        "cachedTokens": 0,
+        "outputTokens": 182,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-cardigan",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_item"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Cold Weather Layering",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "Janie and Jack Navy Knit Cardigan, Navy, Sweaters (warm), cold only, 44.00 USD"
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Polished Event Ensemble",
+          "top": "p14 Blue Oxford Shirt, Light Blue",
+          "bottom": "p30 Khaki Chinos, Khaki",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers, Brown",
+          "warmLayer": "Janie and Jack Navy Knit Cardigan, Navy, Sweaters (warm), cold only, 44.00 USD"
+        }
+      ],
+      "ms": 1082,
+      "costUsd": 0.000595,
+      "usage": {
+        "inputTokens": 844,
+        "cachedTokens": 0,
+        "outputTokens": 256,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-tee",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Classic Summer Stroll",
+          "top": "Ralph Lauren Cotton Jersey Tee, White",
+          "bottom": "p22 Denim Pull-On Shorts, Medium Wash",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Relaxed Olive Look",
+          "top": "Ralph Lauren Cotton Jersey Tee, White",
+          "bottom": "p24 Olive Cargo Shorts, Olive",
+          "setOrOnePiece": null,
+          "shoes": "p48 Tan Sandals, Tan",
+          "warmLayer": null
+        }
+      ],
+      "ms": 2299,
+      "costUsd": 0.000414,
+      "usage": {
+        "inputTokens": 486,
+        "cachedTokens": 0,
+        "outputTokens": 195,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "over-budget-coat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "scenario_violation",
+        "scenario_violation",
+        "scenario_violation",
+        "missing_item",
+        "scenario_violation",
+        "scenario_violation",
+        "scenario_violation",
+        "missing_item"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "Cold outdoors",
+          "name": "Classic Casual Cold Weather",
+          "top": "p11 Rust Waffle Henley",
+          "bottom": "p26 Dark Wash Jeans",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots",
+          "warmLayer": "Patagonia Down Sweater Hoody"
+        },
+        {
+          "scenario": "Cold outdoors",
+          "name": "Layered Oxford Style",
+          "top": "p14 Blue Oxford Shirt",
+          "bottom": "p27 Loose Fit Black Jeans",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots",
+          "warmLayer": "Patagonia Down Sweater Hoody"
+        }
+      ],
+      "ms": 908,
+      "costUsd": 0.000437,
+      "usage": {
+        "inputTokens": 596,
+        "cachedTokens": 0,
+        "outputTokens": 192,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pullover-sweatshirt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_item"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Casual City Stroll",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "Gap Logo Pullover Hoodie, Grey, Sweaters (warm), cold only, 34.95 USD"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Weekend Coffee Run",
+          "top": "p1 Navy Short-Sleeve Tee, Navy",
+          "bottom": "p27 Loose Fit Black Jeans, Black",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": "Gap Logo Pullover Hoodie, Grey, Sweaters (warm), cold only, 34.95 USD"
+        }
+      ],
+      "ms": 1000,
+      "costUsd": 0.00052075,
+      "usage": {
+        "inputTokens": 595,
+        "cachedTokens": 0,
+        "outputTokens": 248,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "scenario_violation",
+        "missing_item",
+        "shape",
+        "missing_shoes",
+        "scenario_violation",
+        "missing_item",
+        "scenario_violation",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "At home",
+          "name": "Casual Home Play",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": "Primary Navy Knit Shorts, Navy, Shorts (bottom)",
+          "setOrOnePiece": null,
+          "shoes": null,
+          "warmLayer": null
+        },
+        {
+          "scenario": "Hot casual outing",
+          "name": "Summer Park Day",
+          "top": "p18 Navy Pique Polo, Navy",
+          "bottom": "Primary Navy Knit Shorts, Navy, Shorts (bottom)",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1478,
+      "costUsd": 0.000469,
+      "usage": {
+        "inputTokens": 760,
+        "cachedTokens": 0,
+        "outputTokens": 186,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "dup-overall",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Sunny Day Play",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": null,
+          "setOrOnePiece": "W Zara Denim Overall, Medium Wash",
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Cozy Park Adventure",
+          "top": "p10 Navy Stripe Long-Sleeve Tee, Navy/White",
+          "bottom": null,
+          "setOrOnePiece": "W Zara Denim Overall, Medium Wash",
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "p38 Fox Cardigan, Navy, cold only"
+        }
+      ],
+      "ms": 1263,
+      "costUsd": 0.00057225,
+      "usage": {
+        "inputTokens": 1011,
+        "cachedTokens": 0,
+        "outputTokens": 213,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "boots-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_shoes",
+        "missing_item",
+        "missing_shoes"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Cold Weather Casual",
+          "top": "p10 Navy Stripe Long-Sleeve Tee, Navy/White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "Zara Brown Lace-Up Boots, Brown, Shoes",
+          "warmLayer": "p39 Bear Cardigan, Oatmeal, cold only"
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Polished Event Look",
+          "top": "p14 Blue Oxford Shirt, Light Blue",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "Zara Brown Lace-Up Boots, Brown, Shoes",
+          "warmLayer": "p40 Cream Cable Cardigan, Cream, cold only"
+        }
+      ],
+      "ms": 1383,
+      "costUsd": 0.00057675,
+      "usage": {
+        "inputTokens": 933,
+        "cachedTokens": 0,
+        "outputTokens": 229,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "pajama-outing",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_base",
+        "missing_item",
+        "shape",
+        "missing_base"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Dino Playtime",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "Hanna Andersson Dino Pajama Set, Green",
+          "shoes": "p46 White Canvas Sneakers",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Dino Adventure",
+          "top": null,
+          "bottom": null,
+          "setOrOnePiece": "Hanna Andersson Dino Pajama Set, Green",
+          "shoes": "p47 Navy Velcro Sneakers",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1043,
+      "costUsd": 0.00042425,
+      "usage": {
+        "inputTokens": 647,
+        "cachedTokens": 0,
+        "outputTokens": 175,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "synthetic-polo",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "wrong_role",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Golf Casual",
+          "top": "Gap Synthetic Golf Polo, White",
+          "bottom": "p23 Khaki Chino Shorts, Khaki",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Polished Event Look",
+          "top": "Gap Synthetic Golf Polo, White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers, Brown",
+          "warmLayer": "p45 Navy Velvet Vest, Navy"
+        }
+      ],
+      "ms": 1069,
+      "costUsd": 0.00047625,
+      "usage": {
+        "inputTokens": 699,
+        "cachedTokens": 0,
+        "outputTokens": 201,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "rain-boots",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "missing_shoes",
+        "missing_item",
+        "missing_shoes"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Rainy Day",
+          "top": "p10 Navy Stripe Long-Sleeve Tee, Navy/White",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "Hunter Kids First Classic Rain Boots, Navy, Shoes (shoes), cold only, 60.00 USD",
+          "warmLayer": "p53 Yellow Rain Jacket, Yellow, cold only"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Cozy Forest Walk",
+          "top": "p11 Rust Waffle Henley, Rust, cold only",
+          "bottom": "p26 Dark Wash Jeans, Dark Wash",
+          "setOrOnePiece": null,
+          "shoes": "Hunter Kids First Classic Rain Boots, Navy, Shoes (shoes), cold only, 60.00 USD",
+          "warmLayer": "p39 Bear Cardigan, Oatmeal, cold only"
+        }
+      ],
+      "ms": 1093,
+      "costUsd": 0.000549,
+      "usage": {
+        "inputTokens": 654,
+        "cachedTokens": 0,
+        "outputTokens": 257,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "sun-hat",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Sunny Park Day",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": "p22 Denim Pull-On Shorts, Medium Wash, hot only",
+          "setOrOnePiece": null,
+          "shoes": "p48 Tan Sandals, Tan, hot only",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Beachside Stroll",
+          "top": "p15 White Linen Short-Sleeve Shirt, White, hot only",
+          "bottom": "p23 Khaki Chino Shorts, Khaki, hot only",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers, White",
+          "warmLayer": null
+        }
+      ],
+      "ms": 980,
+      "costUsd": 0.000489,
+      "usage": {
+        "inputTokens": 660,
+        "cachedTokens": 0,
+        "outputTokens": 216,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "event-blazer",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s4 Event",
+          "name": "Classic Navy Blazer Look",
+          "top": "p14 Blue Oxford Shirt",
+          "bottom": "p26 Dark Wash Jeans",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers",
+          "warmLayer": "p39 Bear Cardigan"
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Smart Casual Event Look",
+          "top": "p16 Green Plaid Poplin Shirt",
+          "bottom": "p30 Khaki Chinos",
+          "setOrOnePiece": null,
+          "shoes": "p46 White Canvas Sneakers",
+          "warmLayer": "p40 Cream Cable Cardigan"
+        }
+      ],
+      "ms": 1055,
+      "costUsd": 0.00044775,
+      "usage": {
+        "inputTokens": 603,
+        "cachedTokens": 0,
+        "outputTokens": 198,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "white-sneakers-alt",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Day Out",
+          "top": "p1 Navy Short-Sleeve Tee",
+          "bottom": "p22 Denim Pull-On Shorts",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Autumn Park Walk",
+          "top": "p10 Navy Stripe Long-Sleeve Tee",
+          "bottom": "p26 Dark Wash Jeans",
+          "setOrOnePiece": null,
+          "shoes": "W",
+          "warmLayer": "p38 Fox Cardigan"
+        }
+      ],
+      "ms": 1923,
+      "costUsd": 0.000592,
+      "usage": {
+        "inputTokens": 1264,
+        "cachedTokens": 0,
+        "outputTokens": 184,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "grey-fleece",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 2,
+      "looksIncludeTarget": 2,
+      "rejectReasons": [],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Casual Cold Weather",
+          "top": "p2 White Short-Sleeve Tee",
+          "bottom": "p26 Dark Wash Jeans",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots",
+          "warmLayer": "W"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Layered Texture Look",
+          "top": "p11 Rust Waffle Henley",
+          "bottom": "p27 Loose Fit Black Jeans",
+          "setOrOnePiece": null,
+          "shoes": "p47 Navy Velcro Sneakers",
+          "warmLayer": "W"
+        }
+      ],
+      "ms": 1149,
+      "costUsd": 0.00043125,
+      "usage": {
+        "inputTokens": 597,
+        "cachedTokens": 0,
+        "outputTokens": 188,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "linen-shorts",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s2 Hot casual outing",
+          "name": "Summer Breeze",
+          "top": "p15 White Linen Short-Sleeve Shirt, White, hot only",
+          "bottom": "Zara Linen Bermuda Shorts, Ecru, Shorts (bottom), hot only, 22.90 USD",
+          "setOrOnePiece": null,
+          "shoes": "p48 Tan Sandals, Tan, hot only",
+          "warmLayer": null
+        },
+        {
+          "scenario": "s4 Event",
+          "name": "Polished Linen",
+          "top": "p14 Blue Oxford Shirt, Light Blue",
+          "bottom": "Zara Linen Bermuda Shorts, Ecru, Shorts (bottom), hot only, 22.90 USD",
+          "setOrOnePiece": null,
+          "shoes": "p50 Brown Loafers, Brown",
+          "warmLayer": null
+        }
+      ],
+      "ms": 1979,
+      "costUsd": 0.00054825,
+      "usage": {
+        "inputTokens": 825,
+        "cachedTokens": 0,
+        "outputTokens": 228,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "blue-jeans-gap",
+      "ok": true,
+      "looksProposed": 2,
+      "looksValid": 0,
+      "looksIncludeTarget": 0,
+      "rejectReasons": [
+        "missing_item",
+        "shape",
+        "missing_item",
+        "shape"
+      ],
+      "rawLooks": [
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Classic Casual Cold Weather",
+          "top": "p2 White Short-Sleeve Tee, White",
+          "bottom": "Gap Pull-On Straight Jeans, Medium Wash, Pants",
+          "setOrOnePiece": null,
+          "shoes": "p49 Brown Chelsea Boots, Brown, cold only",
+          "warmLayer": "p38 Fox Cardigan, Navy, cold only"
+        },
+        {
+          "scenario": "s3 Cold outdoors",
+          "name": "Layered Oxford Look",
+          "top": "p14 Blue Oxford Shirt, Light Blue",
+          "bottom": "Gap Pull-On Straight Jeans, Medium Wash, Pants",
+          "setOrOnePiece": null,
+          "shoes": "p47 Navy Velcro Sneakers, Navy",
+          "warmLayer": "p41 Navy Zip Fleece, Navy, cold only"
+        }
+      ],
+      "ms": 1080,
+      "costUsd": 0.000494,
+      "usage": {
+        "inputTokens": 608,
+        "cachedTokens": 0,
+        "outputTokens": 228,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

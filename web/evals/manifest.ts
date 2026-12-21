@@ -7,6 +7,8 @@ import { buildSliceTags, explodeSliceKeys, type SliceTags } from '../src/lib/ai/
 import { intakeCases } from './fixtures/intake-cases.ts';
 import { watchCases } from './fixtures/watchlist-cases.ts';
 import { SCENARIO_IDS } from './fixtures/wardrobe.ts';
+import { outfitInputCases } from './fixtures/outfit-input-cases.ts';
+import { discoveryCases } from './fixtures/discovery-cases.ts';
 
 export interface EvalManifestEntry {
   id: string;
@@ -62,7 +64,7 @@ export function buildSyntheticEvalManifest(): EvalManifest {
         category: c.target.category,
         layer: c.target.layer,
         priceCents: c.target.priceCents,
-        recommendation: c.gold,
+        // No AI Buy / No buy verdict since the redesign (Dec 21).
       }),
     });
   }
@@ -81,6 +83,30 @@ export function buildSyntheticEvalManifest(): EvalManifest {
         job: 'build_outfits',
         occasion: slug.charAt(0).toUpperCase() + slug.slice(1),
         weather,
+      }),
+    });
+  }
+
+  // Generate outfits with explicit inputs (occasion, weather, item, count, note)
+  for (const c of outfitInputCases) {
+    entries.push({
+      id: `outfit-inputs:${c.id}`,
+      job: 'build_outfits',
+      slices: buildSliceTags({ job: 'build_outfits', occasion: SCENARIO_LABEL[c.scenarioId] ?? null, weather: c.weather }),
+    });
+  }
+
+  // Find items with explicit inputs (category, occasion, weather, budget, brands, note)
+  for (const c of discoveryCases) {
+    entries.push({
+      id: `discovery:${c.id}`,
+      job: 'discover_shopping',
+      slices: buildSliceTags({
+        job: 'discover_shopping',
+        occasion: c.scenarioName ?? null,
+        weather: c.weatherMode ?? null,
+        category: c.category ?? null,
+        priceCents: c.maxPriceCents ?? undefined,
       }),
     });
   }

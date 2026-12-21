@@ -135,6 +135,7 @@ export async function PATCH(
       nextUpdate.isRejected = true;
     }
   }
+  if (patch.reason !== undefined) nextUpdate.reason = patch.reason;
   if (patch.isRejected !== undefined) {
     nextUpdate.isRejected = patch.isRejected;
     if (patch.isRejected && existing.stage === 'watchlist' && patch.decision === undefined) {
@@ -198,28 +199,15 @@ export async function PATCH(
       .where(eq(outfitItems.itemId, id));
     const linkedIds = [...new Set(linkedEdges.map((e) => e.outfitId))];
     if (linkedIds.length) {
-      if (becameReturned) {
-        await db
-          .update(outfits)
-          .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
-          .where(
-            and(
-              eq(outfits.householdId, session.householdId),
-              inArray(outfits.id, linkedIds),
-            ),
-          );
-      } else {
-        await db
-          .update(outfits)
-          .set({ isRetired: true, updatedAt: new Date() })
-          .where(
-            and(
-              eq(outfits.householdId, session.householdId),
-              inArray(outfits.id, linkedIds),
-              eq(outfits.isLocked, false),
-            ),
-          );
-      }
+      await db
+        .update(outfits)
+        .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(outfits.householdId, session.householdId),
+            inArray(outfits.id, linkedIds),
+          ),
+        );
     }
   }
 
@@ -232,11 +220,11 @@ export async function PATCH(
       becamePassed ||
       (existing.stage === 'watchlist' && patch.decision === 'Liked')
     ) {
-      const latestJudgment = await latestOutputForSubject({
-        householdId: session.householdId,
-        kind: 'judgment',
-        itemId: id,
-      });
+      // Redesign: watched items have no AI verdict. A Find items pick carries the decision instead;
+      // older items keep their judgment output.
+      const latestJudgment =
+        (await latestOutputForSubject({ householdId: session.householdId, kind: 'pick', itemId: id })) ??
+        (await latestOutputForSubject({ householdId: session.householdId, kind: 'judgment', itemId: id }));
       if (latestJudgment) {
         const eventType = boughtFromWatchlist ? 'bought' : becamePassed ? 'passed' : 'liked';
         await recordFeedbackEvent({
