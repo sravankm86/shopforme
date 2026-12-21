@@ -35,6 +35,7 @@ import {
   recordAiRun,
   recordFeedbackEvent,
   resolveJobRollout,
+  linkOutputToItem,
   watchlistInputHash,
   type AiTrigger,
 } from '@/lib/ai/telemetry';
@@ -1240,6 +1241,7 @@ export const discoverShoppingJob = inngest.createFunction(
           createdIds.push(created.id);
 
           if (pick.pickOutputId) {
+            await linkOutputToItem({ outputId: pick.pickOutputId, itemId: created.id, householdId, userId });
             await recordFeedbackEvent({
               outputId: pick.pickOutputId,
               householdId,

@@ -97,3 +97,19 @@ test('scorecard and correlation queries only reference columns defined by v_metr
   assert.doesNotMatch(corrSrc, /SUM\(agreed_count\)/);
   assert.match(scorecardSrc, /FROM v_metric_tryon_runs/);
 });
+
+test('redesign migration adds Find items keep, hide and moved columns without dropping old ones', () => {
+  const redesignSql = loadViewSql('schema/migrations/eval_loop_redesign.sql');
+  const cols = viewColumnsFromSql(redesignSql, 'v_metric_discover_shopping');
+  for (const col of ['checked_count', 'valid_count', 'invalid_count', 'seen_picks', 'saved_seen_picks', 'save_rate',
+    'kept_seen_picks', 'hidden_seen_picks', 'moved_to_wardrobe_picks', 'keep_rate', 'hide_rate', 'prompt_version', 'weather', 'category', 'user_id', 'week']) {
+    assert.ok(cols.has(col), `Column "${col}" missing from redesigned v_metric_discover_shopping`);
+  }
+});
+
+test('weekly correlation no longer reads the retired watchlist verdict view', () => {
+  const corrSrc = readFileSync(join(here, '..', '..', 'inngest', 'eval-loop-jobs.ts'), 'utf8');
+  assert.doesNotMatch(corrSrc, /FROM v_metric_watchlist_judge/);
+  assert.doesNotMatch(corrSrc, /watchlist_wrong_buy|watchlist_missed_buy/);
+  assert.match(corrSrc, /FROM v_metric_discover_shopping/);
+});

@@ -234,11 +234,11 @@ export async function PATCH(
       becamePassed ||
       (existing.stage === 'watchlist' && patch.decision === 'Liked')
     ) {
-      const latestJudgment = await latestOutputForSubject({
-        householdId: session.householdId,
-        kind: 'judgment',
-        itemId: id,
-      });
+      // Redesign: watched items have no AI verdict. A Find items pick carries the decision instead;
+      // older items keep their judgment output.
+      const latestJudgment =
+        (await latestOutputForSubject({ householdId: session.householdId, kind: 'pick', itemId: id })) ??
+        (await latestOutputForSubject({ householdId: session.householdId, kind: 'judgment', itemId: id }));
       if (latestJudgment) {
         const eventType = boughtFromWatchlist ? 'bought' : becamePassed ? 'passed' : 'liked';
         await recordFeedbackEvent({

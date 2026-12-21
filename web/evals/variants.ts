@@ -37,6 +37,8 @@ export const intakeVariants = {
   },
 };
 
+export interface OutfitInputs { weather?: 'Hot' | 'Cold' | null; anchorItemId?: string | null; count?: number; note?: string | null }
+
 export interface OutfitRun {
   firstPass: CandidateOutfits['outfits'];
   firstGate: ReturnType<typeof preflightCandidates>;
@@ -89,6 +91,32 @@ export const outfitVariants = {
       firstPass: decoded as CandidateOutfits['outfits'], firstGate: gate, repaired: false,
       accepted: gate.accepted.map((a) => ({ scenarioId: a.outfit.scenarioId, name: decoded[a.index].name, items: a.outfit.items })),
       finalRejected: gate.rejected, meter: m,
+    };
+  },
+  /** v3 = production (outfits-v3): explicit occasion, weather, optional anchor item, count and note. */
+  async v3(input: OutfitContextInput, cfg: RunCfg, opts: OutfitInputs = {}): Promise<OutfitRun & { anchorBlockedReason: string | null; droppedForMissingAnchor: number }> {
+    const m = meter();
+    const p = outfitPromptV2(input, { perScenario: input.targetScenarioId ? 5 : 3, count: opts.count, weather: opts.weather ?? null, anchorItemId: opts.anchorItemId ?? null, note: opts.note ?? null });
+    const slugById = new Map(input.scenarios.map((s) => [s.id, s.slug]));
+    const bandById = new Map(input.scenarios.map((s) => [s.id, s.weatherBand]));
+    if (!p.requested) {
+      const empty = preflightCandidates(input.guardItems, input.guardOutfits, [], outfitPromptV1(input).ctx.caps);
+      return { firstPass: [], firstGate: empty, repaired: false, accepted: [], finalRejected: [], meter: m, anchorBlockedReason: p.anchorBlockedReason ?? null, droppedForMissingAnchor: 0 };
+    }
+    const first = await generateJson({ model: cfg.model, thinking: cfg.thinking, schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+    add(m, first);
+    const decoded = decodeOutfitsV2(first.object, p) as CandidateOutfits['outfits'];
+    // Same as production: drop looks without the anchor, then gate with the requested weather band.
+    const kept = opts.anchorItemId ? decoded.filter((c) => c.items.some((e) => e.itemId === opts.anchorItemId)) : decoded;
+    const gate = preflightCandidates(input.guardItems, input.guardOutfits, kept.map((c) => {
+      const band = opts.weather ?? bandById.get(c.scenarioId);
+      return { scenarioId: c.scenarioId, scenarioSlug: slugById.get(c.scenarioId), weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All', items: c.items } as GuardOutfit;
+    }), outfitPromptV1(input).ctx.caps);
+    return {
+      firstPass: kept, firstGate: gate, repaired: false,
+      accepted: gate.accepted.map((a) => ({ scenarioId: a.outfit.scenarioId, name: kept[a.index].name, items: a.outfit.items })),
+      finalRejected: gate.rejected, meter: m,
+      anchorBlockedReason: p.anchorBlockedReason ?? null, droppedForMissingAnchor: decoded.length - kept.length,
     };
   },
 };

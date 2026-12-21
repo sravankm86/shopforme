@@ -9,6 +9,8 @@ import { verifyProductLink } from '../src/lib/ai/links.ts';
 import * as W from './fixtures/wardrobe.ts';
 import { intakeCases } from './fixtures/intake-cases.ts';
 import { watchCases, watchTargetId } from './fixtures/watchlist-cases.ts';
+import { outfitInputCases, anchorIdOf } from './fixtures/outfit-input-cases.ts';
+import { discoveryCases } from './fixtures/discovery-cases.ts';
 import { checkLook } from './checks.ts';
 import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
 import type { GuardItem } from '../src/lib/validation.ts';
@@ -157,6 +159,70 @@ async function evalOutfits(run: PlanRun) {
   return { summary, rows };
 }
 
+// ── Generate outfits with explicit inputs (occasion, weather, item, count, note) ──
+async function evalOutfitInputs(run: PlanRun) {
+  const cfg: RunCfg = { model: run.model, thinking: run.thinking };
+  const reps = run.repeats ?? 1;
+  const jobs = outfitInputCases.flatMap((c) => Array.from({ length: reps }, () => c));
+  const byId = new Map(W.items.map((i) => [i.id, i]));
+  const scById = new Map(W.scenarios.map((s) => [s.id, s]));
+  const nameOf = (id: string) => byId.get(id)?.shortName ?? id;
+  const rows = await pool(jobs, 2, async (c) => {
+    const t0 = Date.now();
+    try {
+      const anchorItemId = anchorIdOf(c);
+      const r = await outfitVariants.v3(outfitInput(c.scenarioId), cfg, { weather: c.weather, anchorItemId, count: c.count, note: c.note ?? null });
+      const sc = scById.get(c.scenarioId)!;
+      const looks = r.accepted.map((a) => {
+        const names = a.items.map((e) => nameOf(e.itemId));
+        const pieces = a.items.map((e) => byId.get(e.itemId)).filter((x): x is NonNullable<typeof x> => !!x);
+        const chk = checkLook(a.items, sc.slug, c.weather, byId);
+        return {
+          names,
+          hasAnchor: !anchorItemId || a.items.some((e) => e.itemId === anchorItemId),
+          weatherFit: pieces.every((p) => p.weatherMode === 'All' || p.weatherMode === c.weather),
+          rightOccasion: a.scenarioId === c.scenarioId,
+          excludedOk: !(c.mustExclude ?? []).some((n) => names.includes(n)) && !pieces.some((p) => (c.mustExcludeCategory ?? []).includes(p.category)),
+          allOk: (c.mustIncludeInAll ?? []).every((n) => names.includes(n)),
+          ...chk,
+        };
+      });
+      const someOk = (c.mustIncludeInSome ?? []).every((n) => looks.some((l) => l.names.includes(n)));
+      const noteFollowed = c.note ? someOk && looks.every((l) => l.excludedOk && l.allOk) && looks.length > 0 : null;
+      const blockedOk = c.expectBlocked ? looks.length === 0 && !!r.anchorBlockedReason : null;
+      const countMet = c.expectBlocked ? null : looks.length >= Math.min(c.count, 3);
+      return {
+        id: c.id, ok: true as const, looks, accepted: looks.length, requested: c.count,
+        anchorBlockedReason: r.anchorBlockedReason, droppedForMissingAnchor: r.droppedForMissingAnchor,
+        gateRejected: r.firstGate.rejected.map((x) => x.reasons.map((w) => w.split(':')[0]).join('+')),
+        noteFollowed, blockedOk, countMet,
+        ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage,
+      };
+    } catch (e) {
+      return { id: c.id, ok: false as const, ms: Date.now() - t0, ...errInfo(e) };
+    }
+  });
+  const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
+  const looks = good.flatMap((r) => r.looks);
+  const rate = (xs: (boolean | null)[]) => { const v = xs.filter((x): x is boolean => x !== null); return pct(v.filter(Boolean).length, v.length); };
+  const summary = {
+    runs: rows.length,
+    successRate: pct(good.length, rows.length),
+    anchorInEveryLook: pct(looks.filter((l) => l.hasAnchor).length, looks.length),
+    weatherFitRate: pct(looks.filter((l) => l.weatherFit).length, looks.length),
+    rightOccasionRate: pct(looks.filter((l) => l.rightOccasion).length, looks.length),
+    noteFollowedRate: rate(good.map((r) => r.noteFollowed)),
+    blockedHandledRate: rate(good.map((r) => r.blockedOk)),
+    countMetRate: rate(good.map((r) => r.countMet)),
+    tastePassRate: pct(looks.filter((l) => l.hard.length === 0).length, looks.length),
+    avgLooks: Math.round((10 * looks.length) / (good.length || 1)) / 10,
+    misses: good.filter((r) => r.noteFollowed === false || r.blockedOk === false || r.countMet === false || r.looks.some((l) => !l.hasAnchor || !l.weatherFit)).map((r) => r.id),
+    avgCostUsd: rows.reduce((n, r) => n + (r.costUsd ?? 0), 0) / rows.length,
+    avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
+  };
+  return { summary, rows };
+}
+
 // ── Watchlist outfits (no AI verdict, no gaps) ─────────────────────────────
 async function evalWatchlist(run: PlanRun) {
   const variant = watchlistVariants[run.variant as keyof typeof watchlistVariants];
@@ -233,7 +299,7 @@ async function evalDiscovery(run: PlanRun) {
           brand: p.brandName, name: p.name, category: p.category, priceCents: p.priceCents, url: p.productUrl,
           urlVerdict: url, inBudget: p.priceCents !== null && p.priceCents <= cap,
           preferredBrand: W.brands.some((b) => norm(b) === norm(p.brandName)),
-          fitsGap: p.category === 'Outerwear' || p.category === 'Shoes' || /jean|denim/i.test(p.name),
+          thinCategory: p.category === 'Outerwear' || p.category === 'Shoes' || p.category === 'Pants',
         };
       }));
       return { ok: true as const, picks, sources: r.sources.length, ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage, searchText: r.searchText.slice(0, 3000) };
@@ -254,7 +320,53 @@ async function evalDiscovery(run: PlanRun) {
     workingLinkRate: pct(checkable.filter((p) => p.urlVerdict.verdict === 'ok').length, checkable.length),
     inBudgetRate: pct(picks.filter((p) => p.inBudget).length, picks.length),
     preferredBrandRate: pct(picks.filter((p) => p.preferredBrand).length, picks.length),
-    fitsGapRate: pct(picks.filter((p) => p.fitsGap).length, picks.length),
+    thinCategoryRate: pct(picks.filter((p) => p.thinCategory).length, picks.length),
+    avgCostUsd: rows.reduce((n, r) => n + (r.costUsd ?? 0), 0) / rows.length,
+    avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
+  };
+  return { summary, rows };
+}
+
+// ── Find items with explicit inputs (hard filters must hold on every pick) ──
+async function evalDiscoveryInputs(run: PlanRun) {
+  const cfg: RunCfg = { model: run.model, thinking: run.thinking };
+  const reps = run.repeats ?? 1;
+  const jobs = discoveryCases.flatMap((c) => Array.from({ length: reps }, () => c));
+  const rows = await pool(jobs, 1, async (c) => {
+    const t0 = Date.now();
+    try {
+      const brands = c.brands?.length ? c.brands : W.brands;
+      const r = await discoveryVariantsV2.v2({
+        brands, budgetRules: W.budgetRules, scenarioSlugs: W.scenarios.map((s) => s.slug),
+        category: c.category ?? null, scenarioName: c.scenarioName ?? null, weatherMode: c.weatherMode ?? null,
+        maxPriceCents: c.maxPriceCents ?? null, note: c.note ?? null,
+        thinCategories: c.category ? undefined : [{ category: 'Outerwear', count: 0 }, { category: 'Shoes', count: 1 }],
+      }, cfg);
+      const picks = r.picks.map((p) => ({
+        brand: p.brandName, name: p.name, category: p.category, priceCents: p.priceCents, url: p.productUrl,
+        categoryOk: !c.category || p.category === c.category,
+        priceOk: c.maxPriceCents == null || (p.priceCents !== null && p.priceCents <= c.maxPriceCents),
+        brandOk: !c.brands?.length || c.brands.some((b) => norm(b) === norm(p.brandName)),
+        weatherOk: !c.weatherMode || c.weatherMode === 'All' || p.weatherMode === 'All' || p.weatherMode === c.weatherMode,
+      }));
+      return { id: c.id, ok: true as const, rawPicks: r.rawPicks, picks, ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage };
+    } catch (e) {
+      return { id: c.id, ok: false as const, ms: Date.now() - t0, ...errInfo(e) };
+    }
+  });
+  const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
+  const picks = good.flatMap((r) => r.picks);
+  const summary = {
+    runs: rows.length,
+    successRate: pct(good.length, rows.length),
+    avgPicksAfterLinkCheck: Math.round((10 * picks.length) / (good.length || 1)) / 10,
+    keptAfterLinkCheckRate: pct(picks.length, good.reduce((n, r) => n + Math.min(3, r.rawPicks), 0)),
+    hardFilterPassRate: pct(picks.filter((p) => p.categoryOk && p.priceOk && p.brandOk).length, picks.length),
+    categoryOkRate: pct(picks.filter((p) => p.categoryOk).length, picks.length),
+    priceOkRate: pct(picks.filter((p) => p.priceOk).length, picks.length),
+    brandOkRate: pct(picks.filter((p) => p.brandOk).length, picks.length),
+    weatherOkRate: pct(picks.filter((p) => p.weatherOk).length, picks.length),
+    emptyRuns: good.filter((r) => r.picks.length === 0).map((r) => r.id),
     avgCostUsd: rows.reduce((n, r) => n + (r.costUsd ?? 0), 0) / rows.length,
     avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
   };
@@ -342,8 +454,10 @@ async function main() {
     try {
       out = run.feature === 'intake' ? await evalIntake(run)
         : run.feature === 'outfits' ? await evalOutfits(run)
+        : run.feature === 'outfit-inputs' ? await evalOutfitInputs(run)
         : run.feature === 'watchlist' ? await evalWatchlist(run)
         : run.feature === 'discovery' ? await evalDiscovery(run)
+        : run.feature === 'discovery-inputs' ? await evalDiscoveryInputs(run)
         : run.feature === 'models' ? await evalModels()
         : run.feature === 'probe' ? await evalProbe(run)
         : run.feature === 'tryon-quality' ? await evalTryonQuality(run)

@@ -27,11 +27,12 @@ import { PROMPT_VERSIONS, classifyLinkCheck } from '@/lib/ai/telemetry-core';
 import { generateJson, toGeminiSchema } from '@/lib/ai/gemini';
 import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
 import {
+  buildDiscoveryPromptByVersion,
   buildIntakePromptByVersion,
   buildOutfitPromptByVersion,
   buildWatchlistPromptByVersion,
 } from '@/lib/ai/prompt-registry';
-import { codeOnly } from '@/lib/ai/prompts';
+import { DiscoveryPicksSchemaV2, codeOnly } from '@/lib/ai/prompts';
 import { preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from '@/lib/validation';
 import { getObjectBuffer } from '@/lib/r2';
 
@@ -275,31 +276,8 @@ export const evalHarvestJob = inngest.createFunction(
                 ? { ...(ev.runInputSnapshot as Record<string, unknown>) }
                 : {};
 
-            if (ev.kind === 'judgment' && ev.recommendation === 'Buy' && ev.event === 'passed') {
-              candidates.push({
-                priority: 10,
-                sourceKind: 'watchlist_wrong_buy',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
-                goldLabel: { recommendation: 'No buy', reasons: ev.reasons },
-                notes: 'Wrong Buy: model recommended Buy, user passed.',
-              });
-            } else if (ev.kind === 'judgment' && ev.recommendation === 'No buy' && (ev.event === 'bought' || ev.event === 'liked')) {
-              candidates.push({
-                priority: 20,
-                sourceKind: 'watchlist_missed_buy',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
-                goldLabel: { recommendation: 'Buy', outcome: ev.event },
-                notes: `Missed Buy: model recommended No buy, user ${ev.event}.`,
-              });
-            } else if (ev.kind === 'tryon_image' && ev.event === 'fix_requested') {
+            // Watchlist Buy / No buy verdicts are retired (Dec 21): the human decides Keep or Hide.
+            if (ev.kind === 'tryon_image' && ev.event === 'fix_requested') {
               const nv = (ev.newValue ?? {}) as { note?: string };
               candidates.push({
                 priority: 25,
@@ -336,6 +314,20 @@ export const evalHarvestJob = inngest.createFunction(
                 inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
                 goldLabel: { outcome: ev.event, reasons: ev.reasons, editedTo: ev.newValue },
                 notes: `Look ${ev.event} by user.`,
+              });
+            } else if (ev.kind === 'pick' && ev.event === 'passed') {
+              // Find items pick the user hid: replay the same search and check it isn't suggested again.
+              const av = (ev.aiValue ?? {}) as { brandName?: string; name?: string };
+              candidates.push({
+                priority: 45,
+                sourceKind: 'discover_pick_hidden',
+                job: ev.job,
+                outputId: ev.outputId,
+                eventId: ev.eventId,
+                sliceTags,
+                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
+                goldLabel: { avoid: { brandName: av.brandName ?? '', name: av.name ?? '' }, reasons: ev.reasons },
+                notes: 'Find items pick hidden by the user.',
               });
             } else if (ev.kind === 'pick' && ev.event === 'link_checked') {
               const nv = (ev.newValue ?? {}) as { result?: string };
@@ -440,8 +432,19 @@ export const evalRunJob = inngest.createFunction(
           if (c.job === 'easy_intake') {
             // Compare ONLY the single corrected fieldName against gold.correctedValue
             const rawInput = typeof snap.rawInput === 'string' ? snap.rawInput : '';
-            if (!rawInput) {
-              throw new Error('Missing rawInput in harvested intake snapshot');
+            const photoMediaId = typeof snap.photoMediaId === 'string' ? snap.photoMediaId : null;
+            if (!rawInput && !photoMediaId) {
+              throw new Error('Missing rawInput and photo in harvested intake snapshot');
+            }
+            // Easy Add from a photo (redesign): send the same photo again.
+            let inlineImages: { mimeType: string; data: string }[] | undefined;
+            if (photoMediaId) {
+              const [asset] = await withTenantContext(data.householdId, data.userId, (tx) =>
+                tx.select().from(mediaAssets).where(eq(mediaAssets.id, photoMediaId)).limit(1),
+              );
+              if (!asset || asset.storageUrl.startsWith('http')) throw new Error('Easy Add photo not found in R2');
+              const img = await getObjectBuffer(asset.storageUrl);
+              inlineImages = [{ mimeType: img.mimeType, data: img.buffer.toString('base64') }];
             }
             const p = buildIntakePromptByVersion(promptVersion, {
               stage: (snap.stage === 'owned' ? 'owned' : 'watchlist'),
@@ -450,7 +453,7 @@ export const evalRunJob = inngest.createFunction(
               scenarios: Array.isArray(snap.scenarios) ? (snap.scenarios as { slug: string; name: string }[]) : [],
               knownBrands: Array.isArray(snap.knownBrands) ? (snap.knownBrands as string[]) : [],
             });
-            const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
+            const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt, inlineImages });
             const norm = p.normalize(r.object) as unknown as Record<string, unknown>;
             inputTokens = r.usage.inputTokens;
             outputTokens = r.usage.outputTokens;
@@ -491,10 +494,16 @@ export const evalRunJob = inngest.createFunction(
                 })
               : [];
             const validLooks = decodedLooks.filter((l) => l.items.length >= 2 && !l.items.some((e) => e.itemId.startsWith('unknown:'))).length;
-            passed = lookCount >= 2 && validLooks >= 2;
-            score = Math.min(2, validLooks) / 2;
-            dimensionScores = { lookCount, validLooks };
-            outputSnapshot = { lookCount, validLooks };
+            const rejectedSig = [...new Set(((snap.aiValue as { items?: { itemId: string }[] } | undefined)?.items ?? []).map((e) => e.itemId))].sort().join('|');
+            const reproducedRejected = rejectedSig.length > 0 && decodedLooks.some(
+              (l) => [...new Set(l.items.map((e) => e.itemId))].sort().join('|') === rejectedSig,
+            );
+            const occasionOk = !scenarioId || decodedLooks.every((l) => l.scenarioId === scenarioId);
+            const targetOk = decodedLooks.every((l) => l.items.some((e) => e.itemId === target.id));
+            passed = lookCount >= 2 && validLooks >= 2 && !reproducedRejected && occasionOk && targetOk;
+            score = (Math.min(2, validLooks) / 2) * (reproducedRejected || !occasionOk || !targetOk ? 0.5 : 1);
+            dimensionScores = { lookCount, validLooks, reproducedRejected, occasionOk, targetOk };
+            outputSnapshot = { lookCount, validLooks, reproducedRejected, occasionOk, targetOk };
           } else if (c.job === 'build_outfits') {
             // No structureIssues AND the rejected composition is not reproduced
             const guardItems = (Array.isArray(snap.guardItems) ? snap.guardItems : []) as GuardItem[];
@@ -516,6 +525,13 @@ export const evalRunJob = inngest.createFunction(
               repeatCapOverall: 5,
               repeatExemptCats: ['Shoes'],
               policies: policiesList,
+            }, {
+              // Replay the user's Generate outfits inputs (redesign): weather, item that must be in every look, count, note.
+              weather: snap.weather === 'Hot' || snap.weather === 'Cold' ? snap.weather : null,
+              anchorItemId: typeof snap.anchorItemId === 'string' ? snap.anchorItemId : null,
+              count: typeof snap.count === 'number' ? snap.count : undefined,
+              note: typeof snap.note === 'string' ? snap.note : null,
+              perScenario: 3,
             });
             const r = await generateJson({ model, schema: p.schema, system: p.system, prompt: p.prompt });
             inputTokens = r.usage.inputTokens;
@@ -536,10 +552,19 @@ export const evalRunJob = inngest.createFunction(
               (o) => [...new Set(o.items.map((e) => e.itemId))].sort().join('|') === rejectedSig,
             );
             const gate = preflightCandidates(guardItems, [], decoded, { overall: 5, perScenario: {}, exemptCategories: ['Shoes'] });
-            passed = decoded.length > 0 && badStructure === 0 && !reproducedRejected;
+            const anchorId = typeof snap.anchorItemId === 'string' ? snap.anchorItemId : null;
+            const wantWeather = snap.weather === 'Hot' || snap.weather === 'Cold' ? (snap.weather as 'Hot' | 'Cold') : null;
+            const anchorOk = !anchorId || decoded.every((o) => o.items.some((e) => e.itemId === anchorId));
+            const weatherOk = !wantWeather || decoded.every((o) =>
+              o.items.every((e) => {
+                const w = itemById.get(e.itemId)?.weatherMode;
+                return !w || w === 'All' || w === wantWeather;
+              }),
+            );
+            passed = decoded.length > 0 && badStructure === 0 && !reproducedRejected && anchorOk && weatherOk;
             score = passed ? 1 : 0;
-            dimensionScores = { generated: decoded.length, badStructure, reproducedRejected, accepted: gate.accepted.length };
-            outputSnapshot = { decodedCount: decoded.length, badStructure, reproducedRejected };
+            dimensionScores = { generated: decoded.length, badStructure, reproducedRejected, anchorOk, weatherOk, accepted: gate.accepted.length };
+            outputSnapshot = { decodedCount: decoded.length, badStructure, reproducedRejected, anchorOk, weatherOk };
           } else if (c.job === 'generate_tryon') {
             // Vision judge checks whether the fix note / tags issue is fixed
             const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -591,16 +616,54 @@ export const evalRunJob = inngest.createFunction(
             dimensionScores = parsed;
             outputSnapshot = parsed;
           } else if (c.job === 'discover_shopping') {
-            // Re-check link validity deterministically
-            const aiVal = (snap.aiValue ?? {}) as { url?: string; brandName?: string; name?: string; price?: number | null };
-            const resolved = aiVal.url ? await resolveRedirect(aiVal.url) : null;
-            const link = await verifyProductLink(resolved, aiVal.brandName ?? '', aiVal.name ?? '');
-            const expectedCents = typeof aiVal.price === 'number' ? Math.round(aiVal.price * 100) : null;
-            const classified = classifyLinkCheck(link.verdict, expectedCents, link.snapshot?.facts);
-            passed = classified.result === 'valid';
-            score = passed ? 1 : 0;
-            dimensionScores = { linkResult: classified.result, observedPriceCents: classified.observedPriceCents };
-            outputSnapshot = { verdict: link.verdict, classified };
+            // Replay the search with the same Find inputs, then check every pick deterministically:
+            // working product link, hard filters (category, max price, brands) and no repeat of a hidden pick.
+            const searchModel = data.model ?? process.env.GEMINI_SEARCH_MODEL ?? 'gemini-3-flash-preview';
+            const brands = (Array.isArray(snap.brands) ? snap.brands : []) as string[];
+            const category = typeof snap.category === 'string' ? snap.category : null;
+            const maxPriceCents = typeof snap.maxPriceCents === 'number' ? snap.maxPriceCents : null;
+            const prompt = !data.promptVersion && typeof snap.prompt === 'string' && snap.prompt
+              ? snap.prompt
+              : buildDiscoveryPromptByVersion(promptVersion, {
+                  brands,
+                  budgetRules: (Array.isArray(snap.budgetRules) ? snap.budgetRules : []) as unknown[],
+                  scenarioSlugs: [],
+                  category,
+                  weatherMode: snap.weatherMode === 'Hot' || snap.weatherMode === 'Cold' || snap.weatherMode === 'All' ? snap.weatherMode : null,
+                  maxPriceCents,
+                  note: typeof snap.note === 'string' ? snap.note : null,
+                  thinCategories: (Array.isArray(snap.thinCategories) ? snap.thinCategories : []) as { category: string; count: number }[],
+                }).prompt;
+            const r = await generateJson({ model: searchModel, search: true, schema: DiscoveryPicksSchemaV2, prompt });
+            inputTokens = r.usage.inputTokens;
+            outputTokens = r.usage.outputTokens;
+            thinkingTokens = r.usage.thoughtTokens;
+            cost = r.costUsd;
+            const avoid = (gold.avoid ?? null) as { brandName?: string; name?: string } | null;
+            const low = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            const checkedPicks = [];
+            for (const pk of r.object.picks.slice(0, 3)) {
+              const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;
+              const link = await verifyProductLink(resolved, pk.brandName, pk.name);
+              const cents = pk.price === null ? null : Math.round(pk.price * 100);
+              const classified = classifyLinkCheck(link.verdict, cents, link.snapshot?.facts);
+              checkedPicks.push({
+                brand: pk.brandName,
+                name: pk.name,
+                link: classified.result,
+                categoryOk: !category || pk.category === category,
+                priceOk: maxPriceCents === null || (cents !== null && cents <= maxPriceCents),
+                brandOk: !brands.length || brands.some((b) => low(b) === low(pk.brandName)),
+                repeatsHidden: !!avoid?.name && low(pk.brandName) === low(avoid.brandName) && (low(pk.name).includes(low(avoid.name)) || low(avoid.name).includes(low(pk.name))),
+              });
+            }
+            const linksOk = checkedPicks.filter((x) => x.link === 'valid' || x.link === 'blocked').length;
+            const filtersOk = checkedPicks.every((x) => x.categoryOk && x.priceOk && x.brandOk);
+            const repeatsHidden = checkedPicks.some((x) => x.repeatsHidden);
+            passed = checkedPicks.length > 0 && linksOk === checkedPicks.length && filtersOk && !repeatsHidden;
+            score = checkedPicks.length ? (linksOk / checkedPicks.length) * (filtersOk ? 1 : 0.5) * (repeatsHidden ? 0 : 1) : 0;
+            dimensionScores = { picks: checkedPicks.length, linksOk, filtersOk, repeatsHidden };
+            outputSnapshot = { picks: checkedPicks };
           }
 
           if (passed) passedCount += 1;
@@ -694,7 +757,7 @@ export const evalCorrelationJob = inngest.createFunction(
             }
           }
 
-          const [intakeProd, outfitProd, watchProd, tryonProd] = await Promise.all([
+          const [intakeProd, outfitProd, watchProd, tryonProd, discoverProd] = await Promise.all([
             tx.execute(sql`
               SELECT prompt_version, weather, category,
                      SUM(filled_count)::int AS total,
@@ -709,14 +772,17 @@ export const evalCorrelationJob = inngest.createFunction(
                      (SUM(seen_looks) - SUM(rejected_looks))::int AS ok
                 FROM v_metric_build_outfits
                WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+                 AND job = 'build_outfits'
                GROUP BY prompt_version, occasion, weather
             `),
+            // Watchlist (redesign): no AI verdict; the 2 looks per watched item are scored like any look (seen, not hidden).
             tx.execute(sql`
               SELECT prompt_version, occasion, weather, category,
-                     SUM(decided_judgments)::int AS total,
-                     SUM(agree_count)::int AS ok
-                FROM v_metric_watchlist_judge
+                     SUM(seen_looks)::int AS total,
+                     (SUM(seen_looks) - SUM(rejected_looks))::int AS ok
+                FROM v_metric_build_outfits
                WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+                 AND job = 'judge_watchlist'
                GROUP BY prompt_version, occasion, weather, category
             `),
             tx.execute(sql`
@@ -726,6 +792,15 @@ export const evalCorrelationJob = inngest.createFunction(
                 FROM v_metric_tryon
                WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
                GROUP BY prompt_version, category
+            `),
+            // Find items: picks whose product link checked valid, out of picks checked.
+            tx.execute(sql`
+              SELECT prompt_version, weather, category,
+                     SUM(checked_count)::int AS total,
+                     SUM(valid_count)::int AS ok
+                FROM v_metric_discover_shopping
+               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+               GROUP BY prompt_version, weather, category
             `),
           ]);
 
@@ -743,6 +818,7 @@ export const evalCorrelationJob = inngest.createFunction(
             ['build_outfits', outfitProd.rows],
             ['judge_watchlist', watchProd.rows],
             ['generate_tryon', tryonProd.rows],
+            ['discover_shopping', discoverProd.rows],
           ] as const) {
             for (const r of rows as Record<string, unknown>[]) {
               const pv = String(r.prompt_version ?? 'unknown');
