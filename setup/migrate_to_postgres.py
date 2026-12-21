@@ -257,6 +257,7 @@ def transform_base(base_id, base_name, tables_by_name):
     scenarios = []
     scenario_by_airtable = {}
     scenario_lookup = {}  # (uid_or_None, lower_name) -> scenario_id
+    item_occasion_lookup = collections.defaultdict(list)  # generic legacy occasion -> all active exact-scope scenarios
     used_slugs = set()
     for r in tables_by_name.get("Dressing Scenarios", []):
         f = r.get("fields", {})
@@ -305,6 +306,8 @@ def transform_base(base_id, base_name, tables_by_name):
             "airtable_id": r["id"],
         })
         scenario_by_airtable[r["id"]] = sid
+        if is_active and not archived:
+            item_occasion_lookup[(uid, occ.lower())].append(sid)
         if (uid, occ.lower()) not in scenario_lookup or (kind == "Standing" and is_active and not archived):
             scenario_lookup[(uid, occ.lower())] = sid
         scenario_lookup[(uid, name.lower())] = sid
@@ -314,6 +317,25 @@ def transform_base(base_id, base_name, tables_by_name):
             return None
         key = str(occ_name).strip().lower()
         return scenario_lookup.get((uid, key)) or scenario_lookup.get((None, key))
+
+    def resolve_item_scenarios(uid, occ_name):
+        # A legacy multi-select occasion is a broad tag, not a single scenario.
+        # Expand it to every active matching sub-scenario in the same scope.
+        # Keep exact-title/historical fallback consistent with single-link resolution.
+        if not occ_name:
+            return []
+        key = str(occ_name).strip().lower()
+        matches = item_occasion_lookup.get((uid, key))
+        if matches:
+            return list(dict.fromkeys(matches))
+        exact = resolve_scenario(uid, occ_name)
+        if exact:
+            if uid is not None and (uid, key) not in scenario_lookup:
+                shared = item_occasion_lookup.get((None, key))
+                if shared:
+                    return list(dict.fromkeys(shared))
+            return [exact]
+        return []
 
     # 3. Unified Items (My Wardrobe + Shopping Shortlist; collapse promoted pairs!)
     watchlist_by_id = {r["id"]: r for r in tables_by_name.get("Shopping Shortlist", [])}
@@ -397,10 +419,11 @@ def transform_base(base_id, base_name, tables_by_name):
         if len(owners) > 1:
             for owner_uid in owners:
                 item_owners.append({"item_id": iid, "user_id": owner_uid})
-        for occ_name in f.get("Scenario preference") or []:
-            sid = resolve_scenario(uid, occ_name)
-            if sid:
-                item_scenarios.append({"item_id": iid, "scenario_id": sid})
+        for sid in dict.fromkeys(
+            sid for occ_name in f.get("Scenario preference") or []
+            for sid in resolve_item_scenarios(uid, occ_name)
+        ):
+            item_scenarios.append({"item_id": iid, "scenario_id": sid})
         for idx, att in enumerate(f.get("Photos") or []):
             if att.get("url"):
                 media_assets.append({
@@ -475,10 +498,11 @@ def transform_base(base_id, base_name, tables_by_name):
             "airtable_wardrobe_id": None,
             "airtable_watchlist_id": r["id"],
         })
-        for occ_name in f.get("Scenario preference") or []:
-            sid = resolve_scenario(uid, occ_name)
-            if sid:
-                item_scenarios.append({"item_id": iid, "scenario_id": sid})
+        for sid in dict.fromkeys(
+            sid for occ_name in f.get("Scenario preference") or []
+            for sid in resolve_item_scenarios(uid, occ_name)
+        ):
+            item_scenarios.append({"item_id": iid, "scenario_id": sid})
         for idx, att in enumerate(f.get("Images") or []):
             if att.get("url"):
                 media_assets.append({

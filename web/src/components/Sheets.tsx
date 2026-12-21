@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Field } from './ItemDetailsEditor';
+import { manualOutfitPieceIssue } from '../lib/manual-outfit-validation';
 import { runDelayed, statusLabel, canCancelQueuedRun, visibleSheetBounds } from './ui-model';
 import {
   BagIcon,
@@ -400,11 +401,10 @@ export function OutfitEditorSheet({
   );
 
   const chosenScenario=activeScenarios.find(s=>s.id===scenarioId);
-  const compatible=(i:ItemRecord)=>i.scenarioIds.includes(scenarioId)&&(chosenScenario?.weatherBand==='Both'||i.weatherMode==='All'||i.weatherMode===chosenScenario?.weatherBand);
+  const pieceIssues=edges.map(e=>({edge:e,issue:manualOutfitPieceIssue(itemById.get(e.itemId),chosenScenario,e.role)})).filter(e=>e.issue);
+  const issueById=new Map(pieceIssues.map(({edge,issue})=>[edge.itemId,issue]));
   const pickerItems = ownedEligible.filter((i) => {
-    if(!compatible(i))return false;
-    if (addingRole === 'warm' && i.layer !== 'Warm') return false;
-    if (addingRole === 'base' && i.layer === 'Warm') return false;
+    if(!addingRole || manualOutfitPieceIssue(i,chosenScenario,addingRole))return false;
     if (catFilter !== 'All' && i.category !== catFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -423,10 +423,12 @@ export function OutfitEditorSheet({
   ];
 
   function removeItem(itemId: string) {
+    setError(null);
     setEdges((prev) => prev.filter((e) => e.itemId !== itemId));
   }
 
   function addItem(item: ItemRecord, role: 'base' | 'warm') {
+    setError(null);
     setEdges((prev) => {
       if (prev.some((e) => e.itemId === item.id)) return prev;
       return [...prev, { itemId: item.id, role }];
@@ -504,6 +506,7 @@ export function OutfitEditorSheet({
                     {it.weatherMode === 'Hot' && <SunIcon size={12} className="shrink-0" />}
                     {it.weatherMode === 'Cold' && <SnowflakeIcon size={12} className="shrink-0" />}
                   </div>
+                  {issueById.get(it.id)&&<p className="mt-1 text-xs text-[var(--caution)]">{issueById.get(it.id)}</p>}
                 </div>
                 <button
                   type="button"
@@ -523,16 +526,15 @@ export function OutfitEditorSheet({
   }
 
   async function handleSave() {
-    if (!scenarioId) {
-      setError('Pick an occasion');
+    if (!chosenScenario) {
+      setError('Pick an active occasion');
       return;
     }
     if (!edges.length) {
       setError('Add at least one item');
       return;
     }
-    const invalid=edges.filter(e=>{const i=itemById.get(e.itemId);return !i||!compatible(i)||i.status!=='Kept'||i.isRejected});
-    if(invalid.length){setError('Some pieces are not confirmed or tagged for this occasion. Choose compatible pieces.');return;}
+    if(pieceIssues.length){setError('Resolve the highlighted piece'+(pieceIssues.length===1?'':'s')+' before saving.');return;}
     setBusy(true);
     setError(null);
     try {
@@ -655,7 +657,8 @@ export function OutfitEditorSheet({
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => setScenarioId(s.id)}
+                  onClick={() => {setError(null);setScenarioId(s.id)}}
+                  aria-pressed={scenarioId===s.id}
                   className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
                     scenarioId === s.id
                       ? 'bg-[var(--ink)] text-[var(--bg)]'
@@ -673,6 +676,7 @@ export function OutfitEditorSheet({
           {/* Current layers */}
           {renderLayerSection('base', 'Base', baseItems)}
           {renderLayerSection('warm', 'Warm', warmItems)}
+          {pieceIssues.filter(({edge})=>!itemById.has(edge.itemId)).map(({edge,issue})=><div key={edge.itemId} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] p-3"><p className="text-xs text-[var(--caution)]">{issue}</p><button type="button" className="ui-button" onClick={()=>removeItem(edge.itemId)}>Remove unavailable piece</button></div>)}
 
 
         </div>

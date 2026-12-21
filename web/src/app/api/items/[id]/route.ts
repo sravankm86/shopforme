@@ -161,14 +161,14 @@ export async function PATCH(
     }
   }
 
-  if (existing.userId && (patch.stage || patch.status || patch.decision !== undefined || patch.isRejected !== undefined)) {
+  if (existing.userId && (patch.stage || patch.status || patch.decision !== undefined || patch.isRejected !== undefined || patch.scenarioIds !== undefined)) {
     await db.insert(activityLog).values({
       householdId: session.householdId,
       userId: existing.userId,
       kind: 'decision',
       status: 'logged',
       title: `Updated item: ${updated.name}`,
-      body: [patch.stage, patch.status, patch.decision].filter(Boolean).join(' · '),
+      body: [patch.stage, patch.status, patch.decision, patch.scenarioIds !== undefined ? 'Occasions updated' : null].filter(Boolean).join(' · '),
       itemId: id,
       triggerSource: 'pwa',
       payload: { patch },
