@@ -40,6 +40,13 @@ import {
   type OutfitExecutionMode,
   type OutfitModelSlot,
 } from '@/lib/ai/outfit-compare';
+import {
+  rerankAndSelectOutfits,
+  resolveTasteRunArm,
+  type ItemStyleTags,
+  type TasteItemInput,
+} from '@/lib/ai/taste';
+import { loadTasteContextForGenerate, rebuildUserTasteInDb } from '@/lib/ai/taste-db';
 import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
@@ -1328,6 +1335,16 @@ export const buildOutfitsJob = inngest.createFunction(
           defaultModel: getModelName('style'),
           seedKey: runId,
         });
+        const tasteArm = resolveTasteRunArm(runId);
+        const tasteCtx =
+          tasteArm === 'on'
+            ? await loadTasteContextForGenerate({
+                householdId,
+                userId,
+                scenarioIds: targetScenarios.map((s) => s.id),
+              })
+            : null;
+        const promptCount = count ? (tasteArm === 'on' ? count + 2 : count) : undefined;
         const p = buildOutfitPromptByVersion(
           rollout.promptVersion,
           {
@@ -1342,10 +1359,17 @@ export const buildOutfitsJob = inngest.createFunction(
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
             policies: ctx.policies,
+            ...(tasteCtx
+              ? {
+                  tasteLines: tasteCtx.promptLines,
+                  recentKeptExamples: tasteCtx.recentKept,
+                  recentHiddenExamples: tasteCtx.recentHidden,
+                }
+              : {}),
           },
           {
             perScenario: scenarioId ? 5 : 3,
-            count: count ?? undefined,
+            count: promptCount,
             weather,
             anchorItemId,
             note: note?.trim() || null,
@@ -1473,12 +1497,47 @@ export const buildOutfitsJob = inngest.createFunction(
           caps,
         );
 
+        const tasteItemMap = new Map<string, TasteItemInput>(
+          ctx.items.map((it) => [
+            it.id,
+            {
+              id: it.id,
+              name: it.name,
+              shortName: it.shortName,
+              category: it.category,
+              layer: it.layer,
+              color: it.color,
+              notes: it.notes,
+              styleTags: (it.styleTags as Partial<ItemStyleTags> | null) ?? null,
+            },
+          ]),
+        );
+        const targetCount = count ?? p.requested;
+        const reranked =
+          tasteArm === 'on' && tasteCtx && gate.accepted.length > 0
+            ? rerankAndSelectOutfits(
+                gate.accepted.map((acc) => ({
+                  ...acc,
+                  items: acc.outfit.items,
+                  scenarioId: acc.outfit.scenarioId,
+                })),
+                targetCount,
+                tasteItemMap,
+                tasteCtx.allLines,
+                {
+                  scenarioSlug: scenarioId ? scById.get(scenarioId)?.slug : null,
+                  weather,
+                },
+              ).selected
+            : gate.accepted.map((acc) => ({ candidate: { ...acc, items: acc.outfit.items, scenarioId: acc.outfit.scenarioId }, score: 0, explore: false }));
+
         const insertedIds: string[] = [];
-        if (gate.accepted.length > 0) {
-          const startNumber = await allocateOutfitNumbers(userId, gate.accepted.length);
+        if (reranked.length > 0) {
+          const startNumber = await allocateOutfitNumbers(userId, reranked.length);
           const db = getDb();
           let offset = 0;
-          for (const acc of gate.accepted) {
+          for (const entry of reranked) {
+            const acc = entry.candidate;
             const meta = candidateMeta[acc.index];
             const outfitNum = startNumber + offset++;
             const [created] = await db
@@ -1526,7 +1585,12 @@ export const buildOutfitsJob = inngest.createFunction(
               outfitId: created.id,
               anchorItemId,
               source: 'build_outfits',
-              aiValue: { name: created.name, items: [...uniqueEdges.values()] },
+              aiValue: {
+                name: created.name,
+                items: [...uniqueEdges.values()],
+                tasteProfile: tasteArm,
+                ...(entry.explore ? { explore: true } : {}),
+              },
               occasion: sc?.name ?? null,
               weather: weather ?? (baseModes.size === 1 ? [...baseModes][0] : 'All'),
               category: leadItem?.category ?? null,
@@ -3077,6 +3141,19 @@ export const checkWorkerConnection = inngest.createFunction(
   },
 );
 
+export const rebuildTasteJob = inngest.createFunction(
+  {
+    id: 'rebuild-taste',
+    debounce: { key: 'event.data.userId', period: '10m' },
+    retries: 1,
+  },
+  { event: 'wardrobe/taste.rebuild' },
+  async ({ event, step }) => {
+    const { householdId, userId } = event.data as { householdId: string; userId: string };
+    return step.run('rebuild-user-taste', () => rebuildUserTasteInDb(householdId, userId));
+  },
+);
+
 export const functions = [
   easyIntakeJob,
   buildOutfitsJob,
@@ -3084,6 +3161,7 @@ export const functions = [
   discoverShoppingJob,
   generateTryonJob,
   checkWorkerConnection,
+  rebuildTasteJob,
   ...evalLoopFunctions,
 ];
 

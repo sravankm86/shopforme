@@ -2,6 +2,7 @@ import {
   boolean,
   char,
   date,
+  doublePrecision,
   integer,
   jsonb,
   pgEnum,
@@ -129,6 +130,7 @@ export const items = pgTable('items', {
   rejectReason: text('reject_reason').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
   notes: text('notes').default('').notNull(),
+  styleTags: jsonb('style_tags'),
   collageCrop: text('collage_crop'),
   collageCutoutUrl: text('collage_cutout_url'),
   airtableWardrobeId: text('airtable_wardrobe_id').unique(),
@@ -180,6 +182,7 @@ export const policies = pgTable('policies', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   kind: policyKindEnum('kind').notNull(),
   status: policyStatusEnum('status').default('active').notNull(),
+  scope: text('scope').default('styling').notNull(),
   title: text('title').default('').notNull(),
   statement: text('statement').notNull(),
   scenarioId: uuid('scenario_id').references(() => scenarios.id, { onDelete: 'set null' }),
@@ -301,6 +304,7 @@ export const feedbackEvents = pgTable('feedback_events', {
   reasons: text('reasons').array().default([]).notNull(),
   newValue: jsonb('new_value'),
   surface: text('surface').default('pwa').notNull(),
+  learnable: text('learnable'), // 'full' | 'finicky' | null
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -391,3 +395,22 @@ export const tryonGradingSets = pgTable('tryon_grading_sets', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   gradedAt: timestamp('graded_at', { withTimezone: true }),
 });
+
+export const learnedTaste = pgTable('learned_taste', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  featureKey: text('feature_key').notNull(),
+  statement: text('statement').notNull(),
+  direction: text('direction').notNull(), // '+' | '-'
+  alpha: doublePrecision('alpha').default(1).notNull(),
+  beta: doublePrecision('beta').default(1).notNull(),
+  nEff: doublePrecision('n_eff').default(0).notNull(),
+  confidence: doublePrecision('confidence').default(0).notNull(),
+  lowConfidence: boolean('low_confidence').default(false).notNull(),
+  status: text('status').default('active').notNull(), // 'active' | 'fading' | 'expired'
+  evidence: jsonb('evidence').default({}).notNull(),
+  override: text('override').default('none').notNull(), // 'none' | 'confirmed' | 'rejected'
+  overrideAt: timestamp('override_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex('uq_learned_taste_user_feature').on(t.householdId, t.userId, t.featureKey)]);

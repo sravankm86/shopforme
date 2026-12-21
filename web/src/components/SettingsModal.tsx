@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Overlay } from './StylistUI';
+import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
 import { occasionLabel, occasionContext } from './occasion-groups';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
@@ -342,6 +343,8 @@ export function SettingsModal({
               </div>
             </div>
           </details>
+
+          <LearnedTasteSection userId={activeMember.id} />
 
           {/* SCENARIOS */}
           <details className="settings-section"><summary className="mrow">Occasions</summary>

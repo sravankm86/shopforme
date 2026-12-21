@@ -107,7 +107,7 @@ export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismat
 
 export const PROMPT_VERSIONS = {
   easy_intake: 'intake-v2',
-  build_outfits: 'outfits-v3',
+  build_outfits: 'outfits-v4',
   judge_watchlist: 'watchlist-v4',
   discover_shopping: 'discovery-v3',
   generate_tryon: 'tryon-v2.1',
