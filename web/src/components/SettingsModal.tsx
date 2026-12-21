@@ -23,7 +23,8 @@ export function SettingsModal({
   onRefresh,
   onSignOut,
   onOpenTasks,
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareAvailable = false,
   tryonGradingAvailable = false,
 }: {
   authEmail: string;
@@ -35,15 +36,18 @@ export function SettingsModal({
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
   onOpenTasks?: () => void;
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareAvailable?: boolean;
   tryonGradingAvailable?: boolean;
 }) {
   
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
   const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
-  // REMOVE WITH TRYON_BLIND_GRADING
-  const [tryonGradingEnabled, setTryonGradingEnabled] = useState(Boolean(activeMember.tryonGradingEnabled));
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  const [aiCompareEnabled, setAiCompareEnabled] = useState(
+    Boolean(activeMember.aiCompareEnabled ?? activeMember.tryonGradingEnabled),
+  );
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
@@ -266,26 +270,26 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                {/* REMOVE WITH TRYON_BLIND_GRADING */}
-                {tryonGradingAvailable && (
+                {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
+                {(aiCompareAvailable || tryonGradingAvailable) && (
                   <label
                     className="flex items-start justify-between gap-3 rounded-lg border border-[var(--line)] p-3"
                     style={{ cursor: busy ? 'not-allowed' : 'pointer' }}
                   >
                     <div>
-                      <div className="text-sm font-semibold">Compare try-on models</div>
-                      <div className="text-xs opacity-70">Each Try on makes 4 images to grade.</div>
+                      <div className="text-sm font-semibold">Compare models</div>
+                      <div className="text-xs opacity-70">Try on makes 4 images to grade. Generate outfits makes twice the looks.</div>
                     </div>
                     <input
                       type="checkbox"
-                      checked={tryonGradingEnabled}
+                      checked={aiCompareEnabled}
                       disabled={busy}
                       onChange={(e) => {
                         const next = e.target.checked;
-                        setTryonGradingEnabled(next);
+                        setAiCompareEnabled(next);
                         void saveMemberSettings(
-                          { tryonGradingEnabled: next },
-                          next ? 'Model comparison turned on.' : 'Classic Try on restored.',
+                          { aiCompareEnabled: next },
+                          next ? 'Model comparison turned on.' : 'Classic mode restored.',
                         );
                       }}
                       style={{ marginTop: 2, width: 18, height: 18 }}

@@ -28,6 +28,14 @@ import {
   type TryonExecutionMode,
   type TryonModelKey,
 } from '@/lib/ai/tryon-grading';
+// REMOVE WITH OUTFIT_COMPARE_MODELS
+import {
+  getOutfitCompareModels,
+  mergeAndDedupeCompareLooks,
+  seededShuffle,
+  type OutfitExecutionMode,
+  type OutfitModelSlot,
+} from '@/lib/ai/outfit-compare';
 import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
@@ -835,6 +843,9 @@ export const buildOutfitsJob = inngest.createFunction(
       anchorItemId = null,
       count = null,
       note = '',
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      outfitMode: eventOutfitMode,
+      outfitCompareCapHit = false,
     } = event.data as {
       runId: string;
       householdId: string;
@@ -844,11 +855,414 @@ export const buildOutfitsJob = inngest.createFunction(
       anchorItemId?: string | null;
       count?: 3 | 5 | 10 | null;
       note?: string;
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      outfitMode?: OutfitExecutionMode;
+      outfitCompareCapHit?: boolean;
     };
 
     try {
-      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'build_outfits', getModelName('style')));
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      const isCompareMode = eventOutfitMode === 'compare';
+      const claimed = await step.run('mark-running', () =>
+        claimQueuedRun(runId, householdId, userId, 'build_outfits', isCompareMode ? 'compare' : getModelName('style')),
+      );
       if (!claimed) return { skipped: 'Task no longer queued' };
+
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      if (isCompareMode) {
+        const compareGroupId = runId;
+        const compareModels = getOutfitCompareModels();
+        const triggerSource: AiTrigger = (event.data as { trigger?: AiTrigger }).trigger ?? 'user';
+
+        const prep = await step.run('prepare-compare-plan', async () => {
+          const ctx = await loadWardrobeContext(householdId, userId);
+          const targetScenarios = ctx.scenarios.filter((s) => s.isActive && (!scenarioId || s.id === scenarioId));
+          if (!targetScenarios.length) {
+            throw new Error('No active scenarios available to build outfits.');
+          }
+          const ownedEligible = ctx.guardItems.filter(
+            (i) => i.stage === 'owned' && !i.isRejected && (i.status === '' || i.status === 'Kept'),
+          );
+          if (!ownedEligible.length) {
+            throw new Error('No confirmed wardrobe pieces are available. Add and confirm pieces before generating outfits.');
+          }
+          const rollout = await resolveJobRollout({
+            householdId,
+            userId,
+            job: 'build_outfits',
+            defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
+            defaultModel: getModelName('style'),
+            seedKey: runId,
+          });
+          const p = buildOutfitPromptByVersion(
+            rollout.promptVersion,
+            {
+              guardItems: ctx.guardItems,
+              shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
+              guardOutfits: ctx.guardOutfits,
+              scenarios: ctx.scenarios,
+              targetScenarioId: scenarioId ?? null,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+              repeatCapOverall: ctx.user.repeatCapOverall,
+              repeatExemptCats: ctx.user.repeatExemptCats,
+              policies: ctx.policies,
+            },
+            {
+              perScenario: scenarioId ? 5 : 3,
+              count: count ?? undefined,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+            },
+          );
+          if (!p.requested) {
+            const msg = p.anchorBlockedReason || 'Every occasion already has its target number of looks.';
+            await markRunStatus(runId, 'partial', {
+              body: msg,
+              modelName: 'compare',
+              payload: { createdOutfitIds: [], rejectedCount: 0, outfitMode: 'compare', ...(anchorItemId ? { anchorItemId } : {}) },
+            });
+            return { skipped: true as const, promptVersion: rollout.promptVersion, requested: 0, anchorBlockedReason: p.anchorBlockedReason ?? null };
+          }
+          return {
+            skipped: false as const,
+            promptVersion: rollout.promptVersion,
+            requested: p.requested,
+            anchorBlockedReason: p.anchorBlockedReason ?? null,
+          };
+        });
+
+        if (prep.skipped) return { createdCount: 0, rejectedCount: 0 };
+
+        const runOneModel = async (slot: OutfitModelSlot, modelName: string) => {
+          const ctx = await loadWardrobeContext(householdId, userId);
+          const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
+          const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
+          const caps = {
+            overall: ctx.user.repeatCapOverall,
+            perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
+            exemptCategories: ctx.user.repeatExemptCats,
+          };
+          const p = buildOutfitPromptByVersion(
+            prep.promptVersion,
+            {
+              guardItems: ctx.guardItems,
+              shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
+              guardOutfits: ctx.guardOutfits,
+              scenarios: ctx.scenarios,
+              targetScenarioId: scenarioId ?? null,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+              repeatCapOverall: ctx.user.repeatCapOverall,
+              repeatExemptCats: ctx.user.repeatExemptCats,
+              policies: ctx.policies,
+            },
+            {
+              perScenario: scenarioId ? 5 : 3,
+              count: count ?? undefined,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+            },
+          );
+          const baseSnap = {
+            outfitMode: 'compare' as const,
+            compareGroupId,
+            modelSlot: slot,
+            targetScenarioId: scenarioId ?? null,
+            weather,
+            anchorItemId,
+            count,
+            note: note?.trim() || null,
+            scenarios: ctx.scenarios
+              .filter((s) => s.isActive)
+              .map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
+            policies: ctx.policies.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
+            catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
+            guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
+          };
+
+          const t0 = Date.now();
+          try {
+            const gen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: p.prompt });
+            const latencyMs = Date.now() - t0;
+            let totalIn = logTokens(gen.usage).inputTokens;
+            let totalOut = logTokens(gen.usage).outputTokens;
+
+            const rawCandidates = p.decode(gen.object as never);
+            const anchorFiltered = anchorItemId
+              ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
+              : rawCandidates;
+            const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
+
+            const noteCatalog = ctx.items
+              .filter((it) => it.stage === 'owned' && !it.isRejected && it.status === 'Kept')
+              .map((it) => ({
+                id: it.id,
+                name: it.name,
+                shortName: it.shortName,
+                brandName: it.brandName,
+                category: it.category,
+                layer: it.layer,
+                color: it.color,
+                notes: it.notes,
+              }));
+            const noteConstraints = extractCheckableNoteConstraints(note, noteCatalog);
+            const hasCheckableNote = noteConstraints.mustIncludeAll.length > 0 || noteConstraints.excludedIds.size > 0;
+
+            let candidateMeta = hasCheckableNote
+              ? anchorFiltered.filter((c) => candidateMatchesNoteConstraints(c, noteConstraints).ok)
+              : anchorFiltered;
+
+            if (hasCheckableNote && candidateMeta.length < p.requested) {
+              const itemLabelById = (id: string) => itemLookup.get(id)?.shortName || itemLookup.get(id)?.name || id;
+              const mustDesc = noteConstraints.mustIncludeAll
+                .map((req) => `"${req.label}" (use one of: ${[...req.itemIds].slice(0, 6).map(itemLabelById).join(', ')})`)
+                .join('; ');
+              const exclDesc = noteConstraints.excludedIds.size
+                ? `Do NOT use: ${[...noteConstraints.excludedIds].slice(0, 8).map(itemLabelById).join(', ')}.`
+                : '';
+              const retryPrompt = [
+                p.prompt,
+                `CORRECTION: Your previous outfits missed the required user note ("${note.trim()}").`,
+                mustDesc ? `EVERY outfit MUST include: ${mustDesc}.` : '',
+                exclDesc,
+                `Return ${p.requested} compliant outfits now.`,
+              ]
+                .filter(Boolean)
+                .join('\n\n');
+              try {
+                const retryGen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: retryPrompt });
+                const rt = logTokens(retryGen.usage);
+                totalIn += rt.inputTokens;
+                totalOut += rt.outputTokens;
+                const retryDecoded = p.decode(retryGen.object as never);
+                const retryValid = retryDecoded.filter(
+                  (c) =>
+                    (!anchorItemId || c.items.some((e) => e.itemId === anchorItemId)) &&
+                    candidateMatchesNoteConstraints(c, noteConstraints).ok,
+                );
+                if (retryValid.length > 0) candidateMeta = [...candidateMeta, ...retryValid];
+              } catch {
+                // Keep first-pass valid candidates if retry fails
+              }
+            }
+
+            // Gated strictly against existing looks only (never the other model's looks).
+            const gate = preflightCandidates(
+              ctx.guardItems,
+              ctx.guardOutfits,
+              candidateMeta.map((c) => {
+                const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
+                return {
+                  scenarioId: c.scenarioId,
+                  scenarioSlug: scById.get(c.scenarioId)?.slug,
+                  weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
+                  items: c.items,
+                };
+              }),
+              caps,
+            );
+
+            const rejectedCount = gate.rejected.length + droppedForMissingAnchor;
+            const aiRunId = await recordAiRun({
+              job: 'build_outfits',
+              householdId,
+              userId,
+              trigger: triggerSource,
+              model: modelName,
+              promptVersion: p.version,
+              usage: gen.usage,
+              costUsd: gen.costUsd,
+              latencyMs,
+              status: 'ok',
+              inputSnapshot: { ...baseSnap, rejectedCount },
+            });
+
+            const accepted = gate.accepted.map((acc) => {
+              const meta = candidateMeta[acc.index];
+              const uniqueEdges = new Map<string, { itemId: string; role: Role }>();
+              for (const e of acc.outfit.items) uniqueEdges.set(`${e.role}:${e.itemId}`, e);
+              return {
+                model: modelName,
+                aiRunId,
+                items: [...uniqueEdges.values()],
+                payload: {
+                  scenarioId: acc.outfit.scenarioId,
+                  name: meta?.name?.trim() || '',
+                },
+              };
+            });
+
+            return {
+              ok: true as const,
+              slot,
+              model: modelName,
+              aiRunId,
+              inputTokens: totalIn,
+              outputTokens: totalOut,
+              costUsd: gen.costUsd,
+              rejectedCount,
+              rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
+              accepted,
+            };
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const aiRunId = await recordAiRun({
+              job: 'build_outfits',
+              householdId,
+              userId,
+              trigger: triggerSource,
+              model: modelName,
+              promptVersion: p.version,
+              usage: emptyUsage(),
+              costUsd: 0,
+              latencyMs: Date.now() - t0,
+              status: 'failed',
+              error: msg.slice(0, 500),
+              inputSnapshot: baseSnap,
+            });
+            return {
+              ok: false as const,
+              slot,
+              model: modelName,
+              aiRunId,
+              inputTokens: 0,
+              outputTokens: 0,
+              costUsd: 0,
+              rejectedCount: 0,
+              rejectedReasons: [] as string[],
+              accepted: [] as {
+                model: string;
+                aiRunId: string | null;
+                items: { itemId: string; role: Role }[];
+                payload: { scenarioId: string; name: string };
+              }[],
+            };
+          }
+        };
+
+        // Two separate Inngest steps in parallel so one slow/failed call never blocks the other.
+        const [resA, resB] = await Promise.all([
+          step.run('generate-model-a', () => runOneModel('A', compareModels.A)),
+          step.run('generate-model-b', () => runOneModel('B', compareModels.B)),
+        ]);
+
+        return await step.run('merge-and-save-compare-outfits', async () => {
+          const merged = mergeAndDedupeCompareLooks(resA.accepted, resB.accepted);
+          const shuffled = seededShuffle(merged, compareGroupId);
+          const insertedIds: string[] = [];
+
+          if (shuffled.length > 0) {
+            const ctx = await loadWardrobeContext(householdId, userId);
+            const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
+            const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
+            const startNumber = await allocateOutfitNumbers(userId, shuffled.length);
+            const db = getDb();
+
+            let offset = 0;
+            for (const entry of shuffled) {
+              const outfitNum = startNumber + offset++;
+              const itemsForLook = entry.items ?? [];
+              const uniqueEdges = new Map<string, { itemId: string; role: Role }>();
+              for (const e of itemsForLook) uniqueEdges.set(`${e.role}:${e.itemId}`, { itemId: e.itemId, role: e.role as Role });
+
+              const [created] = await db
+                .insert(outfits)
+                .values({
+                  householdId,
+                  userId,
+                  scenarioId: entry.payload.scenarioId,
+                  outfitNumber: outfitNum,
+                  name: entry.payload.name || `AI Look #${outfitNum}`,
+                  lastUpdatedBy: 'AI',
+                })
+                .returning();
+
+              await db.insert(outfitItems).values(
+                [...uniqueEdges.values()].map((e) => ({
+                  outfitId: created.id,
+                  itemId: e.itemId,
+                  role: e.role,
+                })),
+              );
+              insertedIds.push(created.id);
+
+              const sc = scById.get(entry.payload.scenarioId);
+              const baseModes = new Set(
+                [...uniqueEdges.values()]
+                  .filter((e) => e.role === 'base')
+                  .map((e) => itemLookup.get(e.itemId)?.weatherMode)
+                  .filter((w): w is 'Hot' | 'Cold' => w === 'Hot' || w === 'Cold'),
+              );
+              const lookItems = [...uniqueEdges.values()]
+                .map((e) => itemLookup.get(e.itemId))
+                .filter((x): x is NonNullable<typeof x> => Boolean(x));
+              const leadItem = lookItems[0];
+              const maxPriceCents = lookItems.reduce<number | null>((acc, it) => {
+                if (it.priceCents === null) return acc;
+                return acc === null ? it.priceCents : Math.max(acc, it.priceCents);
+              }, null);
+
+              await recordAiOutput({
+                runId: entry.aiRunId,
+                householdId,
+                userId,
+                job: 'build_outfits',
+                kind: 'look',
+                outfitId: created.id,
+                anchorItemId,
+                source: 'build_outfits',
+                checkFlags: entry.checkFlags,
+                aiValue: {
+                  name: created.name,
+                  items: [...uniqueEdges.values()],
+                  compareGroupId,
+                  modelSlot: entry.slot,
+                },
+                occasion: sc?.name ?? null,
+                weather: weather ?? (baseModes.size === 1 ? [...baseModes][0] : 'All'),
+                category: leadItem?.category ?? null,
+                layer: leadItem?.layer ?? null,
+                priceBand: priceBand(maxPriceCents),
+                patternType: lookItems.some((it) => inferPatternType(`${it.name} ${it.color} ${it.notes}`) === 'print')
+                  ? 'print'
+                  : 'plain',
+              });
+            }
+          }
+
+          const totalIn = resA.inputTokens + resB.inputTokens;
+          const totalOut = resA.outputTokens + resB.outputTokens;
+          const totalFiltered = resA.rejectedCount + resB.rejectedCount;
+          const bodyMsg = insertedIds.length > 0
+            ? `Created ${insertedIds.length} outfits.`
+            : 'No new outfits could be created within your rules.';
+
+          await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
+            body: bodyMsg,
+            modelName: 'compare',
+            inputTokens: totalIn,
+            outputTokens: totalOut,
+            payload: {
+              createdOutfitIds: insertedIds,
+              createdCount: insertedIds.length,
+              requestedCount: prep.requested * 2,
+              rejectedCount: totalFiltered,
+              outfitMode: 'compare',
+              compareGroupId,
+              ...(anchorItemId ? { anchorItemId } : {}),
+              ...(weather ? { weather } : {}),
+              ...(count ? { count } : {}),
+            },
+          });
+
+          return { createdCount: insertedIds.length, rejectedCount: totalFiltered };
+        });
+      }
 
       const result = await step.run('generate-and-validate-outfits', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
@@ -1090,13 +1504,17 @@ export const buildOutfitsJob = inngest.createFunction(
 
         const totalFiltered = gate.rejected.length + droppedForMissingAnchor;
         const requestedCount = p.requested;
-        const bodyMsg = formatBuildOutfitsDoneMessage({
+        const baseBodyMsg = formatBuildOutfitsDoneMessage({
           createdCount: insertedIds.length,
           requestedCount,
           rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
           anchorItemId,
           anchorBlockedReason: p.anchorBlockedReason,
         });
+        // REMOVE WITH OUTFIT_COMPARE_MODELS
+        const bodyMsg = outfitCompareCapHit
+          ? `${baseBodyMsg} Daily compare cap reached; ran classic mode.`
+          : baseBodyMsg;
 
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,

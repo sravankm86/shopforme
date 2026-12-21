@@ -71,7 +71,8 @@ export interface MemberRecord {
   repeatCapOverall: number;
   repeatExemptCats: GarmentCategory[];
   tryonMode: string;
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareEnabled?: boolean;
   tryonGradingEnabled?: boolean;
   homeLocation: string;
   sizes: Record<string, unknown>[];
@@ -245,7 +246,8 @@ export interface WardrobePayload {
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
   seenPickIds?: string[];
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareAvailable?: boolean;
   tryonGradingAvailable?: boolean;
   openGradingSets?: ClientGradingSet[];
 }

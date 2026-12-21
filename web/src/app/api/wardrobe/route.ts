@@ -24,6 +24,8 @@ import {
   toClientOpenGradingSet,
   type StoredGradingCandidate,
 } from '@/lib/ai/tryon-grading';
+// REMOVE WITH OUTFIT_COMPARE_MODELS
+import { isOutfitCompareKillSwitchOn } from '@/lib/ai/outfit-compare';
 import { requireAppSession, unauthorized } from '@/lib/session';
 
 export async function GET(req: NextRequest) {
@@ -234,11 +236,12 @@ export async function GET(req: NextRequest) {
     uiVersion,
   );
 
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
   const tryonGradingAvailable = isTryonGradingAvailable();
-  const userGradingEnabled = Boolean((activeUser as { tryonGradingEnabled?: boolean }).tryonGradingEnabled);
+  const aiCompareAvailable = tryonGradingAvailable || isOutfitCompareKillSwitchOn();
+  const userCompareEnabled = Boolean((activeUser as { aiCompareEnabled?: boolean }).aiCompareEnabled);
   const openGradingSets =
-    tryonGradingAvailable && userGradingEnabled
+    tryonGradingAvailable && userCompareEnabled
       ? await withTenantContext(hhId, uid, (tx) =>
           tx
             .select()
@@ -272,7 +275,8 @@ export async function GET(req: NextRequest) {
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
     })),
     activeUserId: uid,
-    // REMOVE WITH TRYON_BLIND_GRADING
+    // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+    aiCompareAvailable,
     tryonGradingAvailable,
     openGradingSets,
     scenarios: userScenarios,

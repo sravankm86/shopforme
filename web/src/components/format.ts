@@ -100,6 +100,8 @@ export function isDiscoveryItem(item: ItemRecord): boolean {
 }
 
 export function estimateGeminiCostUsd(inputTokens: number, outputTokens: number, modelName?: string | null): string {
+  // REMOVE WITH OUTFIT_COMPARE_MODELS
+  if ((modelName || '').toLowerCase() === 'compare') return 'compare';
   const isPro = (modelName || '').toLowerCase().includes('pro');
   const inRate = isPro ? 1.25 / 1_000_000 : 0.15 / 1_000_000;
   const outRate = isPro ? 10.0 / 1_000_000 : 0.6 / 1_000_000;

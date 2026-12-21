@@ -16,6 +16,8 @@ import {
 import { latestOutputForSubject, recordFeedbackEvent, tryonOutputForMedia } from '@/lib/ai/telemetry';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { getTryonGradingDailyCap, resolveTryonExecutionMode, type TryonExecutionMode } from '@/lib/ai/tryon-grading';
+// REMOVE WITH OUTFIT_COMPARE_MODELS
+import { resolveOutfitExecutionMode, type OutfitExecutionMode } from '@/lib/ai/outfit-compare';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
@@ -63,7 +65,7 @@ export async function POST(req: NextRequest) {
   }
 
   const [owner] = await db
-    .select({ id: users.id, tryonGradingEnabled: users.tryonGradingEnabled })
+    .select({ id: users.id, aiCompareEnabled: users.aiCompareEnabled })
     .from(users)
     .where(and(eq(users.id, data.userId), eq(users.householdId, session.householdId), eq(users.isActive, true)))
     .limit(1);
@@ -72,8 +74,36 @@ export async function POST(req: NextRequest) {
   // REMOVE WITH TRYON_BLIND_GRADING
   const tryonMode: TryonExecutionMode =
     data.job === 'generate_tryon'
-      ? resolveTryonExecutionMode({ userGradingEnabled: Boolean(owner.tryonGradingEnabled) })
+      ? resolveTryonExecutionMode({ userGradingEnabled: Boolean(owner.aiCompareEnabled) })
       : 'classic';
+
+  // REMOVE WITH OUTFIT_COMPARE_MODELS
+  let outfitMode: OutfitExecutionMode = 'classic';
+  let outfitCompareCapHit = false;
+  if (data.job === 'build_outfits') {
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const todayBuildRuns = await db
+      .select({ payload: activityLog.payload })
+      .from(activityLog)
+      .where(
+        and(
+          eq(activityLog.householdId, session.householdId),
+          eq(activityLog.kind, 'agent_run'),
+          eq(activityLog.jobName, 'build_outfits'),
+          gte(activityLog.createdAt, dayStart),
+        ),
+      );
+    const dailyCompareCount = todayBuildRuns.filter(
+      (r) => (r.payload as { outfitMode?: string } | null)?.outfitMode === 'compare',
+    ).length;
+    const resolved = resolveOutfitExecutionMode({
+      userCompareEnabled: Boolean(owner.aiCompareEnabled),
+      dailyCompareCount,
+    });
+    outfitMode = resolved.mode;
+    outfitCompareCapHit = resolved.capHit;
+  }
 
   // Validate submitted relationships before queuing any paid worker.
   if (data.scenarioId || data.job === 'build_outfits') {
@@ -201,6 +231,8 @@ export async function POST(req: NextRequest) {
     ...buildTriggerPayload(data),
     // REMOVE WITH TRYON_BLIND_GRADING
     ...(data.job === 'generate_tryon' ? { tryonMode } : {}),
+    // REMOVE WITH OUTFIT_COMPARE_MODELS
+    ...(data.job === 'build_outfits' ? { outfitMode, ...(outfitCompareCapHit ? { outfitCompareCapHit: true } : {}) } : {}),
   };
   const [run] = await db
     .insert(activityLog)
@@ -284,6 +316,9 @@ export async function POST(req: NextRequest) {
         fixTags: isTryonFix ? (data.fixTags ?? []) : [],
         // REMOVE WITH TRYON_BLIND_GRADING
         tryonMode: data.job === 'generate_tryon' ? tryonMode : undefined,
+        // REMOVE WITH OUTFIT_COMPARE_MODELS
+        outfitMode: data.job === 'build_outfits' ? outfitMode : undefined,
+        outfitCompareCapHit: data.job === 'build_outfits' && outfitCompareCapHit ? true : undefined,
       },
     });
     await db.update(activityLog).set({payload:{...basePayload,dispatchEventIds:sent.ids,dispatchedAt:new Date().toISOString()}}).where(and(eq(activityLog.id,run.id),eq(activityLog.status,'queued'))).catch(()=>undefined);

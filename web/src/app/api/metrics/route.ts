@@ -14,6 +14,8 @@ const ALLOWED_VIEWS: Record<string, { hasJob: boolean; hasPromptVersion: boolean
   v_metric_tryon_runs: { hasJob: true, hasPromptVersion: true },
   v_metric_tryon_tag_share: { hasJob: false, hasPromptVersion: true },
   v_metric_cost_guardrail: { hasJob: true, hasPromptVersion: true },
+  // REMOVE WITH OUTFIT_COMPARE_MODELS
+  v_metric_outfit_compare: { hasJob: false, hasPromptVersion: true },
 };
 
 const VIEW_ALIASES: Record<string, string> = {
@@ -25,6 +27,8 @@ const VIEW_ALIASES: Record<string, string> = {
   tryon_runs: 'v_metric_tryon_runs',
   tryon_tags: 'v_metric_tryon_tag_share',
   cost: 'v_metric_cost_guardrail',
+  // REMOVE WITH OUTFIT_COMPARE_MODELS
+  outfit_compare: 'v_metric_outfit_compare',
 };
 
 export async function GET(req: NextRequest) {

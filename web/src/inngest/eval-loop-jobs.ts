@@ -225,6 +225,8 @@ export const evalHarvestJob = inngest.createFunction(
               patternType: aiOutputs.patternType,
               recommendation: aiOutputs.recommendation,
               runInputSnapshot: aiRuns.inputSnapshot,
+              // REMOVE WITH OUTFIT_COMPARE_MODELS
+              runModel: aiRuns.model,
             })
             .from(feedbackEvents)
             .innerJoin(aiOutputs, eq(aiOutputs.id, feedbackEvents.outputId))
@@ -270,6 +272,15 @@ export const evalHarvestJob = inngest.createFunction(
               patternType: ev.patternType,
               recommendation: ev.recommendation,
             }) as unknown as Record<string, unknown>;
+            // REMOVE WITH OUTFIT_COMPARE_MODELS
+            const avSlot =
+              ev.aiValue && typeof ev.aiValue === 'object'
+                ? (ev.aiValue as { modelSlot?: string }).modelSlot
+                : undefined;
+            if (ev.job === 'build_outfits' && avSlot) {
+              sliceTags.modelSlot = avSlot;
+              if (ev.runModel) sliceTags.model = ev.runModel;
+            }
 
             const baseInput =
               ev.runInputSnapshot && typeof ev.runInputSnapshot === 'object'

@@ -63,7 +63,8 @@ export const users = pgTable('users', {
   repeatExemptCats: garmentCategoryEnum('repeat_exempt_cats').array().default(['Shoes']).notNull(),
   tryonMode: text('tryon_mode').default('off').notNull(),
   // REMOVE WITH TRYON_BLIND_GRADING
-  tryonGradingEnabled: boolean('tryon_grading_enabled').default(false).notNull(),
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareEnabled: boolean('ai_compare_enabled').default(false).notNull(),
   homeLocation: text('home_location').default('').notNull(),
   sizes: jsonb('sizes').default([]).notNull(),
   brands: jsonb('brands').default([]).notNull(),
