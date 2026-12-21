@@ -1,7 +1,6 @@
 {
-  "note": "Re-run after the watchlist slot-code fix (Dec 21). Free tier, about 30 calls.",
+  "note": "Re-run after the watchlist role-from-layer fix (Dec 21). Free tier, 40 calls (2 repeats).",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "label": "watchlist-v4-codes-lite" },
-    { "feature": "outfit-inputs", "variant": "v3", "model": "gemini-3.1-flash-lite", "repeats": 1, "label": "outfit-inputs-v3-lite-2" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "label": "watchlist-v4-roles-lite" }
   ]
 }

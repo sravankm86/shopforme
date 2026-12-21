@@ -2,7 +2,7 @@
 import { generateGroundedText, generateJson, emptyUsage, addUsage, type GeminiUsage, type Thinking } from '../src/lib/ai/gemini.ts';
 import { resolveRedirect, verifyProductLink } from '../src/lib/ai/links.ts';
 import {
-  DiscoveryPicksSchemaV2, discoveryPromptV2, codeOnly,
+  DiscoveryPicksSchemaV2, discoveryPromptV2, codeOnly, decodeWatchlistLook,
   CandidateOutfitsSchemaV2, EasyIntakeSchemaV2, WatchlistJudgmentSchemaV2, decodeOutfitsV2, intakePromptV2, normalizeIntake, outfitPromptV2, watchlistPromptV2,
   CandidateOutfitsSchema, DiscoveryPicksSchema, EasyIntakeSchema, WatchlistJudgmentSchema,
   discoveryPromptsV1, intakePromptV1, outfitPromptV1, watchlistPromptV1,
@@ -139,11 +139,7 @@ export const watchlistVariants = {
     const p = watchlistPromptV2(input);
     const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
     add(m, r);
-    const looks = r.object.looks.slice(0, 2).map((l) => {
-      const ids: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes].filter((c): c is string => !!c).map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
-      if (l.warmLayer) ids.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-      return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: ids };
-    });
+    const looks = r.object.looks.slice(0, 2).map((l) => decodeWatchlistLook(l, p));
     const gate = preflightCandidates(ctx.guardItems, ctx.guardOutfits,
       looks.map((o) => ({ scenarioId: o.scenarioId, scenarioSlug: ctx.slugById.get(o.scenarioId), items: o.items })),
       ctx.caps, new Set([input.target.id]));

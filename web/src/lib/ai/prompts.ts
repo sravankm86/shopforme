@@ -630,9 +630,11 @@ export function watchlistPromptV2(input: WatchlistInput) {
     return [`### ${s.code} ${s.name}: pieces you may pair with W`, ...[...byKind].map(([k, v]) => `${label[k]}: ${v.join('; ')}`)].join('\n');
   });
   const price = t.priceCents === null ? 'price unknown' : `${(t.priceCents / 100).toFixed(2)} ${t.currency}`;
+  const layerById = new Map<string, string>([[t.id, t.layer], ...input.owned.map((o) => [o.id, o.layer] as [string, string])]);
   return {
     alias,
     scAlias,
+    layerById,
     system: [
       'You are a family wardrobe stylist. Given a candidate garment W, generate the 2 best complete outfits that pair W with owned pieces.',
       'Respect every policy and budget preference.',
@@ -645,6 +647,28 @@ export function watchlistPromptV2(input: WatchlistInput) {
       lookSections.length ? `## Scenarios for looks\n${lookSections.join('\n\n')}` : 'No scenarios for looks.',
     ].join('\n\n'),
   };
+}
+
+/**
+ * Turns one watchlist look (slot codes) into outfit items. The role comes from the item's own layer
+ * (Warm = warm, everything else base, Dress Jacket included), so a cardigan written in the top slot
+ * or a dress jacket written as the warm layer still lands in the right role.
+ */
+export function decodeWatchlistLook(
+  l: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null },
+  p: { alias: Map<string, string>; scAlias: Map<string, string>; layerById?: Map<string, string> },
+) {
+  const items: { itemId: string; role: 'base' | 'warm' }[] = [];
+  const seen = new Set<string>();
+  for (const [code, slotRole] of [[l.top, 'base'], [l.bottom, 'base'], [l.setOrOnePiece, 'base'], [l.shoes, 'base'], [l.warmLayer, 'warm']] as const) {
+    if (!code) continue;
+    const itemId = p.alias.get(codeOnly(code)) ?? `unknown:${code}`;
+    if (seen.has(itemId)) continue;
+    seen.add(itemId);
+    const layer = p.layerById?.get(itemId);
+    items.push({ itemId, role: layer ? (layer === 'Warm' ? 'warm' : 'base') : slotRole });
+  }
+  return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items };
 }
 
 // ── Discover shopping v2 (no gaps, explicit filters) ───────────────────────

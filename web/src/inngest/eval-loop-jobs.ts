@@ -32,7 +32,7 @@ import {
   buildOutfitPromptByVersion,
   buildWatchlistPromptByVersion,
 } from '@/lib/ai/prompt-registry';
-import { DiscoveryPicksSchemaV2, codeOnly } from '@/lib/ai/prompts';
+import { DiscoveryPicksSchemaV2, decodeWatchlistLook } from '@/lib/ai/prompts';
 import { preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from '@/lib/validation';
 import { getObjectBuffer } from '@/lib/r2';
 
@@ -485,13 +485,7 @@ export const evalRunJob = inngest.createFunction(
             const obj = r.object as { looks?: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null }[]; tentativeOutfits?: unknown[] };
             const lookCount = Array.isArray(obj.looks) ? obj.looks.length : Array.isArray(obj.tentativeOutfits) ? obj.tentativeOutfits.length : 0;
             const decodedLooks = Array.isArray(obj.looks)
-              ? obj.looks.slice(0, 2).map((l) => {
-                  const items: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
-                    .filter((x): x is string => Boolean(x))
-                    .map((code) => ({ itemId: p.alias.get(codeOnly(code)) ?? `unknown:${code}`, role: 'base' }));
-                  if (l.warmLayer) items.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-                  return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, items };
-                })
+              ? obj.looks.slice(0, 2).map((l) => decodeWatchlistLook(l, p))
               : [];
             const validLooks = decodedLooks.filter((l) => l.items.length >= 2 && !l.items.some((e) => e.itemId.startsWith('unknown:'))).length;
             const rejectedSig = [...new Set(((snap.aiValue as { items?: { itemId: string }[] } | undefined)?.items ?? []).map((e) => e.itemId))].sort().join('|');
