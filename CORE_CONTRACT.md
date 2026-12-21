@@ -1,6 +1,6 @@
 # Core Agent Contract (Canonical Bootstrap)
 
-Read this file once at session start, then open **only** the single job file (`jobs/*.md`) and its listed `Reads`. This contract is **storage-agnostic**: it governs both GitHub-guided agents on Airtable v4.25 (`schema/airtable-mapping.md`) and managed agents inside the hosted Postgres app (`schema/postgres.sql`).
+Read this file once at session start, then open **only** the single job file (`jobs/*.md`) and its listed `Reads`. This contract governs the hosted Neon Postgres app (`schema/postgres.sql`) and GitHub-guided agents using that live store. Airtable references are historical migration documentation only; never use Airtable for live jobs or as a fallback.
 
 ## 1. App vs Tenant Boundary & Security
 - **Repo = shared method only.** Personal facts, pieces, looks, rules, preferences, reference photos, decisions, and open questions live exclusively in the tenant database. **Never commit personal names, IDs, sizes, numbers, or photos to this repo.**
@@ -12,7 +12,7 @@ Read this file once at session start, then open **only** the single job file (`j
 - **Strictly single-owner entities** (must belong to exactly one user; blank or multi-owner is an error to report, never silently repair): **Outfits**, **Rules**, **Budget Rules**, **Styling Preferences**, **Insights (Gaps)**, **Sizes**, **Watchlist Items**, **Decisions**, **Questions**, **Agent Runs**.
 - **Household-shareable entities** (personal or explicitly shared): **Wardrobe Items**, **Scenarios**, **Brands**. Resolve every linked record inside the current user's scope before reading; out-of-scope links are errors.
 - Count usage, repeat caps, outfit `#N`, locks, budgets, and rejections **per single user only** (a shared piece counts independently per wearer).
-- On Airtable v4.25, follow `schema/airtable-mapping.md` §3 (`Users` link array, `Scoped key`, `fields[]` projection). On Postgres, set transaction `app.household_id` and `app.user_id` GUCs for RLS.
+- On Postgres, set transaction `app.household_id` and `app.user_id` GUCs for RLS.
 
 ## 3. Core Entities, Precedence & Lock Protection
 - **Owned pieces:** `status = Kept` (or blank in legacy Airtable) plus confirmed `status = Unconfirmed, acquisition_status = Ordered` (planned wardrobe). `Out of style` is owned negative taste and never styled. Unknown nonblank `status` = ineligible; stop and clarify.

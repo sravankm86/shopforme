@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './StylistIcons';
 import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather, sortedMedia } from './format';
+import { occasionLabel } from './occasion-groups';
 import type { ItemRecord, OutfitRecord, MediaThumb, ScenarioRecord } from './types';
 
 export async function request<T = Record<string,unknown>>(url:string,method='GET',body?:unknown):Promise<T> {
@@ -23,7 +24,7 @@ export function itemLooks(item:ItemRecord,looks:OutfitRecord[],items:Map<string,
 }
 export function matchText(text:string,query:string){return query.toLowerCase().trim().split(/\s+/).every(w=>text.toLowerCase().includes(w))}
 export function itemText(i:ItemRecord){return [i.name,i.shortName,i.brandName,i.color,i.category,i.notes].join(' ')}
-export function lookText(o:OutfitRecord,items:Map<string,ItemRecord>,scenarios:ScenarioRecord[]){return [o.name,o.notes,scenarios.find(s=>s.id===o.scenarioId)?.name,...o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).map(itemText)].join(' ')}
+export function lookText(o:OutfitRecord,items:Map<string,ItemRecord>,scenarios:ScenarioRecord[]){return [o.name,o.notes,scenarios.filter(s=>s.id===o.scenarioId).map(occasionLabel).join(' '),...o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).map(itemText)].join(' ')}
 export function lookLabel(o:OutfitRecord,items:Map<string,ItemRecord>){return o.name||o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).slice(0,3).map(itemLabel).join(' · ')||'Outfit #'+o.outfitNumber}
 export const lookCold=(o:OutfitRecord,items:Map<string,ItemRecord>)=>o.items.some(e=>e.role==='warm'||items.get(e.itemId)?.weatherMode==='Cold');
 export function matchesLookWeather(o:OutfitRecord,items:Map<string,ItemRecord>,weather:'All'|'Hot'|'Cold'){return outfitMatchesWeather(o,items,weather)}

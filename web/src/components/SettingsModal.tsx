@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Overlay } from './StylistUI';
 import { normalizeTryonMode } from './ui-model';
+import { occasionLabel, occasionContext } from './occasion-groups';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
   GARMENT_CATEGORIES,
@@ -317,10 +318,10 @@ export function SettingsModal({
                   >
                     <div className="min-w-0 pr-2">
                       <p className="text-xs font-semibold">
-                        {scenarioGlyph(sc)} {sc.name}
+                        {scenarioGlyph(sc)} {occasionLabel(sc)}
                       </p>
                       <p className="text-[11px] opacity-65">
-                        {sc.weatherBand} · Target {sc.targetOutfits} · Cap {sc.repeatCap}
+                        {sc.weatherBand}{scenarios.filter(other=>other.userId===sc.userId&&other.weatherBand===sc.weatherBand&&occasionLabel(other)===occasionLabel(sc)).length>1?' · '+occasionContext(sc):''} · Target {sc.targetOutfits} · Cap {sc.repeatCap}
                       </p>
                     </div>
                     <button

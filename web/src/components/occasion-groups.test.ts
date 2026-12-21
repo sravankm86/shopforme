@@ -19,7 +19,8 @@ test('matching weather variants share one occasion chip but retain separate IDs'
 test('unrelated scenarios are never merged and inactive records remain unavailable',()=>{
  assert.equal(groupOccasions([hot,{...cold,userId:'other'}]).length,2);
  assert.equal(groupOccasions([hot,{...cold,kind:'Trip'}]).length,2);
- assert.equal(groupOccasions([hot,{...cold,weatherBand:'Hot'}]).length,2);
+ assert.equal(groupOccasions([hot,{...cold,weatherBand:'Hot'}]).length,1);
+ assert.equal(resolveOccasion([hot,{...cold,weatherBand:'Hot'}],'s1','Hot'),undefined);
  assert.equal(groupOccasions([hot,{...cold,isActive:false}]).length,1);
  assert.equal(resolveOccasion([hot,{...cold,isActive:false}],'s2','Cold'),undefined);
 });
@@ -28,4 +29,13 @@ test('weather filtering honors the underlying scenario band',()=>{
  assert.equal(occasionMatchesWeather([hot,cold,home],'s2','Cold'),true);
  assert.equal(occasionMatchesWeather([hot,cold,home],'s3','Hot'),true);
  assert.equal(occasionMatchesWeather([hot,cold,home],'s1','All'),true);
+});
+
+test('legacy weather-prefixed standing scenarios display only Home, Outings, Events',()=>{
+ const rows=[home,{...cold,id:'outside',name:'Cold, outdoors'},{...hot,name:'Hot, outing'},{...cold,name:'Warm, everyday outing'},{...hot,id:'event-hot',name:'Hot, events'},{...cold,id:'event-cold',name:'Cold, house parties'}];
+ assert.deepEqual(groupOccasions(rows).map(g=>g.label),['Home','Outings','Events']);
+ assert.equal(resolveOccasion(rows,'outside','Cold'),undefined);
+ assert.equal(resolveOccasion(rows,'outside','Cold','s2')?.id,'s2');
+ assert.equal(resolveOccasion(rows,'outside','Hot')?.id,'s1');
+ assert.equal(groupOccasions([{...rows[1],kind:'Trip'}])[0].label,'Cold, outdoors');
 });
