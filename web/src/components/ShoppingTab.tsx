@@ -287,6 +287,10 @@ export function ShoppingTab({
                 )}
               </div>
             )}
+            {detail&&it.stage==='watchlist'&&<CardMore title={shortPieceLabel(it)} disabled={busyKey!==null} actions={[
+              {label:'Mark purchased',icon:<BagIcon size={19}/>,onSelect:()=>{setError(null);setPurchaseItemId(it.id)}},
+              ...(it.productUrl?[{label:'Open retailer',icon:<ExternalLinkIcon size={19}/>,href:it.productUrl}]:[]),
+            ]}/>}
           </div>
 
           {reason && <div className="rounded-xl bg-[var(--surface)] px-3 py-2 space-y-1 text-sm">
@@ -302,7 +306,10 @@ export function ShoppingTab({
           </div>}
           {detail && it.notes&&<p className="text-sm text-[var(--muted)] whitespace-pre-wrap">{it.notes}</p>}
           {detail && it.rejectionReasons.length>0&&<p className="text-xs text-[var(--muted)]">Passed: {it.rejectionReasons.join(', ')} {it.rejectReason}</p>}
-          {it.stage==='watchlist' ? <CardActionBar primary={<CardPrimaryAction label="Evaluate" icon={<SparklesIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void startTask('judge_watchlist',it.id)}/>}>
+          {it.stage==='watchlist' ? <CardActionBar change={<>
+            <CardPrimaryAction label="Evaluate" icon={<SparklesIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void startTask('judge_watchlist',it.id)}/>
+            <CardIconAction label="Edit item" disabled={busyKey!==null} onClick={()=>editProduct(it,false,detail)}><PencilIcon size={20}/></CardIconAction>
+          </>}>
             <CardIconAction label={isPassed?'Undo pass':'Pass on item'} pressed={isPassed||undefined} disabled={busyKey!==null}
               onClick={()=>isPassed?void patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo'):setRejectingItem(it)}>
               {isPassed?<UndoIcon size={20}/>:<ThumbsDownIcon size={20}/>}
@@ -311,12 +318,7 @@ export function ShoppingTab({
               onClick={()=>void patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}>
               {isLiked?<LockIcon size={20}/>:<UnlockIcon size={20}/>}
             </CardIconAction>}
-            <CardMore title={shortPieceLabel(it)} disabled={busyKey!==null} actions={[
-              {label:'Edit item',icon:<PencilIcon size={19}/>,onSelect:()=>editProduct(it,false,detail)},
-              {label:it.notes?'Edit note':'Add note',icon:<MessageIcon size={19}/>,onSelect:()=>editProduct(it,true,detail)},
-              {label:'Mark purchased',icon:<BagIcon size={19}/>,onSelect:()=>{setError(null);setPurchaseItemId(it.id)}},
-              ...(it.productUrl?[{label:'Open retailer',icon:<ExternalLinkIcon size={19}/>,href:it.productUrl}]:[]),
-            ]}/>
+            <CardIconAction label={it.notes?'Edit comment':'Add comment'} disabled={busyKey!==null} onClick={()=>editProduct(it,true,detail)}><MessageIcon size={20}/></CardIconAction>
           </CardActionBar>:<button type="button" className="card-title-open text-sm font-semibold" onClick={()=>onSelectLinkedItem(it)}><span>{it.stage==='ordered'?'Ordered · Wardrobe':it.stage==='owned'?'In your wardrobe':'Archived · Wardrobe'}</span><ChevronRightIcon size={16}/></button>}
 
         </div>
@@ -542,11 +544,13 @@ export function ShoppingTab({
                     {g.resolverItemIds.map(id=>itemById.get(id)).filter((it):it is ItemRecord=>Boolean(it)).map(it=><button key={it.id} type="button" className="underline mr-2" onClick={()=>onSelectLinkedItem(it)}>{shortPieceLabel(it)}</button>)}
                   </p>
                 )}
-                <CardActionBar primary={g.status==='Open'||g.status==='Accepted'?<CardPrimaryAction label={g.status==='Open'?'Accept':'Resolve'} icon={<CheckIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:g.status==='Open'?'Accepted':'Closed'})}/>:<CardPrimaryAction label="Reopen" icon={<UndoIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:'Open'})}/>}>
+                <CardActionBar change={<>
+                  <CardIconAction label="Edit occasion" disabled={busyKey!==null} onClick={()=>{setEditingInsightId(editingInsightId===g.id?null:g.id);setNewInsightScenario(g.scenarioId??'')}}><PencilIcon size={19}/></CardIconAction>
+                  <CardIconAction label="Link possible solution" disabled={busyKey!==null} onClick={()=>setResolvingInsight(resolvingInsight?.id===g.id?null:g)}><PlusIcon size={19}/></CardIconAction>
+                </>}>
+                  {g.status==='Open'||g.status==='Accepted'?<CardPrimaryAction label={g.status==='Open'?'Accept':'Resolve'} icon={<CheckIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:g.status==='Open'?'Accepted':'Closed'})}/>:<CardPrimaryAction label="Reopen" icon={<UndoIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:'Open'})}/>}
                   <CardMore title="Wardrobe need" disabled={busyKey!==null} actions={[
                     ...(['Accepted','Closed','Rejected','Open'] as InsightStatus[]).filter(st=>st!==g.status&&st!==(g.status==='Open'?'Accepted':g.status==='Accepted'?'Closed':'Open')).map(st=>({label:st==='Accepted'?'Accept':st==='Closed'?'Resolve':st==='Rejected'?'Dismiss':'Reopen',icon:st==='Rejected'?<CloseIcon size={19}/>:st==='Open'?<UndoIcon size={19}/>:<CheckIcon size={19}/>,onSelect:()=>void patchInsight(g.id,{status:st})})),
-                    {label:'Edit occasion',icon:<PencilIcon size={19}/>,onSelect:()=>{setEditingInsightId(editingInsightId===g.id?null:g.id);setNewInsightScenario(g.scenarioId??'')}},
-                    {label:'Link possible solution',icon:<PlusIcon size={19}/>,onSelect:()=>setResolvingInsight(resolvingInsight?.id===g.id?null:g)},
                   ]}/>
                 </CardActionBar>
 

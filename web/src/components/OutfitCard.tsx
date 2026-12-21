@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { CardActionBar, CardIconAction, CardMore, CardPrimaryAction } from './CardActions';
+import { CardActionBar, CardIconAction, CardPrimaryAction } from './CardActions';
 import { SheetShell } from './Sheets';
 import { outfitCardPermissions } from './ui-model';
 import { mediaUrl, primaryMediaId, shortPieceLabel } from './format';
@@ -320,9 +320,13 @@ export function OutfitCard({
           <p role="alert" className="text-[12px] font-medium text-[var(--caution)]">{error}</p>
         )}
 
-        <CardActionBar primary={onGenerateTryon && permissions.tryon ? <CardPrimaryAction
-          label={regenerating?'Try-on pending':'Try on'} icon={<SparklesIcon size={17}/>} disabled={busy!==null||regenerating}
-          onClick={()=>{setError(null);setConfirmTryon(true)}}/> : undefined}>
+        <CardActionBar change={<>
+          {onGenerateTryon && permissions.tryon && <CardPrimaryAction
+            label={regenerating?'Pending':'Try on'} icon={<SparklesIcon size={17}/>} disabled={busy!==null||regenerating}
+            onClick={()=>{setError(null);setConfirmTryon(true)}}/>}
+          {onEdit && <CardIconAction label="Edit outfit" title={outfit.isLocked?'Unlock to edit':outfit.isTentative?'Available after purchase':outfit.isRejected?'Undo rejection to edit':undefined}
+            disabled={busy!==null||!canEditComposition} onClick={()=>onEdit(outfit)}><PencilIcon size={20}/></CardIconAction>}
+        </>}>
           <CardIconAction label={outfit.isRejected?'Undo rejection':'Reject outfit'} title={outfit.isLocked?'Unlock to reject':undefined}
             disabled={busy!==null||!permissions.reject} pressed={outfit.isRejected || undefined}
             onClick={()=>outfit.isRejected?void runAction('undo',()=>onUndoReject(outfit)):onOpenReject(outfit)}>
@@ -332,10 +336,8 @@ export function OutfitCard({
             onClick={()=>void runAction('lock',()=>onToggleLock(outfit))}>
             {outfit.isLocked?<LockIcon size={20}/>:<UnlockIcon size={20}/>}
           </CardIconAction>
-          <CardMore title={`Outfit #${outfit.outfitNumber}`} disabled={busy!==null} actions={[
-            ...(onEdit?[{label:'Edit outfit',icon:<PencilIcon size={19}/>,disabled:!canEditComposition,detail:outfit.isLocked?'Unlock to edit':outfit.isTentative?'Available after purchase':outfit.isRejected?'Undo rejection to edit':undefined,onSelect:()=>onEdit(outfit)}]:[]),
-            {label:outfit.rejectReason?'Edit note':'Add note',icon:<MessageIcon size={19}/>,disabled:!canNote,detail:outfit.isLocked?'Unlock to edit note':undefined,onSelect:()=>{setError(null);setNoteDraft(outfit.rejectReason||'');setEditingNote(true)}},
-          ]}/>
+          <CardIconAction label={outfit.rejectReason?'Edit comment':'Add comment'} title={outfit.isLocked?'Unlock to edit comment':undefined}
+            disabled={busy!==null||!canNote} onClick={()=>{setError(null);setNoteDraft(outfit.rejectReason||'');setEditingNote(true)}}><MessageIcon size={20}/></CardIconAction>
         </CardActionBar>
         {!onOpen && onSelectItem && collagePieces.length>0 && <div className="space-y-2 border-t border-[var(--border)] pt-3">
           <h4 className="text-sm font-semibold">Pieces</h4>

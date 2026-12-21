@@ -96,14 +96,11 @@ export function WardrobeTab({
   const pieceRejectDialog=rejectingPiece&&<RejectionSheet title={`Retire "${shortPieceLabel(rejectingPiece)}"`} initialReasons={rejectingPiece.rejectionReasons} initialNote={rejectingPiece.rejectReason} onClose={()=>setRejectingPiece(null)} onConfirm={async(reasons,note)=>{await patchPiece(rejectingPiece,{status:'Out of style',stage:'archived',isRejected:true,rejectionReasons:reasons,rejectReason:note},'Marked out of style',true)}}/>;
   function renderActions(item:ItemRecord,onEdit:(note:boolean)=>void) {
     const canRestore=item.isRejected&&item.status==='Out of style';
-    return <CardActionBar>
+    return <CardActionBar change={<CardIconAction label="Edit piece" disabled={busyPiece!==null} onClick={()=>onEdit(false)}><PencilIcon size={19}/></CardIconAction>}>
       {canRestore?<CardIconAction label="Undo rejection" pressed disabled={busyPiece!==null} onClick={()=>void patchPiece(item,{stage:'owned',status:'Kept',isRejected:false,rejectionReasons:[]},'Restored to wardrobe')}><UndoIcon size={19}/></CardIconAction>:
         !item.isRejected&&<CardIconAction label="Out of style" disabled={busyPiece!==null} onClick={()=>setRejectingPiece(item)}><ThumbsDownIcon size={19}/></CardIconAction>}
-      <CardMore title={shortPieceLabel(item)} disabled={busyPiece!==null} actions={[
-        {label:'Edit piece',icon:<PencilIcon size={19}/>,onSelect:()=>onEdit(false)},
-        {label:item.notes?'Edit note':'Add note',icon:<MessageIcon size={19}/>,onSelect:()=>onEdit(true)},
-        ...(item.stage==='ordered'?[{label:'Mark received',icon:<CheckIcon size={19}/>,onSelect:()=>void patchPiece(item,{stage:'owned',status:'Kept'},'Marked received')}]:[]),
-      ]}/>
+      {item.stage==='ordered'&&<CardMore title={shortPieceLabel(item)} disabled={busyPiece!==null} actions={[{label:'Mark received',icon:<CheckIcon size={19}/>,onSelect:()=>void patchPiece(item,{stage:'owned',status:'Kept'},'Marked received')}]}/>}
+      <CardIconAction label={item.notes?'Edit comment':'Add comment'} disabled={busyPiece!==null} onClick={()=>onEdit(true)}><MessageIcon size={19}/></CardIconAction>
     </CardActionBar>;
   }
 

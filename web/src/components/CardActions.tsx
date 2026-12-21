@@ -4,10 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { MoreIcon } from './Icons';
 import { SheetShell } from './Sheets';
 
-export function CardActionBar({ primary, children }: { primary?: ReactNode; children: ReactNode }) {
+/** Left: requests to change the entity. Right: judgments and information supplied by the user. */
+export function CardActionBar({ change, children }: { change?: ReactNode; children: ReactNode }) {
   return <div className="card-action-bar">
-    {primary && <div className="card-primary-slot">{primary}</div>}
-    <div className="card-action-icons">{children}</div>
+    {change && <div className="card-primary-slot" role="group" aria-label="Change actions">{change}</div>}
+    <div className="card-action-icons" role="group" aria-label="Feedback actions">{children}</div>
   </div>;
 }
 
