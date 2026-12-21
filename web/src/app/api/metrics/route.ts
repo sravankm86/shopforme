@@ -52,6 +52,19 @@ export async function GET(req: NextRequest) {
   const job = (searchParams.get('job') ?? '').trim() || null;
   const promptVersion = (searchParams.get('prompt_version') ?? '').trim() || null;
 
+  // Watchlist AI verdict metrics (agreement / wrong Buy / missed Buy) are retired.
+  if (viewName === 'v_metric_watchlist_judge') {
+    return NextResponse.json({
+      ok: true,
+      view: viewName,
+      weeks,
+      filters: { job, promptVersion },
+      retired: true,
+      rowCount: 0,
+      rows: [],
+    });
+  }
+
   const memberIds = session.members.map((m) => m.id);
   if (!memberIds.length) {
     return NextResponse.json({ ok: true, view: viewName, weeks, rows: [] });

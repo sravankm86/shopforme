@@ -1,52 +1,18 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
-import { z } from 'zod';
 import { getDb } from '@/db';
-import { activityLog, items, outfits, scenarios, users } from '@/db/schema';
+import { activityLog, itemOwners, items, outfits, scenarios, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
+import {
+  EVENT_BY_JOB,
+  TITLE_BY_JOB,
+  TriggerSchema,
+  buildTriggerPayload,
+  restoreTriggerFromPayload,
+} from '@/lib/agent-trigger';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
-
-const TriggerSchema = z.object({
-  userId: z.string().uuid(),
-  job: z.enum([
-    'build_outfits',
-    'judge_watchlist',
-    'discover_shopping',
-    'generate_tryon',
-    'easy_intake',
-    'check_connection',
-  ]),
-  retryRunId: z.string().uuid().optional(),
-  scenarioId: z.string().uuid().optional(),
-  itemId: z.string().uuid().optional(),
-  outfitId: z.string().uuid().optional(),
-  rawInput: z.string().max(4000).optional(),
-  stage: z.enum(['owned', 'watchlist']).optional().default('watchlist'),
-  fixNote: z.string().max(2000).optional(),
-  fixTags: z.array(z.string().max(64)).optional().default([]),
-  parentOutputId: z.string().uuid().optional(),
-  parentMediaAssetId: z.string().uuid().optional(),
-});
-
-const EVENT_BY_JOB = {
-  build_outfits: 'wardrobe/outfits.build',
-  judge_watchlist: 'wardrobe/watchlist.judge',
-  discover_shopping: 'wardrobe/shopping.discover',
-  generate_tryon: 'wardrobe/tryon.generate',
-  easy_intake: 'wardrobe/item.intake',
-  check_connection: 'wardrobe/connection.check',
-} as const;
-
-const TITLE_BY_JOB = {
-  build_outfits: 'Build outfits',
-  judge_watchlist: 'Judge watchlist item',
-  discover_shopping: 'Discover shopping picks',
-  generate_tryon: 'Generate AI try-on',
-  easy_intake: 'Easy add item',
-  check_connection: 'Check worker connection',
-} as const;
 
 export async function POST(req: NextRequest) {
   const session = await requireAppSession();
@@ -65,16 +31,23 @@ export async function POST(req: NextRequest) {
       eq(activityLog.jobName,data.job),inArray(activityLog.status,['failed','dismissed']),
     )).limit(1);
     if (!original) return badRequest('Only failed or cancelled tasks for this profile can be retried.');
-    const payload=original.payload as Record<string,unknown>;
-    const restored=TriggerSchema.safeParse({userId:data.userId,job:data.job,retryRunId:data.retryRunId,
-      itemId:original.itemId??undefined,outfitId:original.outfitId??undefined,
-      scenarioId:payload.scenarioId??undefined,stage:payload.stage??undefined,rawInput:payload.rawInput??undefined});
+    const payload = original.payload as Record<string, unknown>;
+    const restored = restoreTriggerFromPayload(
+      {
+        userId: data.userId,
+        job: data.job,
+        retryRunId: data.retryRunId,
+        itemId: original.itemId,
+        outfitId: original.outfitId,
+      },
+      payload,
+    );
     if(!restored.success) return badRequest('Original task details are unavailable. Start a new task instead.');
     if (['build_outfits','discover_shopping'].includes(data.job) && !Object.hasOwn(payload,'scenarioId')) return badRequest('Original occasion scope is unavailable. Start a new task instead.');
     data=restored.data;
   }
   if (data.job === 'judge_watchlist' && !data.itemId) {
-    return badRequest('itemId is required to judge a watchlist item.');
+    return badRequest('itemId is required to generate outfits for a watchlist item.');
   }
   if (data.job === 'generate_tryon' && !data.outfitId) {
     return badRequest('outfitId is required to generate an AI try-on.');
@@ -105,6 +78,22 @@ export async function POST(req: NextRequest) {
     )).limit(1);
     if (!item) return badRequest('Watchlist item not found for this profile.');
   }
+  if (data.anchorItemId) {
+    const [anchor] = await db.select({ id: items.id, userId: items.userId }).from(items).where(and(
+      eq(items.id, data.anchorItemId),
+      eq(items.householdId, session.householdId),
+      eq(items.stage, 'owned'),
+      eq(items.isRejected, false),
+    )).limit(1);
+    if (!anchor) return badRequest('Anchor piece not found in confirmed wardrobe.');
+    if (anchor.userId && anchor.userId !== data.userId) {
+      const [shared] = await db.select({ itemId: itemOwners.itemId }).from(itemOwners).where(and(
+        eq(itemOwners.itemId, anchor.id),
+        eq(itemOwners.userId, data.userId),
+      )).limit(1);
+      if (!shared) return badRequest('Anchor piece does not belong to this profile.');
+    }
+  }
   if (data.outfitId) {
     const [outfit] = await db.select({id:outfits.id}).from(outfits).where(and(
       eq(outfits.id,data.outfitId),eq(outfits.householdId,session.householdId),
@@ -120,10 +109,23 @@ export async function POST(req: NextRequest) {
     inArray(activityLog.status,['queued','running']),
   ));
   const duplicate = outstanding.find(r => {
-    const payload = r.payload as {scenarioId?:string|null;stage?:string;rawInput?:string};
+    const payload = r.payload as Record<string, unknown>;
     return r.itemId === (data.itemId ?? null) && r.outfitId === (data.outfitId ?? null)
       && (payload.scenarioId ?? null) === (data.scenarioId ?? null)
-      && (data.job !== 'easy_intake' || (payload.stage === data.stage && payload.rawInput === data.rawInput?.trim()));
+      && (data.job !== 'easy_intake' || (payload.stage === data.stage && payload.rawInput === data.rawInput?.trim()))
+      && (data.job !== 'discover_shopping' || (
+        (payload.category ?? null) === (data.category ?? null)
+        && (payload.weatherMode ?? null) === (data.weatherMode ?? null)
+        && (payload.maxPriceCents ?? null) === (data.maxPriceCents ?? null)
+        && JSON.stringify(payload.brands ?? []) === JSON.stringify(data.brands ?? [])
+        && (payload.note ?? '') === (data.note?.trim() ?? '')
+      ))
+      && (data.job !== 'build_outfits' || (
+        (payload.weather ?? null) === (data.weather ?? null)
+        && (payload.anchorItemId ?? null) === (data.anchorItemId ?? null)
+        && (payload.count ?? null) === (data.count ?? null)
+        && (payload.note ?? '') === (data.note?.trim() ?? '')
+      ));
   });
   // A connection check is deliberately repeatable, including after a failed registration.
   if (duplicate && data.job !== 'check_connection') return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
@@ -140,17 +142,12 @@ export async function POST(req: NextRequest) {
       kind: 'agent_run',
       status: 'queued',
       title: TITLE_BY_JOB[data.job],
-      body: data.rawInput?.trim().slice(0, 200) ?? '',
+      body: (data.rawInput?.trim() || data.note?.trim() || '').slice(0, 200),
       jobName: data.job,
       triggerSource: 'pwa',
       itemId: data.itemId ?? null,
       outfitId: data.outfitId ?? null,
-      payload: {
-        scenarioId: data.scenarioId ?? null,
-        stage: data.stage,
-        ...(data.retryRunId ? {retryOf:data.retryRunId} : {}),
-        ...(data.job === 'easy_intake' ? {rawInput: data.rawInput?.trim()} : {}),
-      },
+      payload: buildTriggerPayload(data),
     })
     .onConflictDoNothing({target:activityLog.id}).returning();
   if(!run) return NextResponse.json({ok:true,runId:retryId,alreadyQueued:true}, {status:202});
@@ -199,6 +196,14 @@ export async function POST(req: NextRequest) {
         outfitId: data.outfitId ?? null,
         rawInput: data.rawInput?.trim() ?? '',
         stage: data.stage,
+        category: data.category ?? null,
+        weatherMode: data.weatherMode ?? null,
+        maxPriceCents: data.maxPriceCents ?? null,
+        brands: data.brands ?? [],
+        weather: data.weather ?? null,
+        anchorItemId: data.anchorItemId ?? null,
+        count: data.count ?? null,
+        note: data.note?.trim() ?? '',
         trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
         force: data.job === 'judge_watchlist',
         parentOutputId: isTryonFix ? resolvedParentOutputId : null,

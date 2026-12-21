@@ -119,8 +119,7 @@ export const watchlistVariants = {
     const gate = preflightCandidates(ctx.guardItems, ctx.guardOutfits,
       looks.map((o) => ({ scenarioId: o.scenarioId, scenarioSlug: ctx.slugById.get(o.scenarioId), items: o.items })),
       ctx.caps, new Set([input.target.id]));
-    const summary = r.object.valueSummary.startsWith('Value:') ? r.object.valueSummary : `Value: ${r.object.valueSummary}`;
-    return { rawLooks: r.object.looks, object: { recommendation: r.object.recommendation, valueSummary: summary, tentativeOutfits: looks, checks: { closestOwned: r.object.closestOwned, duplicate: r.object.duplicate, withinBudget: r.object.withinBudget, conflictsWithPolicy: r.object.conflictsWithPolicy, fillsGap: r.object.fillsGap } }, gate, meter: m };
+    return { rawLooks: r.object.looks, object: { tentativeOutfits: looks }, gate, meter: m };
   },
 };
 

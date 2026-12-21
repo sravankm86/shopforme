@@ -45,19 +45,52 @@ export interface IntakeInput {
   pageSnippet: string;
   scenarios: { slug: string; name: string }[];
   knownBrands?: string[];
+  hasPhoto?: boolean;
+}
+
+/**
+ * Returns EasyIntake keys the model returned non-empty (excluding meta fields
+ * like needsClarification), plus 'scenarioIds' when any occasions matched.
+ */
+export function computeAiFilledFields(
+  obj: Partial<EasyIntake>,
+  matchedScenarioIds: string[] = [],
+): string[] {
+  const filled: string[] = [];
+  const strKeys: (keyof EasyIntake)[] = [
+    'brandName',
+    'name',
+    'shortName',
+    'category',
+    'layer',
+    'color',
+    'sizeLabel',
+    'weatherMode',
+    'currency',
+    'productUrl',
+  ];
+  for (const k of strKeys) {
+    const v = obj[k];
+    if (typeof v === 'string' && v.trim().length > 0) filled.push(k);
+  }
+  if (obj.priceCents !== null && obj.priceCents !== undefined) filled.push('priceCents');
+  if (obj.originalPriceCents !== null && obj.originalPriceCents !== undefined) filled.push('originalPriceCents');
+  if (matchedScenarioIds.length > 0) filled.push('scenarioIds');
+  return filled;
 }
 
 export function intakePromptV1(input: IntakeInput) {
   return {
     system:
-      'Extract exact garment facts from the provided product note or URL snippet. ' +
+      'Extract exact garment facts from the provided product note, URL snippet, or photo. ' +
       'Never invent unconfirmed size, price, or colorway; leave unknown strings empty. ' +
       'Use shortName of 2-4 concise words (e.g. "Navy Linen Shirt"). ' +
       'If an essential field (like size for owned items or unclear item type) is missing, explain briefly in needsClarification.',
     prompt: [
       `Stage: ${input.stage}`,
       `Active scenario slugs: ${input.scenarios.map((s) => `${s.slug} (${s.name})`).join(', ')}`,
-      `Raw user input: ${input.rawInput}`,
+      input.rawInput ? `Raw user input: ${input.rawInput}` : '',
+      input.hasPhoto ? 'A garment photo is attached. Inspect it for category, layer, color, style, and any visible brand/size tags.' : '',
       input.pageSnippet ? `Fetched page metadata: ${input.pageSnippet}` : '',
     ]
       .filter(Boolean)
@@ -95,6 +128,9 @@ export interface OutfitContextInput {
   guardOutfits: GuardOutfit[];
   scenarios: StyleScenario[];
   targetScenarioId?: string | null;
+  weather?: 'Hot' | 'Cold' | null;
+  anchorItemId?: string | null;
+  note?: string | null;
   repeatCapOverall: number;
   repeatExemptCats: string[];
   policies: { kind: string; statement: string }[];
@@ -131,7 +167,7 @@ export function outfitPromptV1(input: OutfitContextInput) {
     id: s.id,
     name: s.name,
     slug: s.slug,
-    weatherBand: s.weatherBand,
+    weatherBand: input.weather ?? s.weatherBand,
     brief: s.brief,
     currentLive: c.liveCountByScenario.get(s.id) ?? 0,
     targetOutfits: s.targetOutfits,
@@ -159,11 +195,13 @@ export function outfitPromptV1(input: OutfitContextInput) {
     itemCatalog,
     system: CORE_STYLING_RULES_V1,
     prompt: [
-      `Propose up to 5 high-taste new outfits that fill gaps toward scenario targets.`,
+      `Propose up to 5 high-taste new outfits toward scenario targets.`,
       `Scenarios:\n${JSON.stringify(scenarioSummary)}`,
       `Active policies:\n${policyText || 'None'}`,
+      input.anchorItemId ? `Anchor item (every outfit MUST include): ${input.anchorItemId}` : '',
+      input.note ? `User note: ${input.note}` : '',
       `Eligible owned items with remaining repeat capacity:\n${JSON.stringify(itemCatalog)}`,
-    ].join('\n\n'),
+    ].filter(Boolean).join('\n\n'),
     repairPrompt: (rejected: unknown) =>
       [
         `Some proposed outfits failed deterministic validation. Return up to 4 strictly valid replacement outfits.`,
@@ -174,10 +212,8 @@ export function outfitPromptV1(input: OutfitContextInput) {
   };
 }
 
-// ── Judge watchlist ────────────────────────────────────────────────────────
+// ── Watchlist outfits (no AI verdict) ──────────────────────────────────────
 export const WatchlistJudgmentSchema = z.object({
-  recommendation: z.enum(['Buy', 'No buy']),
-  valueSummary: z.string().min(10).max(600),
   tentativeOutfits: z
     .array(
       z.object({
@@ -197,28 +233,27 @@ export interface WatchlistInput {
     priceCents: number | null; currency: string; weatherMode: string; scenarioIds: string[];
   };
   owned: { id: string; name: string; category: string; layer: string; color: string; weather: string; scenarios: string[] }[];
-  openGaps: string[];
-  /** Gaps whose category/layer matches the candidate, worked out in code from the gap records. */
-  matchingGaps?: string[];
   policies: { kind: string; statement: string }[];
   scenarios: { id: string; name: string; slug: string }[];
+  scenarioId?: string | null;
 }
 
 export function watchlistPromptV1(input: WatchlistInput) {
   const t = input.target;
+  const chosenScenarios = input.scenarioId
+    ? input.scenarios.filter((s) => s.id === input.scenarioId)
+    : input.scenarios;
   return {
     system:
-      `${CORE_STYLING_RULES_V1}\nEvaluate whether this watchlist item adds real outfit value without duplicating owned pieces. ` +
-      `Format valueSummary starting with "Value: " in 2 concise sentences. ` +
-      `Include up to 2 tentative outfits featuring the watchlist item (${t.id}) paired with owned items.`,
+      `${CORE_STYLING_RULES_V1}\n` +
+      `Return up to 2 best tentative outfits featuring the watchlist item (${t.id}) paired with owned items.`,
     prompt: [
       `Watchlist item: ${JSON.stringify({
         id: t.id, brand: t.brandName, name: t.name, category: t.category, layer: t.layer, color: t.color,
         priceCents: t.priceCents, currency: t.currency, weather: t.weatherMode, scenarios: t.scenarioIds,
       })}`,
-      `Open shopping gaps: ${JSON.stringify(input.openGaps)}`,
       `Active policies: ${input.policies.slice(0, 30).map((p) => `[${p.kind}] ${p.statement}`).join('\n')}`,
-      `Active scenarios: ${JSON.stringify(input.scenarios)}`,
+      `Active scenarios: ${JSON.stringify(chosenScenarios)}`,
       `Owned items: ${JSON.stringify(input.owned.slice(0, 120))}`,
     ].join('\n\n'),
   };
@@ -248,22 +283,64 @@ export const DiscoveryPicksSchema = z.object({
 export type DiscoveryPicks = z.infer<typeof DiscoveryPicksSchema>;
 
 export interface DiscoveryInput {
-  gaps: { problem: string; solution?: string; category?: string | null; layer?: string | null; weatherBand?: string | null }[];
   brands: unknown[];
   budgetRules: unknown[];
   scenarioSlugs: string[];
+  category?: string | null;
+  scenarioName?: string | null;
+  weatherMode?: 'Hot' | 'Cold' | 'All' | null;
+  maxPriceCents?: number | null;
+  note?: string | null;
+  thinCategories?: { category: string; count: number }[];
+}
+
+/**
+ * Computes the thinnest wardrobe categories in code from owned, kept, non-rejected items.
+ * Used as the default discovery target when the user provides no explicit filters.
+ */
+export function computeThinCategories(
+  guardItems: Pick<GuardItem, 'stage' | 'status' | 'isRejected' | 'category'>[],
+  limit = 3,
+): { category: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const cat of CATEGORIES) counts.set(cat, 0);
+  for (const item of guardItems) {
+    if (item.stage !== 'owned' || item.isRejected) continue;
+    if (item.status !== '' && item.status !== 'Kept') continue;
+    counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([category, count]) => ({ category, count }))
+    .sort((a, b) => a.count - b.count || a.category.localeCompare(b.category))
+    .slice(0, limit);
 }
 
 export function discoveryPromptsV1(input: DiscoveryInput) {
+  const hardFilters = [
+    input.category ? `Category: ${input.category}` : '',
+    input.maxPriceCents !== null && input.maxPriceCents !== undefined
+      ? `Max price: $${(input.maxPriceCents / 100).toFixed(2)}`
+      : '',
+    (input.brands as string[]).length ? `Brands: ${(input.brands as string[]).join(', ')}` : '',
+  ].filter(Boolean);
+  const preferences = [
+    input.scenarioName ? `Occasion: ${input.scenarioName}` : '',
+    input.weatherMode ? `Weather: ${input.weatherMode}` : '',
+    input.note ? `Note: ${input.note}` : '',
+  ].filter(Boolean);
+  const thin = input.thinCategories?.length
+    ? input.thinCategories.map((t) => `${t.category} (${t.count} owned)`).join(', ')
+    : '';
   return {
     searchPrompt: [
-      'Search for 3 real, currently available garment products that directly solve these wardrobe gaps.',
-      `Wardrobe gaps: ${JSON.stringify(input.gaps.length ? input.gaps : [{ problem: 'Versatile everyday staples' }])}`,
-      `Preferred brands: ${JSON.stringify(input.brands)}`,
+      'Search for 3 real, currently available garment products that match these filters and wardrobe needs.',
+      hardFilters.length ? `Hard filters (must match):\n${hardFilters.map((f) => `- ${f}`).join('\n')}` : '',
+      preferences.length ? `Preferences:\n${preferences.map((p) => `- ${p}`).join('\n')}` : '',
+      !hardFilters.length && thin ? `Thinnest wardrobe categories: ${thin}` : '',
       `Budget rules: ${JSON.stringify(input.budgetRules)}`,
       `Active scenario slugs: ${input.scenarioSlugs.join(', ')}`,
-      'For each pick provide: Brand, Exact Product Name, Color, Price, Direct Product URL, Category, Layer, and 1-2 sentences explaining why it solves the gap.',
-    ].join('\n\n'),
+      'For each pick provide: Brand, Exact Product Name, Color, Price, Direct Product URL, Category, Layer, and 1-2 sentences explaining why it fits.',
+    ].filter(Boolean).join('\n\n'),
     structureSystem:
       'Convert the grounded shopping research notes into structured JSON picks. Keep only products with real brand and product names; never fabricate URLs.',
   };
@@ -303,10 +380,23 @@ export interface OutfitPromptV2 {
   scenarioAlias: Map<string, string>;
   catalogSize: number;
   requested: number;
+  anchorBlockedReason?: string | null;
 }
 
-export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: number } = {}): OutfitPromptV2 {
+export function outfitPromptV2(
+  input: OutfitContextInput,
+  opts: {
+    perScenario?: number;
+    count?: number;
+    weather?: 'Hot' | 'Cold' | null;
+    anchorItemId?: string | null;
+    note?: string | null;
+  } = {},
+): OutfitPromptV2 {
   const c = outfitContext(input);
+  const effectiveWeather = opts.weather ?? input.weather ?? null;
+  const effectiveAnchorId = opts.anchorItemId ?? input.anchorItemId ?? null;
+  const effectiveNote = (opts.note ?? input.note ?? '').trim();
   const nameById = (id: string) => input.shortNameById.get(id) || input.guardItems.find((i) => i.id === id)?.name || id;
   const itemAlias = new Map<string, string>();
   const itemKind = new Map<string, string>();
@@ -322,13 +412,15 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
   }
   const sections: string[] = [];
   let requested = 0;
+  let anchorBlockedReason: string | null = null;
   c.targetScenarios.forEach((s, si) => {
     const sAlias = `s${si + 1}`;
     scenarioAlias.set(sAlias, s.id);
-    const want = Math.max(0, Math.min(opts.perScenario ?? 5, s.targetOutfits - (c.liveCountByScenario.get(s.id) ?? 0)));
+    const want = opts.count
+      ? opts.count
+      : Math.max(0, Math.min(opts.perScenario ?? 5, s.targetOutfits - (c.liveCountByScenario.get(s.id) ?? 0)));
     if (!want) return;
-    requested += want;
-    const band = s.weatherBand;
+    const band = effectiveWeather ?? s.weatherBand;
     const pieces = c.ownedEligible.filter((i) => {
       if (i.scenarioIds.length > 0 && !i.scenarioIds.includes(s.id)) return false; // empty occasion preference = OK with any occasion
       if (band === 'Hot' && i.weatherMode === 'Cold') return false;
@@ -340,6 +432,24 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
       const scLeft = s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0);
       return overallLeft > 0 && scLeft > 0;
     });
+    if (effectiveAnchorId && !pieces.some((p) => p.id === effectiveAnchorId)) {
+      const anchorItem = input.guardItems.find((i) => i.id === effectiveAnchorId);
+      if (!anchorItem) {
+        anchorBlockedReason = 'Anchor piece was not found.';
+      } else if (!c.exemptSet.has(anchorItem.category.toLowerCase())) {
+        const overallLeft = c.caps.overall - (c.liveUsage.get(anchorItem.id) ?? 0);
+        const scLeft = s.repeatCap - (perScenarioUse.get(`${anchorItem.id}:${s.id}`) ?? 0);
+        if (overallLeft <= 0 || scLeft <= 0) {
+          anchorBlockedReason = `Anchor piece has 0 uses remaining under repeat caps (overall left: ${Math.max(0, overallLeft)}, occasion left: ${Math.max(0, scLeft)}).`;
+        } else {
+          anchorBlockedReason = 'Anchor piece is not compatible with the selected occasion or weather.';
+        }
+      } else {
+        anchorBlockedReason = 'Anchor piece is not compatible with the selected occasion or weather.';
+      }
+      return;
+    }
+    requested += want;
     const groups = new Map<string, string[]>();
     for (const i of pieces) {
       let a = aliasOf.get(i.id);
@@ -351,9 +461,11 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
       }
       const k = pieceKind(i.category, i.layer);
       const left = c.exemptSet.has(i.category.toLowerCase()) ? '' : ` (uses left ${Math.min(c.caps.overall - (c.liveUsage.get(i.id) ?? 0), s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0))})`;
-      const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}`;
+      const anchorTag = effectiveAnchorId && i.id === effectiveAnchorId ? ' [REQUIRED ANCHOR]' : '';
+      const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}${anchorTag}`;
       groups.set(k, [...(groups.get(k) ?? []), line]);
     }
+    const anchorAlias = effectiveAnchorId ? aliasOf.get(effectiveAnchorId) : undefined;
     const existing = input.guardOutfits
       .filter((o) => o.scenarioId === s.id && !o.isRetired)
       .map((o) => `${o.isRejected ? 'REJECTED' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
@@ -363,6 +475,7 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
       [
         `## ${sAlias}: ${s.name} (${s.slug === 'home' ? 'home look' : 'non-home look'}; weather: ${band === 'Both' ? 'any' : band.toLowerCase()})`,
         s.brief ? `Brief: ${s.brief}` : '',
+        anchorAlias ? `REQUIRED ANCHOR: every outfit MUST include ${anchorAlias} (${nameById(effectiveAnchorId!)}).` : '',
         `Make ${want} new looks.`,
         ...order.filter((k) => groups.has(k)).map((k) => `${label[k]}:\n${groups.get(k)!.join('\n')}`),
         existing.length ? `Already made (do not repeat):\n${existing.join('\n')}` : '',
@@ -372,12 +485,17 @@ export function outfitPromptV2(input: OutfitContextInput, opts: { perScenario?: 
   const policyText = input.policies.slice(0, 40).map((p) => `- [${p.kind}] ${p.statement}`).join('\n');
   return {
     system: STYLE_RULES_V2,
-    prompt: [`Policies:\n${policyText || 'None'}`, ...sections].join('\n\n'),
+    prompt: [
+      `Policies:\n${policyText || 'None'}`,
+      effectiveNote ? `User styling note: ${effectiveNote}` : '',
+      ...sections,
+    ].filter(Boolean).join('\n\n'),
     itemAlias,
     itemKind,
     scenarioAlias,
     catalogSize: itemAlias.size,
     requested,
+    anchorBlockedReason,
   };
 }
 
@@ -463,27 +581,22 @@ export function intakePromptV2(input: IntakeInput) {
       `Stage: ${input.stage}`,
       `Scenario slugs: ${input.scenarios.map((s) => `${s.slug} (${s.name})`).join(', ')}`,
       input.knownBrands?.length ? `Known brands: ${input.knownBrands.join(', ')}` : '',
-      `Input: ${input.rawInput}`,
+      input.rawInput ? `Input: ${input.rawInput}` : 'Input: (photo only)',
+      input.hasPhoto ? 'A garment photo is attached. Inspect it for category, layer, color, style, and any visible brand/size tags.' : '',
       input.pageSnippet ? `Page metadata: ${input.pageSnippet}` : 'Page metadata: none',
     ].filter(Boolean).join('\n'),
   };
 }
 
-// ── Judge watchlist v2 ─────────────────────────────────────────────────────
+// ── Watchlist outfits v2 (no AI verdict, no gaps) ──────────────────────────
 export const WatchlistJudgmentSchemaV2 = z.object({
-  closestOwned: z.array(z.string()).describe('codes of owned pieces that do the same job, most similar first; [] if none'),
-  duplicate: z.boolean().describe('true if an owned piece is the same kind of garment in a similar colour'),
-  withinBudget: z.boolean().nullable().describe('null if no price or no budget rule'),
-  conflictsWithPolicy: z.string().nullable().describe('the policy it breaks, or null'),
-  fillsGap: z.string().nullable().describe('the open gap it fills, or null'),
-  recommendation: z.enum(['Buy', 'No buy']),
-  valueSummary: z.string().describe('Starts with "Value: ", exactly 2 short sentences'),
   looks: z.array(z.object({
     scenario: z.string(), name: z.string(),
     top: z.string().nullable(), bottom: z.string().nullable(), setOrOnePiece: z.string().nullable(),
     shoes: z.string().nullable(), warmLayer: z.string().nullable(),
-  })).describe('always exactly 2 best looks that use the candidate (code W) with owned pieces, Buy or No buy'),
+  })).describe('always return the 2 best looks that use the candidate (code W) with owned pieces'),
 });
+export const WatchlistOutfitsSchema = WatchlistJudgmentSchemaV2;
 export type WatchlistJudgmentV2 = z.infer<typeof WatchlistJudgmentSchemaV2>;
 
 export function watchlistPromptV2(input: WatchlistInput) {
@@ -500,12 +613,15 @@ export function watchlistPromptV2(input: WatchlistInput) {
   const t = input.target;
   const tKind = pieceKind(t.category, t.layer);
   const line = (o: WatchlistInput['owned'][number]) => `${codeOf.get(o.id)} ${o.name}, ${o.color}${o.weather !== 'All' ? `, ${o.weather.toLowerCase()} only` : ''}`;
-  const sameKind = input.owned.filter((o) => pieceKind(o.category, o.layer) === tKind);
-  const counts = [...new Set(input.owned.map((o) => pieceKind(o.category, o.layer)))].map((k) => `${label[k]} ${input.owned.filter((o) => pieceKind(o.category, o.layer) === k).length}`).join(', ');
-  const lookScenarios = input.scenarios.map((s, i) => ({ ...s, code: `s${i + 1}` })).filter((s) => t.scenarioIds.includes(s.id));
+  const allIndexedScenarios = input.scenarios.map((s, i) => ({ ...s, code: `s${i + 1}` }));
+  const lookScenarios = input.scenarioId
+    ? allIndexedScenarios.filter((s) => s.id === input.scenarioId)
+    : t.scenarioIds.length > 0
+      ? allIndexedScenarios.filter((s) => t.scenarioIds.includes(s.id))
+      : allIndexedScenarios.slice(0, 1);
   const lookSections = lookScenarios.map((s) => {
     const byKind = new Map<string, string[]>();
-    for (const o of input.owned.filter((x) => x.scenarios.includes(s.id))) {
+    for (const o of input.owned.filter((x) => x.scenarios.length === 0 || x.scenarios.includes(s.id))) {
       const k = pieceKind(o.category, o.layer);
       if (k === tKind) continue;
       byKind.set(k, [...(byKind.get(k) ?? []), line(o)]);
@@ -517,28 +633,19 @@ export function watchlistPromptV2(input: WatchlistInput) {
     alias,
     scAlias,
     system: [
-      'You decide whether a candidate garment is worth buying for this wardrobe. Be a strict, thrifty stylist: most candidates are No buy.',
-      'Buy only if ALL hold: it fills an open gap or a clearly thin part of the wardrobe; it is not a duplicate of an owned piece; it is within budget; it breaks no policy.',
-      'A duplicate is the same kind of garment in a similar colour (e.g. another navy tee when a navy tee is owned). Owning several of a kind with no open gap also means No buy.',
-      'Exception: when an open gap asks for a second or replacement piece of a kind ("need a second pair", "only one pair"), a candidate of that kind fills the gap and is not a duplicate.',
-      'Fill the check fields first, then the recommendation.',
-      'Looks: always return exactly 2 best looks, Buy or No buy. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
+      'You are a family wardrobe stylist. Given a candidate garment W, generate the 2 best complete outfits that pair W with owned pieces.',
+      'Respect every policy and budget preference.',
+      'Looks: always return exactly 2 best looks. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
     ].join('\n'),
     prompt: [
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,
-      `Open gaps:\n${input.openGaps.map((g) => `- ${g}`).join('\n') || '- none'}`,
-      input.matchingGaps?.length
-        ? `Possible gap match (same category, checked in code): ${input.matchingGaps.join(' | ')}. If W really solves what that gap describes, it is not a duplicate even when a similar piece is owned; if it only shares the category, judge it as usual.`
-        : 'Gap match (checked in code): no open gap is for this category of piece.',
-      `Policies and budget:\n${input.policies.slice(0, 30).map((p) => `- [${p.kind}] ${p.statement}`).join('\n')}`,
-      `Wardrobe size by kind: ${counts}`,
-      `Owned ${label[tKind].toLowerCase()} (same kind as W):\n${sameKind.map(line).join('\n') || 'none'}`,
+      `Policies and budget:\n${input.policies.slice(0, 30).map((p) => `- [${p.kind}] ${p.statement}`).join('\n') || '- none'}`,
       lookSections.length ? `## Scenarios for looks\n${lookSections.join('\n\n')}` : 'No scenarios for looks.',
     ].join('\n\n'),
   };
 }
 
-// ── Discover shopping v2 ───────────────────────────────────────────────────
+// ── Discover shopping v2 (no gaps, explicit filters) ───────────────────────
 export const DiscoveryPickSchemaV2 = z.object({
   brandName: z.string(),
   name: z.string().describe('exact product name as shown on the brand site'),
@@ -549,17 +656,34 @@ export const DiscoveryPickSchemaV2 = z.object({
   price: z.number().nullable().describe('current price in major units, e.g. 34.95'),
   currency: z.string(),
   productUrl: z.string().nullable().describe('the product page on the brand own site, copied from search results; null if not found'),
-  gap: z.string().describe('which open gap this solves'),
   whyItFits: z.string(),
 });
 export const DiscoveryPicksSchemaV2 = z.object({ picks: z.array(DiscoveryPickSchemaV2) });
 
 export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; sizes?: string }) {
+  const brandList = (input.brands as string[]).filter(Boolean);
+  const hardFilters = [
+    input.category ? `Category: ${input.category}` : '',
+    input.maxPriceCents !== null && input.maxPriceCents !== undefined
+      ? `Max price: $${(input.maxPriceCents / 100).toFixed(2)}`
+      : '',
+    brandList.length ? `Brands: ${brandList.join(', ')}` : '',
+  ].filter(Boolean);
+  const preferences = [
+    input.scenarioName ? `Occasion: ${input.scenarioName}` : '',
+    input.weatherMode ? `Weather: ${input.weatherMode}` : '',
+    input.note ? `Note: ${input.note}` : '',
+  ].filter(Boolean);
+  const thin = input.thinCategories?.length
+    ? input.thinCategories.map((t) => `${t.category} (${t.count} owned)`).join(', ')
+    : '';
   return [
-    `Find real products that are on sale right now on each brand's own website and solve these wardrobe gaps${input.audience ? ` for ${input.audience}` : ''}.`,
-    `Gaps (one pick per gap, best first):\n${(input.gaps.length ? input.gaps : [{ problem: 'Versatile everyday staples' }]).map((g) => `- ${g.problem}`).join('\n')}`,
-    `Prefer these brands: ${(input.brands as string[]).join(', ') || 'any'}.`,
-    `Budget: ${(input.budgetRules as string[]).join('; ') || 'none'}. Skip products over budget.`,
+    `Find real products currently available on each brand's own website${input.audience ? ` for ${input.audience}` : ''}.`,
+    hardFilters.length ? `Hard filters (must match):\n${hardFilters.map((f) => `- ${f}`).join('\n')}` : '',
+    preferences.length ? `Preferences:\n${preferences.map((p) => `- ${p}`).join('\n')}` : '',
+    !hardFilters.length && thin ? `Thinnest wardrobe categories to prioritize: ${thin}.` : '',
+    !hardFilters.length && !thin ? 'Focus on versatile everyday staples.' : '',
+    `Budget rules: ${(input.budgetRules as string[]).join('; ') || 'none'}. Skip products over budget.`,
     input.sizes ? `Sizes needed: ${input.sizes}.` : '',
     'Rules: use Google Search; productUrl must be a product page on the brand\'s own domain that appeared in your search results (never a search page, category page or a link you made up; null if you could not find one). Price and colour must come from that page. Return at most 3 picks.',
   ].filter(Boolean).join('\n\n');

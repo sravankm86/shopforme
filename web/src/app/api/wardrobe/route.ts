@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { tryonVerification } from '@/lib/outfit-integrity';
+import { filterWardrobeForUi } from '@/lib/wardrobe-filter';
 import {
   activityLog,
   insightResolvers,
@@ -220,6 +221,16 @@ export async function GET(req: NextRequest) {
     resolverItemIds: resolversByInsight.get(g.id) ?? [],
   }));
 
+  const uiVersion = req.nextUrl.searchParams.get('ui');
+  const visible = filterWardrobeForUi(
+    {
+      items: formattedItems,
+      outfits: formattedOutfits,
+      insights: formattedInsights,
+    },
+    uiVersion,
+  );
+
   return NextResponse.json({
     household: { id: hhId, name: session.householdName },
     authEmail: session.email,
@@ -229,11 +240,25 @@ export async function GET(req: NextRequest) {
     })),
     activeUserId: uid,
     scenarios: userScenarios,
-    items: formattedItems,
-    outfits: formattedOutfits,
+    items: visible.items,
+    outfits: visible.outfits,
     policies: userPolicies,
-    insights: formattedInsights,
+    insights: visible.insights,
     questions: userActivity.filter((a) => a.kind === 'question'),
-    agentRuns: userActivity.filter((a) => a.kind === 'agent_run').map(({payload,...a})=>({...a,retryOf:(payload as {retryOf?:string}).retryOf??null})),
+    agentRuns: userActivity
+      .filter((a) => a.kind === 'agent_run')
+      .map(({ payload, ...a }) => {
+        const p = (payload ?? {}) as {
+          retryOf?: string;
+          aiFilledFields?: string[];
+          needsClarification?: string | null;
+        };
+        return {
+          ...a,
+          retryOf: p.retryOf ?? null,
+          ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
+          ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),
+        };
+      }),
   });
 }
