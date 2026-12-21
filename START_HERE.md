@@ -1,6 +1,6 @@
 # Start here (any agent)
 
-This repo holds the **shared method, canonical ontology, and validation tools** for ShopForMe. All personal data lives in the scoped database (Airtable v4.25 today; multi-tenant Postgres next). **Never put personal names, IDs, sizes, numbers, or photos in this repo.**
+This repo holds the **shared method, canonical ontology, and validation tools** for ShopForMe. The deployed app uses Neon Postgres as its sole live data store. All personal data lives in that scoped database. Airtable is a historical migration source only: do not read or write it for live jobs, even if older job files mention it. Use the authenticated app/API or authorized scoped Postgres access; stop if unavailable. **Never put personal names, IDs, sizes, numbers, or photos in this repo.**
 
 ## Fast bootstrap (2 reads total)
 1. Read [`CORE_CONTRACT.md`](CORE_CONTRACT.md) (privacy, user scope, lock protection, precedence, verification).

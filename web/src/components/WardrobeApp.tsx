@@ -4,6 +4,7 @@ import {Icon,type IconName} from './StylistIcons';
 import {Action,Chip,Collage,FilterChips,LookPhoto,Loom,Overlay,Photo,Price,Search,Viewer,WeatherChips,itemLabel,itemLooks,itemMedia,itemText,lookCold,lookLabel,lookText,lookVisible,matchText,matchesLookWeather,ownedLook,request,shopVisible,sortedMedia,wardrobeVisible,type Slide} from './StylistUI';
 import {AddComposer,FindSheet,GenerateSheet,ItemForm,NoteSheet,OutfitEditor,ReasonSheet,TryonSheet,type Trigger} from './StylistForms';
 import {SettingsModal} from './SettingsModal';
+import {groupOccasions,occasionGroupId,occasionMatchesWeather} from './occasion-groups';
 import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,profileLoadTarget,outfitHideRestore} from './ui-model';
 import {estimateGeminiCostUsd} from './format';
 import {isPolicyBlockReason} from '../lib/ai/brief-d-guards';
@@ -44,10 +45,10 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  // Broken but non-hidden outfits can still be repaired through an explicit editor entry.
  const repairOutfits=outfits.filter(o=>lookVisible(o)&&o.isBroken&&!o.isTentative&&!o.isLocked);
  const watched=items.filter(shopVisible),wardrobe=items.filter(wardrobeVisible);
- const filteredLooks=visibleOutfits.filter(o=>matchesLookWeather(o,itemMap,weather)&&matchText(lookText(o,itemMap,scenarios),queries.outfits));
+ const filteredLooks=visibleOutfits.filter(o=>occasionMatchesWeather(scenarios,o.scenarioId,weather)&&matchesLookWeather(o,itemMap,weather)&&matchText(lookText(o,itemMap,scenarios),queries.outfits));
  const filteredItems=wardrobe.filter(i=>(weather==='All'||i.weatherMode==='All'||i.weatherMode===weather)&&matchText(itemText(i),queries.wardrobe));
- useEffect(()=>{if(occasion&&!filteredLooks.some(o=>o.scenarioId===occasion))setOccasion('');if(category&&!filteredItems.some(i=>i.category===category))setCategory('')},[occasion,category,data,weather,queries]);
- const shownLooks=filteredLooks.filter(o=>!occasion||o.scenarioId===occasion);
+ useEffect(()=>{if(occasion&&!filteredLooks.some(o=>occasionGroupId(scenarios,o.scenarioId)===occasion))setOccasion('');if(category&&!filteredItems.some(i=>i.category===category))setCategory('')},[occasion,category,data,weather,queries]);
+ const shownLooks=filteredLooks.filter(o=>!occasion||occasionGroupId(scenarios,o.scenarioId)===occasion);
  const shownItems=filteredItems.filter(i=>!category||i.category===category);
  const shownShop=watched.filter(i=>(!shopFilter||(shopFilter==='New'?i.decision===null:i.decision==='Liked'))&&matchText(itemText(i),queries.shop));
  // Only log seen once a card actually enters the visible grid (not every row downloaded).
@@ -115,7 +116,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  return <div className="stylist">
  <header className="hd"><button className="av" aria-label={member.displayName+': people, questions and settings'} onClick={()=>selectSheet('people')}>{member.referenceMedia.length?<Photo id={member.referenceMedia[0].id}/>:member.displayName[0]}{questionCount>0&&<span className="qd" aria-label={questionCount+' questions'}/>}</button><h2>{title}</h2>{tab!=='wardrobe'&&<button className="hbtn pri" onClick={()=>selectSheet(tab==='outfits'?'generate':'find')}><Icon name="spark" size={16}/>{tab==='outfits'?'Generate outfits':'Find items'}</button>}<button className="hbtn sec" onClick={()=>tab==='outfits'?selectSheet('edit-outfit'):setSheet({type:'add',stage:tab==='shop'?'watchlist':'owned'})}><Icon name="plus" size={16} width={2}/>Add</button></header>
  <Search query={queries[tab]} setQuery={q=>setQueries(v=>({...v,[tab]:q}))} placeholder={tab==='outfits'?'Search outfits':tab==='wardrobe'?'Search items':'Search watching'}>{tab==='shop'?['New','Kept'].map(v=><Chip key={v} on={shopFilter===v} onClick={()=>setShopFilter(shopFilter===v?'':v)}>{v}</Chip>):<WeatherChips value={weather} onChange={setWeather}/>}</Search>
- {tab==='outfits'&&<FilterChips key="occasions" options={scenarios.map(s=>({id:s.id,label:s.name,count:filteredLooks.filter(o=>o.scenarioId===s.id).length}))} selected={occasion} onChange={setOccasion}/>}
+ {tab==='outfits'&&<FilterChips key="occasions" options={groupOccasions(scenarios).map(g=>({id:g.id,label:g.label,count:filteredLooks.filter(o=>g.variants.some(v=>v.id===o.scenarioId)).length}))} selected={occasion} onChange={setOccasion}/>}
  {tab==='wardrobe'&&<FilterChips key="categories" options={GARMENT_CATEGORIES.map(c=>({id:c,label:c,count:filteredItems.filter(i=>i.category===c).length}))} selected={category} onChange={setCategory}/>}
  {error&&<div className="err" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
  <main className="main" ref={main}>
