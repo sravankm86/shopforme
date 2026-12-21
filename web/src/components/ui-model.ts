@@ -94,3 +94,17 @@ export function wardrobeReviewReasons(item:ItemRecord):string[]{
   if(item.status==='Unconfirmed') reasons.push('Unconfirmed');
   return reasons;
 }
+
+/** Fixed overlay geometry follows the visible viewport, not the layout viewport. */
+export function visibleSheetBounds(
+  viewport: Pick<VisualViewport, 'offsetLeft' | 'offsetTop' | 'height' | 'width'> | null | undefined,
+  fallbackWidth: number,
+  fallbackHeight: number,
+) {
+  return {
+    left: viewport?.offsetLeft ?? 0,
+    top: viewport?.offsetTop ?? 0,
+    width: viewport?.width ?? fallbackWidth,
+    height: viewport?.height ?? fallbackHeight,
+  };
+}
