@@ -16,7 +16,9 @@ export type FeedbackEventType =
   | 'bought'
   | 'cleared'
   | 'link_checked'
-  | 'fix_requested';
+  | 'fix_requested'
+  // REMOVE WITH TRYON_BLIND_GRADING
+  | 'graded';
 
 export const TRYON_FIX_TAGS = [
   'color wrong',

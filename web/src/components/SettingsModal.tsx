@@ -23,6 +23,8 @@ export function SettingsModal({
   onRefresh,
   onSignOut,
   onOpenTasks,
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingAvailable = false,
 }: {
   authEmail: string;
   members: MemberRecord[];
@@ -33,11 +35,15 @@ export function SettingsModal({
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
   onOpenTasks?: () => void;
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingAvailable?: boolean;
 }) {
   
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
   const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
+  // REMOVE WITH TRYON_BLIND_GRADING
+  const [tryonGradingEnabled, setTryonGradingEnabled] = useState(Boolean(activeMember.tryonGradingEnabled));
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
@@ -259,6 +265,33 @@ export function SettingsModal({
                     })}
                   </div>
                 </div>
+
+                {/* REMOVE WITH TRYON_BLIND_GRADING */}
+                {tryonGradingAvailable && (
+                  <label
+                    className="flex items-start justify-between gap-3 rounded-lg border border-[var(--line)] p-3"
+                    style={{ cursor: busy ? 'not-allowed' : 'pointer' }}
+                  >
+                    <div>
+                      <div className="text-sm font-semibold">Compare try-on models</div>
+                      <div className="text-xs opacity-70">Each Try on makes 4 images to grade.</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={tryonGradingEnabled}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setTryonGradingEnabled(next);
+                        void saveMemberSettings(
+                          { tryonGradingEnabled: next },
+                          next ? 'Model comparison turned on.' : 'Classic Try on restored.',
+                        );
+                      }}
+                      style={{ marginTop: 2, width: 18, height: 18 }}
+                    />
+                  </label>
+                )}
 
                 <button
                   type="button"

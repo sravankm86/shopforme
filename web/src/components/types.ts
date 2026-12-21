@@ -71,6 +71,8 @@ export interface MemberRecord {
   repeatCapOverall: number;
   repeatExemptCats: GarmentCategory[];
   tryonMode: string;
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingEnabled?: boolean;
   homeLocation: string;
   sizes: Record<string, unknown>[];
   brands: Record<string, unknown>[];
@@ -183,11 +185,35 @@ export interface InsightRecord {
 
 export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; needsClarification?: unknown }
 
+// REMOVE WITH TRYON_BLIND_GRADING
+export interface ClientGradingCandidate {
+  label: 'A' | 'B' | 'C' | 'D';
+  imageUrl: string | null;
+  failed: boolean;
+}
+
+// REMOVE WITH TRYON_BLIND_GRADING
+export interface ClientGradingSet {
+  id: string;
+  outfitId: string;
+  status: 'open';
+  createdAt: string;
+  candidates: ClientGradingCandidate[];
+}
+
 export interface ActivityRecord {
   aiFilledFields?: string[];
   needsClarification?: string | null;
   result?: IntakeResult;
-  payload?: { result?: IntakeResult; count?: number; createdCount?: number; requestedCount?: number };
+  payload?: {
+    result?: IntakeResult;
+    count?: number;
+    createdCount?: number;
+    requestedCount?: number;
+    // REMOVE WITH TRYON_BLIND_GRADING
+    gradingSetId?: string;
+    tryonMode?: 'classic' | 'grading';
+  };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
   status: string;
@@ -219,4 +245,7 @@ export interface WardrobePayload {
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
   seenPickIds?: string[];
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingAvailable?: boolean;
+  openGradingSets?: ClientGradingSet[];
 }

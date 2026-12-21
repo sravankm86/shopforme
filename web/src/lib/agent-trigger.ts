@@ -34,6 +34,8 @@ export const TriggerSchema = z.object({
   fixTags: z.array(z.string().max(64)).optional().default([]),
   parentOutputId: z.string().uuid().optional(),
   parentMediaAssetId: z.string().uuid().optional(),
+  // REMOVE WITH TRYON_BLIND_GRADING
+  replaceOpenGradingSet: z.boolean().optional(),
 });
 
 export type TriggerInput = z.infer<typeof TriggerSchema>;

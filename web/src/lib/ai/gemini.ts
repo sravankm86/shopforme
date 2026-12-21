@@ -17,6 +17,8 @@ export const PRICES: Record<string, { in: number; out: number; cachedIn: number;
   'gemini-3.5-flash': { in: 1.5, out: 9, cachedIn: 0.15, searchPer1k: 14, searchPerPrompt: false },
   'gemini-3.1-pro-preview': { in: 2, out: 12, cachedIn: 0.2, searchPer1k: 14, searchPerPrompt: false },
   'gemini-3.1-flash-image': { in: 0.5, out: 60, cachedIn: 0.05, searchPer1k: 14, searchPerPrompt: false },
+  // REMOVE WITH TRYON_BLIND_GRADING: Nano Banana 3 (~$0.034 per 1K image; $30/1M output image tokens)
+  'gemini-nano-banana-3': { in: 0.5, out: 30, cachedIn: 0.05, searchPer1k: 14, searchPerPrompt: false },
 };
 
 export interface GeminiUsage {

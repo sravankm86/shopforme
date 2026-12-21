@@ -16,7 +16,14 @@ import {
   outfits,
   policies,
   scenarios,
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingSets,
 } from '@/db/schema';
+import {
+  isTryonGradingAvailable,
+  toClientOpenGradingSet,
+  type StoredGradingCandidate,
+} from '@/lib/ai/tryon-grading';
 import { requireAppSession, unauthorized } from '@/lib/session';
 
 export async function GET(req: NextRequest) {
@@ -227,6 +234,36 @@ export async function GET(req: NextRequest) {
     uiVersion,
   );
 
+  // REMOVE WITH TRYON_BLIND_GRADING
+  const tryonGradingAvailable = isTryonGradingAvailable();
+  const userGradingEnabled = Boolean((activeUser as { tryonGradingEnabled?: boolean }).tryonGradingEnabled);
+  const openGradingSets =
+    tryonGradingAvailable && userGradingEnabled
+      ? await withTenantContext(hhId, uid, (tx) =>
+          tx
+            .select()
+            .from(tryonGradingSets)
+            .where(
+              and(
+                eq(tryonGradingSets.householdId, hhId),
+                eq(tryonGradingSets.userId, uid),
+                eq(tryonGradingSets.status, 'open'),
+              ),
+            )
+            .orderBy(desc(tryonGradingSets.createdAt)),
+        ).then((rows) =>
+          rows.map((s) =>
+            toClientOpenGradingSet({
+              id: s.id,
+              outfitId: s.outfitId,
+              status: s.status,
+              candidates: (s.candidates as StoredGradingCandidate[]) ?? [],
+              createdAt: s.createdAt,
+            }),
+          ),
+        )
+      : [];
+
   return NextResponse.json({
     household: { id: hhId, name: session.householdName },
     authEmail: session.email,
@@ -235,6 +272,9 @@ export async function GET(req: NextRequest) {
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
     })),
     activeUserId: uid,
+    // REMOVE WITH TRYON_BLIND_GRADING
+    tryonGradingAvailable,
+    openGradingSets,
     scenarios: userScenarios,
     items: visible.items,
     outfits: visible.outfits,
@@ -252,6 +292,8 @@ export async function GET(req: NextRequest) {
           requestedCount?: number;
           aiFilledFields?: string[];
           needsClarification?: string | null;
+          // REMOVE WITH TRYON_BLIND_GRADING
+          gradingSetId?: string;
         };
         return {
           ...a,
@@ -260,6 +302,8 @@ export async function GET(req: NextRequest) {
             count: p.count,
             ...(p.createdCount !== undefined ? { createdCount: p.createdCount } : {}),
             ...(p.requestedCount !== undefined ? { requestedCount: p.requestedCount } : {}),
+            // REMOVE WITH TRYON_BLIND_GRADING
+            ...(p.gradingSetId ? { gradingSetId: p.gradingSetId } : {}),
           },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),

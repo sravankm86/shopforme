@@ -99,7 +99,9 @@ export type FeedbackEventType =
   | 'bought'
   | 'cleared'
   | 'link_checked'
-  | 'fix_requested';
+  | 'fix_requested'
+  // REMOVE WITH TRYON_BLIND_GRADING
+  | 'graded';
 
 export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismatch' | 'blocked';
 

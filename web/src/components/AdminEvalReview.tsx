@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+// REMOVE WITH TRYON_BLIND_GRADING
+import { TryonGradingSummary } from './TryonGradingSummary';
 
 interface EvalCaseRow {
   id: string;
@@ -26,7 +28,13 @@ function summarizeJson(value: unknown): string {
   }
 }
 
-export function AdminEvalReview() {
+export function AdminEvalReview({
+  // REMOVE WITH TRYON_BLIND_GRADING
+  showTryonGrading = false,
+}: {
+  // REMOVE WITH TRYON_BLIND_GRADING
+  showTryonGrading?: boolean;
+}) {
   const [cases, setCases] = useState<EvalCaseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -91,6 +99,9 @@ export function AdminEvalReview() {
           </Link>
         </div>
       </div>
+
+      {/* REMOVE WITH TRYON_BLIND_GRADING */}
+      {showTryonGrading && <TryonGradingSummary />}
 
       {error && (
         <p role="alert" className="rounded-xl border border-[var(--caution)] bg-[var(--caution-soft)] p-3 text-sm text-[var(--caution)]">

@@ -15,9 +15,19 @@ import {
   outfits,
   policies,
   scenarios,
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingSets,
   users,
 } from '@/db/schema';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
+// REMOVE WITH TRYON_BLIND_GRADING
+import { generateTryonCandidate, type TryonProviderName } from '@/lib/ai/tryon-provider';
+import {
+  getTryonGradeModels,
+  shuffleAndLabelCandidates,
+  type TryonExecutionMode,
+  type TryonModelKey,
+} from '@/lib/ai/tryon-grading';
 import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
@@ -1750,6 +1760,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber = 1,
       fixNote = '',
       fixTags = [],
+      // REMOVE WITH TRYON_BLIND_GRADING
+      tryonMode: eventTryonMode,
     } = event.data as {
       runId: string;
       householdId: string;
@@ -1762,6 +1774,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber?: number;
       fixNote?: string;
       fixTags?: string[];
+      // REMOVE WITH TRYON_BLIND_GRADING
+      tryonMode?: TryonExecutionMode;
     };
 
     try {
@@ -1771,8 +1785,12 @@ export const generateTryonJob = inngest.createFunction(
 
       const outcome = await step.run('render-tryon-image', async () => {
         const db = getDb();
-        const [task]=await db.select({status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
+        const [task]=await db.select({status:activityLog.status,payload:activityLog.payload}).from(activityLog).where(and(eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
         if(task?.status!=='running')return {skipped:'Task no longer running'};
+        // REMOVE WITH TRYON_BLIND_GRADING: honor snapshotted mode from queue time
+        const taskMode = (task.payload as { tryonMode?: TryonExecutionMode } | null)?.tryonMode;
+        const effectiveTryonMode: TryonExecutionMode =
+          eventTryonMode === 'grading' || taskMode === 'grading' ? 'grading' : 'classic';
         const [outfit] = await db
           .select()
           .from(outfits)
@@ -1885,6 +1903,298 @@ export const generateTryonJob = inngest.createFunction(
           seedKey: runId,
         });
         const effectiveTryonModel = rollout.model;
+
+        // REMOVE WITH TRYON_BLIND_GRADING
+        if (effectiveTryonMode === 'grading') {
+          const gradeSpec =
+            layerSpecs.find((s) => s.sortOrder === (hasWarmLayer ? 1 : 0)) ?? layerSpecs[0];
+          const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
+          const seenPieceIds = new Set<string>();
+          const specPieces: (typeof pieceRows)[number][] = [];
+          for (const e of gradeSpec.layerEdges) {
+            if (seenPieceIds.has(e.itemId)) continue;
+            const found = pieceById.get(e.itemId);
+            if (!found) continue;
+            seenPieceIds.add(e.itemId);
+            specPieces.push(found);
+          }
+
+          const garmentInputs: {
+            category: string;
+            brandName: string | null;
+            name: string;
+            image: { inline_data: { mime_type: string; data: string } } | null;
+          }[] = [];
+          for (const p of specPieces) {
+            const media = primaryByItem.get(p.id);
+            if (!media || media.storageUrl.startsWith('http')) {
+              garmentInputs.push({ category: p.category, brandName: p.brandName, name: p.name, image: null });
+              continue;
+            }
+            const obj = await getObjectBuffer(media.storageUrl);
+            garmentInputs.push({
+              category: p.category,
+              brandName: p.brandName,
+              name: p.name,
+              image: { inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') } },
+            });
+          }
+
+          const pieceDesc = gradeSpec.layerEdges
+            .map((e) => {
+              const p = pieceById.get(e.itemId);
+              if (!p) throw new Error('Linked garment not found');
+              return `- ${p.category} (${e.role}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`;
+            })
+            .join('\n');
+
+          const hasPattern = specPieces.some((p) =>
+            /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
+              `${p.name} ${p.color} ${p.notes}`,
+            ),
+          );
+          const patternType = hasPattern ? 'print' : 'plain';
+          const primaryCategory = specPieces[0]?.category ?? null;
+          const warmNames = warmEdges
+            .map((e) => {
+              const p = pieceById.get(e.itemId);
+              return p ? [p.brandName, p.color, p.name].filter(Boolean).join(' ') : '';
+            })
+            .filter(Boolean)
+            .join(', ');
+          const layerNote = hasWarmLayer
+            ? `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
+            : '';
+          const fixInstruction =
+            trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
+              ? `\n\nFIX INSTRUCTIONS (Apply the feedback to this variant wherever relevant. Keep the required garments and layer for this variant unchanged):\n` +
+                (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
+                (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
+              : '';
+
+          const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
+            pieceDesc,
+            layerNote,
+            stylingDirection: outfit.notes || null,
+            fixInstruction,
+            refImages: refInlineParts,
+            garments: garmentInputs,
+            prevImage: null,
+          });
+          const firstText = builtTryon.parts.find(
+            (p): p is { text: string } => 'text' in p && typeof p.text === 'string',
+          )?.text ?? '';
+          const flatPrompt = [firstText, 'Final check: the face must match the reference photos.']
+            .filter(Boolean)
+            .join('\n\n');
+
+          const orderedImages = [
+            ...refInlineParts.map((r, idx) => ({
+              role: 'reference' as const,
+              label: `reference photo ${idx + 1}`,
+              mimeType: r.inline_data.mime_type,
+              data: r.inline_data.data,
+            })),
+            ...garmentInputs
+              .filter((g): g is typeof g & { image: { inline_data: { mime_type: string; data: string } } } =>
+                Boolean(g.image),
+              )
+              .map((g) => ({
+                role: 'garment' as const,
+                label: [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim() || 'garment',
+                mimeType: g.image.inline_data.mime_type,
+                data: g.image.inline_data.data,
+              })),
+          ];
+
+          const baseInputSnapshot = {
+            outfitId,
+            scenarioName: scRow?.name ?? null,
+            layer: gradeSpec.layerLabel,
+            hasWarmLayer,
+            refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+            garmentMediaIds: specPieces.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
+            pieces: specPieces.map((p) => ({
+              id: p.id,
+              category: p.category,
+              layer: p.layer,
+              color: p.color,
+              name: p.shortName || p.name,
+            })),
+            fixNote: trigger === 'fix' ? fixNote : null,
+            fixTags: trigger === 'fix' ? fixTags : [],
+            tryonMode: 'grading' as const,
+          };
+
+          const gradeModels = getTryonGradeModels();
+          const gradingSetId = crypto.randomUUID();
+          const slots: { provider: TryonProviderName; model: string; modelKey: TryonModelKey }[] = [
+            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
+            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
+            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
+            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
+          ];
+
+          const settled = await Promise.allSettled(
+            slots.map(async (slot) => {
+              const t0 = Date.now();
+              try {
+                const candidate = await generateTryonCandidate({
+                  provider: slot.provider,
+                  model: slot.model,
+                  prompt: flatPrompt,
+                  parts: slot.provider === 'gemini' ? builtTryon.parts : undefined,
+                  images: orderedImages,
+                  apiKey: slot.provider === 'gemini' ? apiKey : undefined,
+                });
+                const ext = candidate.mimeType.includes('jpeg')
+                  ? 'jpg'
+                  : candidate.mimeType.includes('webp')
+                    ? 'webp'
+                    : 'png';
+                const assetId = crypto.randomUUID();
+                const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/grade-${assetId}.${ext}`;
+                await putObjectBuffer(objectKey, candidate.imageBuffer, candidate.mimeType);
+
+                await withTenantContext(householdId, userId, async (tx) => {
+                  await tx.insert(mediaAssets).values({
+                    id: assetId,
+                    householdId,
+                    entityType: 'outfit_tryon',
+                    entityId: outfitId,
+                    storageUrl: objectKey,
+                    mimeType: candidate.mimeType,
+                    width: candidate.width,
+                    height: candidate.height,
+                    isPrimary: false,
+                    sortOrder: 99,
+                    isGenerated: true,
+                  });
+                });
+
+                const candidateRunId = await recordAiRun({
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  trigger,
+                  promptVersion: builtTryon.version,
+                  model: slot.model,
+                  usage: candidate.usage,
+                  costUsd: candidate.costUsd,
+                  latencyMs: candidate.latencyMs,
+                  status: 'ok',
+                  inputSnapshot: {
+                    ...baseInputSnapshot,
+                    gradingSetId,
+                    modelKey: slot.modelKey,
+                    droppedImages: candidate.droppedImages,
+                  },
+                });
+                const outputId = await recordAiOutput({
+                  runId: candidateRunId,
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  kind: 'tryon_image',
+                  source: 'tryon',
+                  outfitId,
+                  aiValue: {
+                    mediaAssetId: assetId,
+                    objectKey,
+                    gradingSetId,
+                    layer: gradeSpec.layerLabel,
+                  },
+                  occasion: scRow?.name ?? null,
+                  weather: outfitWeather,
+                  category: primaryCategory,
+                  layer: gradeSpec.layerLabel,
+                  patternType,
+                  priceBand: priceBand(maxTryonPriceCents),
+                  attemptNumber,
+                  parentOutputId,
+                });
+
+                return {
+                  outputId,
+                  mediaAssetId: assetId,
+                  runId: candidateRunId,
+                  modelKey: slot.modelKey,
+                  failed: false,
+                };
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                const candidateRunId = await recordAiRun({
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  trigger,
+                  promptVersion: builtTryon.version,
+                  model: slot.model,
+                  usage: emptyUsage(),
+                  costUsd: 0,
+                  latencyMs: Date.now() - t0,
+                  status: 'failed',
+                  error: msg.slice(0, 500),
+                  inputSnapshot: {
+                    ...baseInputSnapshot,
+                    gradingSetId,
+                    modelKey: slot.modelKey,
+                  },
+                });
+                return {
+                  outputId: null,
+                  mediaAssetId: null,
+                  runId: candidateRunId,
+                  modelKey: slot.modelKey,
+                  failed: true,
+                  error: msg.slice(0, 240),
+                };
+              }
+            }),
+          );
+
+          const rawCandidates = settled.map((res, idx) =>
+            res.status === 'fulfilled'
+              ? res.value
+              : {
+                  outputId: null,
+                  mediaAssetId: null,
+                  runId: null,
+                  modelKey: slots[idx].modelKey,
+                  failed: true,
+                  error: res.reason instanceof Error ? res.reason.message.slice(0, 240) : 'Generation failed',
+                },
+          );
+          const labeledCandidates = shuffleAndLabelCandidates(rawCandidates);
+          const succeededCount = labeledCandidates.filter((c) => !c.failed && c.mediaAssetId).length;
+
+          await withTenantContext(householdId, userId, async (tx) => {
+            await tx.insert(tryonGradingSets).values({
+              id: gradingSetId,
+              householdId,
+              userId,
+              outfitId,
+              runId,
+              candidates: labeledCandidates,
+              status: succeededCount > 0 ? 'open' : 'replaced',
+            });
+          });
+
+          const existingPayload = (task.payload as Record<string, unknown> | null) ?? {};
+          if (succeededCount === 0) {
+            await markRunStatus(runId, 'failed', {
+              body: 'All 4 try-on candidates failed to generate. Check billing and API keys.',
+              payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
+            });
+            return { failed: true, gradingSetId, succeededCount: 0 };
+          }
+
+          await markRunStatus(runId, 'succeeded', {
+            body: `${succeededCount} of 4 try-on candidates ready to grade.`,
+            payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
+          });
+          return { gradingSetId, succeededCount };
+        }
 
         const generatedAssets: { id:string; objectKey:string; layerLabel:'Base'|'Warm'; sortOrder:number; mimeType:string; width:number|null; height:number|null }[] = [];
         const outputs: Parameters<typeof recordAiOutput>[0][] = [];
