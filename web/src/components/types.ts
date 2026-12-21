@@ -179,7 +179,13 @@ export interface InsightRecord {
   resolverItemIds: string[];
 }
 
+export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; needsClarification?: unknown }
+
 export interface ActivityRecord {
+  aiFilledFields?: string[];
+  needsClarification?: string | null;
+  result?: IntakeResult;
+  payload?: { result?: IntakeResult; count?: number };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
   status: string;
