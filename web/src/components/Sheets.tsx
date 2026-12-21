@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Field } from './ItemDetailsEditor';
-import { runDelayed, statusLabel, canCancelQueuedRun } from './ui-model';
+import { runDelayed, statusLabel, canCancelQueuedRun, visibleSheetBounds } from './ui-model';
 import {
   BagIcon,
   CloseIcon,
@@ -40,23 +40,46 @@ export function SheetShell({
   title,
   onClose,
   children,
+  footer,
+  fullScreenMobile = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  footer?: React.ReactNode;
+  fullScreenMobile?: boolean;
 }) {
+  const overlay = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  // iOS Safari keeps the layout viewport tall while its keyboard reduces the visual viewport.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    function sync() {
+      const el = overlay.current;
+      if (!el) return;
+      const bounds = visibleSheetBounds(viewport, window.innerWidth, window.innerHeight);
+      Object.assign(el.style, { top: bounds.top + "px", left: bounds.left + "px", width: bounds.width + "px", height: bounds.height + "px" });
+    }
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => { viewport?.removeEventListener("resize", sync); viewport?.removeEventListener("scroll", sync); window.removeEventListener("resize", sync); };
+  }, []);
+  useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [title]);
   useEffect(()=>{const previous=document.body.style.overflow;document.body.style.overflow='hidden';const key=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',key)}},[onClose]);
   return (
     <div
+      ref={overlay}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center"
       onClick={onClose}
     >
       <div
         role="dialog" aria-modal="true" aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618]"
+        className={`sheet-panel flex w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--bg)] shadow-2xl sm:rounded-3xl dark:bg-[#161618] ${fullScreenMobile ? "sheet-full-mobile" : ""}`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 dark:border-[var(--border)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-5 py-3.5 dark:border-[var(--border)]">
           <h2 className="text-base font-semibold tracking-tight">{title}</h2>
           <button
             type="button"
@@ -67,7 +90,8 @@ export function SheetShell({
             ✕
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4 safe-pb">{children}</div>
+        <div ref={content} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 ${footer ? "" : "safe-pb"}`}>{children}</div>
+        {footer && <div className="sheet-footer shrink-0 border-t border-[var(--border)] px-5 pt-3 safe-pb">{footer}</div>}
       </div>
     </div>
   );
@@ -517,7 +541,16 @@ export function OutfitEditorSheet({
       : 'New Outfit';
 
   return (
-    <SheetShell title={sheetTitle} onClose={addingRole ? () => setAddingRole(null) : onClose}>
+    <SheetShell title={sheetTitle} fullScreenMobile onClose={addingRole ? () => setAddingRole(null) : onClose} footer={
+      addingRole ? (
+        <button type="button" onClick={() => setAddingRole(null)} className="h-11 w-full rounded-xl bg-[var(--ink)] text-[13px] font-semibold text-[var(--bg)]">Done</button>
+      ) : (
+        <div className="space-y-2">
+          {error && <p role="alert" className="text-[12px] font-medium text-[var(--caution)]">{error}</p>}
+          <button type="button" disabled={busy} onClick={handleSave} className="h-12 w-full rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50">{busy ? 'Saving…' : existing ? 'Save' : 'Create'}</button>
+        </div>
+      )
+    }>
       {addingRole ? (
         <div className="space-y-3.5">
           <div className="relative">
@@ -529,8 +562,9 @@ export function OutfitEditorSheet({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search"
-              className="h-10 w-full rounded-full border border-[var(--line-strong)] bg-transparent pl-10 pr-4 text-[14px] outline-none focus:border-[var(--ink)]"
+              placeholder="Search pieces"
+              aria-label="Search pieces"
+              className="h-11 w-full rounded-full border border-[var(--line-strong)] bg-transparent pl-10 pr-4 text-base outline-none focus:border-[var(--ink)]"
             />
           </div>
 
@@ -556,7 +590,7 @@ export function OutfitEditorSheet({
           {pickerItems.length === 0 ? (
             <p className="py-10 text-center text-[13px] text-[var(--muted)]">No matching items</p>
           ) : (
-            <div className="max-h-[50dvh] divide-y divide-[var(--border)] overflow-y-auto rounded-2xl border border-[var(--border)]">
+            <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">
               {pickerItems.map((it) => (
                 <div key={it.id} className="flex items-center gap-3 p-2.5">
                   {renderThumb(it)}
@@ -585,13 +619,7 @@ export function OutfitEditorSheet({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setAddingRole(null)}
-            className="h-11 w-full rounded-xl bg-[var(--ink)] text-[13px] font-semibold text-[var(--bg)]"
-          >
-            Done
-          </button>
+
         </div>
       ) : (
         <div className="space-y-5">
@@ -624,16 +652,7 @@ export function OutfitEditorSheet({
           {renderLayerSection('base', 'Base', baseItems)}
           {renderLayerSection('warm', 'Warm', warmItems)}
 
-          {error && <p className="text-[12px] font-medium text-[var(--caution)]">{error}</p>}
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleSave}
-            className="h-12 w-full rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
-          >
-            {busy ? 'Saving…' : existing ? 'Save' : 'Create'}
-          </button>
         </div>
       )}
     </SheetShell>
