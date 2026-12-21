@@ -2,7 +2,7 @@
 import { generateGroundedText, generateJson, emptyUsage, addUsage, type GeminiUsage, type Thinking } from '../src/lib/ai/gemini.ts';
 import { resolveRedirect, verifyProductLink } from '../src/lib/ai/links.ts';
 import {
-  DiscoveryPicksSchemaV2, discoveryPromptV2, codeOnly,
+  DiscoveryPicksSchemaV2, discoveryPromptV2, codeOnly, decodeWatchlistLook,
   CandidateOutfitsSchemaV2, EasyIntakeSchemaV2, WatchlistJudgmentSchemaV2, decodeOutfitsV2, intakePromptV2, normalizeIntake, outfitPromptV2, watchlistPromptV2,
   CandidateOutfitsSchema, DiscoveryPicksSchema, EasyIntakeSchema, WatchlistJudgmentSchema,
   discoveryPromptsV1, intakePromptV1, outfitPromptV1, watchlistPromptV1,
@@ -36,6 +36,8 @@ export const intakeVariants = {
     return { object: normalizeIntake(r.object), meter: m };
   },
 };
+
+export interface OutfitInputs { weather?: 'Hot' | 'Cold' | null; anchorItemId?: string | null; count?: number; note?: string | null }
 
 export interface OutfitRun {
   firstPass: CandidateOutfits['outfits'];
@@ -91,6 +93,32 @@ export const outfitVariants = {
       finalRejected: gate.rejected, meter: m,
     };
   },
+  /** v3 = production (outfits-v3): explicit occasion, weather, optional anchor item, count and note. */
+  async v3(input: OutfitContextInput, cfg: RunCfg, opts: OutfitInputs = {}): Promise<OutfitRun & { anchorBlockedReason: string | null; droppedForMissingAnchor: number }> {
+    const m = meter();
+    const p = outfitPromptV2(input, { perScenario: input.targetScenarioId ? 5 : 3, count: opts.count, weather: opts.weather ?? null, anchorItemId: opts.anchorItemId ?? null, note: opts.note ?? null });
+    const slugById = new Map(input.scenarios.map((s) => [s.id, s.slug]));
+    const bandById = new Map(input.scenarios.map((s) => [s.id, s.weatherBand]));
+    if (!p.requested) {
+      const empty = preflightCandidates(input.guardItems, input.guardOutfits, [], outfitPromptV1(input).ctx.caps);
+      return { firstPass: [], firstGate: empty, repaired: false, accepted: [], finalRejected: [], meter: m, anchorBlockedReason: p.anchorBlockedReason ?? null, droppedForMissingAnchor: 0 };
+    }
+    const first = await generateJson({ model: cfg.model, thinking: cfg.thinking, schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+    add(m, first);
+    const decoded = decodeOutfitsV2(first.object, p) as CandidateOutfits['outfits'];
+    // Same as production: drop looks without the anchor, then gate with the requested weather band.
+    const kept = opts.anchorItemId ? decoded.filter((c) => c.items.some((e) => e.itemId === opts.anchorItemId)) : decoded;
+    const gate = preflightCandidates(input.guardItems, input.guardOutfits, kept.map((c) => {
+      const band = opts.weather ?? bandById.get(c.scenarioId);
+      return { scenarioId: c.scenarioId, scenarioSlug: slugById.get(c.scenarioId), weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All', items: c.items } as GuardOutfit;
+    }), outfitPromptV1(input).ctx.caps);
+    return {
+      firstPass: kept, firstGate: gate, repaired: false,
+      accepted: gate.accepted.map((a) => ({ scenarioId: a.outfit.scenarioId, name: kept[a.index].name, items: a.outfit.items })),
+      finalRejected: gate.rejected, meter: m,
+      anchorBlockedReason: p.anchorBlockedReason ?? null, droppedForMissingAnchor: decoded.length - kept.length,
+    };
+  },
 };
 
 export const watchlistVariants = {
@@ -111,11 +139,7 @@ export const watchlistVariants = {
     const p = watchlistPromptV2(input);
     const r = await generateJson({ model: cfg.model, thinking: cfg.thinking, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
     add(m, r);
-    const looks = r.object.looks.slice(0, 2).map((l) => {
-      const ids: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes].filter((c): c is string => !!c).map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
-      if (l.warmLayer) ids.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-      return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: ids };
-    });
+    const looks = r.object.looks.slice(0, 2).map((l) => decodeWatchlistLook(l, p));
     const gate = preflightCandidates(ctx.guardItems, ctx.guardOutfits,
       looks.map((o) => ({ scenarioId: o.scenarioId, scenarioSlug: ctx.slugById.get(o.scenarioId), items: o.items })),
       ctx.caps, new Set([input.target.id]));

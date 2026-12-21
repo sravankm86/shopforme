@@ -35,6 +35,7 @@ import {
   recordAiRun,
   recordFeedbackEvent,
   resolveJobRollout,
+  linkOutputToItem,
   watchlistInputHash,
   type AiTrigger,
 } from '@/lib/ai/telemetry';
@@ -51,7 +52,7 @@ import {
   DiscoveryPicksSchemaV2,
   EasyIntakeSchemaV2,
   WatchlistJudgmentSchemaV2,
-  codeOnly,
+  decodeWatchlistLook,
   computeAiFilledFields,
   computeThinCategories,
   decodeOutfitsV2,
@@ -899,11 +900,8 @@ export const judgeWatchlistJob = inngest.createFunction(
           },
         });
         const tentative = judged.object.looks.slice(0, 2).map((l) => {
-          const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
-            .filter((c): c is string => !!c)
-            .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
-          if (l.warmLayer) edges.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
-          return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items: edges };
+          const d = decodeWatchlistLook(l, p);
+          return { scenarioId: d.scenarioId, name: d.name, items: d.items as { itemId: string; role: Role }[] };
         });
         const usageTokens = logTokens(judged.usage);
 
@@ -1240,6 +1238,7 @@ export const discoverShoppingJob = inngest.createFunction(
           createdIds.push(created.id);
 
           if (pick.pickOutputId) {
+            await linkOutputToItem({ outputId: pick.pickOutputId, itemId: created.id, householdId, userId });
             await recordFeedbackEvent({
               outputId: pick.pickOutputId,
               householdId,

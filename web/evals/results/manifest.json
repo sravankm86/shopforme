@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T03:34:54.404Z",
+  "generatedAt": "2026-12-21T09:51:09.510Z",
   "entries": [
     {
       "id": "intake:zara-cargo-url-only",
@@ -320,7 +320,7 @@
         "layer": "Warm",
         "price_band": "$50-$100",
         "pattern_type": null,
-        "recommendation": "Buy"
+        "recommendation": null
       }
     },
     {
@@ -334,7 +334,7 @@
         "layer": "Shoes",
         "price_band": "$50-$100",
         "pattern_type": null,
-        "recommendation": "Buy"
+        "recommendation": null
       }
     },
     {
@@ -348,7 +348,7 @@
         "layer": "Base",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "Buy"
+        "recommendation": null
       }
     },
     {
@@ -362,7 +362,7 @@
         "layer": "Base",
         "price_band": "<$25",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -376,7 +376,7 @@
         "layer": "Warm",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -390,7 +390,7 @@
         "layer": "Base",
         "price_band": "$50-$100",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -404,7 +404,7 @@
         "layer": "Warm",
         "price_band": "$100-$200",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -418,7 +418,7 @@
         "layer": "Warm",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -432,7 +432,7 @@
         "layer": "Base",
         "price_band": "<$25",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -446,7 +446,7 @@
         "layer": "Base",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -460,7 +460,7 @@
         "layer": "Shoes",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -474,7 +474,7 @@
         "layer": "Base",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -488,7 +488,7 @@
         "layer": "Base",
         "price_band": "<$25",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -502,7 +502,7 @@
         "layer": "Shoes",
         "price_band": "$50-$100",
         "pattern_type": null,
-        "recommendation": "Buy"
+        "recommendation": null
       }
     },
     {
@@ -516,7 +516,7 @@
         "layer": "Base",
         "price_band": "<$25",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -530,7 +530,7 @@
         "layer": "Dress Jacket",
         "price_band": "$100-$200",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -544,7 +544,7 @@
         "layer": "Shoes",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -558,7 +558,7 @@
         "layer": "Warm",
         "price_band": "$50-$100",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -572,7 +572,7 @@
         "layer": "Base",
         "price_band": "<$25",
         "pattern_type": null,
-        "recommendation": "No buy"
+        "recommendation": null
       }
     },
     {
@@ -586,7 +586,7 @@
         "layer": "Base",
         "price_band": "$25-$50",
         "pattern_type": null,
-        "recommendation": "Buy"
+        "recommendation": null
       }
     },
     {
@@ -641,6 +641,188 @@
         "category": null,
         "layer": null,
         "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:hot-outing-anchor-linen",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Hot",
+        "weather": "Hot",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:cold-anchor-jeans-fox-note",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:event-cold-anchor-vest-loafers",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Event",
+        "weather": "Cold",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:home-hot-no-vests",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Home",
+        "weather": "Hot",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:event-hot-anchor-chino-shorts",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Event",
+        "weather": "Hot",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:cold-anchor-sandals-blocked",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:hot-outing-dino-note-5",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Hot",
+        "weather": "Hot",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "outfit-inputs:cold-no-cardigans-fleece",
+      "job": "build_outfits",
+      "slices": {
+        "job": "build_outfits",
+        "occasion": "Cold",
+        "weather": "Cold",
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "discovery:none-given-thin-categories",
+      "job": "discover_shopping",
+      "slices": {
+        "job": "discover_shopping",
+        "occasion": null,
+        "weather": null,
+        "category": null,
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "discovery:shoes-under-60",
+      "job": "discover_shopping",
+      "slices": {
+        "job": "discover_shopping",
+        "occasion": null,
+        "weather": null,
+        "category": "Shoes",
+        "layer": null,
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "discovery:cold-outerwear-zara-gap",
+      "job": "discover_shopping",
+      "slices": {
+        "job": "discover_shopping",
+        "occasion": null,
+        "weather": "Cold",
+        "category": "Outerwear",
+        "layer": null,
+        "price_band": "$50-$100",
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "discovery:event-shirt-note",
+      "job": "discover_shopping",
+      "slices": {
+        "job": "discover_shopping",
+        "occasion": "Event",
+        "weather": null,
+        "category": "Shirts",
+        "layer": null,
+        "price_band": null,
+        "pattern_type": null,
+        "recommendation": null
+      }
+    },
+    {
+      "id": "discovery:hot-shorts-one-brand",
+      "job": "discover_shopping",
+      "slices": {
+        "job": "discover_shopping",
+        "occasion": null,
+        "weather": "Hot",
+        "category": "Shorts",
+        "layer": null,
+        "price_band": "$25-$50",
         "pattern_type": null,
         "recommendation": null
       }
@@ -867,7 +1049,6 @@
     "judge_watchlist|category=Outerwear": 4,
     "judge_watchlist|layer=Warm": 5,
     "judge_watchlist|price_band=$50-$100": 5,
-    "judge_watchlist|recommendation=Buy": 5,
     "judge_watchlist|occasion=Hot": 8,
     "judge_watchlist|weather=All": 11,
     "judge_watchlist|category=Shoes": 4,
@@ -878,7 +1059,6 @@
     "judge_watchlist|occasion=Home": 2,
     "judge_watchlist|category=Shirts": 3,
     "judge_watchlist|price_band=<$25": 5,
-    "judge_watchlist|recommendation=No buy": 15,
     "judge_watchlist|category=Sweaters": 2,
     "judge_watchlist|price_band=$100-$200": 2,
     "judge_watchlist|category=Shorts": 2,
@@ -888,13 +1068,22 @@
     "judge_watchlist|category=Accessories": 1,
     "judge_watchlist|occasion=Event": 1,
     "judge_watchlist|layer=Dress Jacket": 1,
-    "build_outfits|occasion=Home": 1,
+    "build_outfits|occasion=Home": 2,
     "build_outfits|weather=All": 2,
-    "build_outfits|occasion=Hot": 1,
-    "build_outfits|weather=Hot": 1,
-    "build_outfits|occasion=Cold": 1,
-    "build_outfits|weather=Cold": 1,
-    "build_outfits|occasion=Event": 1,
+    "build_outfits|occasion=Hot": 3,
+    "build_outfits|weather=Hot": 5,
+    "build_outfits|occasion=Cold": 4,
+    "build_outfits|weather=Cold": 5,
+    "build_outfits|occasion=Event": 3,
+    "discover_shopping|category=Shoes": 1,
+    "discover_shopping|price_band=$50-$100": 2,
+    "discover_shopping|weather=Cold": 1,
+    "discover_shopping|category=Outerwear": 1,
+    "discover_shopping|occasion=Event": 1,
+    "discover_shopping|category=Shirts": 1,
+    "discover_shopping|weather=Hot": 1,
+    "discover_shopping|category=Shorts": 1,
+    "discover_shopping|price_band=$25-$50": 1,
     "generate_tryon|pattern_type=print": 8,
     "generate_tryon|pattern_type=plain": 6
   }

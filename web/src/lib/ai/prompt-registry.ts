@@ -93,6 +93,7 @@ export function buildWatchlistPromptByVersion(version: string, input: WatchlistI
       alwaysReturnTwoLooks: true,
       alias: new Map<string, string>(),
       scAlias: new Map<string, string>(),
+      layerById: new Map<string, string>(),
     };
   }
   const p = watchlistPromptV2(input);
@@ -104,6 +105,7 @@ export function buildWatchlistPromptByVersion(version: string, input: WatchlistI
     alwaysReturnTwoLooks: true,
     alias: p.alias,
     scAlias: p.scAlias,
+    layerById: p.layerById,
   };
 }
 
