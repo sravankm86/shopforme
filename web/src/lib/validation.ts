@@ -21,6 +21,18 @@ export interface GuardItem {
   sku?: string | null;
 }
 
+/** Explicit build-around selection overrides only the anchor's occasion preference for this run.
+ * Do not modify saved tags or relax weather, availability, caps or other items' preferences.
+ */
+export function withExplicitAnchorOccasion(items: GuardItem[], anchorId?: string | null, scenarioId?: string | null): GuardItem[] {
+  if (!anchorId || !scenarioId) return items;
+  return items.map((item) =>
+    item.id === anchorId && item.scenarioIds.length && !item.scenarioIds.includes(scenarioId)
+      ? { ...item, scenarioIds: [...item.scenarioIds, scenarioId] }
+      : item,
+  );
+}
+
 export interface GuardOutfit {
   id?: string;
   scenarioId: string;
