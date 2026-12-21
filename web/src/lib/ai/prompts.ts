@@ -46,6 +46,8 @@ export interface IntakeInput {
   scenarios: { slug: string; name: string }[];
   knownBrands?: string[];
   hasPhoto?: boolean;
+  savedSizes?: string;
+  availableSizes?: string[];
 }
 
 /**
@@ -292,6 +294,7 @@ export interface DiscoveryInput {
   maxPriceCents?: number | null;
   note?: string | null;
   thinCategories?: { category: string; count: number }[];
+  mustPolicies?: string[];
 }
 
 /**
@@ -369,7 +372,7 @@ Outfit formula (every look):
 - Non-home looks need exactly one pair of shoes. Home looks need no shoes.
 - Cold looks need exactly one warm layer (role "warm"). Hot looks get no warm layer.
 - Optional: a dress jacket or accessory only where it suits the occasion.
-Use only piece codes (like p7) from the list for the scenario you are dressing. Respect every policy. Prefer colour harmony and variety: do not reuse the same top or bottom twice in one answer, and avoid looks listed as existing or rejected.
+Use only piece codes (like p7) from the list for the scenario you are dressing. Respect every policy. When a USER NOTE is given, treat it as a hard rule that overrides style preferences: follow it in every outfit unless it breaks a must policy. Prefer colour harmony and variety: do not reuse the same top or bottom twice in one answer, and avoid looks listed as existing or rejected.
 Names: 3-6 words grounded in the actual pieces.`;
 
 export interface OutfitPromptV2 {
@@ -476,6 +479,9 @@ export function outfitPromptV2(
         `## ${sAlias}: ${s.name} (${s.slug === 'home' ? 'home look' : 'non-home look'}; weather: ${band === 'Both' ? 'any' : band.toLowerCase()})`,
         s.brief ? `Brief: ${s.brief}` : '',
         anchorAlias ? `REQUIRED ANCHOR: every outfit MUST include ${anchorAlias} (${nameById(effectiveAnchorId!)}).` : '',
+        effectiveNote
+          ? `USER NOTE (REQUIRED): The user's note overrides style preferences — follow it in every outfit unless it breaks a must policy: ${effectiveNote}`
+          : '',
         `Make ${want} new looks.`,
         ...order.filter((k) => groups.has(k)).map((k) => `${label[k]}:\n${groups.get(k)!.join('\n')}`),
         existing.length ? `Already made (do not repeat):\n${existing.join('\n')}` : '',
@@ -487,7 +493,6 @@ export function outfitPromptV2(
     system: STYLE_RULES_V2,
     prompt: [
       `Policies:\n${policyText || 'None'}`,
-      effectiveNote ? `User styling note: ${effectiveNote}` : '',
       ...sections,
     ].filter(Boolean).join('\n\n'),
     itemAlias,
@@ -569,18 +574,20 @@ export function intakePromptV2(input: IntakeInput) {
       '- brandName: the brand or store named in the input or the link domain (e.g. zara.com -> Zara); a known brand from the list counts even when it is also an ordinary word. Empty if none.',
       '- Unknown or unstated text fields are empty strings "", never the word null.',
       '- name: the product name as given; shortName: 2-4 words like "Navy Linen Shirt" (colour first when known).',
-      '- color, sizeLabel, priceCents: only when stated. Never guess. Size copies the stated label (e.g. "3T", "2-3Y", "9").',
+      '- color, sizeLabel, priceCents: only when stated. Never guess. Size copies the stated label (e.g. "3T", "2-3Y", "9"). If no size is stated in the input and Saved sizes are provided below, prefill sizeLabel with the matching saved size for this garment category (using the matching store size label if listed on the page, e.g. "3-4" for saved size "3T").',
       '- priceCents is the current price in minor units ($34.95 -> 3495; 25,95 EUR -> 2595). If a sale shows was/now, priceCents = now and originalPriceCents = was. currency is the ISO code of that price (USD if $ and no other hint); leave both price fields null when no price is shown.',
       '- category: Shirts (tees, tanks, polos, button-ups), Sweaters (cardigans, sweatshirts, knits), Pants, Shorts, Outerwear (coats, jackets, fleece, vests), One-pieces (overalls, rompers, dungarees), Sets (matching sets, pajama sets), Shoes, Accessories (belts, hats).',
       '- layer: Shoes for footwear; Warm for cardigans, sweatshirts, sweaters, fleece, coats, jackets and puffer/quilted vests; Dress Jacket for blazers and tailored, velvet or suit vests worn for occasions; Base for everything else (including belts and hats).',
       '- weatherMode: Hot for linen, tank tops, sleeveless vests, sandals and swimwear; Cold for knits, fleece, corduroy, wool, coats and boots; All otherwise.',
       '- suggestedScenarioSlugs: only slugs from the list, and only when the input clearly implies an occasion; otherwise [].',
-      '- needsClarification: one short question when the garment type is unclear, or when stage is owned and the size is missing. Otherwise null.',
+      '- needsClarification: one short question when the garment type is unclear, or when stage is owned and the size is missing and no matching saved size applies. Otherwise null.',
     ].join('\n'),
     prompt: [
       `Stage: ${input.stage}`,
       `Scenario slugs: ${input.scenarios.map((s) => `${s.slug} (${s.name})`).join(', ')}`,
       input.knownBrands?.length ? `Known brands: ${input.knownBrands.join(', ')}` : '',
+      input.savedSizes ? `Saved profile sizes: ${input.savedSizes}` : '',
+      input.availableSizes?.length ? `Store sizes listed on page: ${input.availableSizes.join(', ')}` : '',
       input.rawInput ? `Input: ${input.rawInput}` : 'Input: (photo only)',
       input.hasPhoto ? 'A garment photo is attached. Inspect it for category, layer, color, style, and any visible brand/size tags.' : '',
       input.pageSnippet ? `Page metadata: ${input.pageSnippet}` : 'Page metadata: none',
@@ -601,6 +608,10 @@ export const WatchlistJudgmentSchemaV2 = z.object({
 export const WatchlistOutfitsSchema = WatchlistJudgmentSchemaV2;
 export type WatchlistJudgmentV2 = z.infer<typeof WatchlistJudgmentSchemaV2>;
 
+function oWeatherConflict(itemWeather: string, targetWeather: 'Hot' | 'Cold'): boolean {
+  return itemWeather !== 'All' && itemWeather !== targetWeather;
+}
+
 export function watchlistPromptV2(input: WatchlistInput) {
   const alias = new Map<string, string>();
   const scAlias = new Map<string, string>();
@@ -616,14 +627,32 @@ export function watchlistPromptV2(input: WatchlistInput) {
   const tKind = pieceKind(t.category, t.layer);
   const line = (o: WatchlistInput['owned'][number]) => `${codeOf.get(o.id)} ${o.name}, ${o.color}${o.weather !== 'All' ? `, ${o.weather.toLowerCase()} only` : ''}`;
   const allIndexedScenarios = input.scenarios.map((s, i) => ({ ...s, code: `s${i + 1}` }));
+  const defaultScenarios = (() => {
+    const nonHome = allIndexedScenarios.filter((s) => s.slug !== 'home');
+    const pool = t.layer === 'Warm' || t.layer === 'Shoes' ? (nonHome.length ? nonHome : allIndexedScenarios) : allIndexedScenarios;
+    if (t.weatherMode === 'Cold') {
+      const coldMatched = pool.filter((s) => !/\bhot\b/i.test(`${s.slug} ${s.name}`));
+      if (coldMatched.length) return coldMatched.slice(0, 2);
+    }
+    if (t.weatherMode === 'Hot') {
+      const hotMatched = pool.filter((s) => !/\bcold\b/i.test(`${s.slug} ${s.name}`));
+      if (hotMatched.length) return hotMatched.slice(0, 2);
+    }
+    return pool.slice(0, 2);
+  })();
   const lookScenarios = input.scenarioId
     ? allIndexedScenarios.filter((s) => s.id === input.scenarioId)
     : t.scenarioIds.length > 0
       ? allIndexedScenarios.filter((s) => t.scenarioIds.includes(s.id))
-      : allIndexedScenarios.slice(0, 1);
+      : defaultScenarios;
   const lookSections = lookScenarios.map((s) => {
     const byKind = new Map<string, string[]>();
-    for (const o of input.owned.filter((x) => x.scenarios.length === 0 || x.scenarios.includes(s.id))) {
+    for (const o of input.owned.filter((x) => {
+      if (x.scenarios.length > 0 && !x.scenarios.includes(s.id)) return false;
+      if (t.weatherMode === 'Hot' && oWeatherConflict(x.weather, 'Hot')) return false;
+      if (t.weatherMode === 'Cold' && oWeatherConflict(x.weather, 'Cold')) return false;
+      return true;
+    })) {
       const k = pieceKind(o.category, o.layer);
       if (k === tKind) continue;
       byKind.set(k, [...(byKind.get(k) ?? []), line(o)]);
@@ -638,7 +667,7 @@ export function watchlistPromptV2(input: WatchlistInput) {
     layerById,
     system: [
       'You are a family wardrobe stylist. Given a candidate garment W, generate the 2 best complete outfits that pair W with owned pieces.',
-      'Respect every policy and budget preference.',
+      'Repeat caps do NOT apply to watchlist looks, and you are NOT deciding whether to buy W: always return the 2 best outfits using W with owned pieces.',
       'Looks: always return exactly 2 best looks. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
       'Write every slot as a code only: W for the candidate, p-codes for owned pieces, an s-code for the scenario. Never write a name or description in a slot.',
       'A warm layer (sweater, sweatshirt, cardigan, fleece, jacket) goes over a top; it never replaces the top. An accessory such as a hat or belt goes in the accessory slot, on top of a complete outfit.',
@@ -712,7 +741,10 @@ export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; s
     !hardFilters.length && thin ? `Thinnest wardrobe categories to prioritize: ${thin}.` : '',
     !hardFilters.length && !thin ? 'Focus on versatile everyday staples.' : '',
     `Budget rules: ${(input.budgetRules as string[]).join('; ') || 'none'}. Skip products over budget.`,
+    input.mustPolicies?.length
+      ? `Must rules (strict — skip any item that breaks these):\n${input.mustPolicies.map((m) => `- ${m}`).join('\n')}`
+      : '',
     input.sizes ? `Sizes needed: ${input.sizes}.` : '',
-    'Rules: use Google Search; productUrl must be a product page on the brand\'s own domain that appeared in your search results (never a search page, category page or a link you made up; null if you could not find one). Price and colour must come from that page. Return at most 3 picks.',
+    'Rules: use Google Search; productUrl must be a product page on the brand\'s own domain that appeared in your search results (never a search page, category page or a link you made up; null if you could not find one). Only pick items currently in stock for the stated audience. Price and colour must come from that page. Return at most 3 picks.',
   ].filter(Boolean).join('\n\n');
 }

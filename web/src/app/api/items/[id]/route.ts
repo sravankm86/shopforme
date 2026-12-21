@@ -200,28 +200,15 @@ export async function PATCH(
       .where(eq(outfitItems.itemId, id));
     const linkedIds = [...new Set(linkedEdges.map((e) => e.outfitId))];
     if (linkedIds.length) {
-      if (becameReturned) {
-        await db
-          .update(outfits)
-          .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
-          .where(
-            and(
-              eq(outfits.householdId, session.householdId),
-              inArray(outfits.id, linkedIds),
-            ),
-          );
-      } else {
-        await db
-          .update(outfits)
-          .set({ isRetired: true, updatedAt: new Date() })
-          .where(
-            and(
-              eq(outfits.householdId, session.householdId),
-              inArray(outfits.id, linkedIds),
-              eq(outfits.isLocked, false),
-            ),
-          );
-      }
+      await db
+        .update(outfits)
+        .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(outfits.householdId, session.householdId),
+            inArray(outfits.id, linkedIds),
+          ),
+        );
     }
   }
 
