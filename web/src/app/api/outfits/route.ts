@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       scenarioId: data.scenarioId,
       outfitNumber: nextNumber,
       name: data.name.trim(),
-      rejectReason: data.note.trim(),
+      notes: data.note.trim(),
       lastUpdatedBy: 'Manual',
     })
     .returning();

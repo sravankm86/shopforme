@@ -60,3 +60,20 @@ test('Easy Add correction PATCH contains only changed item fields',()=>{
  assert.deepEqual(changedItemFields(d,shirt),{color:'Red'});
  assert.deepEqual(changedItemFields({...d,color:shirt.color,category:'Shoes'},shirt),{category:'Shoes',layer:'Shoes'});
 });
+
+test('four ranked chips remain visible, and a weather-restricted occasion preselects its band',()=>{
+ const {GenerateSheet,occasionWeather}=require('./StylistForms.tsx');
+ const scenarios=[{...scenario,weatherBand:'Hot' as const},{...scenario,id:'cold',name:'Cold outing',weatherBand:'Cold' as const}];
+ assert.equal(occasionWeather(scenarios,'sc'),'Hot');assert.equal(occasionWeather([scenario],'sc'),undefined);
+ const markup=render(GenerateSheet,{scenarios,items,initialScenario:'sc',initialWeather:'Cold',onClose:noop,trigger:asyncNoop});
+ assert.match(markup,/aria-pressed="true"[^>]*>[^<]*<svg/);
+ assert.match(markup,/aria-pressed="false" disabled=""/);
+ const opts=Array.from({length:5},(_,i)=>({id:String(i),label:'Category'+i,count:10-i}));
+ const chips=render(FilterChips,{options:opts,selected:'',onChange:noop});
+ assert.match(chips,/Category3/);assert.doesNotMatch(chips,/Category4/);assert.match(chips,/More/);
+});
+test('legacy untitled item label is normalized without changing source data',()=>{
+ const {itemLabel}=require('./StylistUI.tsx');
+ const item=piece('empty',{name:'Untitled piece',shortName:''});
+ assert.equal(itemLabel(item),'Untitled item');assert.equal(item.name,'Untitled piece');
+});

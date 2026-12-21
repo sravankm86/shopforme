@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { getDb } from '@/db';
+import { expireQueuedRuns } from '@/lib/queued-runs';
 import { activityLog, itemOwners, items, outfits, scenarios, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import {
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
   }
   let data = parsed.data;
   const db = getDb();
+  if (!session.members.some(m=>m.isActive&&m.id===data.userId)) return badRequest('Choose an active profile.');
+  await expireQueuedRuns(session.householdId,data.userId);
   if (data.retryRunId) {
     const [original] = await db.select().from(activityLog).where(and(
       eq(activityLog.id,data.retryRunId),eq(activityLog.householdId,session.householdId),
@@ -65,11 +68,15 @@ export async function POST(req: NextRequest) {
 
   // Validate submitted relationships before queuing any paid worker.
   if (data.scenarioId || data.job === 'build_outfits') {
-    const [scenario] = await db.select({id: scenarios.id}).from(scenarios).where(and(
+    const [scenario] = await db.select({id: scenarios.id,weatherBand: scenarios.weatherBand}).from(scenarios).where(and(
       ...(data.scenarioId ? [eq(scenarios.id, data.scenarioId)] : []), eq(scenarios.householdId, session.householdId),
       or(eq(scenarios.userId, data.userId), isNull(scenarios.userId)), eq(scenarios.isActive, true),
     )).limit(1);
     if (!scenario) return badRequest('Add or choose an active occasion for this profile before generating outfits.');
+    if (data.scenarioId && scenario.weatherBand !== 'Both') {
+      if (data.job==='build_outfits' && data.weather && data.weather!==scenario.weatherBand) return badRequest('Weather conflicts with the selected occasion.');
+      if (data.job==='discover_shopping' && data.weatherMode && data.weatherMode!==scenario.weatherBand) return badRequest('Weather conflicts with the selected occasion.');
+    }
   }
   if (data.itemId) {
     const [item] = await db.select({id:items.id}).from(items).where(and(
@@ -85,13 +92,13 @@ export async function POST(req: NextRequest) {
       eq(items.stage, 'owned'),
       eq(items.isRejected, false),
     )).limit(1);
-    if (!anchor) return badRequest('Anchor piece not found in confirmed wardrobe.');
+    if (!anchor) return badRequest('Anchor item not found in confirmed wardrobe.');
     if (anchor.userId && anchor.userId !== data.userId) {
       const [shared] = await db.select({ itemId: itemOwners.itemId }).from(itemOwners).where(and(
         eq(itemOwners.itemId, anchor.id),
         eq(itemOwners.userId, data.userId),
       )).limit(1);
-      if (!shared) return badRequest('Anchor piece does not belong to this profile.');
+      if (!shared) return badRequest('Anchor item does not belong to this profile.');
     }
   }
   if (data.outfitId) {
@@ -102,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (!outfit) return badRequest('Active outfit not found for this profile.');
   }
   // Avoid re-enqueueing a matching outstanding request from another tab or reload.
-  // A delayed run is not treated as failed: its worker may still start.
+  // Stale queued rows have already expired; running work is never auto-failed.
   const outstanding = await db.select().from(activityLog).where(and(
     eq(activityLog.householdId, session.householdId),eq(activityLog.userId, data.userId),
     eq(activityLog.kind, 'agent_run'),eq(activityLog.jobName,data.job),
@@ -184,7 +191,7 @@ export async function POST(req: NextRequest) {
 
   const eventName = EVENT_BY_JOB[data.job];
   try {
-    await inngest.send({
+    const sent = await inngest.send({
       id: run.id,
       name: eventName,
       data: {
@@ -213,6 +220,7 @@ export async function POST(req: NextRequest) {
         fixTags: isTryonFix ? (data.fixTags ?? []) : [],
       },
     });
+    await db.update(activityLog).set({payload:{...buildTriggerPayload(data),dispatchEventIds:sent.ids,dispatchedAt:new Date().toISOString()}}).where(and(eq(activityLog.id,run.id),eq(activityLog.status,'queued'))).catch(()=>undefined);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to dispatch Inngest event';
     await db

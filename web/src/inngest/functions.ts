@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { inngest } from './client';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { getDb, withTenantContext } from '@/db';
+import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
   activityLog,
   itemOwners,
@@ -120,6 +121,7 @@ async function markRunStatus(
  * reaches the current worker after the user cancelled it must do nothing.
  */
 async function claimQueuedRun(runId: string, householdId: string, userId: string, jobName: string, modelName: string) {
+  await expireQueuedRuns(householdId,userId);
   const db = getDb();
   const [claimed] = await db.update(activityLog).set({ status: 'running', modelName })
     .where(and(
@@ -1351,7 +1353,7 @@ export const generateTryonJob = inngest.createFunction(
           db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId)),
         ]);
 
-        if(expectedDigest && expectedDigest!==compositionDigest(edges,outfit.rejectReason)){
+        if(expectedDigest && expectedDigest!==compositionDigest(edges,outfit.notes)){
           await markRunStatus(runId,'succeeded',{body:'Superseded by a newer outfit edit; no AI image generated.'});
           return {skipped:'Superseded by newer composition'};
         }
@@ -1540,7 +1542,7 @@ export const generateTryonJob = inngest.createFunction(
           const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
             pieceDesc,
             layerNote,
-            stylingDirection: outfit.rejectReason || null,
+            stylingDirection: outfit.notes || null,
             fixInstruction,
             refImages: refInlineParts,
             garments: garmentInputs,
@@ -1709,10 +1711,10 @@ export const generateTryonJob = inngest.createFunction(
         // Sign the exact snapshot using the Base asset (or first generated asset) so the read API
         // tracks composition staleness without breaking existing signature verification.
         const primaryAsset = generatedAssets.find((a) => a.sortOrder === 0) ?? generatedAssets[0];
-        const signature = signedTryon(edges, outfit.rejectReason, primaryAsset.id);
+        const signature = signedTryon(edges, outfit.notes, primaryAsset.id);
         const [latest] = await db.select().from(outfits).where(eq(outfits.id, outfitId)).limit(1);
         const latestEdges = await db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId));
-        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.rejectReason) === compositionDigest(edges, outfit.rejectReason)) {
+        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.notes) === compositionDigest(edges, outfit.notes)) {
           await db
             .update(outfits)
             .set({
@@ -1750,6 +1752,7 @@ export const checkWorkerConnection = inngest.createFunction(
       runId: string; householdId: string; userId: string;
     };
     return step.run('record-worker-connection', async () => {
+      await expireQueuedRuns(householdId,userId);
       const db = getDb();
       const [updated] = await db.update(activityLog).set({
         status: 'succeeded', body: 'Background worker connected successfully. No AI model was called.',
@@ -1773,3 +1776,4 @@ export const functions = [
   checkWorkerConnection,
   ...evalLoopFunctions,
 ];
+

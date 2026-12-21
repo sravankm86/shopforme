@@ -55,7 +55,7 @@ test('outfit integrity flags only actual missing links, unverified imagery, and 
   const o=look('x',['shoe'],{name:'Event 3: shirt, sneakers',media:[{id:'old',isGenerated:true,isPrimary:true}]});
   assert.deepEqual(outfitAccuracyFlags(o,map),['Unverified historical AI image','Review recorded composition title']);
   assert.deepEqual(outfitAccuracyFlags({...o,name:'Evening',verifiedTryonId:'old'},map),[]);
-  assert.ok(outfitAccuracyFlags(o,new Map()).includes('Missing linked pieces'));
+  assert.ok(outfitAccuracyFlags(o,new Map()).includes('Missing linked items'));
 });
 
 test('review queue excludes watchlist and archived, flags incomplete active items independently',async()=>{
@@ -82,4 +82,25 @@ test('shared outfit card permissions preserve lock, retirement, rejection and te
   assert.deepEqual(outfitCardPermissions({...active,isRetired:true}),{edit:false,note:false,reject:false,lock:false,tryon:false});
   assert.deepEqual(outfitCardPermissions({...active,isTentative:true}),{edit:false,note:true,reject:true,lock:true,tryon:true});
   assert.deepEqual(outfitCardPermissions({...active,isRejected:true}),{edit:false,note:true,reject:true,lock:true,tryon:false});
+});
+
+test('stale queued and terminal runs do not draw looms or double count local pending',async()=>{
+  const {visibleRunCount}=await import('./ui-model.ts');
+  const now=Date.parse('2026-01-01T12:00:00Z');
+  const run=(id:string,status:string,minutes:number,count:number)=>({id,jobName:'build_outfits',status,createdAt:new Date(now-minutes*60000).toISOString(),payload:{count}} as ActivityRecord);
+  const runs=[run('stale','queued',31,5),run('fresh','queued',1,3),run('done','failed',40,10)];
+  assert.equal(visibleRunCount(runs,{stale:{job:'build_outfits',count:5},fresh:{job:'build_outfits',count:3},done:{job:'build_outfits',count:10},starting:{job:'build_outfits',count:5}},'build_outfits',now),8);
+  assert.equal(visibleRunCount([runs[0]],{},'build_outfits',now),0);
+});
+test('shop dot depends on unseen New rows and profile load prefers explicit/persisted identity',async()=>{
+  const {hasUnseenNewPick,profileLoadTarget,outfitHideRestore}=await import('./ui-model.ts');
+  const newPick=piece('new',{stage:'watchlist',decision:null});
+  assert.equal(hasUnseenNewPick([newPick],new Set()),true);
+  assert.equal(hasUnseenNewPick([newPick],new Set(['new'])),false);
+  assert.equal(hasUnseenNewPick([newPick],new Set(),['new']),false);
+  assert.equal(hasUnseenNewPick([{...newPick,decision:'Liked'}],new Set()),false);
+  assert.equal(profileLoadTarget(undefined,'','persisted'),'persisted');
+  assert.equal(profileLoadTarget(undefined,'current','persisted'),'current');
+  assert.equal(profileLoadTarget('switched','current','persisted'),'switched');
+  assert.deepEqual(outfitHideRestore(look('kept',['p'],{isLocked:true,rejectReason:'',rejectionReasons:[],notes:'Styling note'})),{isLocked:true,isRejected:false,rejectReason:'',rejectionReasons:[]});
 });

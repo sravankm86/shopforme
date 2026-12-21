@@ -134,6 +134,7 @@ export interface OutfitEdge {
 }
 
 export interface OutfitRecord {
+  notes?: string;
   id: string;
   userId: string;
   scenarioId: string;
@@ -216,4 +217,5 @@ export interface WardrobePayload {
   insights: InsightRecord[];
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
+  seenPickIds?: string[];
 }

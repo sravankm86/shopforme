@@ -3,6 +3,7 @@ import { and, eq, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { activityLog } from '@/db/schema';
+import { QUEUE_TIMEOUT_MESSAGE } from '@/lib/queued-runs';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 /** A compare-and-set against queued state races safely with worker claiming. */
@@ -23,8 +24,16 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     eq(activityLog.userId, input.data.userId), eq(activityLog.kind, 'agent_run'), eq(activityLog.status, 'queued'),
     lte(activityLog.createdAt, new Date(Date.now() - 10 * 60_000)),
   )).returning({ id: activityLog.id });
-  if (!cancelled) return NextResponse.json({
+  if (!cancelled) {
+    // The expiry sweep may have already failed this queued task while the toast was open.
+    const [expired] = await db.select({id:activityLog.id}).from(activityLog).where(and(
+      eq(activityLog.id,id),eq(activityLog.householdId,session.householdId),eq(activityLog.userId,input.data.userId),
+      eq(activityLog.kind,'agent_run'),eq(activityLog.status,'failed'),eq(activityLog.body,QUEUE_TIMEOUT_MESSAGE),
+    )).limit(1);
+    if(expired) return NextResponse.json({ok:true});
+    return NextResponse.json({
     error: 'This task is no longer eligible to cancel. Refresh Activity for the latest state.',
-  }, { status: 409 });
+    }, { status: 409 });
+  }
   return NextResponse.json({ ok: true });
 }
