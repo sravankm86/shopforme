@@ -99,3 +99,18 @@ test('try-on grading uses shared theme-aware chips, input and primary button',()
    const a=luminance(theme[fg]),b=luminance(theme[bg]);assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5,`${fg}/${bg} contrast`);
  }
 });
+
+test('generated outfits use the base try-on as the cover even when warm is primary',()=>{
+ const look={...outfit,verifiedTryonId:'warm',media:[{id:'warm',isPrimary:true,isGenerated:true,sortOrder:1},{id:'base',isPrimary:false,isGenerated:true,sortOrder:0}]};
+ const markup=render(LookPhoto,{outfit:look,items:itemById});
+ assert.match(markup,/\/api\/media\/base/);
+ assert.doesNotMatch(markup,/\/api\/media\/warm/);
+ assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/warm/);
+});
+test('Generate outfits starts with try-ons checked; item carousel can omit thumbnails',()=>{
+ const {GenerateSheet}=require('./StylistForms.tsx');
+ const markup=render(GenerateSheet,{scenarios:[scenario],items,initialScenario:'sc',initialWeather:'Hot',onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop});
+ assert.match(markup,/Generate try-ons<\/span><input[^>]*type="checkbox"[^>]*checked/);
+ const slides=[{key:'a',title:'Item',content:'A',thumb:'A'},{key:'b',title:'Item',content:'B',thumb:'B'}];
+ assert.doesNotMatch(render(Viewer,{slides,title:'Item',hideThumbs:true,onClose:noop,actions:null}),/class="strip"/);
+});
