@@ -1,6 +1,6 @@
 {
-  "note": "Re-run after the watchlist role-from-layer fix (Dec 21). Free tier, 40 calls (2 repeats).",
+  "note": "Re-run after the accessory slot and warm-layer rule (Dec 21). Free tier, 40 calls (2 repeats).",
   "runs": [
-    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "label": "watchlist-v4-roles-lite" }
+    { "feature": "watchlist", "variant": "v2", "model": "gemini-3.1-flash-lite", "repeats": 2, "label": "watchlist-v4-accessory-lite" }
   ]
 }

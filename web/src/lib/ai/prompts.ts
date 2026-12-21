@@ -595,6 +595,7 @@ export const WatchlistJudgmentSchemaV2 = z.object({
     scenario: z.string().describe('a scenario code only, such as s2'), name: z.string(),
     top: slotCode('top'), bottom: slotCode('bottom'), setOrOnePiece: slotCode('set or one-piece'),
     shoes: slotCode('shoes'), warmLayer: slotCode('warm layer'),
+    accessory: slotCode('accessory such as a hat or belt').optional(),
   })).describe('always return the 2 best looks that use the candidate (code W) with owned pieces'),
 });
 export const WatchlistOutfitsSchema = WatchlistJudgmentSchemaV2;
@@ -640,6 +641,7 @@ export function watchlistPromptV2(input: WatchlistInput) {
       'Respect every policy and budget preference.',
       'Looks: always return exactly 2 best looks. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
       'Write every slot as a code only: W for the candidate, p-codes for owned pieces, an s-code for the scenario. Never write a name or description in a slot.',
+      'A warm layer (sweater, sweatshirt, cardigan, fleece, jacket) goes over a top; it never replaces the top. An accessory such as a hat or belt goes in the accessory slot, on top of a complete outfit.',
     ].join('\n'),
     prompt: [
       `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,
@@ -655,12 +657,12 @@ export function watchlistPromptV2(input: WatchlistInput) {
  * or a dress jacket written as the warm layer still lands in the right role.
  */
 export function decodeWatchlistLook(
-  l: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null },
+  l: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null; accessory?: string | null },
   p: { alias: Map<string, string>; scAlias: Map<string, string>; layerById?: Map<string, string> },
 ) {
   const items: { itemId: string; role: 'base' | 'warm' }[] = [];
   const seen = new Set<string>();
-  for (const [code, slotRole] of [[l.top, 'base'], [l.bottom, 'base'], [l.setOrOnePiece, 'base'], [l.shoes, 'base'], [l.warmLayer, 'warm']] as const) {
+  for (const [code, slotRole] of [[l.top, 'base'], [l.bottom, 'base'], [l.setOrOnePiece, 'base'], [l.shoes, 'base'], [l.warmLayer, 'warm'], [l.accessory ?? null, 'base']] as const) {
     if (!code) continue;
     const itemId = p.alias.get(codeOnly(code)) ?? `unknown:${code}`;
     if (seen.has(itemId)) continue;
