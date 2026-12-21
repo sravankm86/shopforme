@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TriggerSchema } from '../agent-trigger.ts';
+import { TriggerSchema,buildTriggerPayload,restoreTriggerFromPayload } from '../agent-trigger.ts';
 import {
   buildTryonPartsByVersion,
-  resolveTryonFixSortOrder,
-  shouldMakeTryonPrimary,
+  tryonLayerSpecs,
   type TryonInlineImage,
 } from './prompt-registry.ts';
 import { PROMPT_VERSIONS } from './telemetry-core.ts';
@@ -60,19 +59,13 @@ test('tryon-v1 preserves legacy unlabeled ordering for canary comparisons', () =
   assert.deepEqual(built.parts[4], fakeImg('g1'));
 });
 
-test('resolveTryonFixSortOrder defaults to full outfit (Warm, 1) when warm layer exists', () => {
-  assert.equal(resolveTryonFixSortOrder({ hasWarmLayer: true }), 1);
-  assert.equal(resolveTryonFixSortOrder({ hasWarmLayer: true, requestedLayer: 'Warm' }), 1);
-  assert.equal(resolveTryonFixSortOrder({ hasWarmLayer: true, requestedLayer: 'Base' }), 0);
-  assert.equal(resolveTryonFixSortOrder({ hasWarmLayer: false }), 0);
-  assert.equal(resolveTryonFixSortOrder({ hasWarmLayer: false, requestedLayer: 'Warm' }), 0);
-});
-
-test('shouldMakeTryonPrimary makes full outfit (Warm, 1) primary on initial multi-layer runs', () => {
-  assert.equal(shouldMakeTryonPrimary({ trigger: 'user', layerSpecCount: 2, sortOrder: 1, hasWarmLayer: true }), true);
-  assert.equal(shouldMakeTryonPrimary({ trigger: 'user', layerSpecCount: 2, sortOrder: 0, hasWarmLayer: true }), false);
-  assert.equal(shouldMakeTryonPrimary({ trigger: 'user', layerSpecCount: 1, sortOrder: 0, hasWarmLayer: false }), true);
-  assert.equal(shouldMakeTryonPrimary({ trigger: 'fix', layerSpecCount: 1, sortOrder: 1, hasWarmLayer: true }), true);
+test('initial and fix generation both plan base and full warm variants',()=>{
+  const base={role:'base',id:'shirt'},warm={role:'warm',id:'cardigan'};
+  assert.deepEqual(tryonLayerSpecs([base,warm]),[
+    {layerLabel:'Base',sortOrder:0,layerEdges:[base]},
+    {layerLabel:'Warm',sortOrder:1,layerEdges:[warm,base]},
+  ]);
+  assert.deepEqual(tryonLayerSpecs([base]),[{layerLabel:'Base',sortOrder:0,layerEdges:[base]}]);
 });
 
 test('TriggerSchema accepts optional layer for generate_tryon', () => {
@@ -91,4 +84,14 @@ test('TriggerSchema accepts optional layer for generate_tryon', () => {
     layer: 'Outer',
   });
   assert.equal(invalid.success, false);
+});
+
+test('retry preserves the try-on feedback and selected previous image',()=>{
+  const userId='00000000-0000-4000-8000-000000000001',outfitId='00000000-0000-4000-8000-000000000002',parentMediaAssetId='00000000-0000-4000-8000-000000000003';
+  const data=TriggerSchema.parse({userId,outfitId,job:'generate_tryon',fixNote:'Roll the sleeves',fixTags:['Fit'],parentMediaAssetId});
+  const restored=restoreTriggerFromPayload({userId,outfitId,job:'generate_tryon',retryRunId:'00000000-0000-4000-8000-000000000004'},buildTriggerPayload(data));
+  assert.ok(restored.success);
+  assert.equal(restored.data.fixNote,'Roll the sleeves');
+  assert.deepEqual(restored.data.fixTags,['Fit']);
+  assert.equal(restored.data.parentMediaAssetId,parentMediaAssetId);
 });

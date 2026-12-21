@@ -229,29 +229,12 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   };
 }
 
-/**
- * Determines which try-on layer a redo/fix targets.
- * When an outfit has a warm layer, default to the full outfit (sortOrder 1) unless
- * the caller explicitly requests layer: 'Base'.
- */
-export function resolveTryonFixSortOrder(input: {
-  hasWarmLayer: boolean;
-  requestedLayer?: 'Base' | 'Warm' | null;
-}): 0 | 1 {
-  if (!input.hasWarmLayer) return 0;
-  if (input.requestedLayer === 'Base') return 0;
-  return 1;
-}
-
-/**
- * Ensures the full outfit (Warm, sortOrder 1) is the primary image on initial multi-layer runs.
- */
-export function shouldMakeTryonPrimary(input: {
-  trigger: string;
-  layerSpecCount: number;
-  sortOrder: number;
-  hasWarmLayer: boolean;
-}): boolean {
-  if (input.trigger === 'fix' || input.layerSpecCount === 1) return true;
-  return input.sortOrder === (input.hasWarmLayer ? 1 : 0);
+/** Every generation, including a fix, plans the complete outfit image set. */
+export function tryonLayerSpecs<T extends {role:string}>(edges:T[]){
+  const base=edges.filter(e=>e.role==='base');
+  const warm=edges.filter(e=>e.role==='warm');
+  return [
+    {layerLabel:'Base' as const,sortOrder:0 as const,layerEdges:base.length?base:edges},
+    ...(warm.length?[{layerLabel:'Warm' as const,sortOrder:1 as const,layerEdges:[...warm,...base]}]:[]),
+  ];
 }

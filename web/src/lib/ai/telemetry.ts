@@ -416,6 +416,20 @@ export async function latestOutputForSubject(input: {
   }
 }
 
+/** Match feedback and lineage to the actual image, not the latest other-layer output. */
+export async function tryonOutputForMedia(input:{householdId:string;userId:string;outfitId:string;mediaAssetId:string}){
+  try{
+    return await withTenantContext(input.householdId,input.userId,async tx=>{
+      const [row]=await tx.select().from(aiOutputs).where(and(
+        eq(aiOutputs.householdId,input.householdId),eq(aiOutputs.userId,input.userId),
+        eq(aiOutputs.kind,'tryon_image'),eq(aiOutputs.outfitId,input.outfitId),
+        sql`${aiOutputs.aiValue}->>'mediaAssetId' = ${input.mediaAssetId}`,
+      )).orderBy(desc(aiOutputs.createdAt)).limit(1);
+      return row??null;
+    });
+  }catch{return null}
+}
+
 /**
  * Idempotent auto-judge enqueue helper.
  * - Skips if an identical (itemId, inputHash) judgment already exists (unless force = true).

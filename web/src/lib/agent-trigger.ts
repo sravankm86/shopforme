@@ -76,6 +76,12 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.count !== undefined) payload.count = data.count;
     if (data.note !== undefined) payload.note = data.note.trim();
   }
+  if(data.job==='generate_tryon'){
+    if(data.fixNote!==undefined)payload.fixNote=data.fixNote.trim();
+    payload.fixTags=data.fixTags;
+    if(data.parentOutputId)payload.parentOutputId=data.parentOutputId;
+    if(data.parentMediaAssetId)payload.parentMediaAssetId=data.parentMediaAssetId;
+  }
   return payload;
 }
 
@@ -100,5 +106,9 @@ export function restoreTriggerFromPayload(
     anchorItemId: payload.anchorItemId ?? undefined,
     count: payload.count ?? undefined,
     note: payload.note ?? undefined,
+    fixNote:payload.fixNote??undefined,
+    fixTags:payload.fixTags??undefined,
+    parentOutputId:payload.parentOutputId??undefined,
+    parentMediaAssetId:payload.parentMediaAssetId??undefined,
   });
 }

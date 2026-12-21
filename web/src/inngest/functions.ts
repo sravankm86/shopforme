@@ -18,7 +18,7 @@ import {
   users,
 } from '@/db/schema';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
-import { compositionDigest, signedTryon } from '@/lib/outfit-integrity';
+import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
   preflightCandidates,
@@ -33,6 +33,7 @@ import {
   enqueueWatchlistJudge,
   priceBand,
   recordAiOutput,
+  tryonOutputForMedia,
   recordAiRun,
   recordFeedbackEvent,
   resolveJobRollout,
@@ -47,8 +48,7 @@ import {
   buildOutfitPromptByVersion,
   buildTryonPartsByVersion,
   buildWatchlistPromptByVersion,
-  resolveTryonFixSortOrder,
-  shouldMakeTryonPrimary,
+  tryonLayerSpecs,
 } from '@/lib/ai/prompt-registry';
 import {
   CandidateOutfitsSchemaV2,
@@ -1747,7 +1747,6 @@ export const generateTryonJob = inngest.createFunction(
       trigger = 'user',
       parentOutputId = null,
       parentMediaAssetId = null,
-      layer: requestedLayer = null,
       attemptNumber = 1,
       fixNote = '',
       fixTags = [],
@@ -1760,7 +1759,6 @@ export const generateTryonJob = inngest.createFunction(
       trigger?: AiTrigger;
       parentOutputId?: string | null;
       parentMediaAssetId?: string | null;
-      layer?: 'Base' | 'Warm' | null;
       attemptNumber?: number;
       fixNote?: string;
       fixTags?: string[];
@@ -1773,6 +1771,8 @@ export const generateTryonJob = inngest.createFunction(
 
       const outcome = await step.run('render-tryon-image', async () => {
         const db = getDb();
+        const [task]=await db.select({status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
+        if(task?.status!=='running')return {skipped:'Task no longer running'};
         const [outfit] = await db
           .select()
           .from(outfits)
@@ -1847,67 +1847,19 @@ export const generateTryonJob = inngest.createFunction(
           );
         }
 
-        const baseEdges = edges.filter((e) => e.role === 'base');
         const warmEdges = edges.filter((e) => e.role === 'warm');
         const hasWarmLayer = warmEdges.length > 0;
 
-        // On fix/redo runs, target the full outfit (sortOrder 1) whenever a warm layer exists,
-        // unless the caller explicitly requests layer: 'Base'. Never feed a Base-only render as
-        // PREVIOUS ATTEMPT when regenerating the full layered outfit.
-        let prevAssetKey: string | null = null;
-        const fixTargetSortOrder: 0 | 1 | null =
-          trigger === 'fix'
-            ? resolveTryonFixSortOrder({ hasWarmLayer, requestedLayer })
-            : null;
-        if (trigger === 'fix' && fixTargetSortOrder !== null) {
-          if (parentMediaAssetId) {
-            const [prevAsset] = await db
-              .select()
-              .from(mediaAssets)
-              .where(and(eq(mediaAssets.id, parentMediaAssetId), eq(mediaAssets.householdId, householdId)))
-              .limit(1);
-            if (prevAsset && !prevAsset.storageUrl.startsWith('http') && prevAsset.sortOrder === fixTargetSortOrder) {
-              prevAssetKey = prevAsset.storageUrl;
-            }
-          }
-          if (!prevAssetKey) {
-            const [latestSameLayer] = await db
-              .select()
-              .from(mediaAssets)
-              .where(
-                and(
-                  eq(mediaAssets.householdId, householdId),
-                  eq(mediaAssets.entityType, 'outfit_tryon'),
-                  eq(mediaAssets.entityId, outfitId),
-                  eq(mediaAssets.sortOrder, fixTargetSortOrder),
-                ),
-              )
-              .orderBy(desc(mediaAssets.createdAt))
-              .limit(1);
-            if (latestSameLayer && !latestSameLayer.storageUrl.startsWith('http')) {
-              prevAssetKey = latestSameLayer.storageUrl;
-            }
-          }
-        }
-        const prevInlinePart = prevAssetKey
-          ? await getObjectBuffer(prevAssetKey).then((prevObj) => ({
-              inline_data: { mime_type: prevObj.mimeType, data: prevObj.buffer.toString('base64') },
-            }))
-          : null;
-
+        // Every fix regenerates both required variants. Previous-attempt images must
+        // match the variant being rendered and belong to this exact outfit.
+        const priorMedia = trigger==='fix' ? await db.select().from(mediaAssets).where(and(
+          eq(mediaAssets.householdId,householdId),eq(mediaAssets.entityType,'outfit_tryon'),
+          eq(mediaAssets.entityId,outfitId),
+        )) : [];
+        const currentMedia=currentTryonMedia(priorMedia,outfit.tryonSignature,hasWarmLayer);
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
-
-        const allLayerSpecs = [
-          { layerLabel: 'Base' as const, sortOrder: 0, layerEdges: baseEdges.length ? baseEdges : edges },
-          ...(hasWarmLayer
-            ? [{ layerLabel: 'Warm' as const, sortOrder: 1, layerEdges: [...warmEdges, ...baseEdges] }]
-            : []),
-        ];
-        const layerSpecs =
-          trigger === 'fix' && fixTargetSortOrder !== null
-            ? allLayerSpecs.filter((s) => s.sortOrder === fixTargetSortOrder)
-            : allLayerSpecs;
+        const layerSpecs=tryonLayerSpecs(edges);
 
         const [scRow] = await db
           .select({ name: scenarios.name })
@@ -1934,11 +1886,19 @@ export const generateTryonJob = inngest.createFunction(
         });
         const effectiveTryonModel = rollout.model;
 
-        const generatedAssets: { id: string; objectKey: string; layerLabel: 'Base' | 'Warm'; sortOrder: number }[] = [];
+        const generatedAssets: { id:string; objectKey:string; layerLabel:'Base'|'Warm'; sortOrder:number; mimeType:string; width:number|null; height:number|null }[] = [];
+        const outputs: Parameters<typeof recordAiOutput>[0][] = [];
         let totalInputTokens = 0;
         let totalOutputTokens = 0;
 
         for (const spec of layerSpecs) {
+          const previous=currentMedia.find(m=>m.id===parentMediaAssetId&&m.sortOrder===spec.sortOrder)
+            ??currentMedia.find(m=>m.sortOrder===spec.sortOrder);
+          const previousOutput=previous?await tryonOutputForMedia({householdId,userId,outfitId,mediaAssetId:previous.id}):null;
+          const variantParentId=previousOutput?.id??(previous?.id===parentMediaAssetId?parentOutputId:null);
+          const prevInlinePart=previous&&!previous.storageUrl.startsWith('http')
+            ?await getObjectBuffer(previous.storageUrl).then(obj=>({inline_data:{mime_type:obj.mimeType,data:obj.buffer.toString('base64')}}))
+            :null;
           const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
           const seenPieceIds = new Set<string>();
           const specPieces: (typeof pieceRows)[number][] = [];
@@ -2000,7 +1960,7 @@ export const generateTryonJob = inngest.createFunction(
               : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
-              ? `\n\nFIX INSTRUCTIONS (The PREVIOUS ATTEMPT image had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
+              ? `\n\nFIX INSTRUCTIONS (Apply the feedback to this variant wherever relevant. Keep the required garments and layer for this variant unchanged):\n` +
                 (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
                 (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
               : '';
@@ -2024,7 +1984,7 @@ export const generateTryonJob = inngest.createFunction(
             pieces: specPieces.map((p) => ({ id: p.id, category: p.category, layer: p.layer, color: p.color, name: p.shortName || p.name })),
             fixNote: trigger === 'fix' ? fixNote : null,
             fixTags: trigger === 'fix' ? fixTags : [],
-            parentMediaAssetId,
+            parentMediaAssetId: previous?.id??null,
           };
 
           const callTryon = async (extraParts: { text: string }[] = []) => {
@@ -2060,7 +2020,7 @@ export const generateTryonJob = inngest.createFunction(
               latencyMs,
               status: 'failed',
               error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
-              parentOutputId,
+              parentOutputId:variantParentId,
               inputSnapshot: tryonInputSnapshot,
             });
             throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
@@ -2127,7 +2087,7 @@ export const generateTryonJob = inngest.createFunction(
               latencyMs,
               status: 'no_output',
               error: `No image returned by model for ${spec.layerLabel} layer`,
-              parentOutputId,
+              parentOutputId:variantParentId,
               inputSnapshot: tryonInputSnapshot,
             });
             throw new Error(`Gemini did not return an image for the ${spec.layerLabel} layer try-on request.`);
@@ -2146,7 +2106,7 @@ export const generateTryonJob = inngest.createFunction(
               latencyMs,
               status: 'failed',
               error: `Returned non-portrait try-on (${dims?.width}x${dims?.height})`,
-              parentOutputId,
+              parentOutputId:variantParentId,
               inputSnapshot: tryonInputSnapshot,
             });
             throw new Error(`Generated try-on image came back landscape (${dims?.width}x${dims?.height}). Please try again.`);
@@ -2163,64 +2123,27 @@ export const generateTryonJob = inngest.createFunction(
             costUsd: costUsd(effectiveTryonModel, usage, false),
             latencyMs,
             status: 'ok',
-            parentOutputId,
+            parentOutputId:variantParentId,
             inputSnapshot: tryonInputSnapshot,
           });
 
           const mimeType = imgPart.inlineData.mimeType || 'image/png';
           const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
-          const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${spec.layerLabel.toLowerCase()}-${Date.now()}.${ext}`;
+          const assetId=crypto.randomUUID();
+          const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${spec.layerLabel.toLowerCase()}-${assetId}.${ext}`;
           await putObjectBuffer(objectKey, imgBuffer, mimeType);
 
-          // Ensure strictly ONE primary try-on per outfit. On a fix (or single-layer run), the newly
-          // generated image becomes the sole primary so it always appears first in viewer and grid.
-          // On a multi-layer initial run, the full outfit (Warm, sortOrder 1) is the sole primary.
-          const makePrimary = shouldMakeTryonPrimary({
-            trigger,
-            layerSpecCount: layerSpecs.length,
-            sortOrder: spec.sortOrder,
-            hasWarmLayer,
-          });
-          if (makePrimary) {
-            await db
-              .update(mediaAssets)
-              .set({ isPrimary: false })
-              .where(
-                and(
-                  eq(mediaAssets.householdId, householdId),
-                  eq(mediaAssets.entityType, 'outfit_tryon'),
-                  eq(mediaAssets.entityId, outfitId),
-                  eq(mediaAssets.isGenerated, true),
-                ),
-              );
-          }
-
-          const [asset] = await db
-            .insert(mediaAssets)
-            .values({
-              householdId,
-              userId,
-              entityType: 'outfit_tryon',
-              entityId: outfitId,
-              storageUrl: objectKey,
-              mimeType,
-              width: dims?.width ?? null,
-              height: dims?.height ?? null,
-              isPrimary: makePrimary,
-              isGenerated: true,
-              sortOrder: spec.sortOrder,
-            })
-            .returning();
-
-          await recordAiOutput({
+          // Stage the asset off-gallery until every required variant is ready.
+          generatedAssets.push({id:assetId,objectKey,layerLabel:spec.layerLabel,sortOrder:spec.sortOrder,mimeType,width:dims?.width??null,height:dims?.height??null});
+          outputs.push({
             runId: aiRunId,
             householdId,
             userId,
             job: 'generate_tryon',
             kind: 'tryon_image',
             outfitId,
-            parentOutputId,
-            attemptNumber,
+            parentOutputId:variantParentId,
+            attemptNumber:previousOutput?(previousOutput.attemptNumber??1)+1:attemptNumber,
             occasion: scRow?.name ?? null,
             weather: outfitWeather,
             category: primaryCategory,
@@ -2229,7 +2152,7 @@ export const generateTryonJob = inngest.createFunction(
             patternType,
             source: 'tryon',
             aiValue: {
-              mediaAssetId: asset.id,
+              mediaAssetId: assetId,
               objectKey,
               layer: spec.layerLabel,
               sortOrder: spec.sortOrder,
@@ -2238,33 +2161,32 @@ export const generateTryonJob = inngest.createFunction(
             },
           });
 
-          generatedAssets.push({ id: asset.id, objectKey, layerLabel: spec.layerLabel, sortOrder: spec.sortOrder });
         }
 
-        // Sign the exact snapshot using the primary asset (Warm/full when present, else Base).
-        const primarySortOrder = hasWarmLayer ? 1 : 0;
-        const primaryAsset = generatedAssets.find((a) => a.sortOrder === primarySortOrder) ?? generatedAssets[0];
-        const signature = signedTryon(edges, outfit.notes, primaryAsset.id);
-        const [latest] = await db.select().from(outfits).where(eq(outfits.id, outfitId)).limit(1);
-        const latestEdges = await db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId));
-        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.notes) === compositionDigest(edges, outfit.notes)) {
-          await db
-            .update(outfits)
-            .set({
-              tryonSignature: signature,
-              tryonGeneratedBy: effectiveTryonModel,
-              updatedAt: new Date(),
-            })
-            .where(and(eq(outfits.id, outfitId), sql`date_trunc('milliseconds', ${outfits.updatedAt}) = ${latest.updatedAt.toISOString()}::timestamptz`));
-        }
-
-        await markRunStatus(runId, 'succeeded', {
-          body: `Generated ${generatedAssets.length} AI try-on(s) (${generatedAssets.map((a) => a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,
-          outfitId,
-          inputTokens: totalInputTokens,
-          outputTokens: totalOutputTokens,
-          payload: { mediaAssetId: primaryAsset.id, objectKey: primaryAsset.objectKey, assets: generatedAssets },
+        // Publish one complete set in a single transaction. Keep prior assets for
+        // feedback/history, but the new signature is the only active gallery manifest.
+        const ordered=[...generatedAssets].sort((a,b)=>b.sortOrder-a.sortOrder);
+        const primaryAsset=ordered[0];
+        const signature=signedTryonSet(edges,outfit.notes,ordered.map(a=>a.id));
+        const published=await withTenantContext(householdId,userId,async tx=>{
+          const [task]=await tx.select({status:activityLog.status}).from(activityLog).where(and(
+            eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId),
+          )).for('update');
+          if(task?.status!=='running')return false;
+          const [latest]=await tx.select().from(outfits).where(and(eq(outfits.id,outfitId),eq(outfits.householdId,householdId),eq(outfits.userId,userId))).for('update');
+          const latestEdges=await tx.select().from(outfitItems).where(eq(outfitItems.outfitId,outfitId));
+          if(!latest||latest.isRetired||latest.isRejected||compositionDigest(latestEdges,latest.notes)!==compositionDigest(edges,outfit.notes)||latest.tryonSignature!==outfit.tryonSignature){
+            await tx.update(activityLog).set({status:'succeeded',body:'Superseded by a newer outfit edit or try-on; previous images unchanged.',finishedAt:new Date()}).where(eq(activityLog.id,runId));
+            return false;
+          }
+          await tx.update(mediaAssets).set({isPrimary:false}).where(and(eq(mediaAssets.householdId,householdId),eq(mediaAssets.entityType,'outfit_tryon'),eq(mediaAssets.entityId,outfitId)));
+          await tx.insert(mediaAssets).values(ordered.map(a=>({id:a.id,householdId,userId,entityType:'outfit_tryon' as const,entityId:outfitId,storageUrl:a.objectKey,mimeType:a.mimeType,width:a.width,height:a.height,isPrimary:a.id===primaryAsset.id,isGenerated:true,sortOrder:a.sortOrder})));
+          await tx.update(outfits).set({tryonSignature:signature,tryonGeneratedBy:effectiveTryonModel,updatedAt:new Date()}).where(eq(outfits.id,outfitId));
+          await tx.update(activityLog).set({status:'succeeded',body:`Generated ${ordered.length} AI try-on(s) (${ordered.map(a=>a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,outfitId,inputTokens:totalInputTokens,outputTokens:totalOutputTokens,payload:sql`${activityLog.payload} || ${JSON.stringify({mediaAssetId:primaryAsset.id,objectKey:primaryAsset.objectKey,assets:ordered})}::jsonb`,finishedAt:new Date()}).where(eq(activityLog.id,runId));
+          return true;
         });
+        if(!published)return {skipped:'Task cancelled or superseded'};
+        for(const output of outputs)await recordAiOutput(output);
         return { mediaAssetId: primaryAsset.id, layers: generatedAssets.map((a) => a.layerLabel) };
       });
 
