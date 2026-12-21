@@ -23,7 +23,7 @@ import {
 } from './ai/prompts.ts';
 import { PROMPT_VERSIONS } from './ai/telemetry-core.ts';
 import { filterWardrobeForUi } from './wardrobe-filter.ts';
-import type { GuardItem, GuardOutfit } from './validation.ts';
+import { withExplicitAnchorOccasion, preflightCandidates, type GuardItem, type GuardOutfit } from './validation.ts';
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 const SCENARIO_ID = '00000000-0000-4000-8000-000000000010';
@@ -345,4 +345,27 @@ test('auto try-on selection and batch ID survive a generation retry',()=>{
  }
  const off=TriggerSchema.parse({userId:USER_ID,job:'build_outfits',autoTryon:false});
  assert.equal(buildTriggerPayload(off).autoTryon,false);
+});
+
+test('explicit anchor occasion override is shared by prompt and gate and preserves saved tags and weather', () => {
+  const items = baseItems.map(i => i.id === ITEM_1 ? {...i, scenarioIds: [SCENARIO_2]} : i);
+  const scoped = withExplicitAnchorOccasion(items, ITEM_1, SCENARIO_ID);
+  assert.deepEqual(items[0].scenarioIds, [SCENARIO_2]);
+  assert.equal(scoped[1], items[1]);
+  const prompt = (guardItems: GuardItem[]) => outfitPromptV2({
+    guardItems, shortNameById: new Map(), guardOutfits: [], scenarios,
+    targetScenarioId: SCENARIO_ID, repeatCapOverall: 5, repeatExemptCats: ['Shoes'], policies: [],
+  }, { count: 2, weather: 'Cold', anchorItemId: ITEM_1 });
+  assert.equal(prompt(items).requested, 0);
+  assert.equal(prompt(scoped).requested, 2);
+  const candidate: GuardOutfit = { scenarioId: SCENARIO_ID, weatherMode: 'Cold',
+    items: items.map(i => ({ itemId: i.id, role: 'base' })) };
+  const caps = { overall: 5, perScenario: { [SCENARIO_ID]: 5 }, exemptCategories: ['Shoes'] };
+  assert.equal(preflightCandidates(scoped, [], [candidate], caps).accepted.length, 1);
+  const hotOnly = scoped.map(i => i.id === ITEM_1 ? {...i, weatherMode: 'Hot' as const} : i);
+  assert.equal(prompt(hotOnly).requested, 0);
+  assert.equal(preflightCandidates(hotOnly, [], [candidate], caps).accepted.length, 0);
+  const wrongPants = scoped.map(i => i.id === ITEM_2 ? {...i, scenarioIds: [SCENARIO_2]} : i);
+  assert.equal(preflightCandidates(wrongPants, [], [candidate], caps).accepted.length, 0);
+  assert.equal(withExplicitAnchorOccasion(items, undefined, SCENARIO_ID), items);
 });
