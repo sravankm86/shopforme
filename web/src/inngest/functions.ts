@@ -22,12 +22,14 @@ import {
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
+import { isMetaImageModel } from '@/lib/ai/meta';
 import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
   getTryonGradeModels,
   shuffleAndLabelCandidates,
   type TryonExecutionMode,
   gradingSlots,
+  summarizeProviderError,
 } from '@/lib/ai/tryon-grading';
 // REMOVE WITH OUTFIT_COMPARE_MODELS
 import {
@@ -117,7 +119,8 @@ export function getModelName(tier: 'intake' | 'style' | 'search' | 'tryon'): str
   if (tier === 'intake') return process.env.GEMINI_INTAKE_MODEL || 'gemini-3.1-flash-lite';
   if (tier === 'style') return process.env.GEMINI_STYLE_MODEL || 'gemini-3.1-flash-lite';
   if (tier === 'search') return process.env.GEMINI_SEARCH_MODEL || 'gemini-3-flash-preview';
-  return process.env.GEMINI_TRYON_MODEL || 'gemini-3.1-flash-image';
+  // Dec 21: Muse Image 2 won Sravan's blind try-on tests; TRYON_MODEL overrides (e.g. a Gemini image model).
+  return process.env.TRYON_MODEL || 'muse-image-2.0';
 }
 
 /** Billed tokens for the activity log: tool (search) tokens count as input, thinking as output. */
@@ -2730,94 +2733,175 @@ export const generateTryonJob = inngest.createFunction(
             parentMediaAssetId: previous?.id??null,
           };
 
-          const callTryon = async (extraParts: { text: string }[] = []) => {
-            const t0 = Date.now();
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [...builtTryon.parts, ...extraParts] }],
-                  generationConfig: {
-                    responseModalities: ['IMAGE', 'TEXT'],
-                    imageConfig: { aspectRatio: '3:4' },
-                  },
-                }),
-              },
-            );
-            return { res, latencyMs: Date.now() - t0 };
-          };
+          // Dec 21: try-on runs on Muse Image 2 (Meta) by default after Sravan's blind tests.
+          // Gemini image models stay available through TRYON_MODEL for rollback.
+          const useMetaTryon = isMetaImageModel(effectiveTryonModel);
+          let imgBuffer: Buffer | null = null;
+          let outMime = 'image/png';
+          let dims: ReturnType<typeof readImageDimensions> = null;
+          let usage: GeminiUsage = { inputTokens: 0, cachedTokens: 0, outputTokens: 0, thoughtTokens: 0, toolTokens: 0, searchQueries: 0 };
+          let latencyMs = 0;
+          let runCost = 0;
 
-          let { res: apiRes, latencyMs } = await callTryon();
-
-          if (!apiRes.ok) {
-            const errText = await apiRes.text();
-            await recordAiRun({
-              job: 'generate_tryon',
-              householdId,
-              userId,
-              trigger,
-              model: effectiveTryonModel,
-              promptVersion: builtTryon.version,
-              latencyMs,
-              status: 'failed',
-              error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
-              parentOutputId:variantParentId,
-              inputSnapshot: tryonInputSnapshot,
+          if (useMetaTryon) {
+            // Muse takes one prompt plus an ordered image list. Redo applies the fix note to a
+            // fresh render from the references, as in the blind test, without the previous image.
+            const metaTryon = buildTryonPartsByVersion(rollout.promptVersion, {
+              pieceDesc,
+              layerNote,
+              stylingDirection: outfit.notes || null,
+              fixInstruction,
+              refImages: refInlineParts,
+              garments: garmentInputs,
+              prevImage: null,
             });
-            throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
-          }
-
-          let json = (await apiRes.json()) as {
-            candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[];
-            usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
-          };
-
-          let usage: GeminiUsage = {
-            inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
-            cachedTokens: 0,
-            outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
-            thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
-            toolTokens: 0,
-            searchQueries: 0,
-          };
-
-          let imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-          let imgBuffer = imgPart?.inlineData?.data ? Buffer.from(imgPart.inlineData.data, 'base64') : null;
-          let dims = imgBuffer ? readImageDimensions(imgBuffer) : null;
-
-          // Guard against wide/landscape try-on output (e.g. 16:9 on fixes): retry once with strict 3:4 portrait instruction
-          if (imgBuffer && !isPortraitDimensions(dims)) {
-            const retryCall = await callTryon([
-              {
-                text: 'IMPORTANT FRAMING CORRECTION: Output a vertical 3:4 portrait image (height strictly greater than width), never landscape or 16:9. Fill the vertical frame with the full-body subject.',
-              },
-            ]);
-            latencyMs += retryCall.latencyMs;
-            if (retryCall.res.ok) {
-              json = (await retryCall.res.json()) as typeof json;
-              usage = addUsage(usage, {
-                inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
-                cachedTokens: 0,
-                outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
-                thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
-                toolTokens: 0,
-                searchQueries: 0,
+            const firstText =
+              metaTryon.parts.find((p): p is { text: string } => 'text' in p && typeof p.text === 'string')?.text ?? '';
+            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version)].filter(Boolean).join('\n\n');
+            const orderedImages = [
+              ...refInlineParts.map((r, idx) => ({
+                role: 'reference' as const,
+                label: `reference photo ${idx + 1}`,
+                mimeType: r.inline_data.mime_type,
+                data: r.inline_data.data,
+              })),
+              ...garmentInputs
+                .filter((g): g is typeof g & { image: { inline_data: { mime_type: string; data: string } } } =>
+                  Boolean(g.image),
+                )
+                .map((g) => ({
+                  role: 'garment' as const,
+                  label: [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim() || 'garment',
+                  mimeType: g.image.inline_data.mime_type,
+                  data: g.image.inline_data.data,
+                })),
+            ];
+            const t0 = Date.now();
+            try {
+              const candidate = await generateTryonCandidate({
+                provider: 'meta',
+                model: effectiveTryonModel,
+                prompt: flatPrompt,
+                images: orderedImages,
               });
-              const retryImgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-              if (retryImgPart?.inlineData?.data) {
-                imgPart = retryImgPart;
-                imgBuffer = Buffer.from(retryImgPart.inlineData.data, 'base64');
-                dims = readImageDimensions(imgBuffer);
+              imgBuffer = candidate.imageBuffer;
+              outMime = candidate.mimeType || 'image/png';
+              dims = candidate.width && candidate.height ? { width: candidate.width, height: candidate.height } : readImageDimensions(imgBuffer);
+              usage = candidate.usage;
+              latencyMs = candidate.latencyMs;
+              runCost = candidate.costUsd;
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              await recordAiRun({
+                job: 'generate_tryon',
+                householdId,
+                userId,
+                trigger,
+                model: effectiveTryonModel,
+                promptVersion: builtTryon.version,
+                latencyMs: Date.now() - t0,
+                status: 'failed',
+                error: summarizeProviderError(message),
+                parentOutputId:variantParentId,
+                inputSnapshot: tryonInputSnapshot,
+              });
+              throw new Error(`Try-on image request failed: ${summarizeProviderError(message)}`);
+            }
+          } else {
+            const callTryon = async (extraParts: { text: string }[] = []) => {
+              const t0 = Date.now();
+              const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    contents: [{ parts: [...builtTryon.parts, ...extraParts] }],
+                    generationConfig: {
+                      responseModalities: ['IMAGE', 'TEXT'],
+                      imageConfig: { aspectRatio: '3:4' },
+                    },
+                  }),
+                },
+              );
+              return { res, latencyMs: Date.now() - t0 };
+            };
+
+            const first = await callTryon();
+            const apiRes = first.res;
+            latencyMs = first.latencyMs;
+
+            if (!apiRes.ok) {
+              const errText = await apiRes.text();
+              await recordAiRun({
+                job: 'generate_tryon',
+                householdId,
+                userId,
+                trigger,
+                model: effectiveTryonModel,
+                promptVersion: builtTryon.version,
+                latencyMs,
+                status: 'failed',
+                error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
+                parentOutputId:variantParentId,
+                inputSnapshot: tryonInputSnapshot,
+              });
+              throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
+            }
+
+            let json = (await apiRes.json()) as {
+              candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[];
+              usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+            };
+
+            usage = {
+              inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
+              cachedTokens: 0,
+              outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+              thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+              toolTokens: 0,
+              searchQueries: 0,
+            };
+
+            let imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+            imgBuffer = imgPart?.inlineData?.data ? Buffer.from(imgPart.inlineData.data, 'base64') : null;
+            dims = imgBuffer ? readImageDimensions(imgBuffer) : null;
+
+            // Guard against wide/landscape try-on output (e.g. 16:9 on fixes): retry once with strict 3:4 portrait instruction
+            if (imgBuffer && !isPortraitDimensions(dims)) {
+              const retryCall = await callTryon([
+                {
+                  text: 'IMPORTANT FRAMING CORRECTION: Output a vertical 3:4 portrait image (height strictly greater than width), never landscape or 16:9. Fill the vertical frame with the full-body subject.',
+                },
+              ]);
+              latencyMs += retryCall.latencyMs;
+              if (retryCall.res.ok) {
+                json = (await retryCall.res.json()) as typeof json;
+                usage = addUsage(usage, {
+                  inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
+                  cachedTokens: 0,
+                  outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+                  thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+                  toolTokens: 0,
+                  searchQueries: 0,
+                });
+                const retryImgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+                if (retryImgPart?.inlineData?.data) {
+                  imgPart = retryImgPart;
+                  imgBuffer = Buffer.from(retryImgPart.inlineData.data, 'base64');
+                  dims = readImageDimensions(imgBuffer);
+                }
               }
             }
+
+            outMime = imgPart?.inlineData?.mimeType || 'image/png';
+            runCost = costUsd(effectiveTryonModel, usage, false);
           }
 
           totalInputTokens += usage.inputTokens;
           totalOutputTokens += usage.outputTokens;
 
-          if (!imgPart?.inlineData?.data || !imgBuffer) {
+          if (!imgBuffer) {
             await recordAiRun({
               job: 'generate_tryon',
               householdId,
@@ -2826,14 +2910,14 @@ export const generateTryonJob = inngest.createFunction(
               model: effectiveTryonModel,
               promptVersion: builtTryon.version,
               usage,
-              costUsd: costUsd(effectiveTryonModel, usage, false),
+              costUsd: runCost,
               latencyMs,
               status: 'no_output',
               error: `No image returned by model for ${spec.layerLabel} layer`,
               parentOutputId:variantParentId,
               inputSnapshot: tryonInputSnapshot,
             });
-            throw new Error(`Gemini did not return an image for the ${spec.layerLabel} layer try-on request.`);
+            throw new Error(`The model did not return an image for the ${spec.layerLabel} layer try-on request.`);
           }
 
           if (!isPortraitDimensions(dims)) {
@@ -2845,7 +2929,7 @@ export const generateTryonJob = inngest.createFunction(
               model: effectiveTryonModel,
               promptVersion: builtTryon.version,
               usage,
-              costUsd: costUsd(effectiveTryonModel, usage, false),
+              costUsd: runCost,
               latencyMs,
               status: 'failed',
               error: `Returned non-portrait try-on (${dims?.width}x${dims?.height})`,
@@ -2863,15 +2947,15 @@ export const generateTryonJob = inngest.createFunction(
             model: effectiveTryonModel,
             promptVersion: builtTryon.version,
             usage,
-            costUsd: costUsd(effectiveTryonModel, usage, false),
+            costUsd: runCost,
             latencyMs,
             status: 'ok',
             parentOutputId:variantParentId,
             inputSnapshot: tryonInputSnapshot,
           });
 
-          const mimeType = imgPart.inlineData.mimeType || 'image/png';
-          const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
+          const mimeType = outMime;
+          const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : mimeType.includes('webp') ? 'webp' : 'png';
           const assetId=crypto.randomUUID();
           const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${spec.layerLabel.toLowerCase()}-${assetId}.${ext}`;
           await putObjectBuffer(objectKey, imgBuffer, mimeType);

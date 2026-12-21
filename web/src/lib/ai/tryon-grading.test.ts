@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { costUsd, emptyUsage, PRICES } from './gemini.ts';
-import { META_MAX_INPUT_IMAGES, MUSE_FLAT_COST_USD, selectMetaInputImages } from './meta.ts';
+import { META_MAX_INPUT_IMAGES, MUSE_FLAT_COST_USD, isMetaImageModel, selectMetaInputImages } from './meta.ts';
 import { formatTryonPositionLine } from './tryon-provider.ts';
 import {
   buildOpenAiImageEditBody,
@@ -179,30 +179,37 @@ test('computeTryonGradingSummary computes accurate per-model rates, averages, co
   assert.equal(summary.notes.length, 2);
 });
 
+test('try-on grading stays off after the Muse lock unless restarted', () => {
+  const env = { TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv;
+  assert.equal(isTryonGradingKillSwitchOn(env), true);
+  assert.equal(isTryonGradingAvailable(env), false);
+  assert.equal(resolveTryonExecutionMode({ userGradingEnabled: true, env }), 'classic');
+});
+
 test('kill switch, missing pair keys, and toggle off fall back to classic mode', () => {
   assert.equal(isTryonGradingKillSwitchOn({} as unknown as NodeJS.ProcessEnv), false);
   // Default pair is gpt,muse — requires both OPENAI_API_KEY and META_MODEL_API_KEY
   assert.deepEqual(getTryonGradePair({} as unknown as NodeJS.ProcessEnv), ['gpt', 'muse']);
-  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv), false);
-  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key' } as unknown as NodeJS.ProcessEnv), false);
+  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv), false);
+  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1', OPENAI_API_KEY: 'oai-key' } as unknown as NodeJS.ProcessEnv), false);
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: true,
-      env: { TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'classic',
   );
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: false,
-      env: { TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'classic',
   );
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: true,
-      env: { TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'grading',
   );
@@ -210,7 +217,7 @@ test('kill switch, missing pair keys, and toggle off fall back to classic mode',
   assert.deepEqual(getTryonGradePair({ TRYON_GRADE_PAIR: 'nb3,muse' } as unknown as NodeJS.ProcessEnv), ['nb3', 'muse']);
   assert.equal(
     isTryonGradingAvailable({
-      TRYON_BLIND_GRADING: '1',
+      TRYON_BLIND_GRADING: '1', TRYON_GRADING_RESTART: '1',
       TRYON_GRADE_PAIR: 'nb3,muse',
       META_MODEL_API_KEY: 'meta-key',
       GOOGLE_GENERATIVE_AI_API_KEY: 'gem-key',
@@ -447,4 +454,10 @@ test('tryon-v2.1 asks every model to face the camera; tryon-v2 is unchanged', as
   const v2 = buildTryonPartsByVersion('tryon-v2', input);
   assert.equal(v2.version, 'tryon-v2');
   assert.ok(!(v2.parts[0] as { text: string }).text.includes('facing the camera'));
+});
+
+test('Muse image models route to Meta for the production try-on', () => {
+  assert.equal(isMetaImageModel('muse-image-2.0'), true);
+  assert.equal(isMetaImageModel('gemini-3.1-flash-image'), false);
+  assert.equal(isMetaImageModel('gpt-image-2.6-sunburst'), false);
 });
