@@ -12,7 +12,7 @@ import {
   buildTriggerPayload,
   restoreTriggerFromPayload,
 } from '@/lib/agent-trigger';
-import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
+import { latestOutputForSubject, recordFeedbackEvent, tryonOutputForMedia } from '@/lib/ai/telemetry';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
@@ -167,13 +167,14 @@ export async function POST(req: NextRequest) {
   let resolvedAttemptNumber = 1;
 
   if (data.job === 'generate_tryon' && data.outfitId) {
-    const prevTryon = await latestOutputForSubject({
+    const prevTryon = (data.parentMediaAssetId?await tryonOutputForMedia({householdId:session.householdId,userId:data.userId,outfitId:data.outfitId,mediaAssetId:data.parentMediaAssetId}):null)??await latestOutputForSubject({
       householdId: session.householdId,
+      userId:data.userId,
       kind: 'tryon_image',
       outfitId: data.outfitId,
     });
     if (prevTryon) {
-      if (!resolvedParentOutputId) resolvedParentOutputId = prevTryon.id;
+      if (data.parentMediaAssetId || !resolvedParentOutputId) resolvedParentOutputId = prevTryon.id;
       resolvedAttemptNumber = (prevTryon.attemptNumber ?? 1) + 1;
       if (isTryonFix) {
         await recordFeedbackEvent({

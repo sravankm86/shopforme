@@ -24,7 +24,7 @@ Run or verify Job 2 Step 0 image readiness (`model/piece-images.md`). When runni
 
 - Read the look's contextual note (`Reject reason` field, not legacy `Notes`) and apply it as look-local styling direction (overrides general styling rules for this look only; never promote to Rules).
 - Condition an image generator on the person's reference photos + all actual linked garment/pick photos. Produce a photorealistic, age-appropriate full-body image on a neutral background with faithful identity, proportions, fit, colors, patterns, logos, lengths, and layers (person and shoes fully in frame; no invented, omitted, recolored, or substituted items).
-- **Variant count:** Look with a Warm garment (`Warm layer` link or `Shopping pick` with `Type = Warm`) → prefer 2 images (full ensemble with warm layer first, base-layer-only second with everything else unchanged); 1 full-ensemble image is also valid unless 2 were requested. No Warm garment → 1 image.
+- **Variant count:** Look with a Warm garment (`Warm layer` link or `Shopping pick` with `Type = Warm`) → exactly 2 images (full ensemble with warm layer first, base-layer-only second with everything else unchanged) on every new generation or regeneration. No Warm garment → exactly 1 image. On a fix, apply the feedback to both variants where relevant, using the corresponding prior image as reference; replace the entire current set only after every required image is ready. Keep previous attempts privately for feedback history, never as extra gallery images.
 - Across batches, vary facial expressions and make minor natural hairstyle tweaks while keeping identity clearly recognizable.
 - Visually inspect every result against source references and garments; retry or skip unfaithful renders. Keep all portraits private to this user's base (never GitHub, chat memory, public hosting, or another user).
 
@@ -37,6 +37,8 @@ Run or verify Job 2 Step 0 image readiness (`model/piece-images.md`). When runni
 - Log batch outcome and skipped reasons in a scoped Decision (`Kind = Note`, no images stored in Decision). Check `model/gaps.md` for Insights.
 
 ## 4. Private upload routes (check before batch generation)
+
+**Live Neon app:** the hosted `generate_tryon` job stores private images in R2 and publishes the entire set atomically via the outfit’s v4 signature. Historical Airtable upload routes below are migration reference only, not for live jobs.
 
 - **Preferred:** Authenticated direct Airtable upload (`setup/upload_tryon.py`, see `setup/README.md`) via environment secret manager (`AIRTABLE_TOKEN`, max 5 MB PNG/JPEG). Single attachment only—do not run twice for a 2-image look; for 2-image looks use a private route that uploads and verifies the ordered set.
 - **Alternative:** Signed-in Airtable attachment picker in a private session (agent matches each file to its verified look/signature before attribution).

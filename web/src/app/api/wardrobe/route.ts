@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
-import { tryonVerification } from '@/lib/outfit-integrity';
+import { currentTryonMedia, tryonVerification } from '@/lib/outfit-integrity';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import { filterWardrobeForUi } from '@/lib/wardrobe-filter';
 import {
@@ -205,7 +205,7 @@ export async function GET(req: NextRequest) {
       tryonGeneratedBy: o.tryon_generated_by ? String(o.tryon_generated_by) : null,
       lastUpdatedBy: String(o.last_updated_by ?? ''),
       items: edges,
-      media: mediaByEntity.get(`outfit_tryon:${id}`) ?? [],
+      media: currentTryonMedia(mediaByEntity.get(`outfit_tryon:${id}`) ?? [], o.tryon_signature ? String(o.tryon_signature) : null, (rawEdgesByOutfit.get(id)??[]).some(e=>e.role==='warm')),
     };
   });
 
