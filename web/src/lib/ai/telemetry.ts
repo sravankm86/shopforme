@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { getDb } from '@/db';
+import { getDb, withTenantContext } from '@/db';
 import { activityLog, aiOutputs, aiRuns, feedbackEvents, jobRolloutConfigs } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import type { GeminiUsage } from './gemini';
@@ -198,32 +198,36 @@ export async function recordAiRun(input: {
   status: AiRunStatus;
   error?: string | null;
   parentOutputId?: string | null;
+  inputSnapshot?: Record<string, unknown> | null;
 }): Promise<string | null> {
   try {
-    const db = getDb();
     const u = input.usage ?? {};
-    const [row] = await db
-      .insert(aiRuns)
-      .values({
-        job: input.job,
-        householdId: input.householdId,
-        userId: input.userId,
-        trigger: input.trigger,
-        model: input.model,
-        promptVersion: input.promptVersion,
-        inputTokens: u.inputTokens ?? 0,
-        outputTokens: u.outputTokens ?? 0,
-        thinkingTokens: u.thoughtTokens ?? 0,
-        cachedTokens: u.cachedTokens ?? 0,
-        toolTokens: u.toolTokens ?? 0,
-        searchQueries: u.searchQueries ?? 0,
-        costUsd: (input.costUsd ?? 0).toFixed(6),
-        latencyMs: Math.max(0, Math.round(input.latencyMs)),
-        status: input.status,
-        error: input.error ?? null,
-        parentOutputId: input.parentOutputId ?? null,
-      })
-      .returning({ id: aiRuns.id });
+    const row = await withTenantContext(input.householdId, input.userId, async (tx) => {
+      const [inserted] = await tx
+        .insert(aiRuns)
+        .values({
+          job: input.job,
+          householdId: input.householdId,
+          userId: input.userId,
+          trigger: input.trigger,
+          model: input.model,
+          promptVersion: input.promptVersion,
+          inputTokens: u.inputTokens ?? 0,
+          outputTokens: u.outputTokens ?? 0,
+          thinkingTokens: u.thoughtTokens ?? 0,
+          cachedTokens: u.cachedTokens ?? 0,
+          toolTokens: u.toolTokens ?? 0,
+          searchQueries: u.searchQueries ?? 0,
+          costUsd: (input.costUsd ?? 0).toFixed(6),
+          latencyMs: Math.max(0, Math.round(input.latencyMs)),
+          status: input.status,
+          error: input.error ?? null,
+          parentOutputId: input.parentOutputId ?? null,
+          inputSnapshot: input.inputSnapshot ?? null,
+        })
+        .returning({ id: aiRuns.id });
+      return inserted;
+    });
     return row?.id ?? null;
   } catch (err) {
     countTelemetryFailure('recordAiRun', err);
@@ -259,7 +263,6 @@ export async function recordAiOutput(input: {
   supersedePriorForItem?: boolean;
 }): Promise<string | null> {
   try {
-    const db = getDb();
     const slice = buildSliceTags({
       job: input.job,
       occasion: input.occasion ?? null,
@@ -270,50 +273,53 @@ export async function recordAiOutput(input: {
       patternType: input.patternType ?? null,
       recommendation: input.recommendation ?? null,
     });
-    const [row] = await db
-      .insert(aiOutputs)
-      .values({
-        runId: input.runId,
-        householdId: input.householdId,
-        userId: input.userId,
-        job: input.job,
-        kind: input.kind,
-        itemId: input.itemId ?? null,
-        outfitId: input.outfitId ?? null,
-        anchorItemId: input.anchorItemId ?? null,
-        parentOutputId: input.parentOutputId ?? null,
-        attemptNumber: input.attemptNumber ?? 1,
-        patternType: slice.pattern_type,
-        source: input.source,
-        aiValue: input.aiValue,
-        inputHash: input.inputHash ?? null,
-        fieldName: input.fieldName ?? null,
-        sourceHadValue: input.sourceHadValue ?? null,
-        occasion: slice.occasion,
-        weather: slice.weather,
-        category: slice.category,
-        layer: slice.layer,
-        brand: input.brand ?? null,
-        priceBand: slice.price_band,
-        recommendation: slice.recommendation,
-        checkFlags: input.checkFlags ?? [],
-      })
-      .returning({ id: aiOutputs.id });
+    const row = await withTenantContext(input.householdId, input.userId, async (tx) => {
+      const [inserted] = await tx
+        .insert(aiOutputs)
+        .values({
+          runId: input.runId,
+          householdId: input.householdId,
+          userId: input.userId,
+          job: input.job,
+          kind: input.kind,
+          itemId: input.itemId ?? null,
+          outfitId: input.outfitId ?? null,
+          anchorItemId: input.anchorItemId ?? null,
+          parentOutputId: input.parentOutputId ?? null,
+          attemptNumber: input.attemptNumber ?? 1,
+          patternType: slice.pattern_type,
+          source: input.source,
+          aiValue: input.aiValue,
+          inputHash: input.inputHash ?? null,
+          fieldName: input.fieldName ?? null,
+          sourceHadValue: input.sourceHadValue ?? null,
+          occasion: slice.occasion,
+          weather: slice.weather,
+          category: slice.category,
+          layer: slice.layer,
+          brand: input.brand ?? null,
+          priceBand: slice.price_band,
+          recommendation: slice.recommendation,
+          checkFlags: input.checkFlags ?? [],
+        })
+        .returning({ id: aiOutputs.id });
 
-    if (row && input.supersedePriorForItem && input.itemId) {
-      await db
-        .update(aiOutputs)
-        .set({ supersededByOutputId: row.id })
-        .where(
-          and(
-            eq(aiOutputs.householdId, input.householdId),
-            eq(aiOutputs.itemId, input.itemId),
-            eq(aiOutputs.kind, input.kind),
-            isNull(aiOutputs.supersededByOutputId),
-            sql`${aiOutputs.id} <> ${row.id}::uuid`,
-          ),
-        );
-    }
+      if (inserted && input.supersedePriorForItem && input.itemId) {
+        await tx
+          .update(aiOutputs)
+          .set({ supersededByOutputId: inserted.id })
+          .where(
+            and(
+              eq(aiOutputs.householdId, input.householdId),
+              eq(aiOutputs.itemId, input.itemId),
+              eq(aiOutputs.kind, input.kind),
+              isNull(aiOutputs.supersededByOutputId),
+              sql`${aiOutputs.id} <> ${inserted.id}::uuid`,
+            ),
+          );
+      }
+      return inserted;
+    });
 
     return row?.id ?? null;
   } catch (err) {
@@ -332,7 +338,6 @@ export async function recordFeedbackEvent(input: {
   surface?: string;
 }): Promise<boolean> {
   try {
-    const db = getDb();
     const values = {
       outputId: input.outputId,
       householdId: input.householdId,
@@ -342,11 +347,13 @@ export async function recordFeedbackEvent(input: {
       newValue: input.newValue ?? null,
       surface: input.surface ?? 'pwa',
     };
-    if (input.event === 'seen') {
-      await db.insert(feedbackEvents).values(values).onConflictDoNothing();
-    } else {
-      await db.insert(feedbackEvents).values(values);
-    }
+    await withTenantContext(input.householdId, input.userId, async (tx) => {
+      if (input.event === 'seen') {
+        await tx.insert(feedbackEvents).values(values).onConflictDoNothing();
+      } else {
+        await tx.insert(feedbackEvents).values(values);
+      }
+    });
     return true;
   } catch (err) {
     countTelemetryFailure('recordFeedbackEvent', err);

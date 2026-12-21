@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
-import { getDb } from '@/db';
+import { withTenantContext } from '@/db';
+import { userIdAnySql } from '@/lib/db-sql';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 // Strict allowlist of aggregate/pivot-only v_metric_* views (no item names, URLs, or photos).
@@ -56,14 +57,15 @@ export async function GET(req: NextRequest) {
 
   const whereParts = [
     sql`week >= (date_trunc('week', NOW()) - (${weeks}::int * INTERVAL '1 week'))::date`,
-    sql`user_id = ANY(${memberIds}::uuid[])`,
+    userIdAnySql(memberIds),
   ];
   if (job && meta.hasJob) whereParts.push(sql`job = ${job}`);
   if (promptVersion && meta.hasPromptVersion) whereParts.push(sql`prompt_version = ${promptVersion}`);
 
-  const db = getDb();
-  const res = await db.execute(
-    sql`SELECT * FROM ${sql.identifier(viewName)} WHERE ${sql.join(whereParts, sql` AND `)} ORDER BY week DESC LIMIT 500`,
+  const res = await withTenantContext(session.householdId, memberIds[0], (tx) =>
+    tx.execute(
+      sql`SELECT * FROM ${sql.identifier(viewName)} WHERE ${sql.join(whereParts, sql` AND `)} ORDER BY week DESC LIMIT 500`,
+    ),
   );
 
   return NextResponse.json({

@@ -1,16 +1,20 @@
 import { NextResponse } from 'next/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { getDb } from '@/db';
+import { withTenantContext } from '@/db';
+import { userIdAnySql } from '@/lib/db-sql';
 import { evalCases, evalSyncReports, jobRolloutConfigs, policies } from '@/db/schema';
 import { getTelemetryFailureStats } from '@/lib/ai/telemetry';
-import { requireAppSession, unauthorized } from '@/lib/session';
+import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 export async function GET() {
   const session = await requireAppSession();
   if (!session) return unauthorized();
 
   const memberIds = session.members.map((m) => m.id);
-  const db = getDb();
+  const userId = memberIds[0];
+  if (!userId) return badRequest('No active user');
+
+  const data = await withTenantContext(session.householdId, userId, async (db) => {
 
   const [
     costRows,
@@ -32,7 +36,7 @@ export async function GET() {
                  SUM(total_cost_usd)::numeric(12,6) AS total_cost_usd,
                  SUM(accepted_outputs)::int AS accepted_outputs
             FROM v_metric_cost_guardrail
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY job, prompt_version, model
            ORDER BY job
@@ -45,7 +49,7 @@ export async function GET() {
                  SUM(corrected_count)::int AS corrected,
                  SUM(invented_count)::int AS invented
             FROM v_metric_intake_field_correction
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
         `)
@@ -57,7 +61,7 @@ export async function GET() {
                  SUM(rejected_looks)::int AS rejected_looks,
                  SUM(edited_looks)::int AS edited_looks
             FROM v_metric_build_outfits
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
         `)
@@ -71,7 +75,7 @@ export async function GET() {
                  SUM(wrong_buy_count)::int AS wrong_buy_count,
                  SUM(missed_buy_count)::int AS missed_buy_count
             FROM v_metric_watchlist_judge
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
         `)
@@ -85,7 +89,7 @@ export async function GET() {
                  SUM(seen_picks)::int AS seen_picks,
                  SUM(saved_picks)::int AS saved_picks
             FROM v_metric_discover_shopping
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
         `)
@@ -100,7 +104,7 @@ export async function GET() {
                  SUM(fix_attempts_seen)::int AS fix_attempts_seen,
                  SUM(fix_attempts_accepted)::int AS fix_attempts_accepted
             FROM v_metric_tryon
-           WHERE user_id = ANY(${memberIds}::uuid[])
+           WHERE ${userIdAnySql(memberIds)}
              AND week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
            GROUP BY prompt_version
         `)
@@ -146,6 +150,35 @@ export async function GET() {
       .from(jobRolloutConfigs)
       .where(eq(jobRolloutConfigs.householdId, session.householdId)),
   ]);
+
+  return {
+    costRows,
+    intakeRows,
+    outfitRows,
+    watchlistRows,
+    discoverRows,
+    tryonRows,
+    latestDistribution,
+    latestCorrelation,
+    harvestCounts,
+    pendingPolicies,
+    rollouts,
+  };
+  });
+
+  const {
+    costRows,
+    intakeRows,
+    outfitRows,
+    watchlistRows,
+    discoverRows,
+    tryonRows,
+    latestDistribution,
+    latestCorrelation,
+    harvestCounts,
+    pendingPolicies,
+    rollouts,
+  } = data;
 
   const distPayload = (latestDistribution[0]?.payload ?? {}) as { flaggedSlices?: unknown[] };
   const corrPayload = (latestCorrelation[0]?.payload ?? {}) as { entries?: unknown[] };

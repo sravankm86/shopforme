@@ -3,7 +3,15 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { getTelemetryFailureStats } from '@/lib/ai/telemetry';
 
-const REQUIRED_TABLES = ['ai_runs', 'ai_outputs', 'feedback_events'] as const;
+const REQUIRED_TABLES = [
+  'ai_runs',
+  'ai_outputs',
+  'feedback_events',
+  'eval_cases',
+  'eval_results',
+  'eval_sync_reports',
+  'job_rollout_configs',
+] as const;
 const REQUIRED_VIEWS = [
   'v_metric_intake_field_correction',
   'v_metric_build_outfits',
@@ -35,7 +43,15 @@ export async function GET() {
         SELECT table_name
           FROM information_schema.tables
          WHERE table_schema = 'public'
-           AND table_name IN ('ai_runs', 'ai_outputs', 'feedback_events')
+           AND table_name IN (
+             'ai_runs',
+             'ai_outputs',
+             'feedback_events',
+             'eval_cases',
+             'eval_results',
+             'eval_sync_reports',
+             'job_rollout_configs'
+           )
       `);
       const viewRes = await db.execute(sql`
         SELECT table_name

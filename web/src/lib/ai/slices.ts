@@ -71,6 +71,15 @@ export function buildSliceTags(input: SliceTagInput): SliceTags {
   };
 }
 
+export function inferPatternType(text: string | null | undefined): 'print' | 'plain' {
+  if (!text) return 'plain';
+  return /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron|breton|motif|embroider|embroid|anchor|dino)\b/i.test(
+    text,
+  )
+    ? 'print'
+    : 'plain';
+}
+
 /** Stable string key for a single dimension slice, e.g. "judge_watchlist|category=Shirts". */
 export function sliceDimensionKey(job: string, dim: SliceDimension, value: string): string {
   return `${job}|${dim}=${value}`;

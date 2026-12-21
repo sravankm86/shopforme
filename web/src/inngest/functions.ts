@@ -35,9 +35,12 @@ import {
   recordAiOutput,
   recordAiRun,
   recordFeedbackEvent,
+  resolveJobRollout,
   watchlistInputHash,
   type AiTrigger,
 } from '@/lib/ai/telemetry';
+import { inferPatternType } from '@/lib/ai/slices';
+import { buildWatchlistPromptByVersion } from '@/lib/ai/prompt-registry';
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
@@ -325,20 +328,34 @@ export const easyIntakeJob = inngest.createFunction(
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           knownBrands,
         });
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'easy_intake',
+          defaultPromptVersion: PROMPT_VERSIONS.easy_intake,
+          defaultModel: getModelName('intake'),
+          seedKey: runId,
+        });
         const t0 = Date.now();
-        const result = await generateJson({ model: getModelName('intake'), temperature: 0, schema: EasyIntakeSchemaV2, ...p });
+        const result = await generateJson({ model: rollout.model, temperature: 0, schema: EasyIntakeSchemaV2, ...p });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'easy_intake',
           householdId,
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
-          model: getModelName('intake'),
-          promptVersion: PROMPT_VERSIONS.easy_intake,
+          model: rollout.model,
+          promptVersion: rollout.promptVersion,
           usage: result.usage,
           costUsd: result.costUsd,
           latencyMs,
           status: 'ok',
+          inputSnapshot: {
+            stage,
+            rawInput,
+            pageSnippet: pageHint.snippet,
+            knownBrands,
+            scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
+          },
         });
         return { object: normalizeIntake(result.object), aiRunId, ...logTokens(result.usage) };
       });
@@ -450,11 +467,13 @@ export const easyIntakeJob = inngest.createFunction(
             fieldName: f.name,
             sourceHadValue: f.sourceHadValue ?? null,
             aiValue: { field: f.name, value: f.value },
+            occasion: matchedScenarios[0]?.name ?? null,
             category: created.category,
             layer: created.layer,
             brand: created.brandName || null,
             priceBand: pBand,
             weather: created.weatherMode,
+            patternType: inferPatternType(`${created.name} ${created.color}`),
           });
         }
 
@@ -553,20 +572,34 @@ export const buildOutfitsJob = inngest.createFunction(
           return { createdCount: 0, rejectedCount: 0 };
         }
 
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'build_outfits',
+          defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
+          defaultModel: getModelName('style'),
+          seedKey: runId,
+        });
         const t0 = Date.now();
-        const gen = await generateJson({ model: getModelName('style'), schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
+        const gen = await generateJson({ model: rollout.model, schema: CandidateOutfitsSchemaV2, system: p.system, prompt: p.prompt });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'build_outfits',
           householdId,
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
-          model: getModelName('style'),
-          promptVersion: PROMPT_VERSIONS.build_outfits,
+          model: rollout.model,
+          promptVersion: rollout.promptVersion,
           usage: gen.usage,
           costUsd: gen.costUsd,
           latencyMs,
           status: 'ok',
+          inputSnapshot: {
+            targetScenarioId: scenarioId ?? null,
+            scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
+            policies: ctx.policies.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
+            catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
+            guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
+          },
         });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(gen.usage);
         const candidateMeta = decodeOutfitsV2(gen.object, p);
@@ -616,6 +649,12 @@ export const buildOutfitsJob = inngest.createFunction(
                 .map((e) => itemLookup.get(e.itemId)?.weatherMode)
                 .filter((w): w is 'Hot' | 'Cold' => w === 'Hot' || w === 'Cold'),
             );
+            const lookItems = [...uniqueEdges.values()].map((e) => itemLookup.get(e.itemId)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+            const leadItem = lookItems[0];
+            const maxPriceCents = lookItems.reduce<number | null>((acc, it) => {
+              if (it.priceCents === null) return acc;
+              return acc === null ? it.priceCents : Math.max(acc, it.priceCents);
+            }, null);
             await recordAiOutput({
               runId: aiRunId,
               householdId,
@@ -627,6 +666,10 @@ export const buildOutfitsJob = inngest.createFunction(
               aiValue: { name: created.name, items: [...uniqueEdges.values()] },
               occasion: sc?.name ?? null,
               weather: baseModes.size === 1 ? [...baseModes][0] : 'All',
+              category: leadItem?.category ?? null,
+              layer: leadItem?.layer ?? null,
+              priceBand: priceBand(maxPriceCents),
+              patternType: lookItems.some((it) => inferPatternType(`${it.name} ${it.color} ${it.notes}`) === 'print') ? 'print' : 'plain',
             });
           }
         }
@@ -690,7 +733,14 @@ export const judgeWatchlistJob = inngest.createFunction(
           }));
 
         const targetGuard = ctx.guardItems.find((i) => i.id === itemId);
-        const p = watchlistPromptV2({
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'judge_watchlist',
+          defaultPromptVersion: PROMPT_VERSIONS.judge_watchlist,
+          defaultModel: getModelName('style'),
+          seedKey: runId,
+        });
+        const watchlistInput = {
           target: {
             id: target.id,
             brandName: target.brandName,
@@ -713,24 +763,38 @@ export const judgeWatchlistJob = inngest.createFunction(
             ...(Array.isArray(ctx.user.budgetRules) ? (ctx.user.budgetRules as unknown[]).map((b) => ({ kind: 'budget', statement: typeof b === 'string' ? b : JSON.stringify(b) })) : []),
           ],
           scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-        });
+        };
+        const p = buildWatchlistPromptByVersion(rollout.promptVersion, watchlistInput);
         const t0 = Date.now();
-        const judged = await generateJson({ model: getModelName('style'), temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
+        const judged = await generateJson({ model: rollout.model, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'judge_watchlist',
           householdId,
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'auto'),
-          model: getModelName('style'),
-          promptVersion: PROMPT_VERSIONS.judge_watchlist,
+          model: rollout.model,
+          promptVersion: rollout.promptVersion,
           usage: judged.usage,
           costUsd: judged.costUsd,
           latencyMs,
           status: 'ok',
+          inputSnapshot: {
+            target: watchlistInput.target,
+            owned: watchlistInput.owned.slice(0, 120),
+            openGaps: watchlistInput.openGaps,
+            matchingGaps: watchlistInput.matchingGaps,
+            scenarios: watchlistInput.scenarios,
+            policies: watchlistInput.policies.slice(0, 30),
+          },
         });
-        // A.3: Always return the 2 best looks pairing the item with owned pieces, for Buy and No buy alike.
-        const tentative = judged.object.looks.slice(0, 2).map((l) => {
+        // A.3: watchlist-v3 always returns the 2 best looks for Buy & No buy alike;
+        // watchlist-v2 canary variant drops looks on No buy.
+        const rawLooks =
+          p.alwaysReturnTwoLooks || judged.object.recommendation === 'Buy'
+            ? judged.object.looks
+            : [];
+        const tentative = rawLooks.slice(0, 2).map((l) => {
           const edges: { itemId: string; role: Role }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
             .filter((c): c is string => !!c)
             .map((c) => ({ itemId: p.alias.get(codeOnly(c)) ?? `unknown:${c}`, role: 'base' }));
@@ -796,11 +860,13 @@ export const judgeWatchlistJob = inngest.createFunction(
           inputHash: computedHash,
           supersedePriorForItem: true,
           aiValue: { recommendation: res.object.recommendation, valueSummary: reasonPrefix },
+          occasion: targetGuard?.scenarioIds?.length ? (scById.get(targetGuard.scenarioIds[0])?.name ?? null) : null,
           weather: target.weatherMode,
           category: target.category,
           layer: target.layer,
           brand: target.brandName || null,
           priceBand: pBand,
+          patternType: inferPatternType(`${target.name} ${target.color} ${target.notes}`),
           recommendation: res.object.recommendation,
         });
 
@@ -910,17 +976,24 @@ export const discoverShoppingJob = inngest.createFunction(
           scenarioSlugs: ctx.scenarios.filter((s) => s.isActive).map((s) => s.slug),
           sizes: Array.isArray(ctx.user.sizes) && (ctx.user.sizes as unknown[]).length ? JSON.stringify(ctx.user.sizes).slice(0, 300) : undefined,
         });
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'discover_shopping',
+          defaultPromptVersion: PROMPT_VERSIONS.discover_shopping,
+          defaultModel: getModelName('search'),
+          seedKey: runId,
+        });
         const t0 = Date.now();
         let usage = emptyUsage();
         let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
         try {
           // One grounded call that returns JSON directly (Gemini 3+).
-          const r = await generateJson({ model: getModelName('search'), search: true, schema: DiscoveryPicksSchemaV2, prompt });
+          const r = await generateJson({ model: rollout.model, search: true, schema: DiscoveryPicksSchemaV2, prompt });
           usage = addUsage(usage, r.usage);
           rawPicks = r.object.picks;
         } catch (err) {
           // Fallback for models that can't combine search with JSON output: search, then structure.
-          const g = await generateGroundedText({ model: getModelName('search'), prompt });
+          const g = await generateGroundedText({ model: rollout.model, prompt });
           usage = addUsage(usage, g.usage);
           const st = await generateJson({
             model: getModelName('intake'),
@@ -938,12 +1011,18 @@ export const discoverShoppingJob = inngest.createFunction(
           householdId,
           userId,
           trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
-          model: getModelName('search'),
-          promptVersion: PROMPT_VERSIONS.discover_shopping,
+          model: rollout.model,
+          promptVersion: rollout.promptVersion,
           usage,
-          costUsd: costUsd(getModelName('search'), usage, true),
+          costUsd: costUsd(rollout.model, usage, true),
           latencyMs,
           status: rawPicks.length > 0 ? 'ok' : 'no_output',
+          inputSnapshot: {
+            gaps,
+            brands: favBrands,
+            budgetRules: budget,
+            prompt,
+          },
         });
         const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
 
@@ -968,6 +1047,7 @@ export const discoverShoppingJob = inngest.createFunction(
             layer: pk.layer,
             brand: pk.brandName || null,
             priceBand: priceBand(expectedCents),
+            patternType: inferPatternType(`${pk.name} ${pk.color}`),
           });
           if (pickOutputId) {
             await recordFeedbackEvent({
@@ -1271,9 +1351,17 @@ export const generateTryonJob = inngest.createFunction(
               (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
             : '';
 
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'generate_tryon',
+          defaultPromptVersion: PROMPT_VERSIONS.generate_tryon,
+          defaultModel: tryonModel,
+          seedKey: runId,
+        });
+        const effectiveTryonModel = rollout.model;
         const t0 = Date.now();
         const apiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(tryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1297,6 +1385,31 @@ export const generateTryonJob = inngest.createFunction(
           },
         );
         const latencyMs = Date.now() - t0;
+        const [scRow] = await db
+          .select({ name: scenarios.name })
+          .from(scenarios)
+          .where(eq(scenarios.id, outfit.scenarioId))
+          .limit(1);
+        const baseWeatherModes = new Set(
+          pieceRows
+            .filter((p) => p.weatherMode === 'Hot' || p.weatherMode === 'Cold')
+            .map((p) => p.weatherMode),
+        );
+        const outfitWeather = baseWeatherModes.size === 1 ? [...baseWeatherModes][0] : 'All';
+        const maxTryonPriceCents = pieceRows.reduce<number | null>((acc, p) => {
+          if (p.priceCents === null) return acc;
+          return acc === null ? p.priceCents : Math.max(acc, p.priceCents);
+        }, null);
+        const tryonInputSnapshot = {
+          outfitId,
+          scenarioName: scRow?.name ?? null,
+          refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+          garmentMediaIds: pieceRows.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
+          pieces: pieceRows.map((p) => ({ id: p.id, category: p.category, layer: p.layer, color: p.color, name: p.shortName || p.name })),
+          fixNote: trigger === 'fix' ? fixNote : null,
+          fixTags: trigger === 'fix' ? fixTags : [],
+          parentMediaAssetId,
+        };
 
         if (!apiRes.ok) {
           const errText = await apiRes.text();
@@ -1305,12 +1418,13 @@ export const generateTryonJob = inngest.createFunction(
             householdId,
             userId,
             trigger,
-            model: tryonModel,
-            promptVersion: PROMPT_VERSIONS.generate_tryon,
+            model: effectiveTryonModel,
+            promptVersion: rollout.promptVersion,
             latencyMs,
             status: 'failed',
             error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
             parentOutputId,
+            inputSnapshot: tryonInputSnapshot,
           });
           throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
         }
@@ -1340,14 +1454,15 @@ export const generateTryonJob = inngest.createFunction(
             householdId,
             userId,
             trigger,
-            model: tryonModel,
-            promptVersion: PROMPT_VERSIONS.generate_tryon,
+            model: effectiveTryonModel,
+            promptVersion: rollout.promptVersion,
             usage,
-            costUsd: costUsd(tryonModel, usage, false),
+            costUsd: costUsd(effectiveTryonModel, usage, false),
             latencyMs,
             status: 'no_output',
             error: 'No image returned by model',
             parentOutputId,
+            inputSnapshot: tryonInputSnapshot,
           });
           throw new Error('Gemini did not return an image for this try-on request.');
         }
@@ -1357,13 +1472,14 @@ export const generateTryonJob = inngest.createFunction(
           householdId,
           userId,
           trigger,
-          model: tryonModel,
-          promptVersion: PROMPT_VERSIONS.generate_tryon,
+          model: effectiveTryonModel,
+          promptVersion: rollout.promptVersion,
           usage,
-          costUsd: costUsd(tryonModel, usage, false),
+          costUsd: costUsd(effectiveTryonModel, usage, false),
           latencyMs,
           status: 'ok',
           parentOutputId,
+          inputSnapshot: tryonInputSnapshot,
         });
 
         const mimeType = imgPart.inlineData.mimeType || 'image/png';
@@ -1410,8 +1526,12 @@ export const generateTryonJob = inngest.createFunction(
           outfitId,
           parentOutputId,
           attemptNumber,
-          patternType,
+          occasion: scRow?.name ?? null,
+          weather: outfitWeather,
           category: primaryCategory,
+          layer: pieceRows[0]?.layer ?? null,
+          priceBand: priceBand(maxTryonPriceCents),
+          patternType,
           source: 'tryon',
           aiValue: {
             mediaAssetId: asset.id,

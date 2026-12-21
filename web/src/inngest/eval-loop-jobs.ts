@@ -2,15 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { inngest } from './client';
-import { getDb } from '@/db';
+import { getDb, withTenantContext } from '@/db';
 import {
   aiOutputs,
+  aiRuns,
   evalCases,
   evalResults,
   evalSyncReports,
   feedbackEvents,
   households,
+  mediaAssets,
   policies,
   users,
 } from '@/db/schema';
@@ -19,10 +22,18 @@ import {
   computeDistributionReport,
   detectRepeatedReasons,
 } from '@/lib/ai/eval-loop';
-import { buildSliceTags, explodeSliceKeys } from '@/lib/ai/slices';
-import { PROMPT_VERSIONS } from '@/lib/ai/telemetry-core';
-import { generateJson } from '@/lib/ai/gemini';
-import { EasyIntakeSchemaV2, intakePromptV2, normalizeIntake } from '@/lib/ai/prompts';
+import { buildSliceTags, explodeSliceKeys, sliceDimensionKey } from '@/lib/ai/slices';
+import { PROMPT_VERSIONS, classifyLinkCheck } from '@/lib/ai/telemetry-core';
+import { generateJson, toGeminiSchema } from '@/lib/ai/gemini';
+import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
+import {
+  buildIntakePromptByVersion,
+  buildOutfitPromptByVersion,
+  buildWatchlistPromptByVersion,
+} from '@/lib/ai/prompt-registry';
+import { codeOnly } from '@/lib/ai/prompts';
+import { preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from '@/lib/validation';
+import { getObjectBuffer } from '@/lib/r2';
 
 async function getTargetHouseholds(householdId?: string): Promise<{ householdId: string; userId: string }[]> {
   const db = getDb();
@@ -60,6 +71,28 @@ function loadSyntheticManifestCounts(): Map<string, number> {
   return counts;
 }
 
+const INTAKE_FIELD_TO_KEY: Record<string, string> = {
+  brand: 'brandName',
+  category: 'category',
+  layer: 'layer',
+  color: 'color',
+  size: 'sizeLabel',
+  price: 'priceCents',
+  weather: 'weatherMode',
+};
+
+function valuesMatch(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+}
+
+const TryonFixJudgeSchema = z.object({
+  issueFixed: z.boolean().describe('true if the specific issue mentioned in the note/tags is clearly fixed'),
+  nothingElseBroke: z.boolean().describe('true if identity, other garments, and realism stayed intact'),
+  reason: z.string(),
+});
+
 // ───────────────────────────────────────────────────────────────────────────
 // 5. Weekly Distribution Report (prod share last 4w vs synthetic + approved evals)
 // ───────────────────────────────────────────────────────────────────────────
@@ -70,82 +103,83 @@ export const evalDistributionReportJob = inngest.createFunction(
   async ({ event, step }) => {
     const data = (event.data ?? {}) as { householdId?: string };
     return step.run('compute-distribution-report', async () => {
-      const db = getDb();
       const targets = await getTargetHouseholds(data.householdId);
       const manifestCounts = loadSyntheticManifestCounts();
       const periodEnd = new Date();
       const periodStart = new Date(periodEnd.getTime() - 28 * 24 * 60 * 60 * 1000);
       const created: string[] = [];
 
-      for (const { householdId } of targets) {
-        const [prodRows, privateApproved] = await Promise.all([
-          db
-            .select({
-              job: aiOutputs.job,
-              occasion: aiOutputs.occasion,
-              weather: aiOutputs.weather,
-              category: aiOutputs.category,
-              layer: aiOutputs.layer,
-              priceBand: aiOutputs.priceBand,
-              patternType: aiOutputs.patternType,
-              recommendation: aiOutputs.recommendation,
+      for (const { householdId, userId } of targets) {
+        await withTenantContext(householdId, userId, async (tx) => {
+          const [prodRows, privateApproved] = await Promise.all([
+            tx
+              .select({
+                job: aiOutputs.job,
+                occasion: aiOutputs.occasion,
+                weather: aiOutputs.weather,
+                category: aiOutputs.category,
+                layer: aiOutputs.layer,
+                priceBand: aiOutputs.priceBand,
+                patternType: aiOutputs.patternType,
+                recommendation: aiOutputs.recommendation,
+              })
+              .from(aiOutputs)
+              .where(and(eq(aiOutputs.householdId, householdId), gte(aiOutputs.createdAt, periodStart))),
+            tx
+              .select({ job: evalCases.job, sliceTags: evalCases.sliceTags })
+              .from(evalCases)
+              .where(and(eq(evalCases.householdId, householdId), eq(evalCases.status, 'approved'))),
+          ]);
+
+          const prodCounts = new Map<string, number>();
+          const prodTotals = new Map<string, number>();
+          for (const r of prodRows) {
+            prodTotals.set(r.job, (prodTotals.get(r.job) ?? 0) + 1);
+            const tags = buildSliceTags(r);
+            for (const { key } of explodeSliceKeys(tags)) {
+              prodCounts.set(key, (prodCounts.get(key) ?? 0) + 1);
+            }
+          }
+
+          const evalCounts = new Map(manifestCounts);
+          for (const c of privateApproved) {
+            const t = (c.sliceTags ?? {}) as Record<string, string | null>;
+            const tags = buildSliceTags({
+              job: c.job,
+              occasion: t.occasion ?? null,
+              weather: t.weather ?? null,
+              category: t.category ?? null,
+              layer: t.layer ?? null,
+              priceBand: t.price_band ?? null,
+              patternType: t.pattern_type ?? null,
+              recommendation: t.recommendation ?? null,
+            });
+            for (const { key } of explodeSliceKeys(tags)) {
+              evalCounts.set(key, (evalCounts.get(key) ?? 0) + 1);
+            }
+          }
+
+          const rows = computeDistributionReport(prodCounts, prodTotals, evalCounts);
+          const flaggedSlices = rows.filter((r) => r.isHarvestTarget);
+
+          const [report] = await tx
+            .insert(evalSyncReports)
+            .values({
+              householdId,
+              reportType: 'distribution',
+              periodStart,
+              periodEnd,
+              payload: {
+                totalProdOutputs: prodRows.length,
+                totalPrivateApprovedCases: privateApproved.length,
+                flaggedCount: flaggedSlices.length,
+                flaggedSlices,
+                slices: rows.slice(0, 200),
+              },
             })
-            .from(aiOutputs)
-            .where(and(eq(aiOutputs.householdId, householdId), gte(aiOutputs.createdAt, periodStart))),
-          db
-            .select({ job: evalCases.job, sliceTags: evalCases.sliceTags })
-            .from(evalCases)
-            .where(and(eq(evalCases.householdId, householdId), eq(evalCases.status, 'approved'))),
-        ]);
-
-        const prodCounts = new Map<string, number>();
-        const prodTotals = new Map<string, number>();
-        for (const r of prodRows) {
-          prodTotals.set(r.job, (prodTotals.get(r.job) ?? 0) + 1);
-          const tags = buildSliceTags(r);
-          for (const { key } of explodeSliceKeys(tags)) {
-            prodCounts.set(key, (prodCounts.get(key) ?? 0) + 1);
-          }
-        }
-
-        const evalCounts = new Map(manifestCounts);
-        for (const c of privateApproved) {
-          const t = (c.sliceTags ?? {}) as Record<string, string | null>;
-          const tags = buildSliceTags({
-            job: c.job,
-            occasion: t.occasion ?? null,
-            weather: t.weather ?? null,
-            category: t.category ?? null,
-            layer: t.layer ?? null,
-            priceBand: t.price_band ?? null,
-            patternType: t.pattern_type ?? null,
-            recommendation: t.recommendation ?? null,
-          });
-          for (const { key } of explodeSliceKeys(tags)) {
-            evalCounts.set(key, (evalCounts.get(key) ?? 0) + 1);
-          }
-        }
-
-        const rows = computeDistributionReport(prodCounts, prodTotals, evalCounts);
-        const flaggedSlices = rows.filter((r) => r.isHarvestTarget);
-
-        const [report] = await db
-          .insert(evalSyncReports)
-          .values({
-            householdId,
-            reportType: 'distribution',
-            periodStart,
-            periodEnd,
-            payload: {
-              totalProdOutputs: prodRows.length,
-              totalPrivateApprovedCases: privateApproved.length,
-              flaggedCount: flaggedSlices.length,
-              flaggedSlices,
-              slices: rows.slice(0, 200),
-            },
-          })
-          .returning({ id: evalSyncReports.id });
-        if (report) created.push(report.id);
+            .returning({ id: evalSyncReports.id });
+          if (report) created.push(report.id);
+        });
       }
 
       return { reportsCreated: created.length };
@@ -154,7 +188,7 @@ export const evalDistributionReportJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 6. Weekly Harvest (proposes up to 20 hard cases/week -> eval_cases 'proposed')
+// 6. Weekly Harvest (copies ai_runs.input_snapshot -> eval_cases, max 20/wk)
 // ───────────────────────────────────────────────────────────────────────────
 
 const MAX_HARVEST_PER_WEEK = 20;
@@ -165,179 +199,187 @@ export const evalHarvestJob = inngest.createFunction(
   async ({ event, step }) => {
     const data = (event.data ?? {}) as { householdId?: string; userId?: string };
     return step.run('harvest-hard-cases', async () => {
-      const db = getDb();
       const targets = await getTargetHouseholds(data.householdId);
       const since = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
       let totalProposed = 0;
 
       for (const { householdId, userId } of targets) {
-        const events = await db
-          .select({
-            eventId: feedbackEvents.id,
-            outputId: feedbackEvents.outputId,
-            event: feedbackEvents.event,
-            reasons: feedbackEvents.reasons,
-            newValue: feedbackEvents.newValue,
-            job: aiOutputs.job,
-            kind: aiOutputs.kind,
-            aiValue: aiOutputs.aiValue,
-            fieldName: aiOutputs.fieldName,
-            occasion: aiOutputs.occasion,
-            weather: aiOutputs.weather,
-            category: aiOutputs.category,
-            layer: aiOutputs.layer,
-            priceBand: aiOutputs.priceBand,
-            patternType: aiOutputs.patternType,
-            recommendation: aiOutputs.recommendation,
-          })
-          .from(feedbackEvents)
-          .innerJoin(aiOutputs, eq(aiOutputs.id, feedbackEvents.outputId))
-          .where(
-            and(
-              eq(feedbackEvents.householdId, householdId),
-              gte(feedbackEvents.createdAt, since),
-              inArray(feedbackEvents.event, [
-                'edited',
-                'rejected',
-                'passed',
-                'bought',
-                'liked',
-                'link_checked',
-                'fix_requested',
-              ]),
-            ),
-          )
-          .orderBy(desc(feedbackEvents.createdAt))
-          .limit(200);
+        await withTenantContext(householdId, userId, async (tx) => {
+          const events = await tx
+            .select({
+              eventId: feedbackEvents.id,
+              outputId: feedbackEvents.outputId,
+              event: feedbackEvents.event,
+              reasons: feedbackEvents.reasons,
+              newValue: feedbackEvents.newValue,
+              job: aiOutputs.job,
+              kind: aiOutputs.kind,
+              aiValue: aiOutputs.aiValue,
+              fieldName: aiOutputs.fieldName,
+              occasion: aiOutputs.occasion,
+              weather: aiOutputs.weather,
+              category: aiOutputs.category,
+              layer: aiOutputs.layer,
+              priceBand: aiOutputs.priceBand,
+              patternType: aiOutputs.patternType,
+              recommendation: aiOutputs.recommendation,
+              runInputSnapshot: aiRuns.inputSnapshot,
+            })
+            .from(feedbackEvents)
+            .innerJoin(aiOutputs, eq(aiOutputs.id, feedbackEvents.outputId))
+            .leftJoin(aiRuns, eq(aiRuns.id, aiOutputs.runId))
+            .where(
+              and(
+                eq(feedbackEvents.householdId, householdId),
+                gte(feedbackEvents.createdAt, since),
+                inArray(feedbackEvents.event, [
+                  'edited',
+                  'rejected',
+                  'passed',
+                  'bought',
+                  'liked',
+                  'link_checked',
+                  'fix_requested',
+                ]),
+              ),
+            )
+            .orderBy(desc(feedbackEvents.createdAt))
+            .limit(200);
 
-        const candidates: {
-          priority: number;
-          sourceKind: string;
-          job: string;
-          outputId: string;
-          eventId: string;
-          sliceTags: Record<string, unknown>;
-          inputSnapshot: Record<string, unknown>;
-          goldLabel: Record<string, unknown>;
-          notes: string;
-        }[] = [];
+          const candidates: {
+            priority: number;
+            sourceKind: string;
+            job: string;
+            outputId: string;
+            eventId: string;
+            sliceTags: Record<string, unknown>;
+            inputSnapshot: Record<string, unknown>;
+            goldLabel: Record<string, unknown>;
+            notes: string;
+          }[] = [];
 
-        for (const ev of events) {
-          const sliceTags = buildSliceTags({
-            job: ev.job,
-            occasion: ev.occasion,
-            weather: ev.weather,
-            category: ev.category,
-            layer: ev.layer,
-            priceBand: ev.priceBand,
-            patternType: ev.patternType,
-            recommendation: ev.recommendation,
-          }) as unknown as Record<string, unknown>;
+          for (const ev of events) {
+            const sliceTags = buildSliceTags({
+              job: ev.job,
+              occasion: ev.occasion,
+              weather: ev.weather,
+              category: ev.category,
+              layer: ev.layer,
+              priceBand: ev.priceBand,
+              patternType: ev.patternType,
+              recommendation: ev.recommendation,
+            }) as unknown as Record<string, unknown>;
 
-          // Hard cases prioritized lowest number first:
-          if (ev.kind === 'judgment' && ev.recommendation === 'Buy' && ev.event === 'passed') {
-            candidates.push({
-              priority: 10,
-              sourceKind: 'watchlist_wrong_buy',
-              job: ev.job,
-              outputId: ev.outputId,
-              eventId: ev.eventId,
-              sliceTags,
-              inputSnapshot: { aiValue: ev.aiValue },
-              goldLabel: { recommendation: 'No buy', reasons: ev.reasons },
-              notes: 'Wrong Buy: model recommended Buy, user passed.',
-            });
-          } else if (ev.kind === 'judgment' && ev.recommendation === 'No buy' && (ev.event === 'bought' || ev.event === 'liked')) {
-            candidates.push({
-              priority: 20,
-              sourceKind: 'watchlist_missed_buy',
-              job: ev.job,
-              outputId: ev.outputId,
-              eventId: ev.eventId,
-              sliceTags,
-              inputSnapshot: { aiValue: ev.aiValue },
-              goldLabel: { recommendation: 'Buy', outcome: ev.event },
-              notes: `Missed Buy: model recommended No buy, user ${ev.event}.`,
-            });
-          } else if (ev.kind === 'tryon_image' && ev.event === 'fix_requested') {
-            const nv = (ev.newValue ?? {}) as { note?: string };
-            candidates.push({
-              priority: 25,
-              sourceKind: 'tryon_fix_fail',
-              job: ev.job,
-              outputId: ev.outputId,
-              eventId: ev.eventId,
-              sliceTags,
-              inputSnapshot: { aiValue: ev.aiValue },
-              goldLabel: { grade: 'fail', tags: ev.reasons, note: nv.note ?? '' },
-              notes: 'Try-on image required user fix.',
-            });
-          } else if (ev.kind === 'intake_field' && ev.event === 'edited') {
-            candidates.push({
-              priority: 30,
-              sourceKind: 'intake_correction',
-              job: ev.job,
-              outputId: ev.outputId,
-              eventId: ev.eventId,
-              sliceTags,
-              inputSnapshot: { fieldName: ev.fieldName, aiValue: ev.aiValue },
-              goldLabel: { correctedValue: ev.newValue },
-              notes: `Easy Add correction on ${ev.fieldName ?? 'field'}.`,
-            });
-          } else if (ev.kind === 'look' && (ev.event === 'rejected' || ev.event === 'edited')) {
-            candidates.push({
-              priority: 40,
-              sourceKind: ev.event === 'rejected' ? 'look_rejected' : 'look_edited',
-              job: ev.job,
-              outputId: ev.outputId,
-              eventId: ev.eventId,
-              sliceTags,
-              inputSnapshot: { aiValue: ev.aiValue },
-              goldLabel: { outcome: ev.event, reasons: ev.reasons, editedTo: ev.newValue },
-              notes: `Look ${ev.event} by user.`,
-            });
-          } else if (ev.kind === 'pick' && ev.event === 'link_checked') {
-            const nv = (ev.newValue ?? {}) as { result?: string };
-            if (nv.result === 'dead' || nv.result === 'price_mismatch' || nv.result === 'wrong_product') {
+            const baseInput =
+              ev.runInputSnapshot && typeof ev.runInputSnapshot === 'object'
+                ? { ...(ev.runInputSnapshot as Record<string, unknown>) }
+                : {};
+
+            if (ev.kind === 'judgment' && ev.recommendation === 'Buy' && ev.event === 'passed') {
               candidates.push({
-                priority: 50,
-                sourceKind: `discover_${nv.result}`,
+                priority: 10,
+                sourceKind: 'watchlist_wrong_buy',
                 job: ev.job,
                 outputId: ev.outputId,
                 eventId: ev.eventId,
                 sliceTags,
-                inputSnapshot: { aiValue: ev.aiValue },
-                goldLabel: { linkResult: nv.result, details: nv },
-                notes: `Discover pick failed link check (${nv.result}).`,
+                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
+                goldLabel: { recommendation: 'No buy', reasons: ev.reasons },
+                notes: 'Wrong Buy: model recommended Buy, user passed.',
               });
+            } else if (ev.kind === 'judgment' && ev.recommendation === 'No buy' && (ev.event === 'bought' || ev.event === 'liked')) {
+              candidates.push({
+                priority: 20,
+                sourceKind: 'watchlist_missed_buy',
+                job: ev.job,
+                outputId: ev.outputId,
+                eventId: ev.eventId,
+                sliceTags,
+                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
+                goldLabel: { recommendation: 'Buy', outcome: ev.event },
+                notes: `Missed Buy: model recommended No buy, user ${ev.event}.`,
+              });
+            } else if (ev.kind === 'tryon_image' && ev.event === 'fix_requested') {
+              const nv = (ev.newValue ?? {}) as { note?: string };
+              candidates.push({
+                priority: 25,
+                sourceKind: 'tryon_fix_fail',
+                job: ev.job,
+                outputId: ev.outputId,
+                eventId: ev.eventId,
+                sliceTags,
+                inputSnapshot: { ...baseInput, aiValue: ev.aiValue, fixTags: ev.reasons, fixNote: nv.note ?? '' },
+                goldLabel: { grade: 'fail', tags: ev.reasons, note: nv.note ?? '' },
+                notes: 'Try-on image required user fix.',
+              });
+            } else if (ev.kind === 'intake_field' && ev.event === 'edited') {
+              const nv = (ev.newValue ?? {}) as { before?: unknown; after?: unknown };
+              candidates.push({
+                priority: 30,
+                sourceKind: 'intake_correction',
+                job: ev.job,
+                outputId: ev.outputId,
+                eventId: ev.eventId,
+                sliceTags,
+                inputSnapshot: { ...baseInput, fieldName: ev.fieldName, aiValue: ev.aiValue },
+                goldLabel: { fieldName: ev.fieldName, correctedValue: nv.after ?? ev.newValue },
+                notes: `Easy Add correction on ${ev.fieldName ?? 'field'}.`,
+              });
+            } else if (ev.kind === 'look' && (ev.event === 'rejected' || ev.event === 'edited')) {
+              candidates.push({
+                priority: 40,
+                sourceKind: ev.event === 'rejected' ? 'look_rejected' : 'look_edited',
+                job: ev.job,
+                outputId: ev.outputId,
+                eventId: ev.eventId,
+                sliceTags,
+                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
+                goldLabel: { outcome: ev.event, reasons: ev.reasons, editedTo: ev.newValue },
+                notes: `Look ${ev.event} by user.`,
+              });
+            } else if (ev.kind === 'pick' && ev.event === 'link_checked') {
+              const nv = (ev.newValue ?? {}) as { result?: string };
+              if (nv.result === 'dead' || nv.result === 'price_mismatch' || nv.result === 'wrong_product') {
+                candidates.push({
+                  priority: 50,
+                  sourceKind: `discover_${nv.result}`,
+                  job: ev.job,
+                  outputId: ev.outputId,
+                  eventId: ev.eventId,
+                  sliceTags,
+                  inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
+                  goldLabel: { linkResult: nv.result, details: nv },
+                  notes: `Discover pick failed link check (${nv.result}).`,
+                });
+              }
             }
           }
-        }
 
-        candidates.sort((a, b) => a.priority - b.priority);
-        const batch = candidates.slice(0, MAX_HARVEST_PER_WEEK);
-        for (const c of batch) {
-          const inserted = await db
-            .insert(evalCases)
-            .values({
-              householdId,
-              userId: data.userId ?? userId,
-              job: c.job,
-              sourceOutputId: c.outputId,
-              sourceEventId: c.eventId,
-              sourceKind: c.sourceKind,
-              status: 'proposed',
-              isHoldout: false,
-              priority: c.priority,
-              sliceTags: c.sliceTags,
-              inputSnapshot: c.inputSnapshot,
-              goldLabel: c.goldLabel,
-              notes: c.notes,
-            })
-            .onConflictDoNothing()
-            .returning({ id: evalCases.id });
-          if (inserted.length) totalProposed += 1;
-        }
+          candidates.sort((a, b) => a.priority - b.priority);
+          const batch = candidates.slice(0, MAX_HARVEST_PER_WEEK);
+          for (const c of batch) {
+            const inserted = await tx
+              .insert(evalCases)
+              .values({
+                householdId,
+                userId: data.userId ?? userId,
+                job: c.job,
+                sourceOutputId: c.outputId,
+                sourceEventId: c.eventId,
+                sourceKind: c.sourceKind,
+                status: 'proposed',
+                isHoldout: false,
+                priority: c.priority,
+                sliceTags: c.sliceTags,
+                inputSnapshot: c.inputSnapshot,
+                goldLabel: c.goldLabel,
+                notes: c.notes,
+              })
+              .onConflictDoNothing()
+              .returning({ id: evalCases.id });
+            if (inserted.length) totalProposed += 1;
+          }
+        });
       }
 
       return { proposed: totalProposed };
@@ -346,7 +388,7 @@ export const evalHarvestJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 7. Private In-App Eval Runner (eval_run) — reads eval_cases, writes eval_results
+// 7. Private In-App Eval Runner (per-job replay + grading)
 // ───────────────────────────────────────────────────────────────────────────
 
 export const evalRunJob = inngest.createFunction(
@@ -362,15 +404,16 @@ export const evalRunJob = inngest.createFunction(
       includeHoldout?: boolean;
     };
     return step.run('run-private-evals', async () => {
-      const db = getDb();
-      const conds = [
-        eq(evalCases.householdId, data.householdId),
-        eq(evalCases.status, 'approved'),
-      ];
-      if (data.job) conds.push(eq(evalCases.job, data.job));
-      if (data.includeHoldout === false) conds.push(eq(evalCases.isHoldout, false));
+      const cases = await withTenantContext(data.householdId, data.userId, async (tx) => {
+        const conds = [
+          eq(evalCases.householdId, data.householdId),
+          eq(evalCases.status, 'approved'),
+        ];
+        if (data.job) conds.push(eq(evalCases.job, data.job));
+        if (data.includeHoldout === false) conds.push(eq(evalCases.isHoldout, false));
+        return tx.select().from(evalCases).where(and(...conds)).limit(50);
+      });
 
-      const cases = await db.select().from(evalCases).where(and(...conds)).limit(50);
       const runGroupId = randomUUID();
       let passedCount = 0;
 
@@ -389,70 +432,216 @@ export const evalRunJob = inngest.createFunction(
           let thinkingTokens = 0;
           let cost = 0;
           let outputSnapshot: Record<string, unknown> = {};
+          let dimensionScores: Record<string, unknown> = {};
+
+          const snap = (c.inputSnapshot ?? {}) as Record<string, unknown>;
+          const gold = (c.goldLabel ?? {}) as Record<string, unknown>;
 
           if (c.job === 'easy_intake') {
-            const snap = c.inputSnapshot as { rawInput?: string; pageSnippet?: string; stage?: 'owned' | 'watchlist' };
-            if (snap.rawInput) {
-              const p = intakePromptV2({
-                stage: snap.stage ?? 'watchlist',
-                rawInput: snap.rawInput,
-                pageSnippet: snap.pageSnippet ?? '',
-                scenarios: [],
-              });
-              const r = await generateJson({ model, temperature: 0, schema: EasyIntakeSchemaV2, ...p });
-              const norm = normalizeIntake(r.object);
-              inputTokens = r.usage.inputTokens;
-              outputTokens = r.usage.outputTokens;
-              thinkingTokens = r.usage.thoughtTokens;
-              cost = r.costUsd;
-              outputSnapshot = norm as unknown as Record<string, unknown>;
-              const gold = (c.goldLabel ?? {}) as Record<string, unknown>;
-              const expected = gold.correctedValue as Record<string, unknown> | undefined;
-              passed = !expected || Object.entries(expected).every(([k, v]) => String((norm as Record<string, unknown>)[k] ?? '').toLowerCase() === String(v ?? '').toLowerCase());
-              score = passed ? 1 : 0;
-            } else {
-              outputSnapshot = { note: 'snapshot_missing_rawInput' };
+            // Compare ONLY the single corrected fieldName against gold.correctedValue
+            const rawInput = typeof snap.rawInput === 'string' ? snap.rawInput : '';
+            if (!rawInput) {
+              throw new Error('Missing rawInput in harvested intake snapshot');
             }
-          } else {
-            // For non-intake harvested cases (watchlist/looks/tryon), record structural replay status
-            // so the pipeline stays non-destructive until full fixture replay inputs are attached.
-            outputSnapshot = { replayedFromCaseId: c.id, sourceKind: c.sourceKind };
-            passed = false;
-            score = 0;
+            const p = buildIntakePromptByVersion(promptVersion, {
+              stage: (snap.stage === 'owned' ? 'owned' : 'watchlist'),
+              rawInput,
+              pageSnippet: typeof snap.pageSnippet === 'string' ? snap.pageSnippet : '',
+              scenarios: Array.isArray(snap.scenarios) ? (snap.scenarios as { slug: string; name: string }[]) : [],
+              knownBrands: Array.isArray(snap.knownBrands) ? (snap.knownBrands as string[]) : [],
+            });
+            const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
+            const norm = p.normalize(r.object) as unknown as Record<string, unknown>;
+            inputTokens = r.usage.inputTokens;
+            outputTokens = r.usage.outputTokens;
+            thinkingTokens = r.usage.thoughtTokens;
+            cost = r.costUsd;
+            const fieldName = String(gold.fieldName ?? snap.fieldName ?? '');
+            const key = INTAKE_FIELD_TO_KEY[fieldName] ?? fieldName;
+            const predictedVal = norm[key];
+            const expectedVal = gold.correctedValue;
+            passed = valuesMatch(predictedVal, expectedVal);
+            score = passed ? 1 : 0;
+            dimensionScores = { fieldName, key, predictedVal, expectedVal };
+            outputSnapshot = norm;
+          } else if (c.job === 'judge_watchlist') {
+            // Recommendation must match gold AND 2 valid looks come back
+            const target = snap.target as Parameters<typeof buildWatchlistPromptByVersion>[1]['target'] | undefined;
+            if (!target) throw new Error('Missing target in harvested watchlist snapshot');
+            const owned = (Array.isArray(snap.owned) ? snap.owned : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['owned'];
+            const scenarios = (Array.isArray(snap.scenarios) ? snap.scenarios : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['scenarios'];
+            const openGaps = (Array.isArray(snap.openGaps) ? snap.openGaps : []) as string[];
+            const matchingGaps = (Array.isArray(snap.matchingGaps) ? snap.matchingGaps : []) as string[];
+            const policiesList = (Array.isArray(snap.policies) ? snap.policies : []) as { kind: string; statement: string }[];
+
+            const p = buildWatchlistPromptByVersion(promptVersion, { target, owned, openGaps, matchingGaps, policies: policiesList, scenarios });
+            const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
+            inputTokens = r.usage.inputTokens;
+            outputTokens = r.usage.outputTokens;
+            thinkingTokens = r.usage.thoughtTokens;
+            cost = r.costUsd;
+            const obj = r.object as { recommendation: string; looks?: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null }[]; tentativeOutfits?: unknown[] };
+            const recMatch = obj.recommendation === String(gold.recommendation ?? '');
+            const lookCount = Array.isArray(obj.looks) ? obj.looks.length : Array.isArray(obj.tentativeOutfits) ? obj.tentativeOutfits.length : 0;
+            const decodedLooks = Array.isArray(obj.looks)
+              ? obj.looks.slice(0, 2).map((l) => {
+                  const items: { itemId: string; role: 'base' | 'warm' }[] = [l.top, l.bottom, l.setOrOnePiece, l.shoes]
+                    .filter((x): x is string => Boolean(x))
+                    .map((code) => ({ itemId: p.alias.get(codeOnly(code)) ?? `unknown:${code}`, role: 'base' }));
+                  if (l.warmLayer) items.push({ itemId: p.alias.get(codeOnly(l.warmLayer)) ?? `unknown:${l.warmLayer}`, role: 'warm' });
+                  return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, items };
+                })
+              : [];
+            const validLooks = decodedLooks.filter((l) => l.items.length >= 2 && !l.items.some((e) => e.itemId.startsWith('unknown:'))).length;
+            passed = recMatch && (!p.alwaysReturnTwoLooks || (lookCount >= 2 && validLooks >= 2));
+            score = (recMatch ? 0.6 : 0) + (Math.min(2, validLooks) / 2) * 0.4;
+            dimensionScores = { recMatch, expectedRec: gold.recommendation, gotRec: obj.recommendation, lookCount, validLooks };
+            outputSnapshot = { recommendation: obj.recommendation, lookCount, validLooks };
+          } else if (c.job === 'build_outfits') {
+            // No structureIssues AND the rejected composition is not reproduced
+            const guardItems = (Array.isArray(snap.guardItems) ? snap.guardItems : []) as GuardItem[];
+            const scenarios = (Array.isArray(snap.scenarios) ? snap.scenarios : []) as { id: string; name: string; slug: string; weatherBand: string; brief?: string; targetOutfits: number; repeatCap: number; isActive?: boolean }[];
+            const policiesList = (Array.isArray(snap.policies) ? snap.policies : []) as { kind: string; statement: string }[];
+            if (!guardItems.length || !scenarios.length) {
+              throw new Error('Missing guardItems/scenarios in harvested outfits snapshot');
+            }
+            const rejectedIds = new Set(
+              ((snap.aiValue as { items?: { itemId: string }[] } | undefined)?.items ?? []).map((e) => e.itemId),
+            );
+            const rejectedSig = [...rejectedIds].sort().join('|');
+            const p = buildOutfitPromptByVersion(promptVersion, {
+              guardItems,
+              shortNameById: new Map(guardItems.map((i) => [i.id, i.name ?? i.id])),
+              guardOutfits: [] as GuardOutfit[],
+              scenarios: scenarios.map((s) => ({ ...s, brief: s.brief ?? '', isActive: s.isActive ?? true })),
+              targetScenarioId: typeof snap.targetScenarioId === 'string' ? snap.targetScenarioId : null,
+              repeatCapOverall: 5,
+              repeatExemptCats: ['Shoes'],
+              policies: policiesList,
+            });
+            const r = await generateJson({ model, schema: p.schema, system: p.system, prompt: p.prompt });
+            inputTokens = r.usage.inputTokens;
+            outputTokens = r.usage.outputTokens;
+            thinkingTokens = r.usage.thoughtTokens;
+            cost = r.costUsd;
+            const decoded = p.decode(r.object as never);
+            const itemById = new Map(guardItems.map((i) => [i.id, i]));
+            const scenarioSlugById = new Map(scenarios.map((s) => [s.id, s.slug]));
+            const badStructure = decoded.filter((o) => {
+              const pieces = o.items
+                .map((e) => itemById.get(e.itemId))
+                .filter((x): x is GuardItem => Boolean(x));
+              const isHome = (scenarioSlugById.get(o.scenarioId) ?? '').toLowerCase() === 'home';
+              return structureIssues(pieces, isHome).length > 0;
+            }).length;
+            const reproducedRejected = rejectedSig.length > 0 && decoded.some(
+              (o) => [...new Set(o.items.map((e) => e.itemId))].sort().join('|') === rejectedSig,
+            );
+            const gate = preflightCandidates(guardItems, [], decoded, { overall: 5, perScenario: {}, exemptCategories: ['Shoes'] });
+            passed = decoded.length > 0 && badStructure === 0 && !reproducedRejected;
+            score = passed ? 1 : 0;
+            dimensionScores = { generated: decoded.length, badStructure, reproducedRejected, accepted: gate.accepted.length };
+            outputSnapshot = { decodedCount: decoded.length, badStructure, reproducedRejected };
+          } else if (c.job === 'generate_tryon') {
+            // Vision judge checks whether the fix note / tags issue is fixed
+            const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+            const assetId = (snap.aiValue as { mediaAssetId?: string } | undefined)?.mediaAssetId;
+            if (!apiKey || !assetId) throw new Error('Missing API key or mediaAssetId for try-on eval');
+            const [asset] = await withTenantContext(data.householdId, data.userId, (tx) =>
+              tx.select().from(mediaAssets).where(eq(mediaAssets.id, assetId)).limit(1),
+            );
+            if (!asset || asset.storageUrl.startsWith('http')) throw new Error('Try-on asset not found in R2');
+            const obj = await getObjectBuffer(asset.storageUrl);
+            const tags = (Array.isArray(gold.tags) ? gold.tags : []) as string[];
+            const note = String(gold.note ?? '');
+            const jRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      parts: [
+                        {
+                          text: `Evaluate this virtual try-on render against the user's reported issue.\nTags: ${tags.join(', ') || 'none'}\nNote: ${note || 'none'}\nReply JSON strictly matching the schema.`,
+                        },
+                        { inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') } },
+                      ],
+                    },
+                  ],
+                  generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseJsonSchema: toGeminiSchema(TryonFixJudgeSchema),
+                  },
+                }),
+              },
+            );
+            if (!jRes.ok) throw new Error(`Vision judge HTTP ${jRes.status}`);
+            const jJson = (await jRes.json()) as {
+              candidates?: { content?: { parts?: { text?: string }[] } }[];
+              usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+            };
+            inputTokens = jJson.usageMetadata?.promptTokenCount ?? 0;
+            outputTokens = jJson.usageMetadata?.candidatesTokenCount ?? 0;
+            thinkingTokens = jJson.usageMetadata?.thoughtsTokenCount ?? 0;
+            const parsed = TryonFixJudgeSchema.parse(
+              JSON.parse(jJson.candidates?.[0]?.content?.parts?.map((pt) => pt.text ?? '').join('') || '{}'),
+            );
+            passed = parsed.issueFixed && parsed.nothingElseBroke;
+            score = passed ? 1 : parsed.issueFixed ? 0.5 : 0;
+            dimensionScores = parsed;
+            outputSnapshot = parsed;
+          } else if (c.job === 'discover_shopping') {
+            // Re-check link validity deterministically
+            const aiVal = (snap.aiValue ?? {}) as { url?: string; brandName?: string; name?: string; price?: number | null };
+            const resolved = aiVal.url ? await resolveRedirect(aiVal.url) : null;
+            const link = await verifyProductLink(resolved, aiVal.brandName ?? '', aiVal.name ?? '');
+            const expectedCents = typeof aiVal.price === 'number' ? Math.round(aiVal.price * 100) : null;
+            const classified = classifyLinkCheck(link.verdict, expectedCents, link.snapshot?.facts);
+            passed = classified.result === 'valid';
+            score = passed ? 1 : 0;
+            dimensionScores = { linkResult: classified.result, observedPriceCents: classified.observedPriceCents };
+            outputSnapshot = { verdict: link.verdict, classified };
           }
 
           if (passed) passedCount += 1;
-          await db.insert(evalResults).values({
-            householdId: data.householdId,
-            userId: data.userId,
-            caseId: c.id,
-            runGroupId,
-            job: c.job,
-            promptVersion,
-            model,
-            passed,
-            score: score.toFixed(4),
-            outputSnapshot,
-            inputTokens,
-            outputTokens,
-            thinkingTokens,
-            costUsd: cost.toFixed(6),
-            latencyMs: Date.now() - t0,
-          });
+          await withTenantContext(data.householdId, data.userId, (tx) =>
+            tx.insert(evalResults).values({
+              householdId: data.householdId,
+              userId: data.userId,
+              caseId: c.id,
+              runGroupId,
+              job: c.job,
+              promptVersion,
+              model,
+              passed,
+              score: score.toFixed(4),
+              dimensionScores,
+              outputSnapshot,
+              inputTokens,
+              outputTokens,
+              thinkingTokens,
+              costUsd: cost.toFixed(6),
+              latencyMs: Date.now() - t0,
+            }),
+          );
         } catch (err) {
-          await db.insert(evalResults).values({
-            householdId: data.householdId,
-            userId: data.userId,
-            caseId: c.id,
-            runGroupId,
-            job: c.job,
-            promptVersion,
-            model,
-            passed: false,
-            score: '0.0000',
-            latencyMs: Date.now() - t0,
-            error: err instanceof Error ? err.message.slice(0, 300) : 'eval_error',
-          });
+          await withTenantContext(data.householdId, data.userId, (tx) =>
+            tx.insert(evalResults).values({
+              householdId: data.householdId,
+              userId: data.userId,
+              caseId: c.id,
+              runGroupId,
+              job: c.job,
+              promptVersion,
+              model,
+              passed: false,
+              score: '0.0000',
+              latencyMs: Date.now() - t0,
+              error: err instanceof Error ? err.message.slice(0, 300) : 'eval_error',
+            }),
+          );
         }
       }
 
@@ -462,7 +651,7 @@ export const evalRunJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 8. Weekly Correlation (eval pass rate vs matching production metric, 95% Wilson CI)
+// 8. Weekly Correlation (per job + per slice: occasion, weather, category)
 // ───────────────────────────────────────────────────────────────────────────
 
 export const evalCorrelationJob = inngest.createFunction(
@@ -471,94 +660,129 @@ export const evalCorrelationJob = inngest.createFunction(
   async ({ event, step }) => {
     const data = (event.data ?? {}) as { householdId?: string };
     return step.run('compute-correlation', async () => {
-      const db = getDb();
       const targets = await getTargetHouseholds(data.householdId);
       const periodEnd = new Date();
       const periodStart = new Date(periodEnd.getTime() - 28 * 24 * 60 * 60 * 1000);
       let created = 0;
 
-      for (const { householdId } of targets) {
-        const evalAgg = await db
-          .select({
-            job: evalResults.job,
-            promptVersion: evalResults.promptVersion,
-            total: sql<number>`COUNT(*)::int`,
-            passed: sql<number>`COUNT(*) FILTER (WHERE ${evalResults.passed})::int`,
-          })
-          .from(evalResults)
-          .where(and(eq(evalResults.householdId, householdId), gte(evalResults.createdAt, periodStart)))
-          .groupBy(evalResults.job, evalResults.promptVersion);
+      for (const { householdId, userId } of targets) {
+        await withTenantContext(householdId, userId, async (tx) => {
+          const evalRows = await tx
+            .select({
+              job: evalResults.job,
+              promptVersion: evalResults.promptVersion,
+              passed: evalResults.passed,
+              sliceTags: evalCases.sliceTags,
+            })
+            .from(evalResults)
+            .innerJoin(evalCases, eq(evalCases.id, evalResults.caseId))
+            .where(and(eq(evalResults.householdId, householdId), gte(evalResults.createdAt, periodStart)));
 
-        const [intakeProd, outfitProd, watchProd, tryonProd] = await Promise.all([
-          db.execute(sql`
-            SELECT prompt_version, SUM(filled_count)::int AS total,
-                   (SUM(filled_count) - SUM(corrected_count))::int AS ok
-              FROM v_metric_intake_field_correction
-             WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-             GROUP BY prompt_version
-          `),
-          db.execute(sql`
-            SELECT prompt_version, SUM(seen_looks)::int AS total,
-                   (SUM(seen_looks) - SUM(rejected_looks))::int AS ok
-              FROM v_metric_build_outfits
-             WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-             GROUP BY prompt_version
-          `),
-          db.execute(sql`
-            SELECT prompt_version, SUM(decided_judgments)::int AS total,
-                   SUM(agreed_count)::int AS ok
-              FROM v_metric_watchlist_judge
-             WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-             GROUP BY prompt_version
-          `),
-          db.execute(sql`
-            SELECT prompt_version, SUM(first_try_seen)::int AS total,
-                   SUM(first_try_accepted)::int AS ok
-              FROM v_metric_tryon
-             WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-             GROUP BY prompt_version
-          `),
-        ]);
+          const evalBuckets = new Map<string, { passed: number; total: number }>();
+          const addEval = (job: string, pv: string, sliceKey: string, passed: boolean) => {
+            const k = `${job}||${pv}||${sliceKey}`;
+            const cur = evalBuckets.get(k) ?? { passed: 0, total: 0 };
+            cur.total += 1;
+            if (passed) cur.passed += 1;
+            evalBuckets.set(k, cur);
+          };
 
-        const prodLookup = new Map<string, { total: number; ok: number }>();
-        for (const [job, rows] of [
-          ['easy_intake', intakeProd.rows],
-          ['build_outfits', outfitProd.rows],
-          ['judge_watchlist', watchProd.rows],
-          ['generate_tryon', tryonProd.rows],
-        ] as const) {
-          for (const r of rows as { prompt_version: string; total: number; ok: number }[]) {
-            prodLookup.set(`${job}|${r.prompt_version}`, { total: Number(r.total) || 0, ok: Number(r.ok) || 0 });
+          for (const er of evalRows) {
+            addEval(er.job, er.promptVersion, `${er.job}|all`, er.passed);
+            const t = (er.sliceTags ?? {}) as Record<string, string | null>;
+            for (const dim of ['occasion', 'weather', 'category'] as const) {
+              const val = t[dim];
+              if (val) addEval(er.job, er.promptVersion, sliceDimensionKey(er.job, dim, val), er.passed);
+            }
           }
-        }
 
-        const keys = new Set<string>([
-          ...evalAgg.map((e) => `${e.job}|${e.promptVersion}`),
-          ...prodLookup.keys(),
-        ]);
-        const entries = [...keys].map((k) => {
-          const [job, promptVersion] = k.split('|');
-          const ev = evalAgg.find((e) => e.job === job && e.promptVersion === promptVersion);
-          const pr = prodLookup.get(k);
-          return computeCorrelationEntry({
-            job,
-            sliceKey: `${job}|all`,
-            promptVersion,
-            evalPassed: ev?.passed ?? 0,
-            evalTotal: ev?.total ?? 0,
-            prodSuccesses: pr?.ok ?? 0,
-            prodTotal: pr?.total ?? 0,
+          const [intakeProd, outfitProd, watchProd, tryonProd] = await Promise.all([
+            tx.execute(sql`
+              SELECT prompt_version, weather, category,
+                     SUM(filled_count)::int AS total,
+                     (SUM(filled_count) - SUM(corrected_count))::int AS ok
+                FROM v_metric_intake_field_correction
+               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+               GROUP BY prompt_version, weather, category
+            `),
+            tx.execute(sql`
+              SELECT prompt_version, occasion, weather,
+                     SUM(seen_looks)::int AS total,
+                     (SUM(seen_looks) - SUM(rejected_looks))::int AS ok
+                FROM v_metric_build_outfits
+               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+               GROUP BY prompt_version, occasion, weather
+            `),
+            tx.execute(sql`
+              SELECT prompt_version, occasion, weather, category,
+                     SUM(decided_judgments)::int AS total,
+                     SUM(agreed_count)::int AS ok
+                FROM v_metric_watchlist_judge
+               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+               GROUP BY prompt_version, occasion, weather, category
+            `),
+            tx.execute(sql`
+              SELECT prompt_version, category,
+                     SUM(first_try_seen)::int AS total,
+                     SUM(first_try_accepted)::int AS ok
+                FROM v_metric_tryon
+               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
+               GROUP BY prompt_version, category
+            `),
+          ]);
+
+          const prodBuckets = new Map<string, { ok: number; total: number }>();
+          const addProd = (job: string, pv: string, sliceKey: string, ok: number, total: number) => {
+            const k = `${job}||${pv}||${sliceKey}`;
+            const cur = prodBuckets.get(k) ?? { ok: 0, total: 0 };
+            cur.ok += ok;
+            cur.total += total;
+            prodBuckets.set(k, cur);
+          };
+
+          for (const [job, rows] of [
+            ['easy_intake', intakeProd.rows],
+            ['build_outfits', outfitProd.rows],
+            ['judge_watchlist', watchProd.rows],
+            ['generate_tryon', tryonProd.rows],
+          ] as const) {
+            for (const r of rows as Record<string, unknown>[]) {
+              const pv = String(r.prompt_version ?? 'unknown');
+              const ok = Number(r.ok) || 0;
+              const total = Number(r.total) || 0;
+              addProd(job, pv, `${job}|all`, ok, total);
+              for (const dim of ['occasion', 'weather', 'category'] as const) {
+                const val = typeof r[dim] === 'string' && r[dim] ? String(r[dim]) : null;
+                if (val) addProd(job, pv, sliceDimensionKey(job, dim, val), ok, total);
+              }
+            }
+          }
+
+          const allKeys = new Set([...evalBuckets.keys(), ...prodBuckets.keys()]);
+          const entries = [...allKeys].map((k) => {
+            const [job, promptVersion, sliceKey] = k.split('||');
+            const ev = evalBuckets.get(k);
+            const pr = prodBuckets.get(k);
+            return computeCorrelationEntry({
+              job,
+              sliceKey,
+              promptVersion,
+              evalPassed: ev?.passed ?? 0,
+              evalTotal: ev?.total ?? 0,
+              prodSuccesses: pr?.ok ?? 0,
+              prodTotal: pr?.total ?? 0,
+            });
           });
-        });
 
-        await db.insert(evalSyncReports).values({
-          householdId,
-          reportType: 'correlation',
-          periodStart,
-          periodEnd,
-          payload: { entries },
+          await tx.insert(evalSyncReports).values({
+            householdId,
+            reportType: 'correlation',
+            periodStart,
+            periodEnd,
+            payload: { entries },
+          });
+          created += 1;
         });
-        created += 1;
       }
 
       return { reportsCreated: created };
@@ -576,53 +800,54 @@ export const evalRuleProposalsJob = inngest.createFunction(
   async ({ event, step }) => {
     const data = (event.data ?? {}) as { householdId?: string };
     return step.run('propose-policies-from-reasons', async () => {
-      const db = getDb();
       const targets = await getTargetHouseholds(data.householdId);
       const since = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
       let proposed = 0;
 
       for (const { householdId, userId } of targets) {
-        const rows = await db
-          .select({ event: feedbackEvents.event, reasons: feedbackEvents.reasons })
-          .from(feedbackEvents)
-          .where(
-            and(
-              eq(feedbackEvents.householdId, householdId),
-              gte(feedbackEvents.createdAt, since),
-              inArray(feedbackEvents.event, ['rejected', 'passed', 'fix_requested']),
-            ),
-          );
+        await withTenantContext(householdId, userId, async (tx) => {
+          const rows = await tx
+            .select({ event: feedbackEvents.event, reasons: feedbackEvents.reasons })
+            .from(feedbackEvents)
+            .where(
+              and(
+                eq(feedbackEvents.householdId, householdId),
+                gte(feedbackEvents.createdAt, since),
+                inArray(feedbackEvents.event, ['rejected', 'passed', 'fix_requested']),
+              ),
+            );
 
-        const flat: { reason: string; kind: 'rejection' | 'pass' }[] = [];
-        for (const r of rows) {
-          const kind = r.event === 'passed' ? 'pass' : 'rejection';
-          for (const reason of r.reasons ?? []) {
-            flat.push({ reason, kind });
+          const flat: { reason: string; kind: 'rejection' | 'pass' }[] = [];
+          for (const r of rows) {
+            const kind = r.event === 'passed' ? 'pass' : 'rejection';
+            for (const reason of r.reasons ?? []) {
+              flat.push({ reason, kind });
+            }
           }
-        }
 
-        const repeated = detectRepeatedReasons(flat, 3);
-        for (const rep of repeated) {
-          const sourceKey = `eval-loop:${rep.kind}:${rep.reason.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 64)}`;
-          const [existing] = await db
-            .select({ id: policies.id })
-            .from(policies)
-            .where(and(eq(policies.householdId, householdId), eq(policies.sourceKey, sourceKey)))
-            .limit(1);
-          if (existing) continue;
+          const repeated = detectRepeatedReasons(flat, 3);
+          for (const rep of repeated) {
+            const sourceKey = `eval-loop:${rep.kind}:${rep.reason.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 64)}`;
+            const [existing] = await tx
+              .select({ id: policies.id })
+              .from(policies)
+              .where(and(eq(policies.householdId, householdId), eq(policies.sourceKey, sourceKey)))
+              .limit(1);
+            if (existing) continue;
 
-          await db.insert(policies).values({
-            householdId,
-            userId,
-            kind: 'preference',
-            status: 'proposed',
-            title: `Avoid repeated ${rep.kind}: ${rep.reason}`,
-            statement: `Flagged ${rep.count} times in the last 4 weeks (${rep.kind} reason: "${rep.reason}").`,
-            sourceKey,
-            sourceQuote: rep.reason,
-          });
-          proposed += 1;
-        }
+            await tx.insert(policies).values({
+              householdId,
+              userId,
+              kind: 'preference',
+              status: 'proposed',
+              title: `Avoid repeated ${rep.kind}: ${rep.reason}`,
+              statement: `Flagged ${rep.count} times in the last 4 weeks (${rep.kind} reason: "${rep.reason}").`,
+              sourceKey,
+              sourceQuote: rep.reason,
+            });
+            proposed += 1;
+          }
+        });
       }
 
       return { proposed };

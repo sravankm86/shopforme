@@ -280,6 +280,7 @@ export const aiRuns = pgTable('ai_runs', {
   status: text('status').notNull(), // 'ok' | 'failed' | 'no_output'
   error: text('error'),
   parentOutputId: uuid('parent_output_id'),
+  inputSnapshot: jsonb('input_snapshot'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
