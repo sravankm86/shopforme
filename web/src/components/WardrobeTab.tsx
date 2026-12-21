@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   categoryGlyph,
   formatMoney,
@@ -10,9 +10,10 @@ import {
   shortPieceLabel,
   uploadMediaFile,
 } from './format';
-import { ItemDetailsEditor } from './ItemDetailsEditor';
+import { ItemDetailsEditor, ItemPhotoGallery } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
-import { ScenarioIcon } from './Icons';
+import { ScenarioIcon, ThumbsDownIcon, UndoIcon, PencilIcon, MessageIcon, CheckIcon, ChevronRightIcon } from './Icons';
+import { CardActionBar, CardIconAction, CardMore } from './CardActions';
 import { wardrobeBucket, wardrobeReviewReasons, type WardrobeBucket } from './ui-model';
 import { RejectionSheet } from './Sheets';
 import {
@@ -69,6 +70,42 @@ export function WardrobeTab({
   const [scenarioFilter, setScenarioFilter] = useState('all');
   const [weatherFilter, setWeatherFilter] = useState('all');
   const [usageFilter, setUsageFilter] = useState('all');
+  const pieceViews=useRef(new Map<string,{tab:'outfits'|'details';showOther:boolean}>());
+  const [editingRequest,setEditingRequest]=useState<{id:string;notes:number}|null>(null);
+  const [rejectingPiece,setRejectingPiece]=useState<ItemRecord|null>(null);
+  const [busyPiece,setBusyPiece]=useState<string|null>(null);
+  const [pieceError,setPieceError]=useState<{id:string;message:string}|null>(null);
+  const [pieceNotice,setPieceNotice]=useState('');
+  function openPiece(item:ItemRecord, edit=false, note=false) {
+    pieceViews.current.delete(item.id);
+    setEditingRequest(edit?{id:item.id,notes:note?Date.now():0}:null);
+    onSelectItem(item);
+  }
+  async function patchPiece(item:ItemRecord,body:Record<string,unknown>,notice:string,rethrow=false) {
+    if(busyPiece)return;
+    setBusyPiece(item.id);setPieceError(null);setPieceNotice('');
+    try {
+      const res=await fetch(`/api/items/${item.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const json=await res.json();if(!res.ok)throw new Error(json.error||'Could not update piece');
+      await onRefresh();setPieceNotice(notice);
+    } catch(e) {
+      setPieceError({id:item.id,message:e instanceof Error?e.message:'Could not update piece'});
+      if(rethrow)throw e;
+    } finally {setBusyPiece(null);}
+  }
+  const pieceRejectDialog=rejectingPiece&&<RejectionSheet title={`Retire "${shortPieceLabel(rejectingPiece)}"`} initialReasons={rejectingPiece.rejectionReasons} initialNote={rejectingPiece.rejectReason} onClose={()=>setRejectingPiece(null)} onConfirm={async(reasons,note)=>{await patchPiece(rejectingPiece,{status:'Out of style',stage:'archived',isRejected:true,rejectionReasons:reasons,rejectReason:note},'Marked out of style',true)}}/>;
+  function renderActions(item:ItemRecord,onEdit:(note:boolean)=>void) {
+    const canRestore=item.isRejected&&item.status==='Out of style';
+    return <CardActionBar>
+      {canRestore?<CardIconAction label="Undo rejection" pressed disabled={busyPiece!==null} onClick={()=>void patchPiece(item,{stage:'owned',status:'Kept',isRejected:false,rejectionReasons:[]},'Restored to wardrobe')}><UndoIcon size={19}/></CardIconAction>:
+        !item.isRejected&&<CardIconAction label="Out of style" disabled={busyPiece!==null} onClick={()=>setRejectingPiece(item)}><ThumbsDownIcon size={19}/></CardIconAction>}
+      <CardMore title={shortPieceLabel(item)} disabled={busyPiece!==null} actions={[
+        {label:'Edit piece',icon:<PencilIcon size={19}/>,onSelect:()=>onEdit(false)},
+        {label:item.notes?'Edit note':'Add note',icon:<MessageIcon size={19}/>,onSelect:()=>onEdit(true)},
+        ...(item.stage==='ordered'?[{label:'Mark received',icon:<CheckIcon size={19}/>,onSelect:()=>void patchPiece(item,{stage:'owned',status:'Kept'},'Marked received')}]:[]),
+      ]}/>
+    </CardActionBar>;
+  }
 
   const wardrobeItems = items.filter((i) => i.stage !== 'watchlist');
 
@@ -90,6 +127,9 @@ export function WardrobeTab({
   if (selectedItem) {
     const freshItem = itemById.get(selectedItem.id) ?? selectedItem;
     return (
+      <>
+      {pieceNotice&&<p role="status" className="text-sm text-[var(--muted)]">{pieceNotice}</p>}
+      {pieceError?.id===freshItem.id&&<p role="alert" className="text-sm text-[var(--caution)]">{pieceError.message}</p>}
       <PieceDetailView
         key={freshItem.id}
         userId={userId}
@@ -98,11 +138,16 @@ export function WardrobeTab({
         scenarios={scenarios}
         itemById={itemById}
         scenarioById={scenarioById}
-        onBack={() => onSelectItem(null)} backLabel={backLabel}
-        onSelectItem={(it) => onSelectItem(it)}
+        onBack={() => {setEditingRequest(null);onSelectItem(null)}} backLabel={backLabel}
+        onSelectItem={(it) => openPiece(it)}
+        editingRequest={editingRequest?.id===freshItem.id?editingRequest:null}
+        viewMemory={pieceViews.current}
+        renderActions={renderActions}
         onRefresh={onRefresh}
         outfitCardHandlers={outfitCardHandlers}
       />
+      {pieceRejectDialog}
+      </>
     );
   }
 
@@ -163,6 +208,8 @@ export function WardrobeTab({
         <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
         <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all');setReviewFilter('all')}}>Clear filters</button>
       </div>
+      {pieceNotice&&<p role="status" className="text-sm text-[var(--muted)]">{pieceNotice}</p>}
+      {pieceError&&<p role="alert" className="text-sm text-[var(--caution)]">{pieceError.message}</p>}
       <p className="text-sm text-[var(--muted)]">{visible.length} {visible.length===1?'piece':'pieces'}</p>
       {/* Editorial Grid */}
       {visible.length === 0 ? (
@@ -174,13 +221,9 @@ export function WardrobeTab({
           {visible.map((it) => {
             const thumb = primaryMediaId(it.media);
             return (
-              <button
-                key={it.id}
-                type="button"
-                onClick={() => onSelectItem(it)}
-                className="flex flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-white text-left transition active:scale-[0.98] dark:border-[var(--border)] dark:bg-[var(--bg)]"
-              >
-                <div className="relative aspect-[4/5] w-full bg-[var(--surface)] p-2 dark:bg-[var(--surface)]">
+              <article key={it.id} className="entity-piece-card flex flex-col">
+                <button type="button" className="card-media-open w-full" aria-label={`Open ${shortPieceLabel(it)}`} onClick={()=>openPiece(it)}>
+                <div className="relative aspect-[4/5] w-full bg-[var(--collage)] p-2">
                   {thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -190,7 +233,7 @@ export function WardrobeTab({
                       className="h-full w-full rounded-2xl object-contain"
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-4xl opacity-60">
+                    <div className="flex h-full items-center justify-center text-4xl text-[var(--collage-ink)]">
                       {categoryGlyph(it.category)}
                     </div>
                   )}
@@ -198,27 +241,30 @@ export function WardrobeTab({
                     {it.liveUsageCount} {it.liveUsageCount === 1 ? 'outfit' : 'outfits'}
                   </span>
                 </div>
-                <div className="space-y-0.5 p-3">
+                </button>
+                <div className="space-y-0.5 p-2.5">
                   {it.brandName && (
                     <p className="truncate text-[11px] font-medium text-[var(--muted)] dark:text-[var(--muted)]">
                       {it.brandName}
                     </p>
                   )}
-                  <p className="line-clamp-2 text-xs font-semibold leading-snug">
-                    {shortPieceLabel(it)}
-                  </p>
+                  <button type="button" className="card-title-open text-xs font-semibold leading-snug" onClick={()=>openPiece(it)}>
+                    <span className="line-clamp-2">{shortPieceLabel(it)}</span><ChevronRightIcon size={14}/>
+                  </button>
                   <p className="pt-0.5 text-[11px] opacity-60">
                     {it.category}
 
                   </p>
                   {statusFilter==='attention'&&<div className="flex flex-wrap gap-1 pt-1">{wardrobeReviewReasons(it).map(r=><span key={r} className="rounded-full bg-[var(--caution-soft)] px-2 py-0.5 text-[10px] text-[var(--caution)]">{r}</span>)}</div>}
                   <div className="flex flex-wrap gap-2 pt-1 text-[var(--muted)]">{it.scenarioIds.length ? it.scenarioIds.map(id=>{const sc=scenarioById.get(id);return sc?<span key={id} title={sc.name} aria-label={sc.name}><ScenarioIcon name={sc.name} slug={sc.slug} size={15}/></span>:null}) : <span className="text-[10px]">Untagged</span>}</div>
+                  {renderActions(it,note=>openPiece(it,true,note))}
                 </div>
-              </button>
+              </article>
             );
           })}
         </div>
       )}
+      {pieceRejectDialog}
     </div>
   );
 }
@@ -235,9 +281,15 @@ function PieceDetailView({
   onSelectItem,
   onRefresh,
   outfitCardHandlers,
+  editingRequest,
+  viewMemory,
+  renderActions,
 }: {
   userId: string;
   item: ItemRecord;
+  editingRequest: {id:string;notes:number}|null;
+  viewMemory: Map<string,{tab:'outfits'|'details';showOther:boolean}>;
+  renderActions: (item:ItemRecord,onEdit:(note:boolean)=>void)=>React.ReactNode;
   outfits: OutfitRecord[];
   scenarios: ScenarioRecord[];
   itemById: Map<string, ItemRecord>;
@@ -255,29 +307,14 @@ function PieceDetailView({
     onGenerateTryon: (o: OutfitRecord) => Promise<void>;
   };
 }) {
-  const [subTab, setSubTab] = useState<'outfits' | 'edit'>('edit');
-  const [showOther, setShowOther] = useState(false);
+  const [subTab, setSubTab] = useState<'outfits' | 'details' | 'edit'>(editingRequest?'edit':viewMemory.get(item.id)?.tab??'details');
+  const [noteFocus,setNoteFocus]=useState(editingRequest?.notes??0);
+  function startEdit(note:boolean){setNoteFocus(note?Date.now():0);setSubTab('edit');}
+  const [showOther, setShowOther] = useState(viewMemory.get(item.id)?.showOther??false);
+  useEffect(()=>{viewMemory.set(item.id,{tab:subTab==='outfits'?'outfits':'details',showOther});},[item.id,subTab,showOther,viewMemory]);
   const live = outfits.filter(o=>o.isLive);
   const other = outfits.filter(o=>!o.isLive);
-  const [showRejectSheet,setShowRejectSheet]=useState(false);
   const thumb=primaryMediaId(item.media);
-
-  async function handleOutOfStyle(reasons: RejectionReason[], note: string) {
-    const res = await fetch(`/api/items/${item.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        status: 'Out of style',
-        stage: 'archived',
-        isRejected: true,
-        rejectionReasons: reasons,
-        rejectReason: note,
-      }),
-    });
-    const json = (await res.json()) as { error?: string };
-    if (!res.ok) throw new Error(json.error || 'Could not mark out of style');
-    await onRefresh();
-  }
 
   return (
     <div className="space-y-4">
@@ -314,6 +351,7 @@ function PieceDetailView({
         </div>
       </div>
 
+      {renderActions(item,startEdit)}
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-hover)] p-1 dark:bg-[#202024]">
         <button
           type="button"
@@ -328,35 +366,33 @@ function PieceDetailView({
         </button>
         <button
           type="button"
-          onClick={() => setSubTab('edit')}
+          onClick={() => setSubTab('details')}
           className={`h-10 rounded-xl text-xs font-semibold ${
-            subTab === 'edit'
+            subTab !== 'outfits'
               ? 'bg-white text-[var(--ink)] shadow-xs dark:bg-[var(--bg)] dark:text-white'
               : 'opacity-70'
           }`}
         >
-          Details & Edit
+          Details
         </button>
       </div>
 
       {subTab === 'outfits' ? (
         <div className="space-y-4">
           {other.length > 0 && <div className="toolbar"><button type="button" className="ui-chip" aria-pressed={!showOther} onClick={()=>setShowOther(false)}>Active · {live.length}</button><button type="button" className="ui-chip" aria-pressed={showOther} onClick={()=>setShowOther(true)}>Other · {other.length}</button></div>}
-          {(showOther?other:live).length===0?<div className="empty-state">No outfits in this view.</div>:<OutfitGallery outfits={showOther?other:live} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={onSelectItem}/>}
+          {(showOther?other:live).length===0?<div className="empty-state">No outfits in this view.</div>:<OutfitGallery key={String(showOther)} navigationKey={`piece:${item.id}:${showOther}`} outfits={showOther?other:live} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={onSelectItem}/>}
 
         </div>
+      ) : subTab==='edit' ? (
+        <div className="space-y-2"><button type="button" className="ui-button" onClick={()=>setSubTab('details')}>← Details</button><ItemDetailsEditor item={item} scenarios={scenarios} userId={userId} onRefresh={onRefresh} focusNotes={noteFocus} hideLifecycleActions/></div>
       ) : (
-        <ItemDetailsEditor item={item} scenarios={scenarios} userId={userId} onRefresh={onRefresh} onReject={()=>setShowRejectSheet(true)}/>
-      )}
-
-      {showRejectSheet && (
-        <RejectionSheet
-          title={`Retire "${shortPieceLabel(item)}"`}
-          initialReasons={item.rejectionReasons}
-          initialNote={item.rejectReason}
-          onClose={() => setShowRejectSheet(false)}
-          onConfirm={handleOutOfStyle}
-        />
+        <div className="space-y-3">
+          <div className="max-w-md"><ItemPhotoGallery key={item.id} item={item}/></div>
+          <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">{item.scenarioIds.map(id=>scenarioById.get(id)).filter(Boolean).map(sc=><span key={sc!.id} className="inline-flex items-center gap-1"><ScenarioIcon name={sc!.name} slug={sc!.slug}/>{sc!.name}</span>)}</div>
+          {item.notes&&<p className="whitespace-pre-wrap text-sm text-[var(--muted)]">{item.notes}</p>}
+          {!!item.rejectionReasons.length&&<p className="text-sm text-[var(--muted)]">{item.rejectionReasons.join(', ')} {item.rejectReason}</p>}
+          {item.productUrl&&<a href={item.productUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open retailer ↗</a>}
+        </div>
       )}
     </div>
   );

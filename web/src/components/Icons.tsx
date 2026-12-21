@@ -279,3 +279,10 @@ export function ScenarioIcon({
 }
 
 
+
+export const MoreIcon = (p: IconProps) => (
+  <Base {...p}><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></Base>
+);
+export const ChevronRightIcon = (p: IconProps) => (
+  <Base {...p}><path d="m9 6 6 6-6 6" /></Base>
+);

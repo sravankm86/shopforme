@@ -86,3 +86,13 @@ test('sheet follows keyboard-reduced and panned visual viewport, even with one s
   assert.deepEqual(visibleSheetBounds({offsetTop:80,offsetLeft:0,width:375,height:380},375,812), {top:80,left:0,width:375,height:380});
   assert.deepEqual(visibleSheetBounds(null,390,844), {top:0,left:0,width:390,height:844});
 });
+
+test('shared outfit card permissions preserve lock, retirement, rejection and tentative gates', async()=>{
+  const {outfitCardPermissions}=await import('./ui-model.ts');
+  const active={isLocked:false,isRetired:false,isTentative:false,isRejected:false};
+  assert.deepEqual(outfitCardPermissions(active),{edit:true,note:true,reject:true,lock:true,tryon:true});
+  assert.deepEqual(outfitCardPermissions({...active,isLocked:true}),{edit:false,note:false,reject:false,lock:true,tryon:true});
+  assert.deepEqual(outfitCardPermissions({...active,isRetired:true}),{edit:false,note:false,reject:false,lock:false,tryon:false});
+  assert.deepEqual(outfitCardPermissions({...active,isTentative:true}),{edit:false,note:true,reject:true,lock:true,tryon:true});
+  assert.deepEqual(outfitCardPermissions({...active,isRejected:true}),{edit:false,note:true,reject:true,lock:true,tryon:false});
+});

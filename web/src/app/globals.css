@@ -185,3 +185,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .sheet-full-mobile {height:100%;max-height:100%;max-width:none;border-radius:0;}
   .sheet-full-mobile input,.sheet-full-mobile textarea,.sheet-full-mobile select {font-size:16px;}
 }
+
+/* Shared entity actions: one visible labeled utility, equal-weight state/feedback
+   icons, and a labeled More sheet. No green lock CTA or hover-only touch target. */
+.card-action-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;min-width:0;}
+.card-primary-slot {min-width:0;}
+.card-action-icons {display:flex;align-items:center;gap:2px;margin-left:auto;flex-wrap:wrap;}
+.card-primary-action {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;max-width:100%;padding:0 12px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);color:var(--fg);font-size:13px;font-weight:600;white-space:nowrap;}
+.card-primary-action:hover {background:var(--surface-hover);border-color:var(--muted);}
+.card-icon-action {display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:10px;border:1px solid transparent;color:var(--muted);background:transparent;transition:background .15s,color .15s;}
+.card-icon-action:hover,.card-icon-action[aria-expanded="true"] {background:var(--surface-hover);color:var(--fg);}
+.card-icon-action[aria-pressed="true"] {background:var(--surface);color:var(--fg);}
+.card-primary-action:disabled,.card-icon-action:disabled,.card-menu-action:disabled {opacity:.4;cursor:not-allowed;}
+.card-menu-list {display:flex;flex-direction:column;}
+.card-menu-action {display:flex;align-items:center;gap:12px;min-height:52px;width:100%;padding:9px 4px;border-bottom:1px solid var(--border);text-align:left;font-size:14px;font-weight:550;color:var(--fg);}
+.card-menu-action:last-child {border-bottom:0;}
+.card-menu-action:hover:not(:disabled) {background:var(--surface);}
+.card-menu-action svg {flex:none;}
+.card-media-open {cursor:pointer;display:block;text-align:inherit;border:0;color:inherit;}
+.card-media-open:active {opacity:.92;}
+.card-title-open {display:flex;align-items:flex-start;justify-content:space-between;gap:5px;min-width:0;width:100%;text-align:left;}
+.card-title-open svg {flex:none;color:var(--muted);}
+.card-title-open:hover {color:var(--fg);}
+.entity-piece-card {min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:18px;background:var(--bg);}
+.entity-piece-card .card-action-bar {min-height:44px;}
+.entity-piece-card .card-action-icons {margin-left:auto;}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Field } from './ItemDetailsEditor';
 import { runDelayed, statusLabel, canCancelQueuedRun, visibleSheetBounds } from './ui-model';
 import {
@@ -67,8 +68,29 @@ export function SheetShell({
     return () => { viewport?.removeEventListener("resize", sync); viewport?.removeEventListener("scroll", sync); window.removeEventListener("resize", sync); };
   }, []);
   useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [title]);
-  useEffect(()=>{const previous=document.body.style.overflow;document.body.style.overflow='hidden';const key=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',key)}},[onClose]);
-  return (
+  const latestClose=useRef(onClose);
+  latestClose.current=onClose;
+  useEffect(()=>{
+    const previous=document.body.style.overflow;
+    const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    document.body.style.overflow='hidden';
+    const dialog=overlay.current?.querySelector<HTMLElement>('[role="dialog"]');
+    const focusable=()=>Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')??[]).filter(el=>el.getClientRects().length>0);
+    focusable()[0]?.focus({preventScroll:true});
+    const key=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();latestClose.current();return;}
+      if(event.key==='Tab'){
+        const nodes=focusable();if(!nodes.length)return;
+        const first=nodes[0],last=nodes[nodes.length-1];
+        if(event.shiftKey&&(document.activeElement===first||!dialog?.contains(document.activeElement))){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&(document.activeElement===last||!dialog?.contains(document.activeElement))){event.preventDefault();first.focus();}
+      }
+    };
+    window.addEventListener('keydown',key);
+    return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',key);if(opener?.isConnected)opener.focus({preventScroll:true});};
+  },[]);
+  if(typeof document==='undefined')return null;
+  return createPortal(
     <div
       ref={overlay}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center"
@@ -93,7 +115,7 @@ export function SheetShell({
         <div ref={content} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 ${footer ? "" : "safe-pb"}`}>{children}</div>
         {footer && <div className="sheet-footer shrink-0 border-t border-[var(--border)] px-5 pt-3 safe-pb">{footer}</div>}
       </div>
-    </div>
+    </div>, document.body
   );
 }
 

@@ -108,3 +108,14 @@ export function visibleSheetBounds(
     height: viewport?.height ?? fallbackHeight,
   };
 }
+
+/** Card affordances reflect permissions; these are UI gates, not authorization. */
+export function outfitCardPermissions(outfit: Pick<OutfitRecord,'isLocked'|'isRetired'|'isRejected'|'isTentative'>) {
+  return {
+    edit: !outfit.isLocked && !outfit.isRetired && !outfit.isRejected && !outfit.isTentative,
+    note: !outfit.isLocked && !outfit.isRetired,
+    reject: !outfit.isLocked && !outfit.isRetired,
+    lock: !outfit.isRetired,
+    tryon: !outfit.isRejected && !outfit.isRetired,
+  };
+}

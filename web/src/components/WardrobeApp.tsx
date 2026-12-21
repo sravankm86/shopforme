@@ -12,7 +12,7 @@ import {
   SettingsGearIcon,
   SparklesIcon,
 } from './Icons';
-import { OutfitGallery } from './OutfitGallery';
+import { GalleryNavigationContext, OutfitGallery } from './OutfitGallery';
 import { Explore } from './Explore';
 import { activitySummary, runIsActive, statusLabel, outfitAccuracyFlags } from './ui-model';
 import { SettingsModal } from './SettingsModal';
@@ -31,6 +31,7 @@ import { WardrobeTab } from './WardrobeTab';
 export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const [data, setData] = useState<WardrobePayload | null>(null);
   const [activeUserId, setActiveUserId] = useState<string>('');
+  const galleryNavigation=useMemo(()=>new Map(),[activeUserId]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'outfits' | 'wardrobe' | 'shopping'>('outfits');
@@ -297,6 +298,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
   const accuracyCount=data.outfits.filter(o=>o.isLive&&outfitAccuracyFlags(o,itemById).length>0).length;
   const filtersChanged = accuracyOnly || scenarioFilter !== 'all' || weatherFilter !== 'All' || statusFilter !== 'live';
   return (
+    <GalleryNavigationContext.Provider value={galleryNavigation}>
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-inner">
@@ -334,7 +336,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
               {activeScenarios.map(sc=><button key={sc.id} type="button" className="ui-chip" aria-pressed={scenarioFilter===sc.id} onClick={()=>setScenarioFilter(sc.id)}>{sc.name}</button>)}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-[var(--muted)]"><strong className="text-[var(--fg)]">{visibleOutfits.length} outfits</strong> · {statusNames[statusFilter]}{weatherFilter!=='All'?' · '+weatherFilter:''}</p>{filtersChanged&&<button type="button" className="text-xs underline" onClick={resetFilters}>Reset filters</button>}</div>
-            {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact} reviewingAccuracy={accuracyOnly}/>}
+            {visibleOutfits.length===0?<div className="empty-state">No outfits match these filters.<div className="mt-3"><button type="button" className="ui-button" onClick={resetFilters}>Show active outfits</button></div></div>:<OutfitGallery key={`${scenarioFilter}:${weatherFilter}:${statusFilter}:${accuracyOnly}:${compact}`} outfits={visibleOutfits} itemById={itemById} scenarioById={scenarioById} handlers={outfitCardHandlers} onSelectItem={openItem} compact={compact} reviewingAccuracy={accuracyOnly}/>}
           </div>}
         {<div hidden={tab!=='wardrobe'}><WardrobeTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedItem={selectedPiece} onSelectItem={it=>it?openItem(it):goBack()} backLabel={backLabel||'Wardrobe'} onOpenAdd={()=>setShowAddItem('owned')} onRefresh={()=>loadWardrobe(activeUserId)} outfitCardHandlers={outfitCardHandlers}/></div>}
         {<div hidden={tab!=='shopping'}><ShoppingTab key={activeUserId} userId={activeUserId} items={data.items} outfits={data.outfits} insights={data.insights} scenarios={data.scenarios} itemById={itemById} scenarioById={scenarioById} selectedWatchlist={selectedWatchlist} onSelectWatchlist={it=>it?openItem(it):goBack()} backLabel={backLabel||'Shopping'} watchlistScenarioId={watchlistScenarioId} onSelectLinkedItem={openItem} onBackFromExplore={goBack} onOpenAddWatchlist={()=>setShowAddItem('watchlist')} onRefresh={()=>loadWardrobe(activeUserId)} onTriggerAgent={triggerAgent} outfitCardHandlers={outfitCardHandlers}/></div>}
@@ -433,6 +435,7 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
         />
       )}
     </div>
+    </GalleryNavigationContext.Provider>
   );
 }
 

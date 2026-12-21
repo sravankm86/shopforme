@@ -8,7 +8,7 @@ import { scenarioExplore } from './ui-model';
 import type { GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
 
 type Handlers = Omit<OutfitCardProps,'outfit'|'scenario'|'itemById'|'onSelectItem'|'compact'|'onOpen'>;
-type Drill = {kind:'unlocked'} | {kind:'repeated', itemId:string};
+type Drill = {kind:'unlocked', outfitId?:string} | {kind:'repeated', itemId:string};
 function Thumbnail({item}: {item: ItemRecord}) {
   const id=primaryMediaId(item.media);
   return <div className="explore-thumb">{id ? <img src={mediaUrl(id)} alt={shortPieceLabel(item)} loading="lazy"/> : <span>{item.category}</span>}</div>;
@@ -44,7 +44,7 @@ export function Explore({scenarios,outfits,items,itemById,scenarioById,handlers,
     return <section className="space-y-5">
       <button type="button" className="ui-button" onClick={()=>{setDrill(null);scrollTop()}}>← {scenario.name}</button>
       <div className="section-heading"><h2>{drill.kind==='unlocked'?'Unlocked outfits':shortPieceLabel(repeated?.item)}</h2><p>{looks.length} {drill.kind==='unlocked'?'to review':'active outfits using this piece'}</p></div>
-      {looks.length ? <OutfitGallery outfits={looks} scenarioById={scenarioById} itemById={itemById} handlers={handlers} onSelectItem={onSelectItem}/> : <div className="empty-state">No outfits in this view.</div>}
+      {looks.length ? <OutfitGallery outfits={looks} scenarioById={scenarioById} itemById={itemById} handlers={handlers} onSelectItem={onSelectItem} initialFocusId={drill.kind==='unlocked'?drill.outfitId:undefined}/> : <div className="empty-state">No outfits in this view.</div>}
     </section>;
   }
   return <section className="space-y-6">
@@ -58,7 +58,7 @@ export function Explore({scenarios,outfits,items,itemById,scenarioById,handlers,
         </button>
         {x.unlocked.length>0 && <div className="flex gap-2">{x.unlocked.slice(0,3).map(o=>{
           const img=primaryMediaId(o.media);const item=items.find(i=>i.id===o.items[0]?.itemId);
-          return <button key={o.id} type="button" className="explore-preview" onClick={()=>{setDrill({kind:'unlocked'});scrollTop()}} aria-label={`Review outfit #${o.outfitNumber}`}>
+          return <button key={o.id} type="button" className="explore-preview" onClick={()=>{setDrill({kind:'unlocked',outfitId:o.id});scrollTop()}} aria-label={`Review outfit #${o.outfitNumber}`}>
             {img?<img src={mediaUrl(img)} alt={`Outfit #${o.outfitNumber}`} loading="lazy"/>:item?<Thumbnail item={item}/>:null}</button>;
         })}</div>}
       </section>

@@ -10,10 +10,11 @@ import {
   scenarioGlyph,
   shortPieceLabel,
 } from './format';
-import { Field, ItemDetailsEditor } from './ItemDetailsEditor';
+import { Field, ItemDetailsEditor, ItemPhotoGallery } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
-import { LockIcon, ThumbsDownIcon, SparklesIcon } from './Icons';
-import { RejectionSheet } from './Sheets';
+import { LockIcon, UnlockIcon, ThumbsDownIcon, SparklesIcon, UndoIcon, PencilIcon, MessageIcon, BagIcon, ExternalLinkIcon, ChevronRightIcon, CheckIcon, PlusIcon, CloseIcon } from './Icons';
+import { CardActionBar, CardPrimaryAction, CardIconAction, CardMore } from './CardActions';
+import { RejectionSheet, SheetShell } from './Sheets';
 import {
   GARMENT_CATEGORIES,
   GARMENT_LAYERS,
@@ -78,6 +79,7 @@ export function ShoppingTab({
   const [scopeOverride, setScopeOverride] = useState<string | null>(null);
   const scenarioScope = selectedWatchlist && watchlistScenarioId && scopeOverride !== selectedWatchlist.id ? watchlistScenarioId : null;
   const [editingProduct,setEditingProduct]=useState<string|null>(null);
+  const [noteFocus,setNoteFocus]=useState(0);
   const [notice,setNotice]=useState('');
   const [purchaseItemId, setPurchaseItemId] = useState<string | null>(null);
   const [pieceSearch, setPieceSearch] = useState('');
@@ -181,6 +183,19 @@ export function ShoppingTab({
     finally{setBusyKey(null)}
   }
   const rejectDialog = rejectingItem && <RejectionSheet title={`Pass on "${shortPieceLabel(rejectingItem)}"`} initialReasons={rejectingItem.rejectionReasons} initialNote={rejectingItem.rejectReason} onClose={()=>setRejectingItem(null)} onConfirm={async(reasons:RejectionReason[],note:string)=>{await patchItem(rejectingItem.id,{decision:'Passed',isRejected:true,rejectionReasons:reasons,rejectReason:note},'pass',true)}}/>;
+  const purchaseItem=purchaseItemId?itemById.get(purchaseItemId):null;
+  const purchaseDialog=purchaseItem&&<SheetShell title={`Purchase · ${shortPieceLabel(purchaseItem)}`} onClose={()=>{if(busyKey===null)setPurchaseItemId(null)}}>
+    <div className="space-y-3"><p className="text-sm text-[var(--muted)]">Has it arrived?</p>
+      {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
+      <button type="button" className="ui-button w-full" disabled={busyKey!==null} onClick={()=>patchItem(purchaseItem.id,{stage:'ordered'},'order')}>Ordered</button>
+      <button type="button" className="ui-button w-full" disabled={busyKey!==null} onClick={()=>patchItem(purchaseItem.id,{stage:'owned',status:'Kept'},'own')}>Received / owned</button>
+    </div>
+  </SheetShell>;
+  function editProduct(item:ItemRecord,note=false,detail=false) {
+    setEditingProduct(item.id);setNoteFocus(note?Date.now():0);
+    if(!detail)setSelectedWatchlist(item);
+  }
+  function openProduct(item:ItemRecord){setEditingProduct(null);setNoteFocus(0);setSelectedWatchlist(item);}
   if (selectedWatchlist) {
     const fresh = itemById.get(selectedWatchlist.id) ?? selectedWatchlist;
     const linked = outfits.filter(o=>o.items.some(e=>e.itemId===fresh.id));
@@ -191,12 +206,12 @@ export function ShoppingTab({
       <button type="button" className="ui-button" onClick={onBackFromExplore??(()=>setSelectedWatchlist(null))}>← {backLabel}</button>
       {error&&<p role="alert" className="text-sm text-[var(--caution)]">{error}</p>}
       {notice&&<p role="status" className="text-sm text-[var(--positive)]">{notice}</p>}
-      <div className="max-w-xl space-y-3">{renderProductCard(fresh,true)}<button type="button" className="ui-button" onClick={()=>setEditingProduct(editingProduct===fresh.id?null:fresh.id)}>{editingProduct===fresh.id?'Close details':'Details & Edit'}</button>{editingProduct===fresh.id&&<ItemDetailsEditor key={fresh.id} item={fresh} userId={userId} scenarios={scenarios} onRefresh={onRefresh}/>}</div>
+      <div className="max-w-xl space-y-3">{renderProductCard(fresh,true)}{editingProduct===fresh.id&&<div className="space-y-2"><button type="button" className="ui-button" onClick={()=>setEditingProduct(null)}>← Details</button><ItemDetailsEditor key={fresh.id} item={fresh} userId={userId} scenarios={scenarios} onRefresh={onRefresh} focusNotes={noteFocus} hideLifecycleActions={fresh.stage==='watchlist'}/></div>}</div>
       <div className="section-heading"><h2>Potential outfits</h2><p>{potential.length} {potential.length===1?'outfit':'outfits'} using this piece · {scenarioScope ? scenarioById.get(scenarioScope)?.name : 'All occasions'}</p></div>
       {watchlistScenarioId && <div className="toolbar"><button type="button" className="ui-chip" aria-pressed={Boolean(scenarioScope)} onClick={()=>setScopeOverride(null)}>{scenarioById.get(watchlistScenarioId)?.name ?? 'Selected occasion'}</button><button type="button" className="ui-chip" aria-pressed={!scenarioScope} onClick={()=>setScopeOverride(fresh.id)}>All occasions · {allPotential.length}</button></div>}
-      {potential.length?<OutfitGallery outfits={potential} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/>:<div className="empty-state">No potential outfits yet. Select Evaluate to see how this piece can work with your wardrobe.</div>}
-      {other.length>0&&<details><summary className="cursor-pointer text-sm font-semibold">Other linked outfits ({other.length})</summary><div className="mt-4"><OutfitGallery outfits={other} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/></div></details>}
-      {rejectDialog}
+      {potential.length?<OutfitGallery key={`potential:${fresh.id}:${scenarioScope??"all"}`} navigationKey={`product:${fresh.id}:${scenarioScope??"all"}:potential`} outfits={potential} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/>:<div className="empty-state">No potential outfits yet. Select Evaluate to see how this piece can work with your wardrobe.</div>}
+      {other.length>0&&<details><summary className="cursor-pointer text-sm font-semibold">Other linked outfits ({other.length})</summary><div className="mt-4"><OutfitGallery key={`other:${fresh.id}`} navigationKey={`product:${fresh.id}:other`} outfits={other} scenarioById={scenarioById} itemById={itemById} handlers={outfitCardHandlers} onSelectItem={onSelectLinkedItem}/></div></details>}
+      {rejectDialog}{purchaseDialog}
     </div>;
   }
 
@@ -209,19 +224,16 @@ export function ShoppingTab({
     const isLiked = it.decision === 'Liked';
     const isPassed = it.decision === 'Passed' || it.isRejected;
 
+    const Media=detail?'div':'button';
+    const Name=detail?'div':'button';
     return (
       <article
         key={it.id}
-        className={`overflow-hidden rounded-3xl border bg-white dark:bg-[var(--bg)] ${
-          isPassed
-            ? 'border-red-300/60 opacity-80 dark:border-red-900/50'
-            : 'border-[var(--border)] dark:border-[var(--border)]'
-        }`}
+        className="entity-piece-card"
       >
-        <button
-          type="button"
-          onClick={() => setSelectedWatchlist(it)}
-          className="product-photo relative flex w-full items-center justify-center bg-[var(--surface)] p-3 dark:bg-[var(--surface)]"
+        {detail?<ItemPhotoGallery key={it.id} item={it}/>:<Media
+          {...(!detail?{type:'button' as const,onClick:()=>openProduct(it),'aria-label':`Open ${shortPieceLabel(it)}`}:{})}
+          className="product-photo relative flex w-full items-center justify-center bg-[var(--collage)] p-3"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -237,9 +249,7 @@ export function ShoppingTab({
           <div className="absolute left-3 top-3 flex gap-1.5">
             {it.recommendation && (
               <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold text-white ${
-                  it.recommendation === 'Buy' ? 'bg-emerald-600' : 'bg-zinc-700'
-                }`}
+                className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white"
               >
                 {it.recommendation}
               </span>
@@ -250,21 +260,22 @@ export function ShoppingTab({
               </span>
             )}
           </div>
-        </button>
+        </Media>}
 
-        <div className="space-y-2.5 p-4">
+        <div className="space-y-2.5 p-3.5">
+          {detail&&it.recommendation&&<span className="text-xs font-medium text-[var(--muted)]">{it.recommendation}</span>}
+          {isPassed&&<p className="text-xs text-[var(--muted)]">Passed</p>}
           <div className="flex items-start justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedWatchlist(it)}
-              className="min-w-0 text-left"
+            <Name
+              {...(!detail?{type:'button' as const,onClick:()=>openProduct(it),'aria-label':`Open ${shortPieceLabel(it)}`}:{})}
+              className="min-w-0 flex-1 text-left"
             >
               <p className="text-xs font-medium text-[var(--muted)] dark:text-[var(--muted)]">
                 {it.brandName || it.category}
                 {it.color ? ` · ${it.color}` : ''}
               </p>
-              <h3 className="text-sm font-semibold leading-snug">{it.name}</h3>
-            </button>
+              <h3 className="flex items-start gap-1 text-sm font-semibold leading-snug"><span className="min-w-0 flex-1">{it.name}</span>{!detail&&<ChevronRightIcon size={16}/>}</h3>
+            </Name>
             {it.priceCents !== null && (
               <div className="shrink-0 text-right">
                 <p className="text-sm font-semibold">{formatMoney(it.priceCents, it.currency)}</p>
@@ -289,20 +300,25 @@ export function ShoppingTab({
             {it.scenarioIds.length>0&&<p>{it.scenarioIds.map(id=>scenarioById.get(id)?.name).filter(Boolean).join(' · ')}</p>}
             {it.priceCents!=null&&<p>Recorded price · current price and stock not verified</p>}
           </div>}
-          {detail && it.productUrl&&<a href={it.productUrl} target="_blank" rel="noreferrer" className="ui-button">View product ↗</a>}
+          {detail && it.notes&&<p className="text-sm text-[var(--muted)] whitespace-pre-wrap">{it.notes}</p>}
           {detail && it.rejectionReasons.length>0&&<p className="text-xs text-[var(--muted)]">Passed: {it.rejectionReasons.join(', ')} {it.rejectReason}</p>}
-          {it.stage==='watchlist' ? <div className="space-y-2 border-t border-[var(--border)] pt-3">
-            <div className="toolbar">
-              <button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>startTask('judge_watchlist',it.id)}><SparklesIcon size={15}/>Evaluate</button>
-              {!detail&&<button type="button" className="ui-button" onClick={()=>setSelectedWatchlist(it)}>View details</button>}
-              <button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>setPurchaseItemId(purchaseItemId===it.id?null:it.id)}>Mark purchased</button>
-            </div>
-            {purchaseItemId===it.id&&<div className="ui-panel space-y-2"><p className="text-sm">Has it arrived?</p><div className="toolbar"><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'ordered'},'order')}>Ordered</button><button type="button" disabled={busyKey!==null} className="ui-button" onClick={()=>patchItem(it.id,{stage:'owned',status:'Kept'},'own')}>Received / owned</button></div></div>}
-            <div className="toolbar">
-              {isPassed?<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo')}>Undo pass</button>:<button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>setRejectingItem(it)}><ThumbsDownIcon size={15}/>Pass</button>}
-              {!isPassed&&<button type="button" title={isLiked?'Unlock item':'Lock item to consider buying'} aria-pressed={isLiked} className="ui-chip" disabled={busyKey!==null} onClick={()=>patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}><LockIcon size={15}/>{isLiked?'Locked':'Lock'}</button>}
-            </div>
-          </div>:<p className="text-sm font-semibold">{it.stage==='ordered'?'Ordered':it.stage==='owned'?'In your wardrobe':'Archived'} <button type="button" className="underline" onClick={()=>onSelectLinkedItem(it)}>View in Wardrobe</button></p>}
+          {it.stage==='watchlist' ? <CardActionBar primary={<CardPrimaryAction label="Evaluate" icon={<SparklesIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void startTask('judge_watchlist',it.id)}/>}>
+            <CardIconAction label={isPassed?'Undo pass':'Pass on item'} pressed={isPassed||undefined} disabled={busyKey!==null}
+              onClick={()=>isPassed?void patchItem(it.id,{decision:null,isRejected:false,rejectionReasons:[]},'undo'):setRejectingItem(it)}>
+              {isPassed?<UndoIcon size={20}/>:<ThumbsDownIcon size={20}/>}
+            </CardIconAction>
+            {!isPassed&&<CardIconAction label={isLiked?'Unlock item':'Lock item to consider buying'} pressed={isLiked} disabled={busyKey!==null}
+              onClick={()=>void patchItem(it.id,{decision:isLiked?null:'Liked'},'like')}>
+              {isLiked?<LockIcon size={20}/>:<UnlockIcon size={20}/>}
+            </CardIconAction>}
+            <CardMore title={shortPieceLabel(it)} disabled={busyKey!==null} actions={[
+              {label:'Edit item',icon:<PencilIcon size={19}/>,onSelect:()=>editProduct(it,false,detail)},
+              {label:it.notes?'Edit note':'Add note',icon:<MessageIcon size={19}/>,onSelect:()=>editProduct(it,true,detail)},
+              {label:'Mark purchased',icon:<BagIcon size={19}/>,onSelect:()=>{setError(null);setPurchaseItemId(it.id)}},
+              ...(it.productUrl?[{label:'Open retailer',icon:<ExternalLinkIcon size={19}/>,href:it.productUrl}]:[]),
+            ]}/>
+          </CardActionBar>:<button type="button" className="card-title-open text-sm font-semibold" onClick={()=>onSelectLinkedItem(it)}><span>{it.stage==='ordered'?'Ordered · Wardrobe':it.stage==='owned'?'In your wardrobe':'Archived · Wardrobe'}</span><ChevronRightIcon size={16}/></button>}
+
         </div>
       </article>
     );
@@ -526,36 +542,13 @@ export function ShoppingTab({
                     {g.resolverItemIds.map(id=>itemById.get(id)).filter((it):it is ItemRecord=>Boolean(it)).map(it=><button key={it.id} type="button" className="underline mr-2" onClick={()=>onSelectLinkedItem(it)}>{shortPieceLabel(it)}</button>)}
                   </p>
                 )}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <button type="button" className="ui-button" onClick={()=>{setEditingInsightId(editingInsightId===g.id?null:g.id);setNewInsightScenario(g.scenarioId??'')}}>Edit occasion</button>
-                  {(['Accepted', 'Closed', 'Rejected', 'Open'] as InsightStatus[])
-                    .filter((st) => st !== g.status)
-                    .slice(0, 3)
-                    .map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        disabled={busyKey === `ins:${g.id}`}
-                        onClick={() => patchInsight(g.id, { status: st })}
-                        className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
-                      >
-                        {st === 'Accepted'
-                          ? '✓ Accept'
-                          : st === 'Closed'
-                            ? 'Resolve'
-                            : st === 'Rejected'
-                              ? 'Dismiss'
-                              : 'Reopen'}
-                      </button>
-                    ))}
-                  <button
-                    type="button"
-                    onClick={() => setResolvingInsight(resolvingInsight?.id === g.id ? null : g)}
-                    className="h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-medium dark:border-[var(--line-strong)]"
-                  >
-                    Link possible solution
-                  </button>
-                </div>
+                <CardActionBar primary={g.status==='Open'||g.status==='Accepted'?<CardPrimaryAction label={g.status==='Open'?'Accept':'Resolve'} icon={<CheckIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:g.status==='Open'?'Accepted':'Closed'})}/>:<CardPrimaryAction label="Reopen" icon={<UndoIcon size={17}/>} disabled={busyKey!==null} onClick={()=>void patchInsight(g.id,{status:'Open'})}/>}>
+                  <CardMore title="Wardrobe need" disabled={busyKey!==null} actions={[
+                    ...(['Accepted','Closed','Rejected','Open'] as InsightStatus[]).filter(st=>st!==g.status&&st!==(g.status==='Open'?'Accepted':g.status==='Accepted'?'Closed':'Open')).map(st=>({label:st==='Accepted'?'Accept':st==='Closed'?'Resolve':st==='Rejected'?'Dismiss':'Reopen',icon:st==='Rejected'?<CloseIcon size={19}/>:st==='Open'?<UndoIcon size={19}/>:<CheckIcon size={19}/>,onSelect:()=>void patchInsight(g.id,{status:st})})),
+                    {label:'Edit occasion',icon:<PencilIcon size={19}/>,onSelect:()=>{setEditingInsightId(editingInsightId===g.id?null:g.id);setNewInsightScenario(g.scenarioId??'')}},
+                    {label:'Link possible solution',icon:<PlusIcon size={19}/>,onSelect:()=>setResolvingInsight(resolvingInsight?.id===g.id?null:g)},
+                  ]}/>
+                </CardActionBar>
 
                 {editingInsightId===g.id&&<div className="toolbar"><Field label="Occasion"><select value={newInsightScenario} onChange={e=>setNewInsightScenario(e.target.value)}><option value="">Any occasion</option>{scenarios.filter(s=>s.isActive||s.id===g.scenarioId).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field><button type="button" className="ui-button" disabled={busyKey!==null} onClick={()=>patchInsight(g.id,{scenarioId:newInsightScenario||null,weatherBand:scenarioById.get(newInsightScenario)?.weatherBand??null})}>Save occasion</button></div>}
                 {resolvingInsight?.id === g.id && (
@@ -620,7 +613,7 @@ export function ShoppingTab({
         </div>
       )}
 
-      {rejectDialog}
+      {rejectDialog}{purchaseDialog}
     </div>
   );
 }
