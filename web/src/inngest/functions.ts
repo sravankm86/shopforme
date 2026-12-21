@@ -15,9 +15,27 @@ import {
   outfits,
   policies,
   scenarios,
+  // REMOVE WITH TRYON_BLIND_GRADING
+  tryonGradingSets,
   users,
 } from '@/db/schema';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
+// REMOVE WITH TRYON_BLIND_GRADING
+import { generateTryonCandidate, type TryonProviderName } from '@/lib/ai/tryon-provider';
+import {
+  getTryonGradeModels,
+  shuffleAndLabelCandidates,
+  type TryonExecutionMode,
+  type TryonModelKey,
+} from '@/lib/ai/tryon-grading';
+// REMOVE WITH OUTFIT_COMPARE_MODELS
+import {
+  getOutfitCompareModels,
+  mergeAndDedupeCompareLooks,
+  seededShuffle,
+  type OutfitExecutionMode,
+  type OutfitModelSlot,
+} from '@/lib/ai/outfit-compare';
 import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
 import {
   dedupeItem,
@@ -825,6 +843,9 @@ export const buildOutfitsJob = inngest.createFunction(
       anchorItemId = null,
       count = null,
       note = '',
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      outfitMode: eventOutfitMode,
+      outfitCompareCapHit = false,
     } = event.data as {
       runId: string;
       householdId: string;
@@ -834,11 +855,414 @@ export const buildOutfitsJob = inngest.createFunction(
       anchorItemId?: string | null;
       count?: 3 | 5 | 10 | null;
       note?: string;
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      outfitMode?: OutfitExecutionMode;
+      outfitCompareCapHit?: boolean;
     };
 
     try {
-      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'build_outfits', getModelName('style')));
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      const isCompareMode = eventOutfitMode === 'compare';
+      const claimed = await step.run('mark-running', () =>
+        claimQueuedRun(runId, householdId, userId, 'build_outfits', isCompareMode ? 'compare' : getModelName('style')),
+      );
       if (!claimed) return { skipped: 'Task no longer queued' };
+
+      // REMOVE WITH OUTFIT_COMPARE_MODELS
+      if (isCompareMode) {
+        const compareGroupId = runId;
+        const compareModels = getOutfitCompareModels();
+        const triggerSource: AiTrigger = (event.data as { trigger?: AiTrigger }).trigger ?? 'user';
+
+        const prep = await step.run('prepare-compare-plan', async () => {
+          const ctx = await loadWardrobeContext(householdId, userId);
+          const targetScenarios = ctx.scenarios.filter((s) => s.isActive && (!scenarioId || s.id === scenarioId));
+          if (!targetScenarios.length) {
+            throw new Error('No active scenarios available to build outfits.');
+          }
+          const ownedEligible = ctx.guardItems.filter(
+            (i) => i.stage === 'owned' && !i.isRejected && (i.status === '' || i.status === 'Kept'),
+          );
+          if (!ownedEligible.length) {
+            throw new Error('No confirmed wardrobe pieces are available. Add and confirm pieces before generating outfits.');
+          }
+          const rollout = await resolveJobRollout({
+            householdId,
+            userId,
+            job: 'build_outfits',
+            defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
+            defaultModel: getModelName('style'),
+            seedKey: runId,
+          });
+          const p = buildOutfitPromptByVersion(
+            rollout.promptVersion,
+            {
+              guardItems: ctx.guardItems,
+              shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
+              guardOutfits: ctx.guardOutfits,
+              scenarios: ctx.scenarios,
+              targetScenarioId: scenarioId ?? null,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+              repeatCapOverall: ctx.user.repeatCapOverall,
+              repeatExemptCats: ctx.user.repeatExemptCats,
+              policies: ctx.policies,
+            },
+            {
+              perScenario: scenarioId ? 5 : 3,
+              count: count ?? undefined,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+            },
+          );
+          if (!p.requested) {
+            const msg = p.anchorBlockedReason || 'Every occasion already has its target number of looks.';
+            await markRunStatus(runId, 'partial', {
+              body: msg,
+              modelName: 'compare',
+              payload: { createdOutfitIds: [], rejectedCount: 0, outfitMode: 'compare', ...(anchorItemId ? { anchorItemId } : {}) },
+            });
+            return { skipped: true as const, promptVersion: rollout.promptVersion, requested: 0, anchorBlockedReason: p.anchorBlockedReason ?? null };
+          }
+          return {
+            skipped: false as const,
+            promptVersion: rollout.promptVersion,
+            requested: p.requested,
+            anchorBlockedReason: p.anchorBlockedReason ?? null,
+          };
+        });
+
+        if (prep.skipped) return { createdCount: 0, rejectedCount: 0 };
+
+        const runOneModel = async (slot: OutfitModelSlot, modelName: string) => {
+          const ctx = await loadWardrobeContext(householdId, userId);
+          const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
+          const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
+          const caps = {
+            overall: ctx.user.repeatCapOverall,
+            perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
+            exemptCategories: ctx.user.repeatExemptCats,
+          };
+          const p = buildOutfitPromptByVersion(
+            prep.promptVersion,
+            {
+              guardItems: ctx.guardItems,
+              shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
+              guardOutfits: ctx.guardOutfits,
+              scenarios: ctx.scenarios,
+              targetScenarioId: scenarioId ?? null,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+              repeatCapOverall: ctx.user.repeatCapOverall,
+              repeatExemptCats: ctx.user.repeatExemptCats,
+              policies: ctx.policies,
+            },
+            {
+              perScenario: scenarioId ? 5 : 3,
+              count: count ?? undefined,
+              weather,
+              anchorItemId,
+              note: note?.trim() || null,
+            },
+          );
+          const baseSnap = {
+            outfitMode: 'compare' as const,
+            compareGroupId,
+            modelSlot: slot,
+            targetScenarioId: scenarioId ?? null,
+            weather,
+            anchorItemId,
+            count,
+            note: note?.trim() || null,
+            scenarios: ctx.scenarios
+              .filter((s) => s.isActive)
+              .map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
+            policies: ctx.policies.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
+            catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
+            guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
+          };
+
+          const t0 = Date.now();
+          try {
+            const gen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: p.prompt });
+            const latencyMs = Date.now() - t0;
+            let totalIn = logTokens(gen.usage).inputTokens;
+            let totalOut = logTokens(gen.usage).outputTokens;
+
+            const rawCandidates = p.decode(gen.object as never);
+            const anchorFiltered = anchorItemId
+              ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
+              : rawCandidates;
+            const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
+
+            const noteCatalog = ctx.items
+              .filter((it) => it.stage === 'owned' && !it.isRejected && it.status === 'Kept')
+              .map((it) => ({
+                id: it.id,
+                name: it.name,
+                shortName: it.shortName,
+                brandName: it.brandName,
+                category: it.category,
+                layer: it.layer,
+                color: it.color,
+                notes: it.notes,
+              }));
+            const noteConstraints = extractCheckableNoteConstraints(note, noteCatalog);
+            const hasCheckableNote = noteConstraints.mustIncludeAll.length > 0 || noteConstraints.excludedIds.size > 0;
+
+            let candidateMeta = hasCheckableNote
+              ? anchorFiltered.filter((c) => candidateMatchesNoteConstraints(c, noteConstraints).ok)
+              : anchorFiltered;
+
+            if (hasCheckableNote && candidateMeta.length < p.requested) {
+              const itemLabelById = (id: string) => itemLookup.get(id)?.shortName || itemLookup.get(id)?.name || id;
+              const mustDesc = noteConstraints.mustIncludeAll
+                .map((req) => `"${req.label}" (use one of: ${[...req.itemIds].slice(0, 6).map(itemLabelById).join(', ')})`)
+                .join('; ');
+              const exclDesc = noteConstraints.excludedIds.size
+                ? `Do NOT use: ${[...noteConstraints.excludedIds].slice(0, 8).map(itemLabelById).join(', ')}.`
+                : '';
+              const retryPrompt = [
+                p.prompt,
+                `CORRECTION: Your previous outfits missed the required user note ("${note.trim()}").`,
+                mustDesc ? `EVERY outfit MUST include: ${mustDesc}.` : '',
+                exclDesc,
+                `Return ${p.requested} compliant outfits now.`,
+              ]
+                .filter(Boolean)
+                .join('\n\n');
+              try {
+                const retryGen = await generateJson({ model: modelName, schema: p.schema, system: p.system, prompt: retryPrompt });
+                const rt = logTokens(retryGen.usage);
+                totalIn += rt.inputTokens;
+                totalOut += rt.outputTokens;
+                const retryDecoded = p.decode(retryGen.object as never);
+                const retryValid = retryDecoded.filter(
+                  (c) =>
+                    (!anchorItemId || c.items.some((e) => e.itemId === anchorItemId)) &&
+                    candidateMatchesNoteConstraints(c, noteConstraints).ok,
+                );
+                if (retryValid.length > 0) candidateMeta = [...candidateMeta, ...retryValid];
+              } catch {
+                // Keep first-pass valid candidates if retry fails
+              }
+            }
+
+            // Gated strictly against existing looks only (never the other model's looks).
+            const gate = preflightCandidates(
+              ctx.guardItems,
+              ctx.guardOutfits,
+              candidateMeta.map((c) => {
+                const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
+                return {
+                  scenarioId: c.scenarioId,
+                  scenarioSlug: scById.get(c.scenarioId)?.slug,
+                  weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
+                  items: c.items,
+                };
+              }),
+              caps,
+            );
+
+            const rejectedCount = gate.rejected.length + droppedForMissingAnchor;
+            const aiRunId = await recordAiRun({
+              job: 'build_outfits',
+              householdId,
+              userId,
+              trigger: triggerSource,
+              model: modelName,
+              promptVersion: p.version,
+              usage: gen.usage,
+              costUsd: gen.costUsd,
+              latencyMs,
+              status: 'ok',
+              inputSnapshot: { ...baseSnap, rejectedCount },
+            });
+
+            const accepted = gate.accepted.map((acc) => {
+              const meta = candidateMeta[acc.index];
+              const uniqueEdges = new Map<string, { itemId: string; role: Role }>();
+              for (const e of acc.outfit.items) uniqueEdges.set(`${e.role}:${e.itemId}`, e);
+              return {
+                model: modelName,
+                aiRunId,
+                items: [...uniqueEdges.values()],
+                payload: {
+                  scenarioId: acc.outfit.scenarioId,
+                  name: meta?.name?.trim() || '',
+                },
+              };
+            });
+
+            return {
+              ok: true as const,
+              slot,
+              model: modelName,
+              aiRunId,
+              inputTokens: totalIn,
+              outputTokens: totalOut,
+              costUsd: gen.costUsd,
+              rejectedCount,
+              rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
+              accepted,
+            };
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const aiRunId = await recordAiRun({
+              job: 'build_outfits',
+              householdId,
+              userId,
+              trigger: triggerSource,
+              model: modelName,
+              promptVersion: p.version,
+              usage: emptyUsage(),
+              costUsd: 0,
+              latencyMs: Date.now() - t0,
+              status: 'failed',
+              error: msg.slice(0, 500),
+              inputSnapshot: baseSnap,
+            });
+            return {
+              ok: false as const,
+              slot,
+              model: modelName,
+              aiRunId,
+              inputTokens: 0,
+              outputTokens: 0,
+              costUsd: 0,
+              rejectedCount: 0,
+              rejectedReasons: [] as string[],
+              accepted: [] as {
+                model: string;
+                aiRunId: string | null;
+                items: { itemId: string; role: Role }[];
+                payload: { scenarioId: string; name: string };
+              }[],
+            };
+          }
+        };
+
+        // Two separate Inngest steps in parallel so one slow/failed call never blocks the other.
+        const [resA, resB] = await Promise.all([
+          step.run('generate-model-a', () => runOneModel('A', compareModels.A)),
+          step.run('generate-model-b', () => runOneModel('B', compareModels.B)),
+        ]);
+
+        return await step.run('merge-and-save-compare-outfits', async () => {
+          const merged = mergeAndDedupeCompareLooks(resA.accepted, resB.accepted);
+          const shuffled = seededShuffle(merged, compareGroupId);
+          const insertedIds: string[] = [];
+
+          if (shuffled.length > 0) {
+            const ctx = await loadWardrobeContext(householdId, userId);
+            const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
+            const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
+            const startNumber = await allocateOutfitNumbers(userId, shuffled.length);
+            const db = getDb();
+
+            let offset = 0;
+            for (const entry of shuffled) {
+              const outfitNum = startNumber + offset++;
+              const itemsForLook = entry.items ?? [];
+              const uniqueEdges = new Map<string, { itemId: string; role: Role }>();
+              for (const e of itemsForLook) uniqueEdges.set(`${e.role}:${e.itemId}`, { itemId: e.itemId, role: e.role as Role });
+
+              const [created] = await db
+                .insert(outfits)
+                .values({
+                  householdId,
+                  userId,
+                  scenarioId: entry.payload.scenarioId,
+                  outfitNumber: outfitNum,
+                  name: entry.payload.name || `AI Look #${outfitNum}`,
+                  lastUpdatedBy: 'AI',
+                })
+                .returning();
+
+              await db.insert(outfitItems).values(
+                [...uniqueEdges.values()].map((e) => ({
+                  outfitId: created.id,
+                  itemId: e.itemId,
+                  role: e.role,
+                })),
+              );
+              insertedIds.push(created.id);
+
+              const sc = scById.get(entry.payload.scenarioId);
+              const baseModes = new Set(
+                [...uniqueEdges.values()]
+                  .filter((e) => e.role === 'base')
+                  .map((e) => itemLookup.get(e.itemId)?.weatherMode)
+                  .filter((w): w is 'Hot' | 'Cold' => w === 'Hot' || w === 'Cold'),
+              );
+              const lookItems = [...uniqueEdges.values()]
+                .map((e) => itemLookup.get(e.itemId))
+                .filter((x): x is NonNullable<typeof x> => Boolean(x));
+              const leadItem = lookItems[0];
+              const maxPriceCents = lookItems.reduce<number | null>((acc, it) => {
+                if (it.priceCents === null) return acc;
+                return acc === null ? it.priceCents : Math.max(acc, it.priceCents);
+              }, null);
+
+              await recordAiOutput({
+                runId: entry.aiRunId,
+                householdId,
+                userId,
+                job: 'build_outfits',
+                kind: 'look',
+                outfitId: created.id,
+                anchorItemId,
+                source: 'build_outfits',
+                checkFlags: entry.checkFlags,
+                aiValue: {
+                  name: created.name,
+                  items: [...uniqueEdges.values()],
+                  compareGroupId,
+                  modelSlot: entry.slot,
+                },
+                occasion: sc?.name ?? null,
+                weather: weather ?? (baseModes.size === 1 ? [...baseModes][0] : 'All'),
+                category: leadItem?.category ?? null,
+                layer: leadItem?.layer ?? null,
+                priceBand: priceBand(maxPriceCents),
+                patternType: lookItems.some((it) => inferPatternType(`${it.name} ${it.color} ${it.notes}`) === 'print')
+                  ? 'print'
+                  : 'plain',
+              });
+            }
+          }
+
+          const totalIn = resA.inputTokens + resB.inputTokens;
+          const totalOut = resA.outputTokens + resB.outputTokens;
+          const totalFiltered = resA.rejectedCount + resB.rejectedCount;
+          const bodyMsg = insertedIds.length > 0
+            ? `Created ${insertedIds.length} outfits.`
+            : 'No new outfits could be created within your rules.';
+
+          await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
+            body: bodyMsg,
+            modelName: 'compare',
+            inputTokens: totalIn,
+            outputTokens: totalOut,
+            payload: {
+              createdOutfitIds: insertedIds,
+              createdCount: insertedIds.length,
+              requestedCount: prep.requested * 2,
+              rejectedCount: totalFiltered,
+              outfitMode: 'compare',
+              compareGroupId,
+              ...(anchorItemId ? { anchorItemId } : {}),
+              ...(weather ? { weather } : {}),
+              ...(count ? { count } : {}),
+            },
+          });
+
+          return { createdCount: insertedIds.length, rejectedCount: totalFiltered };
+        });
+      }
 
       const result = await step.run('generate-and-validate-outfits', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
@@ -1080,13 +1504,17 @@ export const buildOutfitsJob = inngest.createFunction(
 
         const totalFiltered = gate.rejected.length + droppedForMissingAnchor;
         const requestedCount = p.requested;
-        const bodyMsg = formatBuildOutfitsDoneMessage({
+        const baseBodyMsg = formatBuildOutfitsDoneMessage({
           createdCount: insertedIds.length,
           requestedCount,
           rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
           anchorItemId,
           anchorBlockedReason: p.anchorBlockedReason,
         });
+        // REMOVE WITH OUTFIT_COMPARE_MODELS
+        const bodyMsg = outfitCompareCapHit
+          ? `${baseBodyMsg} Daily compare cap reached; ran classic mode.`
+          : baseBodyMsg;
 
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,
@@ -1750,6 +2178,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber = 1,
       fixNote = '',
       fixTags = [],
+      // REMOVE WITH TRYON_BLIND_GRADING
+      tryonMode: eventTryonMode,
     } = event.data as {
       runId: string;
       householdId: string;
@@ -1762,6 +2192,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber?: number;
       fixNote?: string;
       fixTags?: string[];
+      // REMOVE WITH TRYON_BLIND_GRADING
+      tryonMode?: TryonExecutionMode;
     };
 
     try {
@@ -1771,8 +2203,12 @@ export const generateTryonJob = inngest.createFunction(
 
       const outcome = await step.run('render-tryon-image', async () => {
         const db = getDb();
-        const [task]=await db.select({status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
+        const [task]=await db.select({status:activityLog.status,payload:activityLog.payload}).from(activityLog).where(and(eq(activityLog.id,runId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
         if(task?.status!=='running')return {skipped:'Task no longer running'};
+        // REMOVE WITH TRYON_BLIND_GRADING: honor snapshotted mode from queue time
+        const taskMode = (task.payload as { tryonMode?: TryonExecutionMode } | null)?.tryonMode;
+        const effectiveTryonMode: TryonExecutionMode =
+          eventTryonMode === 'grading' || taskMode === 'grading' ? 'grading' : 'classic';
         const [outfit] = await db
           .select()
           .from(outfits)
@@ -1885,6 +2321,298 @@ export const generateTryonJob = inngest.createFunction(
           seedKey: runId,
         });
         const effectiveTryonModel = rollout.model;
+
+        // REMOVE WITH TRYON_BLIND_GRADING
+        if (effectiveTryonMode === 'grading') {
+          const gradeSpec =
+            layerSpecs.find((s) => s.sortOrder === (hasWarmLayer ? 1 : 0)) ?? layerSpecs[0];
+          const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
+          const seenPieceIds = new Set<string>();
+          const specPieces: (typeof pieceRows)[number][] = [];
+          for (const e of gradeSpec.layerEdges) {
+            if (seenPieceIds.has(e.itemId)) continue;
+            const found = pieceById.get(e.itemId);
+            if (!found) continue;
+            seenPieceIds.add(e.itemId);
+            specPieces.push(found);
+          }
+
+          const garmentInputs: {
+            category: string;
+            brandName: string | null;
+            name: string;
+            image: { inline_data: { mime_type: string; data: string } } | null;
+          }[] = [];
+          for (const p of specPieces) {
+            const media = primaryByItem.get(p.id);
+            if (!media || media.storageUrl.startsWith('http')) {
+              garmentInputs.push({ category: p.category, brandName: p.brandName, name: p.name, image: null });
+              continue;
+            }
+            const obj = await getObjectBuffer(media.storageUrl);
+            garmentInputs.push({
+              category: p.category,
+              brandName: p.brandName,
+              name: p.name,
+              image: { inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') } },
+            });
+          }
+
+          const pieceDesc = gradeSpec.layerEdges
+            .map((e) => {
+              const p = pieceById.get(e.itemId);
+              if (!p) throw new Error('Linked garment not found');
+              return `- ${p.category} (${e.role}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`;
+            })
+            .join('\n');
+
+          const hasPattern = specPieces.some((p) =>
+            /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
+              `${p.name} ${p.color} ${p.notes}`,
+            ),
+          );
+          const patternType = hasPattern ? 'print' : 'plain';
+          const primaryCategory = specPieces[0]?.category ?? null;
+          const warmNames = warmEdges
+            .map((e) => {
+              const p = pieceById.get(e.itemId);
+              return p ? [p.brandName, p.color, p.name].filter(Boolean).join(' ') : '';
+            })
+            .filter(Boolean)
+            .join(', ');
+          const layerNote = hasWarmLayer
+            ? `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
+            : '';
+          const fixInstruction =
+            trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
+              ? `\n\nFIX INSTRUCTIONS (Apply the feedback to this variant wherever relevant. Keep the required garments and layer for this variant unchanged):\n` +
+                (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
+                (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
+              : '';
+
+          const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
+            pieceDesc,
+            layerNote,
+            stylingDirection: outfit.notes || null,
+            fixInstruction,
+            refImages: refInlineParts,
+            garments: garmentInputs,
+            prevImage: null,
+          });
+          const firstText = builtTryon.parts.find(
+            (p): p is { text: string } => 'text' in p && typeof p.text === 'string',
+          )?.text ?? '';
+          const flatPrompt = [firstText, 'Final check: the face must match the reference photos.']
+            .filter(Boolean)
+            .join('\n\n');
+
+          const orderedImages = [
+            ...refInlineParts.map((r, idx) => ({
+              role: 'reference' as const,
+              label: `reference photo ${idx + 1}`,
+              mimeType: r.inline_data.mime_type,
+              data: r.inline_data.data,
+            })),
+            ...garmentInputs
+              .filter((g): g is typeof g & { image: { inline_data: { mime_type: string; data: string } } } =>
+                Boolean(g.image),
+              )
+              .map((g) => ({
+                role: 'garment' as const,
+                label: [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim() || 'garment',
+                mimeType: g.image.inline_data.mime_type,
+                data: g.image.inline_data.data,
+              })),
+          ];
+
+          const baseInputSnapshot = {
+            outfitId,
+            scenarioName: scRow?.name ?? null,
+            layer: gradeSpec.layerLabel,
+            hasWarmLayer,
+            refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+            garmentMediaIds: specPieces.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
+            pieces: specPieces.map((p) => ({
+              id: p.id,
+              category: p.category,
+              layer: p.layer,
+              color: p.color,
+              name: p.shortName || p.name,
+            })),
+            fixNote: trigger === 'fix' ? fixNote : null,
+            fixTags: trigger === 'fix' ? fixTags : [],
+            tryonMode: 'grading' as const,
+          };
+
+          const gradeModels = getTryonGradeModels();
+          const gradingSetId = crypto.randomUUID();
+          const slots: { provider: TryonProviderName; model: string; modelKey: TryonModelKey }[] = [
+            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
+            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
+            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
+            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
+          ];
+
+          const settled = await Promise.allSettled(
+            slots.map(async (slot) => {
+              const t0 = Date.now();
+              try {
+                const candidate = await generateTryonCandidate({
+                  provider: slot.provider,
+                  model: slot.model,
+                  prompt: flatPrompt,
+                  parts: slot.provider === 'gemini' ? builtTryon.parts : undefined,
+                  images: orderedImages,
+                  apiKey: slot.provider === 'gemini' ? apiKey : undefined,
+                });
+                const ext = candidate.mimeType.includes('jpeg')
+                  ? 'jpg'
+                  : candidate.mimeType.includes('webp')
+                    ? 'webp'
+                    : 'png';
+                const assetId = crypto.randomUUID();
+                const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/grade-${assetId}.${ext}`;
+                await putObjectBuffer(objectKey, candidate.imageBuffer, candidate.mimeType);
+
+                await withTenantContext(householdId, userId, async (tx) => {
+                  await tx.insert(mediaAssets).values({
+                    id: assetId,
+                    householdId,
+                    entityType: 'outfit_tryon',
+                    entityId: outfitId,
+                    storageUrl: objectKey,
+                    mimeType: candidate.mimeType,
+                    width: candidate.width,
+                    height: candidate.height,
+                    isPrimary: false,
+                    sortOrder: 99,
+                    isGenerated: true,
+                  });
+                });
+
+                const candidateRunId = await recordAiRun({
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  trigger,
+                  promptVersion: builtTryon.version,
+                  model: slot.model,
+                  usage: candidate.usage,
+                  costUsd: candidate.costUsd,
+                  latencyMs: candidate.latencyMs,
+                  status: 'ok',
+                  inputSnapshot: {
+                    ...baseInputSnapshot,
+                    gradingSetId,
+                    modelKey: slot.modelKey,
+                    droppedImages: candidate.droppedImages,
+                  },
+                });
+                const outputId = await recordAiOutput({
+                  runId: candidateRunId,
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  kind: 'tryon_image',
+                  source: 'tryon',
+                  outfitId,
+                  aiValue: {
+                    mediaAssetId: assetId,
+                    objectKey,
+                    gradingSetId,
+                    layer: gradeSpec.layerLabel,
+                  },
+                  occasion: scRow?.name ?? null,
+                  weather: outfitWeather,
+                  category: primaryCategory,
+                  layer: gradeSpec.layerLabel,
+                  patternType,
+                  priceBand: priceBand(maxTryonPriceCents),
+                  attemptNumber,
+                  parentOutputId,
+                });
+
+                return {
+                  outputId,
+                  mediaAssetId: assetId,
+                  runId: candidateRunId,
+                  modelKey: slot.modelKey,
+                  failed: false,
+                };
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                const candidateRunId = await recordAiRun({
+                  householdId,
+                  userId,
+                  job: 'generate_tryon',
+                  trigger,
+                  promptVersion: builtTryon.version,
+                  model: slot.model,
+                  usage: emptyUsage(),
+                  costUsd: 0,
+                  latencyMs: Date.now() - t0,
+                  status: 'failed',
+                  error: msg.slice(0, 500),
+                  inputSnapshot: {
+                    ...baseInputSnapshot,
+                    gradingSetId,
+                    modelKey: slot.modelKey,
+                  },
+                });
+                return {
+                  outputId: null,
+                  mediaAssetId: null,
+                  runId: candidateRunId,
+                  modelKey: slot.modelKey,
+                  failed: true,
+                  error: msg.slice(0, 240),
+                };
+              }
+            }),
+          );
+
+          const rawCandidates = settled.map((res, idx) =>
+            res.status === 'fulfilled'
+              ? res.value
+              : {
+                  outputId: null,
+                  mediaAssetId: null,
+                  runId: null,
+                  modelKey: slots[idx].modelKey,
+                  failed: true,
+                  error: res.reason instanceof Error ? res.reason.message.slice(0, 240) : 'Generation failed',
+                },
+          );
+          const labeledCandidates = shuffleAndLabelCandidates(rawCandidates);
+          const succeededCount = labeledCandidates.filter((c) => !c.failed && c.mediaAssetId).length;
+
+          await withTenantContext(householdId, userId, async (tx) => {
+            await tx.insert(tryonGradingSets).values({
+              id: gradingSetId,
+              householdId,
+              userId,
+              outfitId,
+              runId,
+              candidates: labeledCandidates,
+              status: succeededCount > 0 ? 'open' : 'replaced',
+            });
+          });
+
+          const existingPayload = (task.payload as Record<string, unknown> | null) ?? {};
+          if (succeededCount === 0) {
+            await markRunStatus(runId, 'failed', {
+              body: 'All 4 try-on candidates failed to generate. Check billing and API keys.',
+              payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
+            });
+            return { failed: true, gradingSetId, succeededCount: 0 };
+          }
+
+          await markRunStatus(runId, 'succeeded', {
+            body: `${succeededCount} of 4 try-on candidates ready to grade.`,
+            payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
+          });
+          return { gradingSetId, succeededCount };
+        }
 
         const generatedAssets: { id:string; objectKey:string; layerLabel:'Base'|'Warm'; sortOrder:number; mimeType:string; width:number|null; height:number|null }[] = [];
         const outputs: Parameters<typeof recordAiOutput>[0][] = [];

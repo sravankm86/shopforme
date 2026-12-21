@@ -17,6 +17,10 @@ const PatchUserSchema = z.object({
   repeatCapOverall: z.number().int().min(1).max(30).optional(),
   repeatExemptCats: z.array(z.enum(GARMENT_CATEGORIES)).optional(),
   tryonMode: z.enum(['off', 'ai', 'on_demand']).optional(),
+  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareEnabled: z.boolean().optional(),
+  tryonGradingEnabled: z.boolean().optional(),
   homeLocation: z.string().max(120).optional(),
   sizes: z.array(z.record(z.unknown())).optional(),
   brands: z.array(z.record(z.unknown())).optional(),
@@ -48,6 +52,10 @@ export async function PATCH(
   if (patch.repeatCapOverall !== undefined) nextUpdate.repeatCapOverall = patch.repeatCapOverall;
   if (patch.repeatExemptCats !== undefined) nextUpdate.repeatExemptCats = patch.repeatExemptCats;
   if (patch.tryonMode !== undefined) nextUpdate.tryonMode = patch.tryonMode === 'on_demand' ? 'ai' : patch.tryonMode;
+  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  if (patch.aiCompareEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.aiCompareEnabled;
+  else if (patch.tryonGradingEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.tryonGradingEnabled;
   if (patch.homeLocation !== undefined) nextUpdate.homeLocation = patch.homeLocation.trim();
   if (patch.sizes !== undefined) nextUpdate.sizes = patch.sizes;
   if (patch.brands !== undefined) nextUpdate.brands = patch.brands;

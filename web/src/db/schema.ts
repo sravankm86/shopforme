@@ -62,6 +62,9 @@ export const users = pgTable('users', {
   repeatCapOverall: integer('repeat_cap_overall').default(5).notNull(),
   repeatExemptCats: garmentCategoryEnum('repeat_exempt_cats').array().default(['Shoes']).notNull(),
   tryonMode: text('tryon_mode').default('off').notNull(),
+  // REMOVE WITH TRYON_BLIND_GRADING
+  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  aiCompareEnabled: boolean('ai_compare_enabled').default(false).notNull(),
   homeLocation: text('home_location').default('').notNull(),
   sizes: jsonb('sizes').default([]).notNull(),
   brands: jsonb('brands').default([]).notNull(),
@@ -375,4 +378,16 @@ export const jobRolloutConfigs = pgTable('job_rollout_configs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex('uq_job_rollout_configs_household_job').on(t.householdId, t.job)]);
 
-
+// REMOVE WITH TRYON_BLIND_GRADING
+export const tryonGradingSets = pgTable('tryon_grading_sets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  outfitId: uuid('outfit_id').notNull().references(() => outfits.id, { onDelete: 'cascade' }),
+  runId: uuid('run_id'),
+  candidates: jsonb('candidates').notNull(),
+  status: text('status').default('open').notNull(),
+  winnerMediaAssetId: uuid('winner_media_asset_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  gradedAt: timestamp('graded_at', { withTimezone: true }),
+});

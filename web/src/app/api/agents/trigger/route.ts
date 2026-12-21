@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
-import { activityLog, itemOwners, items, outfits, scenarios, users } from '@/db/schema';
+// REMOVE WITH TRYON_BLIND_GRADING
+import { activityLog, itemOwners, items, outfits, scenarios, tryonGradingSets, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import {
   EVENT_BY_JOB,
@@ -13,6 +14,10 @@ import {
   restoreTriggerFromPayload,
 } from '@/lib/agent-trigger';
 import { latestOutputForSubject, recordFeedbackEvent, tryonOutputForMedia } from '@/lib/ai/telemetry';
+// REMOVE WITH TRYON_BLIND_GRADING
+import { getTryonGradingDailyCap, resolveTryonExecutionMode, type TryonExecutionMode } from '@/lib/ai/tryon-grading';
+// REMOVE WITH OUTFIT_COMPARE_MODELS
+import { resolveOutfitExecutionMode, type OutfitExecutionMode } from '@/lib/ai/outfit-compare';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
@@ -60,11 +65,45 @@ export async function POST(req: NextRequest) {
   }
 
   const [owner] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, aiCompareEnabled: users.aiCompareEnabled })
     .from(users)
     .where(and(eq(users.id, data.userId), eq(users.householdId, session.householdId), eq(users.isActive, true)))
     .limit(1);
   if (!owner) return badRequest('Target member not found in household');
+
+  // REMOVE WITH TRYON_BLIND_GRADING
+  const tryonMode: TryonExecutionMode =
+    data.job === 'generate_tryon'
+      ? resolveTryonExecutionMode({ userGradingEnabled: Boolean(owner.aiCompareEnabled) })
+      : 'classic';
+
+  // REMOVE WITH OUTFIT_COMPARE_MODELS
+  let outfitMode: OutfitExecutionMode = 'classic';
+  let outfitCompareCapHit = false;
+  if (data.job === 'build_outfits') {
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const todayBuildRuns = await db
+      .select({ payload: activityLog.payload })
+      .from(activityLog)
+      .where(
+        and(
+          eq(activityLog.householdId, session.householdId),
+          eq(activityLog.kind, 'agent_run'),
+          eq(activityLog.jobName, 'build_outfits'),
+          gte(activityLog.createdAt, dayStart),
+        ),
+      );
+    const dailyCompareCount = todayBuildRuns.filter(
+      (r) => (r.payload as { outfitMode?: string } | null)?.outfitMode === 'compare',
+    ).length;
+    const resolved = resolveOutfitExecutionMode({
+      userCompareEnabled: Boolean(owner.aiCompareEnabled),
+      dailyCompareCount,
+    });
+    outfitMode = resolved.mode;
+    outfitCompareCapHit = resolved.capHit;
+  }
 
   // Validate submitted relationships before queuing any paid worker.
   if (data.scenarioId || data.job === 'build_outfits') {
@@ -108,6 +147,54 @@ export async function POST(req: NextRequest) {
     )).limit(1);
     if (!outfit) return badRequest('Active outfit not found for this profile.');
   }
+  // REMOVE WITH TRYON_BLIND_GRADING
+  if (data.job === 'generate_tryon' && tryonMode === 'grading' && data.outfitId) {
+    const [openSet] = await db
+      .select({ id: tryonGradingSets.id })
+      .from(tryonGradingSets)
+      .where(
+        and(
+          eq(tryonGradingSets.householdId, session.householdId),
+          eq(tryonGradingSets.outfitId, data.outfitId),
+          eq(tryonGradingSets.status, 'open'),
+        ),
+      )
+      .limit(1);
+    if (openSet && !data.replaceOpenGradingSet) {
+      return NextResponse.json(
+        {
+          error: 'Finish grading the current set first, or replace it.',
+          code: 'open_grading_set',
+          gradingSetId: openSet.id,
+        },
+        { status: 409 },
+      );
+    }
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const recentSets = await db
+      .select({ id: tryonGradingSets.id })
+      .from(tryonGradingSets)
+      .where(
+        and(
+          eq(tryonGradingSets.householdId, session.householdId),
+          gte(tryonGradingSets.createdAt, dayStart),
+        ),
+      );
+    const cap = getTryonGradingDailyCap();
+    if (recentSets.length >= cap) {
+      return NextResponse.json(
+        { error: `Daily grading cap reached (${cap}/day). Try again tomorrow or turn off Compare try-on models.` },
+        { status: 429 },
+      );
+    }
+    if (openSet && data.replaceOpenGradingSet) {
+      await db
+        .update(tryonGradingSets)
+        .set({ status: 'replaced' })
+        .where(eq(tryonGradingSets.id, openSet.id));
+    }
+  }
   // Avoid re-enqueueing a matching outstanding request from another tab or reload.
   // Stale queued rows have already expired; running work is never auto-failed.
   const outstanding = await db.select().from(activityLog).where(and(
@@ -140,6 +227,13 @@ export async function POST(req: NextRequest) {
   // One retry per original task, even for simultaneous requests; retry a failed child separately.
   const retryHex = data.retryRunId ? createHash('sha256').update('retry:'+data.retryRunId).digest('hex') : null;
   const retryId=retryHex ? [retryHex.slice(0,8),retryHex.slice(8,12),'4'+retryHex.slice(13,16),'8'+retryHex.slice(17,20),retryHex.slice(20,32)].join('-') : undefined;
+  const basePayload = {
+    ...buildTriggerPayload(data),
+    // REMOVE WITH TRYON_BLIND_GRADING
+    ...(data.job === 'generate_tryon' ? { tryonMode } : {}),
+    // REMOVE WITH OUTFIT_COMPARE_MODELS
+    ...(data.job === 'build_outfits' ? { outfitMode, ...(outfitCompareCapHit ? { outfitCompareCapHit: true } : {}) } : {}),
+  };
   const [run] = await db
     .insert(activityLog)
     .values({
@@ -154,7 +248,7 @@ export async function POST(req: NextRequest) {
       triggerSource: 'pwa',
       itemId: data.itemId ?? null,
       outfitId: data.outfitId ?? null,
-      payload: buildTriggerPayload(data),
+      payload: basePayload,
     })
     .onConflictDoNothing({target:activityLog.id}).returning();
   if(!run) return NextResponse.json({ok:true,runId:retryId,alreadyQueued:true}, {status:202});
@@ -220,9 +314,14 @@ export async function POST(req: NextRequest) {
         attemptNumber: isTryonFix ? resolvedAttemptNumber : 1,
         fixNote: isTryonFix ? (data.fixNote?.trim() ?? '') : '',
         fixTags: isTryonFix ? (data.fixTags ?? []) : [],
+        // REMOVE WITH TRYON_BLIND_GRADING
+        tryonMode: data.job === 'generate_tryon' ? tryonMode : undefined,
+        // REMOVE WITH OUTFIT_COMPARE_MODELS
+        outfitMode: data.job === 'build_outfits' ? outfitMode : undefined,
+        outfitCompareCapHit: data.job === 'build_outfits' && outfitCompareCapHit ? true : undefined,
       },
     });
-    await db.update(activityLog).set({payload:{...buildTriggerPayload(data),dispatchEventIds:sent.ids,dispatchedAt:new Date().toISOString()}}).where(and(eq(activityLog.id,run.id),eq(activityLog.status,'queued'))).catch(()=>undefined);
+    await db.update(activityLog).set({payload:{...basePayload,dispatchEventIds:sent.ids,dispatchedAt:new Date().toISOString()}}).where(and(eq(activityLog.id,run.id),eq(activityLog.status,'queued'))).catch(()=>undefined);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to dispatch Inngest event';
     await db
