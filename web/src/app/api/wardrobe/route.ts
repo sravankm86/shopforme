@@ -8,8 +8,6 @@ import {
   activityLog,
   aiOutputs,
   feedbackEvents,
-  insightResolvers,
-  insights,
   itemOwners,
   itemScenarios,
   items,
@@ -46,7 +44,6 @@ export async function GET(req: NextRequest) {
     allHouseholdItems,
     userOutfitsRaw,
     userPolicies,
-    userInsights,
     userActivity,
     householdMedia,
     seenPickRows,
@@ -83,11 +80,6 @@ export async function GET(req: NextRequest) {
       .from(policies)
       .where(and(eq(policies.householdId, hhId), eq(policies.userId, uid)))
       .orderBy(asc(policies.kind), desc(policies.updatedAt)),
-    db
-      .select()
-      .from(insights)
-      .where(and(eq(insights.householdId, hhId), eq(insights.userId, uid)))
-      .orderBy(desc(insights.updatedAt)),
     db
       .select()
       .from(activityLog)
@@ -129,17 +121,13 @@ export async function GET(req: NextRequest) {
 
   const outfitRows = (userOutfitsRaw.rows as Record<string, unknown>[]) ?? [];
   const outfitIds = outfitRows.map((r) => String(r.id));
-  const insightIds = userInsights.map((g) => g.id);
 
-  const [itemScRows, outfitItemRows, resolverRows] = await Promise.all([
+  const [itemScRows, outfitItemRows] = await Promise.all([
     scopedItemIds.length
       ? db.select().from(itemScenarios).where(inArray(itemScenarios.itemId, scopedItemIds))
       : Promise.resolve([]),
     outfitIds.length
       ? db.select().from(outfitItems).where(inArray(outfitItems.outfitId, outfitIds))
-      : Promise.resolve([]),
-    insightIds.length
-      ? db.select().from(insightResolvers).where(inArray(insightResolvers.insightId, insightIds))
       : Promise.resolve([]),
   ]);
 
@@ -158,13 +146,6 @@ export async function GET(req: NextRequest) {
     const arr = edgesByOutfit.get(row.outfitId) ?? [];
     arr.push({ itemId: row.itemId, role: row.role === 'base' ? 'base' : 'warm' });
     edgesByOutfit.set(row.outfitId, arr);
-  }
-
-  const resolversByInsight = new Map<string, string[]>();
-  for (const row of resolverRows) {
-    const arr = resolversByInsight.get(row.insightId) ?? [];
-    arr.push(row.itemId);
-    resolversByInsight.set(row.insightId, arr);
   }
 
   const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number; createdAt: string }[]>();
@@ -230,14 +211,10 @@ export async function GET(req: NextRequest) {
 
   const formattedItems = scopedItems.map((it) => ({
     ...it,
+    recommendation: null,
     scenarioIds: scenariosByItem.get(it.id) ?? [],
     media: mediaByEntity.get(`item:${it.id}`) ?? [],
     liveUsageCount: liveUsage.get(it.id)?.size ?? 0,
-  }));
-
-  const formattedInsights = userInsights.map((g) => ({
-    ...g,
-    resolverItemIds: resolversByInsight.get(g.id) ?? [],
   }));
 
   const uiVersion = req.nextUrl.searchParams.get('ui');
@@ -245,7 +222,7 @@ export async function GET(req: NextRequest) {
     {
       items: formattedItems,
       outfits: formattedOutfits,
-      insights: formattedInsights,
+      insights: [],
     },
     uiVersion,
   );

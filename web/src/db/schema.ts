@@ -31,14 +31,12 @@ export const pieceStatusEnum = pgEnum('piece_status', [
   'Worn out', 'Outgrown', 'Passed on', 'Out of style',
 ]);
 export const watchlistDecisionEnum = pgEnum('watchlist_decision', ['Liked', 'Passed']);
-export const watchlistRecommendationEnum = pgEnum('watchlist_recommendation', ['Buy', 'No buy']);
 export const outfitRoleEnum = pgEnum('outfit_role', ['base', 'warm', 'insulation']);
 export const rejectionReasonEnum = pgEnum('rejection_reason', [
   'Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other',
 ]);
 export const policyKindEnum = pgEnum('policy_kind', ['must', 'limit', 'preference']);
 export const policyStatusEnum = pgEnum('policy_status', ['active', 'proposed', 'superseded', 'retired']);
-export const insightStatusEnum = pgEnum('insight_status', ['Open', 'Accepted', 'Rejected', 'Closed']);
 export const activityKindEnum = pgEnum('activity_kind', ['decision', 'question', 'agent_run']);
 export const activityStatusEnum = pgEnum('activity_status', [
   'logged', 'open', 'answered', 'dismissed', 'queued', 'running', 'succeeded', 'partial', 'failed',
@@ -121,7 +119,6 @@ export const items = pgTable('items', {
   orderRef: text('order_ref'),
   sku: text('sku'),
   decision: watchlistDecisionEnum('decision'),
-  recommendation: watchlistRecommendationEnum('recommendation'),
   reason: text('reason').default('').notNull(),
   decidedOn: date('decided_on'),
   lastCheckedOn: date('last_checked_on'),
@@ -194,28 +191,6 @@ export const policies = pgTable('policies', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const insights = pgTable('insights', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  scenarioId: uuid('scenario_id').references(() => scenarios.id, { onDelete: 'set null' }),
-  category: garmentCategoryEnum('category'),
-  layer: garmentLayerEnum('layer'),
-  weatherBand: scenarioWeatherBandEnum('weather_band'),
-  problem: text('problem').notNull(),
-  solution: text('solution').default('').notNull(),
-  evidence: text('evidence').default('').notNull(),
-  status: insightStatusEnum('status').default('Open').notNull(),
-  airtableId: text('airtable_id').unique(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
-export const insightResolvers = pgTable('insight_resolvers', {
-  insightId: uuid('insight_id').notNull().references(() => insights.id, { onDelete: 'cascade' }),
-  itemId: uuid('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
-}, (t) => [primaryKey({ columns: [t.insightId, t.itemId] })]);
-
 export const activityLog = pgTable('activity_log', {
   id: uuid('id').defaultRandom().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
@@ -231,7 +206,6 @@ export const activityLog = pgTable('activity_log', {
   itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }),
   outfitId: uuid('outfit_id').references(() => outfits.id, { onDelete: 'set null' }),
   policyId: uuid('policy_id').references(() => policies.id, { onDelete: 'set null' }),
-  insightId: uuid('insight_id').references(() => insights.id, { onDelete: 'set null' }),
   payload: jsonb('payload').default({}).notNull(),
   inputTokens: integer('input_tokens').default(0).notNull(),
   outputTokens: integer('output_tokens').default(0).notNull(),

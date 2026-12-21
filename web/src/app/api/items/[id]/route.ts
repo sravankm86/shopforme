@@ -135,7 +135,6 @@ export async function PATCH(
       nextUpdate.isRejected = true;
     }
   }
-  if (patch.recommendation !== undefined) nextUpdate.recommendation = patch.recommendation;
   if (patch.reason !== undefined) nextUpdate.reason = patch.reason;
   if (patch.isRejected !== undefined) {
     nextUpdate.isRejected = patch.isRejected;

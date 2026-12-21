@@ -1148,7 +1148,6 @@ export const judgeWatchlistJob = inngest.createFunction(
           await db
             .update(items)
             .set({
-              recommendation: null,
               reason: policyBlockReason,
               lastCheckedOn: new Date().toISOString().slice(0, 10),
               updatedAt: new Date(),
@@ -1270,7 +1269,6 @@ export const judgeWatchlistJob = inngest.createFunction(
         await db
           .update(items)
           .set({
-            recommendation: null,
             reason: zeroOutfitsReason,
             lastCheckedOn: new Date().toISOString().slice(0, 10),
             updatedAt: new Date(),

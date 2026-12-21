@@ -52,10 +52,6 @@ test('scorecard and correlation queries only reference columns defined by v_metr
       sql: baseSql,
       cols: ['prompt_version', 'occasion', 'weather', 'seen_looks', 'rejected_looks', 'edited_looks', 'user_id', 'week'],
     },
-    v_metric_watchlist_judge: {
-      sql: baseSql,
-      cols: ['prompt_version', 'occasion', 'weather', 'category', 'seen_judgments', 'decided_judgments', 'agree_count', 'wrong_buy_count', 'missed_buy_count', 'user_id', 'week'],
-    },
     v_metric_discover_shopping: {
       sql: baseSql,
       cols: ['prompt_version', 'checked_count', 'invalid_count', 'blocked_count', 'seen_picks', 'saved_seen_picks', 'user_id', 'week'],
