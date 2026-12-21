@@ -210,6 +210,12 @@ export interface ActivityRecord {
   payload?: {
     result?: IntakeResult;
     count?: number;
+    anchorItemId?: string;
+    weather?: 'Hot'|'Cold';
+    batchId?: string;
+    autoTryon?: boolean;
+    outfitMode?: string;
+    parentRunId?: string;
     createdCount?: number;
     requestedCount?: number;
     createdOutfitIds?: string[];
