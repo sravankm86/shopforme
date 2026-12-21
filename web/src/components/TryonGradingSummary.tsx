@@ -43,6 +43,7 @@ interface SummaryResponse {
   notes: SummaryNote[];
   current?: PairSummary | null;
   earlier?: PairSummary[];
+  recentFailures?: { at: string; modelName: string; reason: string }[];
 }
 
 function pct(v: number): string {
@@ -109,6 +110,19 @@ export function TryonGradingSummary() {
       {error && <p style={{ fontSize: 13, color: '#b91c1c', marginTop: 10 }}>{error}</p>}
 
       {current && <PairTable pair={current} />}
+
+      {(data?.recentFailures?.length ?? 0) > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Recent failed images</h3>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--muted, #666)' }}>
+            {data!.recentFailures!.map((f, idx) => (
+              <li key={`${f.at}-${idx}`} style={{ marginTop: 4 }}>
+                {new Date(f.at).toLocaleString()} · {f.modelName}: {f.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {earlier.length > 0 && (
         <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--line, #e5e5e0)' }}>

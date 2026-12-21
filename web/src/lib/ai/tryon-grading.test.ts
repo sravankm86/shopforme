@@ -408,3 +408,30 @@ test('legacy warm-only sets save grades without publishing incomplete gallery', 
   assert.ok(check.ok);
   assert.deepEqual(publishableGradingWinners(check.winners, true, 'digest'), []);
 });
+
+test('summarizeProviderError pulls the provider message and hides keys', async () => {
+  const { summarizeProviderError } = await import('./tryon-grading.ts');
+  assert.equal(summarizeProviderError(null), 'No reason was recorded.');
+  const msg = summarizeProviderError(
+    'OpenAI image API (403): {"error":{"message":"Your organization must be verified to use the model.","type":"invalid_request_error","code":"organization_not_verified"}}',
+  );
+  assert.equal(msg, 'OpenAI image API (403): Your organization must be verified to use the model. (organization_not_verified)');
+  assert.equal(summarizeProviderError('Incorrect API key provided: sk-proj-abcdefghijklmnop'), 'Incorrect API key provided: [key]');
+  assert.ok(summarizeProviderError('x'.repeat(400)).length <= 300);
+});
+
+test('GPT Image candidates send at most 16 images, reference photos first', async () => {
+  const { generateTryonCandidate } = await import('./tryon-provider.ts');
+  const images = [
+    ...Array.from({ length: 3 }, (_, i) => ({ role: 'reference' as const, label: `ref ${i}`, mimeType: 'image/jpeg', data: 'AAAA' })),
+    ...Array.from({ length: 15 }, (_, i) => ({ role: 'garment' as const, label: `item ${i}`, mimeType: 'image/jpeg', data: 'AAAA' })),
+  ];
+  let sent: { images: unknown[] } | null = null;
+  const fetchImpl = (async (_url: string, init: { body: string }) => {
+    sent = JSON.parse(init.body);
+    return new Response(JSON.stringify({ data: [{ b64_json: 'AAAA' }], usage: { input_tokens: 10, output_tokens: 20 } }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const res = await generateTryonCandidate({ provider: 'openai', model: 'gpt-image-2.6-sunburst', prompt: 'p', images, apiKey: 'test', fetchImpl });
+  assert.equal(sent!.images.length, 16);
+  assert.deepEqual(res.droppedImages, ['item 13', 'item 14']);
+});

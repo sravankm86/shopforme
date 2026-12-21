@@ -8,6 +8,7 @@ import {
   getTryonGradeModels,
   getTryonGradePair,
   isTryonGradingKillSwitchOn,
+  summarizeProviderError,
   type StoredGradingCandidate,
   type SummaryFeedbackRow,
   type SummaryRunMetric,
@@ -27,6 +28,7 @@ export async function GET() {
       notes: [],
       current: null,
       earlier: [],
+      recentFailures: [],
     });
   }
 
@@ -68,8 +70,25 @@ export async function GET() {
         : Promise.resolve([]),
     ]);
 
-    return { sets, runs, feedbacks };
+    // Recent failed test images, with the provider's error, so the owner can see why one is missing.
+    const failedRuns = await tx
+      .select({ createdAt: aiRuns.createdAt, model: aiRuns.model, error: aiRuns.error, inputSnapshot: aiRuns.inputSnapshot })
+      .from(aiRuns)
+      .where(and(eq(aiRuns.householdId, session.householdId), eq(aiRuns.job, 'generate_tryon'), eq(aiRuns.status, 'failed')))
+      .orderBy(desc(aiRuns.createdAt))
+      .limit(50);
+
+    return { sets, runs, feedbacks, failedRuns };
   });
+
+  const recentFailures = data.failedRuns
+    .filter((r) => Boolean((r.inputSnapshot as { gradingSetId?: string } | null)?.gradingSetId))
+    .slice(0, 10)
+    .map((r) => ({
+      at: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+      modelName: r.model,
+      reason: summarizeProviderError(r.error),
+    }));
 
   const runsById = new Map<string, SummaryRunMetric>();
   for (const r of data.runs) {
@@ -107,5 +126,5 @@ export async function GET() {
     pair: getTryonGradePair(),
   });
 
-  return NextResponse.json({ ok: true, enabled: true, ...summary });
+  return NextResponse.json({ ok: true, enabled: true, ...summary, recentFailures });
 }

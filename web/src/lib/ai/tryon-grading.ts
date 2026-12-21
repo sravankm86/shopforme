@@ -578,3 +578,27 @@ export function computeTryonGradingSummary(input: {
     earlier,
   };
 }
+
+/**
+ * Owner-facing reason for a failed test image: the provider's own message, trimmed, with anything
+ * that looks like a key or token removed. Never shown on the blind grading screen.
+ */
+export function summarizeProviderError(error: string | null | undefined): string {
+  if (!error) return 'No reason was recorded.';
+  let text = error;
+  // Pull the message out of a JSON error body when there is one.
+  const jsonStart = text.indexOf('{');
+  if (jsonStart >= 0) {
+    try {
+      const parsed = JSON.parse(text.slice(jsonStart)) as { error?: { message?: string; code?: string; type?: string } };
+      const e = parsed.error;
+      if (e?.message) {
+        text = `${text.slice(0, jsonStart).trim()} ${e.message}${e.code ? ` (${e.code})` : e.type ? ` (${e.type})` : ''}`.trim();
+      }
+    } catch {
+      // keep the raw text
+    }
+  }
+  text = text.replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '[key]').replace(/Bearer\s+\S+/gi, 'Bearer [key]');
+  return text.length > 300 ? `${text.slice(0, 297)}...` : text;
+}

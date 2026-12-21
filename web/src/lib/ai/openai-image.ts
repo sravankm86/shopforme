@@ -7,6 +7,8 @@ export const OPENAI_IMAGES_EDITS_URL = 'https://api.openai.com/v1/images/edits';
 export const DEFAULT_GPT_IMAGE_MODEL = 'gpt-image-2.6-sunburst';
 export const OPENAI_IMAGE_SIZE = '1024x1536';
 export const OPENAI_DEFAULT_QUALITY = 'medium';
+/** OpenAI's images/edits accepts up to 16 input images per standard edit. */
+export const OPENAI_MAX_INPUT_IMAGES = 16;
 
 // Pricing per 1M tokens (OpenAI GPT Image 2.6 docs, Dec 2026)
 export const OPENAI_TEXT_INPUT_PER_1M = 5;
