@@ -435,3 +435,16 @@ test('GPT Image candidates send at most 16 images, reference photos first', asyn
   assert.equal(sent!.images.length, 16);
   assert.deepEqual(res.droppedImages, ['item 13', 'item 14']);
 });
+
+test('tryon-v2.1 asks every model to face the camera; tryon-v2 is unchanged', async () => {
+  const { buildTryonPartsByVersion, tryonFinalCheck, TRYON_POSE_INSTRUCTION } = await import('./prompt-registry.ts');
+  const input = { pieceDesc: 'shirt', refImages: [], garments: [] };
+  const v21 = buildTryonPartsByVersion('tryon-v2.1', input);
+  const first = (v21.parts[0] as { text: string }).text;
+  assert.equal(v21.version, 'tryon-v2.1');
+  assert.ok(first.includes(TRYON_POSE_INSTRUCTION));
+  assert.match(tryonFinalCheck('tryon-v2.1'), /face the camera/);
+  const v2 = buildTryonPartsByVersion('tryon-v2', input);
+  assert.equal(v2.version, 'tryon-v2');
+  assert.ok(!(v2.parts[0] as { text: string }).text.includes('facing the camera'));
+});

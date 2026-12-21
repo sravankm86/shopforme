@@ -154,6 +154,17 @@ export interface TryonPromptInput {
   prevImage?: TryonInlineImage | null;
 }
 
+/** Pose rule shared by every try-on model, so the face can always be checked. */
+export const TRYON_POSE_INSTRUCTION =
+  'Pose: standing straight and facing the camera, with the head and shoulders turned toward the viewer and the whole face clearly visible, both eyes looking at the camera. Never show the person in profile, from the side, from behind or with the face turned away or hidden.';
+
+/** Last line of the try-on prompt, also used for providers that take one flat prompt. */
+export function tryonFinalCheck(version: string): string {
+  return version === 'tryon-v2' || version === 'tryon-v1'
+    ? 'Final check: the face must match the reference photos.'
+    : 'Final check: the face must match the reference photos and face the camera.';
+}
+
 export function buildTryonPartsByVersion(version: string, input: TryonPromptInput): {
   version: string;
   parts: TryonRequestPart[];
@@ -179,12 +190,15 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   }
 
   const refCount = input.refImages.length;
+  // tryon-v2.1 (Dec 21): GPT Image turned the face sideways, so the face could not be judged.
+  const poseLines = version === 'tryon-v2' ? [] : [TRYON_POSE_INSTRUCTION];
   const parts: TryonRequestPart[] = [
     {
       text: [
         'Identity is the top priority. The person must be the same individual as in the reference photos: same face shape, eyes, nose, mouth, skin tone, hair colour and style, age and body proportions.',
         'Never take a face or body from a garment photo or invent a new one.',
         'If garments and identity conflict, keep the identity and adjust how the garment sits.',
+        ...poseLines,
         'Frame as a vertical 3:4 portrait full-body photograph with the person filling most of the frame height.',
         'Copy small construction details exactly: perforations and brogue lines on shoes, embroidery, buttons, collars.',
         'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
@@ -220,11 +234,11 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   }
 
   parts.push({
-    text: 'Final check: the face must match the reference photos.',
+    text: tryonFinalCheck(version),
   });
 
   return {
-    version: 'tryon-v2',
+    version: version === 'tryon-v2' ? 'tryon-v2' : 'tryon-v2.1',
     parts,
   };
 }

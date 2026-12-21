@@ -66,6 +66,7 @@ import {
   buildIntakePromptByVersion,
   buildOutfitPromptByVersion,
   buildTryonPartsByVersion,
+  tryonFinalCheck,
   buildWatchlistPromptByVersion,
   tryonLayerSpecs,
 } from '@/lib/ai/prompt-registry';
@@ -2402,7 +2403,7 @@ export const generateTryonJob = inngest.createFunction(
           const firstText = builtTryon.parts.find(
             (p): p is { text: string } => 'text' in p && typeof p.text === 'string',
           )?.text ?? '';
-          const flatPrompt = [firstText, 'Final check: the face must match the reference photos.']
+          const flatPrompt = [firstText, tryonFinalCheck(builtTryon.version)]
             .filter(Boolean)
             .join('\n\n');
 

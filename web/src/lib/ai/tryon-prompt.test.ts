@@ -12,8 +12,8 @@ const fakeImg = (tag: string): TryonInlineImage => ({
   inline_data: { mime_type: 'image/png', data: tag },
 });
 
-test('PROMPT_VERSIONS.generate_tryon is bumped to tryon-v2', () => {
-  assert.equal(PROMPT_VERSIONS.generate_tryon, 'tryon-v2');
+test('PROMPT_VERSIONS.generate_tryon is bumped to tryon-v2.1 (face the camera)', () => {
+  assert.equal(PROMPT_VERSIONS.generate_tryon, 'tryon-v2.1');
 });
 
 test('tryon-v2 interleaves labels before every image, puts identity rules first, and closes with face check', () => {

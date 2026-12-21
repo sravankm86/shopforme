@@ -50,7 +50,7 @@ export const PROMPT_VERSIONS = {
   build_outfits: 'outfits-v3',
   judge_watchlist: 'watchlist-v4',
   discover_shopping: 'discovery-v3',
-  generate_tryon: 'tryon-v2',
+  generate_tryon: 'tryon-v2.1',
 } as const;
 
 export function priceBand(priceCents: number | null | undefined): string {
