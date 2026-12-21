@@ -136,6 +136,15 @@ export async function PATCH(
       outfitId: id,
     });
     if (latestLook) {
+      // Any decision on a look means he saw it; the grid's seen tracker can miss looks opened
+      // from elsewhere. 'seen' is deduplicated per output.
+      await recordFeedbackEvent({
+        outputId: latestLook.id,
+        householdId: session.householdId,
+        userId: existing.userId,
+        event: 'seen',
+        surface: 'outfit_decision',
+      });
       if (patch.isRejected === true) {
         await recordFeedbackEvent({
           outputId: latestLook.id,

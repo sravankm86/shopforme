@@ -108,13 +108,17 @@ export async function GET() {
 
   for (const out of data.outputs) {
     const evs = fbByOutput.get(out.id) ?? new Set<string>();
-    const wasSeen = evs.has('seen');
+
     // Current Keep / Hide on the outfit is the grade (the heart wasn't logged as an event before
     // Dec 21, and the latest decision wins). Fall back to events if the outfit is gone.
     const current = out.outfitId ? outfitById.get(out.outfitId) : undefined;
     const wasKept = current ? current.isLocked : evs.has('saved') || evs.has('liked');
     const wasHidden = current ? current.isRejected : evs.has('rejected');
     const wasEdited = evs.has('edited');
+    // A look he kept, hid, edited or noted was seen, even when he opened it from somewhere the
+    // grid's seen tracker doesn't cover (e.g. straight from Generate results).
+    const hasNote = Boolean(current?.notes?.trim());
+    const wasSeen = evs.has('seen') || wasKept || wasHidden || wasEdited || hasNote;
     const compareRun = out.runId ? runById.get(out.runId) : undefined;
 
     if (compareRun) {
