@@ -5,8 +5,15 @@ import { costUsd, emptyUsage, PRICES } from './gemini.ts';
 import { META_MAX_INPUT_IMAGES, MUSE_FLAT_COST_USD, selectMetaInputImages } from './meta.ts';
 import { formatTryonPositionLine } from './tryon-provider.ts';
 import {
+  buildOpenAiImageEditBody,
+  generateOpenAiImageEdit,
+  hashSafetyIdentifier,
+  openaiImageCostUsd,
+} from './openai-image.ts';
+import {
   buildGradePersistenceRecords,
   computeTryonGradingSummary,
+  getTryonGradePair,
   isTryonGradingAvailable,
   isTryonGradingKillSwitchOn,
   resolveTryonExecutionMode,
@@ -153,7 +160,7 @@ test('computeTryonGradingSummary computes accurate per-model rates, averages, co
     ['o3', { outputId: 'o3', newValue: { face: 'Off', clothes: 'Close', overall: 2, note: 'Wrong face', chosen: false }, createdAt: '2026-12-21T02:01:00Z' }],
   ]);
 
-  const summary = computeTryonGradingSummary({ sets, runsById, feedbackByOutputId });
+  const summary = computeTryonGradingSummary({ sets, runsById, feedbackByOutputId, pair: ['nb3', 'muse'] });
   assert.equal(summary.totalOutfitsGraded, 1);
   assert.equal(summary.totalImagesGraded, 3);
   const nb3 = summary.models.find((m) => m.modelKey === 'nb3')!;
@@ -172,29 +179,43 @@ test('computeTryonGradingSummary computes accurate per-model rates, averages, co
   assert.equal(summary.notes.length, 2);
 });
 
-test('kill switch, missing META_MODEL_API_KEY, and toggle off fall back to classic mode', () => {
+test('kill switch, missing pair keys, and toggle off fall back to classic mode', () => {
   assert.equal(isTryonGradingKillSwitchOn({} as unknown as NodeJS.ProcessEnv), false);
-  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1' } as unknown as NodeJS.ProcessEnv), false);
+  // Default pair is gpt,muse — requires both OPENAI_API_KEY and META_MODEL_API_KEY
+  assert.deepEqual(getTryonGradePair({} as unknown as NodeJS.ProcessEnv), ['gpt', 'muse']);
+  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv), false);
+  assert.equal(isTryonGradingAvailable({ TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key' } as unknown as NodeJS.ProcessEnv), false);
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: true,
-      env: { TRYON_BLIND_GRADING: '1' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'classic',
   );
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: false,
-      env: { TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'test-key' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'classic',
   );
   assert.equal(
     resolveTryonExecutionMode({
       userGradingEnabled: true,
-      env: { TRYON_BLIND_GRADING: '1', META_MODEL_API_KEY: 'test-key' } as unknown as NodeJS.ProcessEnv,
+      env: { TRYON_BLIND_GRADING: '1', OPENAI_API_KEY: 'oai-key', META_MODEL_API_KEY: 'meta-key' } as unknown as NodeJS.ProcessEnv,
     }),
     'grading',
+  );
+  // Switching back to nb3,muse still works with Gemini + Meta keys
+  assert.deepEqual(getTryonGradePair({ TRYON_GRADE_PAIR: 'nb3,muse' } as unknown as NodeJS.ProcessEnv), ['nb3', 'muse']);
+  assert.equal(
+    isTryonGradingAvailable({
+      TRYON_BLIND_GRADING: '1',
+      TRYON_GRADE_PAIR: 'nb3,muse',
+      META_MODEL_API_KEY: 'meta-key',
+      GOOGLE_GENERATIVE_AI_API_KEY: 'gem-key',
+    } as unknown as NodeJS.ProcessEnv),
+    true,
   );
 });
 
@@ -218,35 +239,172 @@ test('pricing, Muse 10-image cap, and shared position wording', () => {
   assert.equal(pos, 'Image 1 to 3: the person. Image 4: garment 1. Image 5: garment 2.');
 });
 
-test('each model gets the complete layer plan exactly once',()=>{
- const base={layerLabel:'Base' as const,items:['shirt','pants']},warm={layerLabel:'Warm' as const,items:['shirt','pants','coat']};
- assert.deepEqual(gradingSlots([base,warm]).map(s=>[s.modelKey,s.spec.layerLabel,s.spec.items]),[
-  ['nb3','Base',base.items],['muse','Base',base.items],['nb3','Warm',warm.items],['muse','Warm',warm.items],
- ]);
- assert.equal(gradingSlots([base]).length,2);
+test('each model gets the complete layer plan exactly once for active pair', () => {
+  const base = { layerLabel: 'Base' as const, items: ['shirt', 'pants'] };
+  const warm = { layerLabel: 'Warm' as const, items: ['shirt', 'pants', 'coat'] };
+  assert.deepEqual(gradingSlots([base, warm], ['gpt', 'muse']).map((s) => [s.modelKey, s.provider, s.spec.layerLabel]), [
+    ['gpt', 'openai', 'Base'],
+    ['muse', 'meta', 'Base'],
+    ['gpt', 'openai', 'Warm'],
+    ['muse', 'meta', 'Warm'],
+  ]);
+  assert.deepEqual(gradingSlots([base, warm], ['nb3', 'muse']).map((s) => [s.modelKey, s.provider, s.spec.layerLabel]), [
+    ['nb3', 'gemini', 'Base'],
+    ['muse', 'meta', 'Base'],
+    ['nb3', 'gemini', 'Warm'],
+    ['muse', 'meta', 'Warm'],
+  ]);
+  assert.equal(gradingSlots([base], ['gpt', 'muse']).length, 2);
 });
-test('layered grading selects one per layer, preserves blind labels, and publishes a full set',()=>{
- const candidates:StoredGradingCandidate[]=[
-  {label:'A',modelKey:'nb3',layer:'Base',compositionDigest:'digest',outputId:'oa',mediaAssetId:'ma',runId:'ra'},
-  {label:'B',modelKey:'muse',layer:'Warm',compositionDigest:'digest',outputId:'ob',mediaAssetId:'mb',runId:'rb'},
-  {label:'C',modelKey:'muse',layer:'Base',compositionDigest:'digest',outputId:'oc',mediaAssetId:'mc',runId:'rc'},
-  {label:'D',modelKey:'nb3',layer:'Warm',compositionDigest:'digest',outputId:'od',mediaAssetId:'md',runId:'rd',failed:true},
- ];
- const grades=candidates.map(c=>({label:c.label,face:c.failed?null:'Match',clothes:c.failed?null:'Match',overall:c.failed?null:4,chosen:['B','C'].includes(c.label)}));
- const result=validateGradesSubmission(grades,candidates);
- assert.ok(result.ok);
- assert.deepEqual(result.winners.map(c=>c.label),['B','C']);
- assert.deepEqual(publishableGradingWinners(result.winners,true,'digest').map(c=>c.mediaAssetId),['mb','mc']);
- assert.deepEqual(publishableGradingWinners(result.winners,true,'changed'),[]);
- assert.deepEqual(publishableGradingWinners([result.winner],true,'digest'),[]);
- assert.equal(validateGradesSubmission(grades.map(g=>({...g,chosen:g.label==='B'})),candidates).ok,false);
- const client=toClientOpenGradingSet({id:'s',status:'open',outfitId:'o',candidates,createdAt:''});
- assert.equal(client.candidates[0].layer,'Base');
- assert.doesNotMatch(JSON.stringify(client),/modelKey|nb3|muse|compositionDigest/);
+
+test('OpenAI image provider builds request, omits input_fidelity, parses b64_json, computes usage cost, and retries only 5xx', async () => {
+  const images = [
+    { role: 'reference' as const, label: 'ref 1', mimeType: 'image/png', data: 'REF1' },
+    { role: 'reference' as const, label: 'ref 2', mimeType: 'image/png', data: 'REF2' },
+    { role: 'garment' as const, label: 'navy shirt', mimeType: 'image/jpeg', data: 'SHIRT' },
+  ];
+  const sid = hashSafetyIdentifier('hh-synthetic-123');
+  assert.equal(sid.length, 64);
+
+  const body = buildOpenAiImageEditBody({
+    model: 'gpt-image-2.6-sunburst',
+    prompt: `${formatTryonPositionLine(images)}\n\nDress person.`,
+    images,
+    quality: 'medium',
+    safetyIdentifier: sid,
+  });
+  assert.equal(body.model, 'gpt-image-2.6-sunburst');
+  assert.equal(body.size, '1024x1536');
+  assert.equal(body.quality, 'medium');
+  assert.equal(body.output_format, 'png');
+  assert.equal(body.n, 1);
+  assert.equal(body.safety_identifier, sid);
+  assert.equal('input_fidelity' in body, false);
+  assert.equal(body.images.length, 3);
+  assert.equal(body.images[2].image_url, 'data:image/jpeg;base64,SHIRT');
+  assert.match(body.prompt, /Image 1 to 2: the person\. Image 3: navy shirt\./);
+
+  // Pricing: $5/1M text in, $8/1M image in, $30/1M image out
+  const cost = openaiImageCostUsd({
+    input_tokens_details: { text_tokens: 1000, image_tokens: 5000 },
+    output_tokens: 1000,
+  });
+  // 0.005 + 0.040 + 0.030 = 0.075
+  assert.equal(cost, 0.075);
+
+  let calls = 0;
+  const mockFetch = (async () => {
+    calls += 1;
+    if (calls === 1) return new Response('server error', { status: 502 });
+    return new Response(
+      JSON.stringify({
+        data: [{ b64_json: Buffer.from('fake-png-bytes').toString('base64') }],
+        usage: { input_tokens: 6000, input_tokens_details: { text_tokens: 1000, image_tokens: 5000 }, output_tokens: 1000 },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as unknown as typeof fetch;
+
+  const res = await generateOpenAiImageEdit({
+    prompt: body.prompt,
+    images,
+    apiKey: 'test-key',
+    fetchImpl: mockFetch,
+  });
+  assert.equal(calls, 2);
+  assert.equal(res.imageBuffer.toString('utf8'), 'fake-png-bytes');
+  assert.equal(res.costUsd, 0.075);
+
+  // 400 must NOT retry
+  let badCalls = 0;
+  await assert.rejects(
+    generateOpenAiImageEdit({
+      prompt: body.prompt,
+      images,
+      apiKey: 'test-key',
+      fetchImpl: (async () => {
+        badCalls += 1;
+        return new Response('content policy violation', { status: 400 });
+      }) as unknown as typeof fetch,
+    }),
+  );
+  assert.equal(badCalls, 1);
 });
-test('legacy warm-only sets save grades without publishing incomplete gallery',()=>{
- const candidate:StoredGradingCandidate={label:'A',modelKey:'nb3',outputId:'o',mediaAssetId:'m',runId:'r'};
- const check=validateGradesSubmission([{label:'A',face:'Match',clothes:'Close',overall:4,chosen:true}],[candidate]);
- assert.ok(check.ok);
- assert.deepEqual(publishableGradingWinners(check.winners,true,'digest'),[]);
+
+test('summary splits current gpt,muse pair from earlier nb3,muse test without mixing Muse rows', () => {
+  const sets: StoredGradingSet[] = [
+    {
+      id: 'old-1',
+      outfitId: 'out-old',
+      status: 'graded',
+      createdAt: '2026-12-20T01:00:00Z',
+      gradedAt: '2026-12-20T02:00:00Z',
+      candidates: [
+        { label: 'A', outputId: 'o1', mediaAssetId: 'm1', runId: 'r1', modelKey: 'nb3', grade: { label: 'A', face: 'Off', clothes: 'Close', overall: 2, chosen: false } },
+        { label: 'B', outputId: 'o2', mediaAssetId: 'm2', runId: 'r2', modelKey: 'muse', grade: { label: 'B', face: 'Match', clothes: 'Match', overall: 5, chosen: true } },
+      ],
+    },
+    {
+      id: 'new-1',
+      outfitId: 'out-new',
+      status: 'graded',
+      createdAt: '2026-12-21T01:00:00Z',
+      gradedAt: '2026-12-21T02:00:00Z',
+      candidates: [
+        { label: 'A', outputId: 'o3', mediaAssetId: 'm3', runId: 'r3', modelKey: 'gpt', grade: { label: 'A', face: 'Match', clothes: 'Match', overall: 5, chosen: true } },
+        { label: 'B', outputId: 'o4', mediaAssetId: 'm4', runId: 'r4', modelKey: 'muse', grade: { label: 'B', face: 'Close', clothes: 'Match', overall: 4, chosen: false } },
+      ],
+    },
+  ];
+  const runsById = new Map([
+    ['r1', { id: 'r1', costUsd: 0.04, latencyMs: 4000, status: 'ok' }],
+    ['r2', { id: 'r2', costUsd: 0.01, latencyMs: 3000, status: 'ok' }],
+    ['r3', { id: 'r3', costUsd: 0.08, latencyMs: 9000, status: 'ok' }],
+    ['r4', { id: 'r4', costUsd: 0.01, latencyMs: 3000, status: 'ok' }],
+  ]);
+
+  const summary = computeTryonGradingSummary({
+    sets,
+    runsById,
+    feedbackByOutputId: new Map(),
+    pair: ['gpt', 'muse'],
+  });
+  assert.equal(summary.current.pair, 'gpt,muse');
+  assert.equal(summary.current.totalOutfitsGraded, 1);
+  assert.equal(summary.current.models.find((m) => m.modelKey === 'gpt')?.pickedAsBestRate, 100);
+  // Muse's row in current counts ONLY sets graded against GPT (0 wins, 1 set)
+  assert.equal(summary.current.models.find((m) => m.modelKey === 'muse')?.setsGraded, 1);
+  assert.equal(summary.current.models.find((m) => m.modelKey === 'muse')?.pickedAsBestRate, 0);
+
+  assert.equal(summary.earlier.length, 1);
+  assert.equal(summary.earlier[0].pair, 'nb3,muse');
+  assert.equal(summary.earlier[0].title, 'Nano Banana 3 vs Muse Image 2');
+  assert.equal(summary.earlier[0].models.find((m) => m.modelKey === 'muse')?.pickedAsBestRate, 100);
+});
+
+test('layered grading selects one per layer, preserves blind labels, and publishes a full set', () => {
+  const candidates: StoredGradingCandidate[] = [
+    { label: 'A', modelKey: 'gpt', layer: 'Base', compositionDigest: 'digest', outputId: 'oa', mediaAssetId: 'ma', runId: 'ra' },
+    { label: 'B', modelKey: 'muse', layer: 'Warm', compositionDigest: 'digest', outputId: 'ob', mediaAssetId: 'mb', runId: 'rb' },
+    { label: 'C', modelKey: 'muse', layer: 'Base', compositionDigest: 'digest', outputId: 'oc', mediaAssetId: 'mc', runId: 'rc' },
+    { label: 'D', modelKey: 'gpt', layer: 'Warm', compositionDigest: 'digest', outputId: 'od', mediaAssetId: 'md', runId: 'rd', failed: true },
+  ];
+  const grades = candidates.map((c) => ({ label: c.label, face: c.failed ? null : 'Match', clothes: c.failed ? null : 'Match', overall: c.failed ? null : 4, chosen: ['B', 'C'].includes(c.label) }));
+  const result = validateGradesSubmission(grades, candidates);
+  assert.ok(result.ok);
+  assert.deepEqual(result.winners.map((c) => c.label), ['B', 'C']);
+  assert.deepEqual(publishableGradingWinners(result.winners, true, 'digest').map((c) => c.mediaAssetId), ['mb', 'mc']);
+  assert.deepEqual(publishableGradingWinners(result.winners, true, 'changed'), []);
+  assert.deepEqual(publishableGradingWinners([result.winner], true, 'digest'), []);
+  assert.equal(validateGradesSubmission(grades.map((g) => ({ ...g, chosen: g.label === 'B' })), candidates).ok, false);
+  const client = toClientOpenGradingSet({ id: 's', status: 'open', outfitId: 'o', candidates, createdAt: '' });
+  assert.equal(client.candidates[0].layer, 'Base');
+  assert.doesNotMatch(JSON.stringify(client), /modelKey|nb3|muse|gpt|openai|compositionDigest/i);
+});
+
+test('legacy warm-only sets save grades without publishing incomplete gallery', () => {
+  const candidate: StoredGradingCandidate = { label: 'A', modelKey: 'nb3', outputId: 'o', mediaAssetId: 'm', runId: 'r' };
+  const check = validateGradesSubmission([{ label: 'A', face: 'Match', clothes: 'Close', overall: 4, chosen: true }], [candidate]);
+  assert.ok(check.ok);
+  assert.deepEqual(publishableGradingWinners(check.winners, true, 'digest'), []);
 });

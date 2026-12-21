@@ -6,6 +6,7 @@ import { aiRuns, feedbackEvents, tryonGradingSets } from '@/db/schema';
 import {
   computeTryonGradingSummary,
   getTryonGradeModels,
+  getTryonGradePair,
   isTryonGradingKillSwitchOn,
   type StoredGradingCandidate,
   type SummaryFeedbackRow,
@@ -17,7 +18,16 @@ export async function GET() {
   const session = await requireAppSession();
   if (!session) return unauthorized();
   if (!isTryonGradingKillSwitchOn()) {
-    return NextResponse.json({ ok: true, enabled: false, totalOutfitsGraded: 0, totalImagesGraded: 0, models: [], notes: [] });
+    return NextResponse.json({
+      ok: true,
+      enabled: false,
+      totalOutfitsGraded: 0,
+      totalImagesGraded: 0,
+      models: [],
+      notes: [],
+      current: null,
+      earlier: [],
+    });
   }
 
   const userId = session.members[0]?.id ?? '';
@@ -94,6 +104,7 @@ export async function GET() {
     runsById,
     feedbackByOutputId,
     models: getTryonGradeModels(),
+    pair: getTryonGradePair(),
   });
 
   return NextResponse.json({ ok: true, enabled: true, ...summary });

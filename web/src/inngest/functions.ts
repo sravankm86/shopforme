@@ -22,6 +22,7 @@ import {
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
+import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
   getTryonGradeModels,
   shuffleAndLabelCandidates,
@@ -2463,6 +2464,7 @@ export const generateTryonJob = inngest.createFunction(
                   parts: slot.provider === 'gemini' ? builtTryon.parts : undefined,
                   images: orderedImages,
                   apiKey: slot.provider === 'gemini' ? apiKey : undefined,
+                  safetyIdentifier: slot.provider === 'openai' ? hashSafetyIdentifier(householdId) : undefined,
                 });
                 const ext = candidate.mimeType.includes('jpeg')
                   ? 'jpg'
