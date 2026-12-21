@@ -121,10 +121,16 @@ export function OutfitCard({
   // A set or one-piece outfit is a single composition, not half of a two-column grid.
   const singlePieceCollage = outfit.items.length === 1 && collagePieces.length === 1;
 
-  const tryonSlides = outfit.media.filter(m=>!m.isGenerated || m.id===outfit.verifiedTryonId);
-  const historicalSlides = outfit.media.filter(m=>m.isGenerated && m.id!==outfit.verifiedTryonId);
-  const regenerating = ['queued','running','delayed'].includes(outfit.tryonTaskStatus??'');
-  const totalSlides = tryonSlides.length + historicalSlides.length + 1;
+  const userPhotos = outfit.media.filter((m) => !m.isGenerated);
+  const generatedPhotos = outfit.media.filter((m) => m.isGenerated);
+  const latestTryon =
+    (outfit.verifiedTryonId ? generatedPhotos.find((m) => m.id === outfit.verifiedTryonId) : undefined) ??
+    generatedPhotos.find((m) => m.isPrimary) ??
+    generatedPhotos[generatedPhotos.length - 1] ??
+    null;
+  const tryonSlides = latestTryon ? [...userPhotos, latestTryon] : userPhotos;
+  const regenerating = ['queued', 'running', 'delayed'].includes(outfit.tryonTaskStatus ?? '');
+  const totalSlides = tryonSlides.length + 1;
   const showingCollage = slide === tryonSlides.length;
 
   const shortSummary = collagePieces
@@ -195,7 +201,11 @@ export function OutfitCard({
                 className="h-full w-full object-contain"
               />
               <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                {m.isGenerated ? "AI try-on" : "Photo"}
+                {!m.isGenerated
+                  ? 'Photo'
+                  : m.id === outfit.staleTryonId
+                    ? 'Outdated AI image'
+                    : 'AI try-on'}
               </span></>)}
             </div>
           ))}
@@ -243,11 +253,6 @@ export function OutfitCard({
               </div>
             )}</>)}
           </div>
-          {historicalSlides.map(m=><div key={m.id} className="look-photo relative w-full shrink-0 snap-center overflow-hidden bg-[var(--surface)]">
-            {wrapMedia(<>
-            <img src={mediaUrl(m.id)} alt="Historical AI try-on" loading="lazy" className="h-full w-full object-contain"/>
-            <span className="absolute left-3 top-3 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white">{m.id===outfit.staleTryonId?'Outdated AI image':'Unverified AI image'}</span></>)}
-          </div>)}
         </div>
 
         {regenerating && <div role="status" className="pointer-events-none absolute bottom-9 left-2 right-2 rounded-xl bg-black/75 px-3 py-2 text-xs font-semibold text-white flex items-center gap-2">{outfit.tryonTaskStatus!=='delayed'&&<span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"/>}{outfit.tryonTaskStatus==='delayed'?'Try-on delayed · check Activity':outfit.tryonTaskStatus==='queued'?'Try-on regeneration queued':'Regenerating AI try-on…'}</div>}

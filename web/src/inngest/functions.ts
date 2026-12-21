@@ -1371,6 +1371,20 @@ export const generateTryonJob = inngest.createFunction(
         const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${Date.now()}.${ext}`;
         await putObjectBuffer(objectKey, Buffer.from(imgPart.inlineData.data, 'base64'), mimeType);
 
+        // Demote previous generated try-ons so only the latest try-on is primary in UX
+        // (historical assets stay in DB/R2 privately for fix-chain provenance and evals).
+        await db
+          .update(mediaAssets)
+          .set({ isPrimary: false })
+          .where(
+            and(
+              eq(mediaAssets.householdId, householdId),
+              eq(mediaAssets.entityType, 'outfit_tryon'),
+              eq(mediaAssets.entityId, outfitId),
+              eq(mediaAssets.isGenerated, true),
+            ),
+          );
+
         // Insert media asset and update ONLY try-on signature/generator (preserving Locked composition!)
         const [asset] = await db
           .insert(mediaAssets)

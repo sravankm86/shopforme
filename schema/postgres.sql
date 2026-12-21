@@ -355,6 +355,12 @@ SELECT
       JOIN items i ON i.id = oi.item_id
       WHERE oi.outfit_id = o.id AND i.stage = 'watchlist'
     )
+    AND NOT EXISTS (
+      SELECT 1 FROM outfit_items oi
+      JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id
+        AND (i.stage = 'archived' OR i.is_rejected OR i.status NOT IN ('Kept', 'Unconfirmed'))
+    )
   ) AS is_live
 FROM outfits o;
 

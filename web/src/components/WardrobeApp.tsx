@@ -183,6 +183,8 @@ export function WardrobeApp({ onSignOut }: { onSignOut: () => void }) {
     return list.filter((o) => {
       // Section B: looks containing any watchlist item appear ONLY in that watchlist item's detail view
       if (o.isTentative) return false;
+      // Returned / retired / broken outfits are never valid and must not appear on the Outfits page
+      if (o.isRetired || o.isBroken) return false;
       if (scenarioFilter !== 'all' && o.scenarioId !== scenarioFilter) return false;
       if (!outfitMatchesWeather(o, itemById, weatherFilter)) return false;
       if (accuracyOnly && !outfitAccuracyFlags(o, itemById).length) return false;

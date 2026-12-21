@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
       })
       .from(mediaAssets)
       .where(eq(mediaAssets.householdId, hhId))
-      .orderBy(asc(mediaAssets.sortOrder)),
+      .orderBy(asc(mediaAssets.sortOrder), desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt)),
   ]);
 
   const sharedItemIds = new Set(sharedOwnerRows.map((r) => r.itemId));

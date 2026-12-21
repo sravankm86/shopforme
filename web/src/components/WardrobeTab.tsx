@@ -12,10 +12,10 @@ import {
 } from './format';
 import { ItemDetailsEditor, ItemPhotoGallery } from './ItemDetailsEditor';
 import { OutfitGallery } from './OutfitGallery';
-import { ScenarioIcon, ThumbsDownIcon, UndoIcon, PencilIcon, MessageIcon, CheckIcon, ChevronRightIcon } from './Icons';
+import { ScenarioIcon, ThumbsDownIcon, UndoIcon, PencilIcon, MessageIcon, CheckIcon, ChevronRightIcon, FilterIcon } from './Icons';
 import { CardActionBar, CardIconAction, CardMore } from './CardActions';
 import { wardrobeBucket, wardrobeReviewReasons, type WardrobeBucket } from './ui-model';
-import { RejectionSheet } from './Sheets';
+import { RejectionSheet, SheetShell } from './Sheets';
 import {
   GARMENT_CATEGORIES,
   GARMENT_LAYERS,
@@ -70,6 +70,7 @@ export function WardrobeTab({
   const [scenarioFilter, setScenarioFilter] = useState('all');
   const [weatherFilter, setWeatherFilter] = useState('all');
   const [usageFilter, setUsageFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
   const pieceViews=useRef(new Map<string,{tab:'outfits'|'details';showOther:boolean}>());
   const [editingRequest,setEditingRequest]=useState<{id:string;notes:number}|null>(null);
   const [rejectingPiece,setRejectingPiece]=useState<ItemRecord|null>(null);
@@ -148,63 +149,184 @@ export function WardrobeTab({
     );
   }
 
+  const filtersChanged =
+    statusFilter !== 'owned' ||
+    reviewFilter !== 'all' ||
+    categoryFilter !== 'All' ||
+    scenarioFilter !== 'all' ||
+    weatherFilter !== 'all' ||
+    usageFilter !== 'all';
+
   return (
     <div className="space-y-3.5">
-      {/* Search & Add Row */}
+      {/* Search & Filters Toolbar (consistent with Outfits page) */}
       <div className="flex items-center gap-2">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search wardrobe" placeholder="Search wardrobe…"
+          aria-label="Search wardrobe"
+          placeholder="Search wardrobe…"
           className="h-11 flex-1 rounded-2xl border border-[var(--border)] bg-white px-4 text-sm outline-none focus:border-[var(--ink)] dark:border-[var(--border)] dark:bg-[var(--bg)] dark:focus:border-white"
         />
-
-      </div>
-
-      <div className="toolbar">
-        {([['owned','Owned'],['ordered','Ordered'],['review','Unconfirmed'],['archived','Archived']] as const).map(([val,label])=><button key={val} type="button" className="ui-chip" aria-pressed={statusFilter===val} onClick={()=>setStatusFilter(val)}>{label} · {wardrobeItems.filter(i=>wardrobeBucket(i)===val).length}</button>)}
-      </div>
-
-      <div className="toolbar">
-        <button type="button" className="ui-chip" aria-pressed={statusFilter==='attention'} onClick={()=>{setStatusFilter('attention');setReviewFilter('all')}}>Needs attention · {wardrobeItems.filter(i=>wardrobeReviewReasons(i).length).length}</button>
-        {statusFilter==='attention'&&<select className="ui-button" aria-label="Review issue" value={reviewFilter} onChange={e=>setReviewFilter(e.target.value)}><option value="all">All issues</option>{['Missing photo','Missing details','Untagged','Unconfirmed'].map(r=><option key={r} value={r}>{r} · {wardrobeItems.filter(i=>wardrobeReviewReasons(i).includes(r)).length}</option>)}</select>}
-      </div>
-
-      {/* Category Filter Pills */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         <button
           type="button"
-          onClick={() => setCategoryFilter('All')}
-          className={`h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold ${
-            categoryFilter === 'All'
-              ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-              : 'border border-[var(--border)] bg-white dark:border-[var(--border)] dark:bg-[var(--bg)]'
-          }`}
+          className="ui-button shrink-0"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(true)}
         >
-          All
+          <FilterIcon size={16} />
+          Filters{filtersChanged ? ' •' : ''}
         </button>
-        {GARMENT_CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoryFilter(cat)}
-            className={`h-9 shrink-0 rounded-full px-3 text-xs font-medium ${
-              categoryFilter === cat
-                ? 'bg-[var(--ink)] text-white dark:bg-white dark:text-[var(--bg)]'
-                : 'border border-[var(--border)] bg-white dark:border-[var(--border)] dark:bg-[var(--bg)]'
-            }`}
-          >
-            {categoryGlyph(cat)} {cat}
-          </button>
-        ))}
       </div>
 
-      <div className="toolbar">
-        <select aria-label="Occasion" className="ui-button" value={scenarioFilter} onChange={e=>setScenarioFilter(e.target.value)}><option value="all">All occasions</option><option value="untagged">Untagged</option>{scenarios.filter(s=>s.isActive).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <select aria-label="Weather" className="ui-button" value={weatherFilter} onChange={e=>setWeatherFilter(e.target.value)}><option value="all">All weather</option><option>Hot</option><option>Cold</option></select>
-        <select aria-label="Outfit usage" className="ui-button" value={usageFilter} onChange={e=>setUsageFilter(e.target.value)}><option value="all">All usage</option><option value="unused">No active outfits</option><option value="used">Used in outfits</option></select>
-        <button type="button" className="text-xs underline" onClick={()=>{setSearch('');setCategoryFilter('All');setScenarioFilter('all');setWeatherFilter('all');setUsageFilter('all');setReviewFilter('all')}}>Clear filters</button>
-      </div>
+      {showFilters && (
+        <SheetShell title="Filters" onClose={() => setShowFilters(false)}>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[var(--muted)]">Status</p>
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  ['owned', 'Owned'],
+                  ['ordered', 'Ordered'],
+                  ['review', 'Unconfirmed'],
+                  ['archived', 'Archived'],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="ui-chip"
+                    aria-pressed={statusFilter === val}
+                    onClick={() => setStatusFilter(val)}
+                  >
+                    {label} · {wardrobeItems.filter((i) => wardrobeBucket(i) === val).length}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="ui-chip"
+                  aria-pressed={statusFilter === 'attention'}
+                  onClick={() => {
+                    setStatusFilter('attention');
+                    setReviewFilter('all');
+                  }}
+                >
+                  Needs attention · {wardrobeItems.filter((i) => wardrobeReviewReasons(i).length).length}
+                </button>
+              </div>
+              {statusFilter === 'attention' && (
+                <select
+                  className="ui-button w-full"
+                  aria-label="Review issue"
+                  value={reviewFilter}
+                  onChange={(e) => setReviewFilter(e.target.value)}
+                >
+                  <option value="all">All issues</option>
+                  {['Missing photo', 'Missing details', 'Untagged', 'Unconfirmed'].map((r) => (
+                    <option key={r} value={r}>
+                      {r} · {wardrobeItems.filter((i) => wardrobeReviewReasons(i).includes(r)).length}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[var(--muted)]">Category</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  className="ui-chip"
+                  aria-pressed={categoryFilter === 'All'}
+                  onClick={() => setCategoryFilter('All')}
+                >
+                  All
+                </button>
+                {GARMENT_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className="ui-chip"
+                    aria-pressed={categoryFilter === cat}
+                    onClick={() => setCategoryFilter(cat)}
+                  >
+                    {categoryGlyph(cat)} {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <label className="space-y-1 text-xs font-semibold text-[var(--muted)]">
+                Occasion
+                <select
+                  aria-label="Occasion"
+                  className="ui-button w-full"
+                  value={scenarioFilter}
+                  onChange={(e) => setScenarioFilter(e.target.value)}
+                >
+                  <option value="all">All occasions</option>
+                  <option value="untagged">Untagged</option>
+                  {scenarios.filter((s) => s.isActive).map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs font-semibold text-[var(--muted)]">
+                Weather
+                <select
+                  aria-label="Weather"
+                  className="ui-button w-full"
+                  value={weatherFilter}
+                  onChange={(e) => setWeatherFilter(e.target.value)}
+                >
+                  <option value="all">All weather</option>
+                  <option value="Hot">Hot</option>
+                  <option value="Cold">Cold</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs font-semibold text-[var(--muted)]">
+                Outfit usage
+                <select
+                  aria-label="Outfit usage"
+                  className="ui-button w-full"
+                  value={usageFilter}
+                  onChange={(e) => setUsageFilter(e.target.value)}
+                >
+                  <option value="all">All usage</option>
+                  <option value="unused">No active outfits</option>
+                  <option value="used">Used in outfits</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                className="text-xs underline"
+                onClick={() => {
+                  setStatusFilter('owned');
+                  setCategoryFilter('All');
+                  setScenarioFilter('all');
+                  setWeatherFilter('all');
+                  setUsageFilter('all');
+                  setReviewFilter('all');
+                }}
+              >
+                Clear filters
+              </button>
+              <button
+                type="button"
+                className="ui-button ui-primary"
+                onClick={() => setShowFilters(false)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </SheetShell>
+      )}
       {pieceNotice&&<p role="status" className="text-sm text-[var(--muted)]">{pieceNotice}</p>}
       {pieceError&&<p role="alert" className="text-sm text-[var(--caution)]">{pieceError.message}</p>}
       <p className="text-sm text-[var(--muted)]">{visible.length} {visible.length===1?'piece':'pieces'}</p>

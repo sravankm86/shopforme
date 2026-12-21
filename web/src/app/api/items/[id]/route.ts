@@ -187,23 +187,41 @@ export async function PATCH(
     existing.stage === 'watchlist' &&
     (nextUpdate.decision === 'Passed' ||
       (patch.isRejected === true && existing.decision !== 'Passed'));
-  if (becamePassed) {
+  // Returned item lifecycle rule: ALL linked outfits become retired/invalid everywhere
+  // (including previously locked outfits), so they never appear or count toward caps.
+  const becameReturned =
+    (patch.status === 'Returned' && existing.status !== 'Returned') ||
+    (nextUpdate.status === 'Returned' && existing.status !== 'Returned');
+
+  if (becamePassed || becameReturned) {
     const linkedEdges = await db
       .select({ outfitId: outfitItems.outfitId })
       .from(outfitItems)
       .where(eq(outfitItems.itemId, id));
     const linkedIds = [...new Set(linkedEdges.map((e) => e.outfitId))];
     if (linkedIds.length) {
-      await db
-        .update(outfits)
-        .set({ isRetired: true, updatedAt: new Date() })
-        .where(
-          and(
-            eq(outfits.householdId, session.householdId),
-            inArray(outfits.id, linkedIds),
-            eq(outfits.isLocked, false),
-          ),
-        );
+      if (becameReturned) {
+        await db
+          .update(outfits)
+          .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(outfits.householdId, session.householdId),
+              inArray(outfits.id, linkedIds),
+            ),
+          );
+      } else {
+        await db
+          .update(outfits)
+          .set({ isRetired: true, updatedAt: new Date() })
+          .where(
+            and(
+              eq(outfits.householdId, session.householdId),
+              inArray(outfits.id, linkedIds),
+              eq(outfits.isLocked, false),
+            ),
+          );
+      }
     }
   }
 

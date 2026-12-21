@@ -70,8 +70,26 @@ Every live or tentative outfit must satisfy all rules in [`rules.md`](rules.md):
 ## 5. Derived Concepts & Lifecycles
 
 - **Tentative (watchlist) look:** Any outfit linked to ≥1 `Item` with `stage = 'watchlist'`. Buying that item updates `items.stage` (`watchlist` → `ordered` or `owned`) in place — every locked outfit graduates automatically into live Outfits with zero record copying. *(In Airtable v4.25, this transition uses `model/watchlist.md`'s two-table purchase transfer.)*
-- **Live look:** `NOT is_rejected AND NOT is_retired AND NOT is_tentative`.
-- **Broken look:** Links any `Item` that is `archived`, `is_rejected`, or leaves `Kept` (e.g., `Out of style`, `Returned`, `Worn out`). Preserve history; never restyle that item into new looks.
-- **Piece usage:** Count of distinct live outfit IDs per user referencing an `Item` across all roles (`base`/`warm`/`insulation` counted once per outfit).
-- **Rejection boundaries:** Rejecting an outfit never rejects its items; rejecting an item never rejects or unlocks an outfit. Only explicit user judgment sets or clears rejection feedback (`model/taxonomy.md` §10).
+- **Live look:** `NOT is_rejected AND NOT is_retired AND NOT is_tentative AND NOT is_broken`.
+- **Broken look:** Links any `Item` that is `archived`, `is_rejected`, or leaves `('Kept', 'Unconfirmed')` (e.g., `Out of style`, `Returned`, `Worn out`, `Outgrown`, `Passed on`). Never treated as valid/live, never shown on the Outfits page, and never counted toward repeat caps or scenario targets.
+- **Piece usage:** Count of distinct live outfit IDs per user referencing an `Item` across all roles (`base`/`warm` counted once per outfit; `insulation` is retired).
+- **Rejection boundaries:** Rejecting an outfit never rejects its items; rejecting an item marks linked outfits `is_broken` (invalidating them from live styling) without deleting history. Only explicit user judgment sets or clears rejection feedback (`model/taxonomy.md` §10).
 - **Allowed vs forbidden inference:** Agents may propose/derive `layer` (from category), `short_name`, collage crop/cutout, `insights`, and watchlist candidates. Agents must **never** infer as fact: `weather_mode` from a photo, size/fit, kept-vs-returned status, or hard `Policy(kind IN ('must','limit'))` from taste.
+
+---
+
+## 6. Item Lifecycle & Downstream Impact on Derivative Artifacts
+
+Every transition on an `Item` propagates deterministically to its derivative artifacts so invalid looks or stale AI outputs never leak into active UX or planning:
+
+| Item Transition | `items` state | Linked `Outfits` | `MediaAsset` (`outfit_tryon`) | `Insights` / `AI Telemetry` |
+| --- | --- | --- | --- | --- |
+| **Enter watchlist** | `stage = 'watchlist'` | Tentative looks only (shown solely inside that watchlist item's detail view; excluded from main Outfits list, wardrobe piece detail, and repeat caps) | Optional tentative try-on | Auto-runs `judge_watchlist` (idempotent per item + judged-field hash); always generates 2 best looks |
+| **Watchlist → Purchased** | `stage IN ('ordered', 'owned')`, `was_watchlisted = true` | Tentative looks auto-graduate in place to live looks (shown everywhere and count toward caps) | Existing try-on stays valid if composition unchanged | Logs `bought` outcome on latest judgment |
+| **Watchlist → Passed** | `decision = 'Passed'`, `is_rejected = true` | Non-locked linked tentative looks marked `is_retired = true` | Hidden with retired outfit | Logs `passed` outcome on latest judgment |
+| **Owned/Ordered → Returned** | `status = 'Returned'`, `stage = 'archived'` | **All** linked outfits (including locked ones) marked `is_retired = true`, `is_locked = false`; excluded from Outfits page, Explore, repeat caps, and `v_outfits_classified.is_live` | Historical images retained in DB/R2 only; hidden from active UX | History preserved; item never restyled or recommended again |
+| **Owned → Retired / Outgrown / Worn out / Out of style** | `stage = 'archived'` and/or `is_rejected = true` | Marked `is_broken = true` dynamically (`is_live = false`); excluded from Outfits page, repeat caps, and new generations | Historical images retained; hidden from active UX | History preserved; `Insights` resolver links remain historical |
+| **Try-on Generated / Regenerated (Fix)** | Unchanged | Composition & `is_locked` preserved; `tryon_signature` updated to latest snapshot | Previous generated try-ons demoted to `is_primary = false`; **only the latest try-on** is shown in UX. Older images stay privately in DB/R2 for fix-chain provenance and evals | New `ai_runs` (`trigger = 'fix'` on repairs) + `ai_outputs` (`parent_output_id`, `attempt_number`) + `fix_requested` feedback event |
+| **Judged field edited on watchlist** | `price_cents`, `category`, `layer`, `color`, or `scenario_ids` changed | Previous judgment superseded; new looks linked on re-judge | Unchanged unless outfit composition changes | Triggers idempotent auto re-judge; editing notes/name does not re-judge |
+
+**Cross-page UX consistency rule:** Filters on collection pages (Outfits, Wardrobe, etc.) stay collapsed behind a single `Filters` button opening a filter sheet (with a `•` dot when active). Any exception requires explicit owner approval.
