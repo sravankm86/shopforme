@@ -220,11 +220,14 @@ WITH look_state AS (
 expanded AS (
   SELECT
     ls.*,
-    CASE
-      WHEN ls.is_rejected AND array_length(ls.rej_reasons, 1) > 0 THEN unnest(ls.rej_reasons)
-      ELSE NULL::text
-    END AS reason
+    u.reason
   FROM look_state ls
+  LEFT JOIN LATERAL unnest(
+    CASE
+      WHEN ls.is_rejected AND array_length(ls.rej_reasons, 1) > 0 THEN ls.rej_reasons
+      ELSE ARRAY[NULL::text]
+    END
+  ) AS u(reason) ON true
   WHERE ls.is_seen
 )
 SELECT
@@ -296,11 +299,14 @@ classified AS (
       WHEN j.recommendation = 'No buy' AND j.final_outcome IN ('bought', 'liked') THEN 'missed_buy'
       ELSE 'undecided'
     END AS outcome_class,
-    CASE
-      WHEN j.final_outcome = 'passed' AND array_length(j.pass_reasons, 1) > 0 THEN unnest(j.pass_reasons)
-      ELSE NULL::text
-    END AS reason
+    u.reason
   FROM judged j
+  LEFT JOIN LATERAL unnest(
+    CASE
+      WHEN j.final_outcome = 'passed' AND array_length(j.pass_reasons, 1) > 0 THEN j.pass_reasons
+      ELSE ARRAY[NULL::text]
+    END
+  ) AS u(reason) ON true
   WHERE j.is_seen
 )
 SELECT

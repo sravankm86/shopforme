@@ -68,6 +68,7 @@ LEFT JOIN ai_runs r ON r.id = o.run_id
 WHERE o.kind = 'tryon_image';
 
 -- 5. Updated v_metric_tryon (replaces redo_rate with fix metrics)
+DROP VIEW IF EXISTS v_metric_tryon;
 CREATE OR REPLACE VIEW v_metric_tryon AS
 WITH tryon_base AS (
   SELECT
