@@ -1,7 +1,7 @@
 // REMOVE WITH TRYON_BLIND_GRADING
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
-import { getDb, withTenantContext } from '@/db';
+import { withTenantContext } from '@/db';
 import {
   aiOutputs,
   aiRuns,
@@ -19,9 +19,10 @@ import {
   isTryonGradingKillSwitchOn,
   toClientOpenGradingSet,
   validateGradesSubmission,
+  publishableGradingWinners,
   type StoredGradingCandidate,
 } from '@/lib/ai/tryon-grading';
-import { signedTryonSet } from '@/lib/outfit-integrity';
+import { compositionDigest, signedTryonSet } from '@/lib/outfit-integrity';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 export async function GET(
@@ -39,7 +40,7 @@ export async function GET(
     tx
       .select()
       .from(tryonGradingSets)
-      .where(and(eq(tryonGradingSets.id, setId), eq(tryonGradingSets.householdId, session.householdId)))
+      .where(and(eq(tryonGradingSets.id, setId), eq(tryonGradingSets.householdId, session.householdId), inArray(tryonGradingSets.userId,session.members.filter(m=>m.isActive).map(m=>m.id))))
       .limit(1),
   );
   if (!set) return NextResponse.json({ error: 'Grading set not found' }, { status: 404 });
@@ -69,13 +70,12 @@ export async function POST(
 
   const { setId } = await context.params;
   const body = (await req.json().catch(() => null)) as { grades?: unknown } | null;
-  const db = getDb();
 
   const [set] = await withTenantContext(session.householdId, session.members[0]?.id ?? '', (tx) =>
     tx
       .select()
       .from(tryonGradingSets)
-      .where(and(eq(tryonGradingSets.id, setId), eq(tryonGradingSets.householdId, session.householdId)))
+      .where(and(eq(tryonGradingSets.id, setId), eq(tryonGradingSets.householdId, session.householdId), inArray(tryonGradingSets.userId,session.members.filter(m=>m.isActive).map(m=>m.id))))
       .limit(1),
   );
   if (!set) return NextResponse.json({ error: 'Grading set not found' }, { status: 404 });
@@ -85,28 +85,23 @@ export async function POST(
   const check = validateGradesSubmission(body?.grades, candidates);
   if (!check.ok) return badRequest(check.error);
 
-  const runIds = candidates.map((c) => c.runId).filter((x): x is string => Boolean(x));
-  const outputIds = candidates.map((c) => c.outputId).filter((x): x is string => Boolean(x));
-  const [runRows, outputRows, outfitRows, edgeRows] = await Promise.all([
-    runIds.length ? db.select().from(aiRuns).where(inArray(aiRuns.id, runIds)) : Promise.resolve([]),
-    outputIds.length ? db.select().from(aiOutputs).where(inArray(aiOutputs.id, outputIds)) : Promise.resolve([]),
-    db
-      .select()
-      .from(outfits)
-      .where(and(eq(outfits.id, set.outfitId), eq(outfits.householdId, session.householdId)))
-      .limit(1),
-    db.select().from(outfitItems).where(eq(outfitItems.outfitId, set.outfitId)),
-  ]);
-
-  const outfit = outfitRows[0];
-  if (!outfit) return NextResponse.json({ error: 'Outfit not found' }, { status: 404 });
-  const runsById = new Map(runRows.map((r) => [r.id, r]));
-  const outputsById = new Map(outputRows.map((o) => [o.id, o]));
-  const modelNames = getTryonGradeModels();
-  const hasWarmLayer = edgeRows.some((e) => e.role === 'warm');
-  const winnerMediaId = check.winner.mediaAssetId!;
-
-  await withTenantContext(session.householdId, set.userId, async (tx) => {
+  const winnerMediaId=check.winner.mediaAssetId!;
+  let published=false;
+  try{
+  await withTenantContext(session.householdId,set.userId,async tx=>{
+    const [lockedSet]=await tx.select().from(tryonGradingSets).where(and(eq(tryonGradingSets.id,set.id),eq(tryonGradingSets.householdId,session.householdId),eq(tryonGradingSets.userId,set.userId))).for('update');
+    if(!lockedSet||lockedSet.status!=='open')throw new Error('This grading set is already closed.');
+    const [outfit]=await tx.select().from(outfits).where(and(eq(outfits.id,set.outfitId),eq(outfits.householdId,session.householdId),eq(outfits.userId,set.userId))).for('update');
+    if(!outfit)throw new Error('Outfit not found.');
+    const edgeRows=await tx.select().from(outfitItems).where(eq(outfitItems.outfitId,set.outfitId));
+    const runIds=candidates.map(c=>c.runId).filter((x):x is string=>Boolean(x));
+    const outputIds=candidates.map(c=>c.outputId).filter((x):x is string=>Boolean(x));
+    const runRows=runIds.length?await tx.select().from(aiRuns).where(and(inArray(aiRuns.id,runIds),eq(aiRuns.householdId,session.householdId),eq(aiRuns.userId,set.userId))):[];
+    const outputRows=outputIds.length?await tx.select().from(aiOutputs).where(and(inArray(aiOutputs.id,outputIds),eq(aiOutputs.householdId,session.householdId),eq(aiOutputs.userId,set.userId),eq(aiOutputs.outfitId,set.outfitId))):[];
+    const runsById=new Map(runRows.map(r=>[r.id,r]));
+    const outputsById=new Map(outputRows.map(o=>[o.id,o]));
+    const modelNames=getTryonGradeModels();
+    const hasWarmLayer=edgeRows.some(e=>e.role==='warm');
     for (const grade of check.grades) {
       const candidate = candidates.find((c) => c.label === grade.label);
       if (!candidate || !candidate.outputId) continue;
@@ -183,39 +178,37 @@ export async function POST(
       });
     }
 
-    // Atomic gallery swap (same pattern as #42): hearted image becomes sole primary try-on.
-    await tx
-      .update(mediaAssets)
-      .set({ isPrimary: false })
-      .where(
-        and(
-          eq(mediaAssets.householdId, session.householdId),
-          eq(mediaAssets.entityType, 'outfit_tryon'),
-          eq(mediaAssets.entityId, set.outfitId),
-        ),
-      );
-    await tx
-      .update(mediaAssets)
-      .set({ isPrimary: true, sortOrder: hasWarmLayer ? 1 : 0 })
-      .where(and(eq(mediaAssets.id, winnerMediaId), eq(mediaAssets.householdId, session.householdId)));
-
-    const signature = signedTryonSet(edgeRows, outfit.notes, [winnerMediaId]);
-    await tx
-      .update(outfits)
-      .set({ tryonSignature: signature, updatedAt: new Date() })
-      .where(eq(outfits.id, set.outfitId));
+    // Save every grade even for old warm-only sets or partial failures. Only swap
+    // the gallery when the current composition has a complete, selected layer set.
+    const winners=publishableGradingWinners(check.winners,hasWarmLayer,compositionDigest(edgeRows,outfit.notes));
+    if(winners.length&&!outfit.isRejected&&!outfit.isRetired){
+      const ids=winners.map(w=>w.mediaAssetId!);
+      const assets=await tx.select({id:mediaAssets.id}).from(mediaAssets).where(and(inArray(mediaAssets.id,ids),eq(mediaAssets.householdId,session.householdId),eq(mediaAssets.entityType,'outfit_tryon'),eq(mediaAssets.entityId,set.outfitId)));
+      if(assets.length!==ids.length)throw new Error('Selected images are unavailable. Try again.');
+      await tx.update(mediaAssets).set({isPrimary:false}).where(and(eq(mediaAssets.householdId,session.householdId),eq(mediaAssets.entityType,'outfit_tryon'),eq(mediaAssets.entityId,set.outfitId)));
+      for(const [idx,winner] of winners.entries()){
+        await tx.update(mediaAssets).set({isPrimary:idx===0,sortOrder:winner.layer==='Warm'?1:0}).where(and(eq(mediaAssets.id,winner.mediaAssetId!),eq(mediaAssets.householdId,session.householdId),eq(mediaAssets.entityId,set.outfitId)));
+      }
+      await tx.update(outfits).set({tryonSignature:signedTryonSet(edgeRows,outfit.notes,ids),tryonGeneratedBy:winners.map(w=>modelNames[w.modelKey]).filter((m,i,a)=>a.indexOf(m)===i).join(' + '),updatedAt:new Date()}).where(eq(outfits.id,set.outfitId));
+      published=true;
+    }
 
     await tx
       .update(tryonGradingSets)
       .set({
         status: 'graded',
+        candidates:candidates.map(c=>({...c,grade:check.grades.find(g=>g.label===c.label)})),
         winnerMediaAssetId: winnerMediaId,
         gradedAt: new Date(),
       })
       .where(eq(tryonGradingSets.id, set.id));
   });
 
-  return NextResponse.json({ ok: true, winnerMediaAssetId: winnerMediaId });
+  }catch(err){
+    console.error('Try-on grades save failed',err instanceof Error?err.message:'Unknown error');
+    return NextResponse.json({error:'Could not save grades. Please retry. Your selections are unchanged.'}, {status:500});
+  }
+  return NextResponse.json({ok:true,winnerMediaAssetId:winnerMediaId,published});
 }
 
 export async function DELETE(

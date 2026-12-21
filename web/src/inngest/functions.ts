@@ -21,12 +21,12 @@ import {
 } from '@/db/schema';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
-import { generateTryonCandidate, type TryonProviderName } from '@/lib/ai/tryon-provider';
+import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
 import {
   getTryonGradeModels,
   shuffleAndLabelCandidates,
   type TryonExecutionMode,
-  type TryonModelKey,
+  gradingSlots,
 } from '@/lib/ai/tryon-grading';
 // REMOVE WITH OUTFIT_COMPARE_MODELS
 import {
@@ -2324,8 +2324,7 @@ export const generateTryonJob = inngest.createFunction(
 
         // REMOVE WITH TRYON_BLIND_GRADING
         if (effectiveTryonMode === 'grading') {
-          const gradeSpec =
-            layerSpecs.find((s) => s.sortOrder === (hasWarmLayer ? 1 : 0)) ?? layerSpecs[0];
+          const prepared=await Promise.all(layerSpecs.map(async gradeSpec=>{
           const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
           const seenPieceIds = new Set<string>();
           const specPieces: (typeof pieceRows)[number][] = [];
@@ -2381,7 +2380,7 @@ export const generateTryonJob = inngest.createFunction(
             .filter(Boolean)
             .join(', ');
           const layerNote = hasWarmLayer
-            ? `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
+            ? gradeSpec.layerLabel==='Base'?'\nShow only the BASE LAYER garments listed below; do not add a cardigan, jacket, warm or outer layer. Ignore outerwear in the person reference photos.':`\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
             : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
@@ -2444,22 +2443,22 @@ export const generateTryonJob = inngest.createFunction(
             tryonMode: 'grading' as const,
           };
 
-          const gradeModels = getTryonGradeModels();
-          const gradingSetId = crypto.randomUUID();
-          const slots: { provider: TryonProviderName; model: string; modelKey: TryonModelKey }[] = [
-            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
-            { provider: 'gemini', model: gradeModels.nb3, modelKey: 'nb3' },
-            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
-            { provider: 'meta', model: gradeModels.muse, modelKey: 'muse' },
-          ];
+          return {layerLabel:gradeSpec.layerLabel,sortOrder:gradeSpec.sortOrder,builtTryon,flatPrompt,orderedImages,baseInputSnapshot,primaryCategory,patternType};
+          }));
+          const gradeModels=getTryonGradeModels();
+          const gradingSetId=crypto.randomUUID();
+          const digest=compositionDigest(edges,outfit.notes);
+          const slots=gradingSlots(prepared);
 
           const settled = await Promise.allSettled(
             slots.map(async (slot) => {
+              const {layerLabel,builtTryon,flatPrompt,orderedImages,baseInputSnapshot,primaryCategory,patternType}=slot.spec;
+              const model=gradeModels[slot.modelKey];
               const t0 = Date.now();
               try {
                 const candidate = await generateTryonCandidate({
                   provider: slot.provider,
-                  model: slot.model,
+                  model: model,
                   prompt: flatPrompt,
                   parts: slot.provider === 'gemini' ? builtTryon.parts : undefined,
                   images: orderedImages,
@@ -2478,6 +2477,7 @@ export const generateTryonJob = inngest.createFunction(
                   await tx.insert(mediaAssets).values({
                     id: assetId,
                     householdId,
+                    userId,
                     entityType: 'outfit_tryon',
                     entityId: outfitId,
                     storageUrl: objectKey,
@@ -2496,7 +2496,7 @@ export const generateTryonJob = inngest.createFunction(
                   job: 'generate_tryon',
                   trigger,
                   promptVersion: builtTryon.version,
-                  model: slot.model,
+                  model: model,
                   usage: candidate.usage,
                   costUsd: candidate.costUsd,
                   latencyMs: candidate.latencyMs,
@@ -2520,12 +2520,12 @@ export const generateTryonJob = inngest.createFunction(
                     mediaAssetId: assetId,
                     objectKey,
                     gradingSetId,
-                    layer: gradeSpec.layerLabel,
+                    layer: layerLabel,
                   },
                   occasion: scRow?.name ?? null,
                   weather: outfitWeather,
                   category: primaryCategory,
-                  layer: gradeSpec.layerLabel,
+                  layer: layerLabel,
                   patternType,
                   priceBand: priceBand(maxTryonPriceCents),
                   attemptNumber,
@@ -2537,6 +2537,8 @@ export const generateTryonJob = inngest.createFunction(
                   mediaAssetId: assetId,
                   runId: candidateRunId,
                   modelKey: slot.modelKey,
+                  layer:layerLabel,
+                  compositionDigest:digest,
                   failed: false,
                 };
               } catch (err) {
@@ -2547,7 +2549,7 @@ export const generateTryonJob = inngest.createFunction(
                   job: 'generate_tryon',
                   trigger,
                   promptVersion: builtTryon.version,
-                  model: slot.model,
+                  model: model,
                   usage: emptyUsage(),
                   costUsd: 0,
                   latencyMs: Date.now() - t0,
@@ -2564,6 +2566,8 @@ export const generateTryonJob = inngest.createFunction(
                   mediaAssetId: null,
                   runId: candidateRunId,
                   modelKey: slot.modelKey,
+                  layer:layerLabel,
+                  compositionDigest:digest,
                   failed: true,
                   error: msg.slice(0, 240),
                 };
@@ -2579,6 +2583,8 @@ export const generateTryonJob = inngest.createFunction(
                   mediaAssetId: null,
                   runId: null,
                   modelKey: slots[idx].modelKey,
+                  layer:slots[idx].spec.layerLabel,
+                  compositionDigest:digest,
                   failed: true,
                   error: res.reason instanceof Error ? res.reason.message.slice(0, 240) : 'Generation failed',
                 },
@@ -2601,14 +2607,14 @@ export const generateTryonJob = inngest.createFunction(
           const existingPayload = (task.payload as Record<string, unknown> | null) ?? {};
           if (succeededCount === 0) {
             await markRunStatus(runId, 'failed', {
-              body: 'All 4 try-on candidates failed to generate. Check billing and API keys.',
+              body: `All ${slots.length} try-on candidates failed to generate. Check billing and API keys.`,
               payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
             });
             return { failed: true, gradingSetId, succeededCount: 0 };
           }
 
           await markRunStatus(runId, 'succeeded', {
-            body: `${succeededCount} of 4 try-on candidates ready to grade.`,
+            body: `${succeededCount} of ${slots.length} try-on candidates ready to grade.`,
             payload: { ...existingPayload, gradingSetId, tryonMode: 'grading' },
           });
           return { gradingSetId, succeededCount };

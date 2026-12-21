@@ -146,7 +146,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  {/* REMOVE WITH TRYON_BLIND_GRADING */}
  {replacePrompt&&<Overlay title="Try-on waiting to grade" onClose={()=>setReplacePrompt(null)}><p style={{fontSize:13,margin:'0 0 12px'}}>This outfit has images waiting to be graded.</p><div className="btns"><button type="button" className="btn ghost" onClick={()=>{const id=replacePrompt.gradingSet.id;setReplacePrompt(null);setActiveGradingSetId(id)}}>Grade first</button><button type="button" className="btn" onClick={()=>{const oid=replacePrompt.outfitId;setReplacePrompt(null);void handle(()=>trigger('generate_tryon',{outfitId:oid,replaceOpenGradingSet:true}))}}>Replace</button></div></Overlay>}
  {/* REMOVE WITH TRYON_BLIND_GRADING */}
- {activeGradingSetId&&data.openGradingSets?.find(s=>s.id===activeGradingSetId)&&<TryonGradingModal gradingSet={data.openGradingSets.find(s=>s.id===activeGradingSetId)!} onClose={()=>setActiveGradingSetId(null)} onSaved={refresh}/>}
+ {activeGradingSetId&&data.openGradingSets?.find(s=>s.id===activeGradingSetId)&&<TryonGradingModal gradingSet={data.openGradingSets.find(s=>s.id===activeGradingSetId)!} onClose={()=>setActiveGradingSetId(null)} onSaved={async published=>{await refresh();if(!published)notify('Grades saved. Generate again for a complete try-on set.')}}/>}
  {toast&&<div className={'toast'+(!toast.label?' solo':'')} role="status">{toast.message}{toast.cancel&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.cancel?.()??Promise.resolve())}}>Cancel</button>}{toast.label&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.action?.()??Promise.resolve())}}>{toast.label}</button>}</div>}
  </div>
 }

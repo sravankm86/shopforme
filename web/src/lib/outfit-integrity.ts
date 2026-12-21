@@ -33,7 +33,7 @@ export function currentTryonMedia<T extends TryonMedia>(media:T[],signature:stri
   if(signed?.version==='v4'){
     return signed.ids.flatMap((id,i)=>{const found=media.find(m=>m.id===id);return found?[{...found,isPrimary:i===0}]:[]});
   }
-  const sorted=[...media].sort((a,b)=>Number(b.id===signed?.ids[0])-Number(a.id===signed?.ids[0])||Number(b.isPrimary)-Number(a.isPrimary)||new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()||b.id.localeCompare(a.id));
+  const sorted=media.filter(m=>m.sortOrder!==99).sort((a,b)=>Number(b.id===signed?.ids[0])-Number(a.id===signed?.ids[0])||Number(b.isPrimary)-Number(a.isPrimary)||new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()||b.id.localeCompare(a.id));
   const primary=sorted[0];
   if(!primary)return [];
   const eligible=sorted.filter(m=>m.id!==primary.id&&m.sortOrder!==primary.sortOrder&&(!signed||primary.id!==signed.ids[0]||new Date(m.createdAt)<=new Date(primary.createdAt)));

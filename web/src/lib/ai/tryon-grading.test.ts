@@ -13,6 +13,8 @@ import {
   shuffleAndLabelCandidates,
   toClientOpenGradingSet,
   validateGradesSubmission,
+  gradingSlots,
+  publishableGradingWinners,
   type StoredGradingCandidate,
   type StoredGradingSet,
 } from './tryon-grading.ts';
@@ -214,4 +216,37 @@ test('pricing, Muse 10-image cap, and shared position wording', () => {
 
   const pos = formatTryonPositionLine(kept.slice(0, 5));
   assert.equal(pos, 'Image 1 to 3: the person. Image 4: garment 1. Image 5: garment 2.');
+});
+
+test('each model gets the complete layer plan exactly once',()=>{
+ const base={layerLabel:'Base' as const,items:['shirt','pants']},warm={layerLabel:'Warm' as const,items:['shirt','pants','coat']};
+ assert.deepEqual(gradingSlots([base,warm]).map(s=>[s.modelKey,s.spec.layerLabel,s.spec.items]),[
+  ['nb3','Base',base.items],['muse','Base',base.items],['nb3','Warm',warm.items],['muse','Warm',warm.items],
+ ]);
+ assert.equal(gradingSlots([base]).length,2);
+});
+test('layered grading selects one per layer, preserves blind labels, and publishes a full set',()=>{
+ const candidates:StoredGradingCandidate[]=[
+  {label:'A',modelKey:'nb3',layer:'Base',compositionDigest:'digest',outputId:'oa',mediaAssetId:'ma',runId:'ra'},
+  {label:'B',modelKey:'muse',layer:'Warm',compositionDigest:'digest',outputId:'ob',mediaAssetId:'mb',runId:'rb'},
+  {label:'C',modelKey:'muse',layer:'Base',compositionDigest:'digest',outputId:'oc',mediaAssetId:'mc',runId:'rc'},
+  {label:'D',modelKey:'nb3',layer:'Warm',compositionDigest:'digest',outputId:'od',mediaAssetId:'md',runId:'rd',failed:true},
+ ];
+ const grades=candidates.map(c=>({label:c.label,face:c.failed?null:'Match',clothes:c.failed?null:'Match',overall:c.failed?null:4,chosen:['B','C'].includes(c.label)}));
+ const result=validateGradesSubmission(grades,candidates);
+ assert.ok(result.ok);
+ assert.deepEqual(result.winners.map(c=>c.label),['B','C']);
+ assert.deepEqual(publishableGradingWinners(result.winners,true,'digest').map(c=>c.mediaAssetId),['mb','mc']);
+ assert.deepEqual(publishableGradingWinners(result.winners,true,'changed'),[]);
+ assert.deepEqual(publishableGradingWinners([result.winner],true,'digest'),[]);
+ assert.equal(validateGradesSubmission(grades.map(g=>({...g,chosen:g.label==='B'})),candidates).ok,false);
+ const client=toClientOpenGradingSet({id:'s',status:'open',outfitId:'o',candidates,createdAt:''});
+ assert.equal(client.candidates[0].layer,'Base');
+ assert.doesNotMatch(JSON.stringify(client),/modelKey|nb3|muse|compositionDigest/);
+});
+test('legacy warm-only sets save grades without publishing incomplete gallery',()=>{
+ const candidate:StoredGradingCandidate={label:'A',modelKey:'nb3',outputId:'o',mediaAssetId:'m',runId:'r'};
+ const check=validateGradesSubmission([{label:'A',face:'Match',clothes:'Close',overall:4,chosen:true}],[candidate]);
+ assert.ok(check.ok);
+ assert.deepEqual(publishableGradingWinners(check.winners,true,'digest'),[]);
 });

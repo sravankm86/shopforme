@@ -36,3 +36,9 @@ test('base only refresh publishes one image and hides historical variants',()=>{
   const sig=signedTryonSet([edges[0]],'note',[base.id]);
   assert.deepEqual(currentTryonMedia([base,warm,oldBase],sig,false).map(m=>m.id),[base.id]);
 });
+
+test('pending grading candidates stay out of the regular gallery',()=>{
+ const pending=asset(8,99),base=asset(1,0,true);
+ assert.deepEqual(currentTryonMedia([pending],null,true),[]);
+ assert.deepEqual(currentTryonMedia([base,pending],null,true).map(m=>m.id),[base.id]);
+});
