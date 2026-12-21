@@ -44,6 +44,7 @@ import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outf
 import {
   dedupeItem,
   preflightCandidates,
+  withExplicitAnchorOccasion,
   type GuardItem,
   type GuardOutfit,
   type Role,
@@ -929,7 +930,7 @@ export const buildOutfitsJob = inngest.createFunction(
           const p = buildOutfitPromptByVersion(
             rollout.promptVersion,
             {
-              guardItems: ctx.guardItems,
+              guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
               shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
               guardOutfits: ctx.guardOutfits,
               scenarios: ctx.scenarios,
@@ -980,7 +981,7 @@ export const buildOutfitsJob = inngest.createFunction(
           const p = buildOutfitPromptByVersion(
             prep.promptVersion,
             {
-              guardItems: ctx.guardItems,
+              guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
               shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
               guardOutfits: ctx.guardOutfits,
               scenarios: ctx.scenarios,
@@ -1085,7 +1086,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
             // Gated strictly against existing looks only (never the other model's looks).
             const gate = preflightCandidates(
-              ctx.guardItems,
+              withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
               ctx.guardOutfits,
               candidateMeta.map((c) => {
                 const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
@@ -1331,7 +1332,7 @@ export const buildOutfitsJob = inngest.createFunction(
         const p = buildOutfitPromptByVersion(
           rollout.promptVersion,
           {
-            guardItems: ctx.guardItems,
+            guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
             shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
             guardOutfits: ctx.guardOutfits,
             scenarios: ctx.scenarios,
@@ -1459,7 +1460,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
         // Deterministic gate
         const gate = preflightCandidates(
-          ctx.guardItems,
+          withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
           ctx.guardOutfits,
           candidateMeta.map((c) => {
             const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
