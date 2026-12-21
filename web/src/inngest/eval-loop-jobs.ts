@@ -694,7 +694,7 @@ export const evalCorrelationJob = inngest.createFunction(
             }
           }
 
-          const [intakeProd, outfitProd, watchProd, tryonProd] = await Promise.all([
+          const [intakeProd, outfitProd, tryonProd] = await Promise.all([
             tx.execute(sql`
               SELECT prompt_version, weather, category,
                      SUM(filled_count)::int AS total,
@@ -710,14 +710,6 @@ export const evalCorrelationJob = inngest.createFunction(
                 FROM v_metric_build_outfits
                WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
                GROUP BY prompt_version, occasion, weather
-            `),
-            tx.execute(sql`
-              SELECT prompt_version, occasion, weather, category,
-                     SUM(decided_judgments)::int AS total,
-                     SUM(agree_count)::int AS ok
-                FROM v_metric_watchlist_judge
-               WHERE week >= (date_trunc('week', NOW()) - INTERVAL '4 weeks')::date
-               GROUP BY prompt_version, occasion, weather, category
             `),
             tx.execute(sql`
               SELECT prompt_version, category,
@@ -741,7 +733,6 @@ export const evalCorrelationJob = inngest.createFunction(
           for (const [job, rows] of [
             ['easy_intake', intakeProd.rows],
             ['build_outfits', outfitProd.rows],
-            ['judge_watchlist', watchProd.rows],
             ['generate_tryon', tryonProd.rows],
           ] as const) {
             for (const r of rows as Record<string, unknown>[]) {

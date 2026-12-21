@@ -929,13 +929,9 @@ export const judgeWatchlistJob = inngest.createFunction(
         );
 
         const db = getDb();
-        // Leave recommendation/reason columns in place; stop writing AI verdicts.
-        // items.reason is NOT NULL DEFAULT '' in Postgres so we write ''.
         await db
           .update(items)
           .set({
-            recommendation: null,
-            reason: '',
             lastCheckedOn: new Date().toISOString().slice(0, 10),
             updatedAt: new Date(),
           })
@@ -1224,7 +1220,7 @@ export const discoverShoppingJob = inngest.createFunction(
               priceCents: pick.priceCents,
               currency: pick.currency.toUpperCase(),
               productUrl: pick.productUrl,
-              reason: `Discovery (Job 3): ${pick.whyItFits}`,
+              notes: pick.whyItFits,
               lastCheckedOn: new Date().toISOString().slice(0, 10),
             })
             .returning();

@@ -15,7 +15,6 @@ const REQUIRED_TABLES = [
 const REQUIRED_VIEWS = [
   'v_metric_intake_field_correction',
   'v_metric_build_outfits',
-  'v_metric_watchlist_judge',
   'v_metric_discover_shopping',
   'v_metric_tryon',
   'v_metric_tryon_runs',

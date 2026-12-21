@@ -86,11 +86,6 @@ CREATE TYPE watchlist_decision AS ENUM (
   'Passed'
 );
 
-CREATE TYPE watchlist_recommendation AS ENUM (
-  'Buy',
-  'No buy'
-);
-
 CREATE TYPE outfit_role AS ENUM (
   'base',
   'warm',
@@ -118,13 +113,6 @@ CREATE TYPE policy_status AS ENUM (
   'proposed',
   'superseded',
   'retired'
-);
-
-CREATE TYPE insight_status AS ENUM (
-  'Open',
-  'Accepted',
-  'Rejected',
-  'Closed'
 );
 
 CREATE TYPE activity_kind AS ENUM (
@@ -265,8 +253,6 @@ CREATE TABLE items (
   sku                   TEXT,
   -- Watchlist & feedback fields
   decision              watchlist_decision,
-  recommendation        watchlist_recommendation,
-  reason                TEXT NOT NULL DEFAULT '', -- Value: summary + optional Discovery block
   decided_on            DATE,
   last_checked_on       DATE,
   is_rejected           BOOLEAN NOT NULL DEFAULT false,
@@ -390,35 +376,7 @@ CREATE TABLE policies (
 );
 
 -- -----------------------------------------------------------------------------
--- 7. Core Table 6: insights
---    (lean 9-attribute replacement for 21-column Airtable Gaps)
--- -----------------------------------------------------------------------------
-
-CREATE TABLE insights (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  household_id    UUID NOT NULL REFERENCES households(id) ON DELETE CASCADE,
-  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  scenario_id     UUID REFERENCES scenarios(id) ON DELETE SET NULL,
-  category        garment_category,
-  layer           garment_layer,
-  weather_band    scenario_weather_band,
-  problem         TEXT NOT NULL,
-  solution        TEXT NOT NULL DEFAULT '',
-  evidence        TEXT NOT NULL DEFAULT '',
-  status          insight_status NOT NULL DEFAULT 'Open',
-  airtable_id     TEXT UNIQUE,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE insight_resolvers (
-  insight_id UUID NOT NULL REFERENCES insights(id) ON DELETE CASCADE,
-  item_id    UUID NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  PRIMARY KEY (insight_id, item_id)
-);
-
--- -----------------------------------------------------------------------------
--- 8. Core Table 7: activity_log
+-- 7. Core Table 6: activity_log
 --    (unifies Decisions audit log, Questions UI inbox, and managed agent_runs)
 -- -----------------------------------------------------------------------------
 
@@ -437,7 +395,6 @@ CREATE TABLE activity_log (
   item_id         UUID REFERENCES items(id) ON DELETE SET NULL,
   outfit_id       UUID REFERENCES outfits(id) ON DELETE SET NULL,
   policy_id       UUID REFERENCES policies(id) ON DELETE SET NULL,
-  insight_id      UUID REFERENCES insights(id) ON DELETE SET NULL,
   payload         JSONB NOT NULL DEFAULT '{}'::jsonb, -- inputs, outputs, deterministic audit summary
   input_tokens    INTEGER NOT NULL DEFAULT 0,
   output_tokens   INTEGER NOT NULL DEFAULT 0,
@@ -447,7 +404,7 @@ CREATE TABLE activity_log (
 );
 
 -- -----------------------------------------------------------------------------
--- 9. Decoupled Media Storage (pulls >1 MB of attachment JSON out of row queries)
+-- 8. Decoupled Media Storage (pulls >1 MB of attachment JSON out of row queries)
 -- -----------------------------------------------------------------------------
 
 CREATE TABLE media_assets (
@@ -469,7 +426,7 @@ CREATE TABLE media_assets (
 );
 
 -- -----------------------------------------------------------------------------
--- 10. Hot-Path Indexes
+-- 9. Hot-Path Indexes
 -- -----------------------------------------------------------------------------
 
 CREATE INDEX idx_items_user_stage       ON items (household_id, user_id, stage, status);
@@ -479,13 +436,12 @@ CREATE INDEX idx_outfits_user_active    ON outfits (user_id, scenario_id) WHERE 
 CREATE INDEX idx_outfit_items_item      ON outfit_items (item_id);
 CREATE INDEX idx_policies_hard_active   ON policies (user_id, kind) WHERE kind IN ('must', 'limit') AND status IN ('active', 'proposed');
 CREATE INDEX idx_policies_pref_active   ON policies (user_id) WHERE kind = 'preference' AND status = 'active';
-CREATE INDEX idx_insights_user_open     ON insights (user_id, status) WHERE status IN ('Open', 'Accepted');
 CREATE INDEX idx_activity_open_q        ON activity_log (user_id, created_at DESC) WHERE kind = 'question' AND status = 'open';
 CREATE INDEX idx_activity_agent_runs    ON activity_log (user_id, job_name, created_at DESC) WHERE kind = 'agent_run';
 CREATE INDEX idx_media_entity_order     ON media_assets (entity_type, entity_id, sort_order);
 
 -- -----------------------------------------------------------------------------
--- 11. Row-Level Security (Multi-Tenant Isolation)
+-- 10. Row-Level Security (Multi-Tenant Isolation)
 -- -----------------------------------------------------------------------------
 -- Set per-request session GUCs inside each transaction:
 --   SET LOCAL app.household_id = '<uuid>';
@@ -498,7 +454,7 @@ BEGIN
   FOR tbl IN
     SELECT unnest(ARRAY[
       'users', 'scenarios', 'items', 'outfits', 'policies',
-      'insights', 'activity_log', 'media_assets'
+      'activity_log', 'media_assets'
     ])
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
@@ -515,7 +471,7 @@ DECLARE
   tbl TEXT;
 BEGIN
   FOR tbl IN
-    SELECT unnest(ARRAY['outfits', 'policies', 'insights', 'activity_log'])
+    SELECT unnest(ARRAY['outfits', 'policies', 'activity_log'])
   LOOP
     EXECUTE format(
       'CREATE POLICY %I ON %I USING (user_id = current_setting(''app.user_id'', true)::uuid)',
