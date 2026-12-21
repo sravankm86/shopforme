@@ -292,6 +292,12 @@ export async function GET(req: NextRequest) {
         const p = (payload ?? {}) as {
           retryOf?: string;
           count?: number;
+          anchorItemId?: string;
+          weather?: 'Hot'|'Cold';
+          batchId?: string;
+          autoTryon?: boolean;
+          outfitMode?: string;
+          parentRunId?: string;
           createdCount?: number;
           requestedCount?: number;
           createdOutfitIds?: string[];
@@ -307,6 +313,12 @@ export async function GET(req: NextRequest) {
           retryOf: p.retryOf ?? null,
           payload: {
             count: p.count,
+            anchorItemId: p.anchorItemId,
+            weather: p.weather,
+            batchId: p.batchId,
+            autoTryon: p.autoTryon,
+            outfitMode: p.outfitMode,
+            parentRunId: p.parentRunId,
             ...(p.createdCount !== undefined ? { createdCount: p.createdCount } : {}),
             ...(p.requestedCount !== undefined ? { requestedCount: p.requestedCount } : {}),
             ...(Array.isArray(p.createdOutfitIds) ? { createdOutfitIds: p.createdOutfitIds.filter(id=>typeof id==='string') } : {}),
