@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generationPlan,tryonSlots,combinedRun} from './generation-plan.ts';
+import type {ScenarioRecord,ItemRecord,OutfitRecord,ActivityRecord} from './types.ts';
+const scenario=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,kind:'Standing',userId:'u'} as ScenarioRecord);
+const rows=[scenario('oh','Outings','Hot'),scenario('oc','Outings','Cold'),scenario('eh','Events','Hot'),scenario('ec','Events','Cold')];
+test('two outfits total cover distinct occasions and weather where possible',()=>{
+ assert.deepEqual(generationPlan(rows,['oh','eh'],['Hot','Cold'],2),[{scenarioId:'oh',weather:'Hot',count:1},{scenarioId:'ec',weather:'Cold',count:1}]);
+ assert.equal(generationPlan(rows,['oh','eh'],['Hot','Cold'],5).reduce((sum,t)=>sum+t.count,0),5);
+});
+test('anchor weather and tags constrain the plan; ambiguous legacy variants resolve without a context field',()=>{
+ const anchor={weatherMode:'Cold',scenarioIds:['oc'],layer:'Base'} as ItemRecord;
+ assert.deepEqual(generationPlan(rows,['oh','eh'],['Hot','Cold'],2,anchor),[{scenarioId:'oc',weather:'Cold',count:2}]);
+});
+test('classic and grading modes reserve one slot per image, including warm variants',()=>{
+ const look={items:[{role:'base'},{role:'warm'}]} as OutfitRecord;
+ assert.equal(tryonSlots(look,false).length,2);
+ assert.equal(tryonSlots(look,true).length,4);
+ assert.equal(tryonSlots({items:[{role:'base'}]} as OutfitRecord,false).length,1);
+ assert.equal(tryonSlots({items:[{role:'base'}]} as OutfitRecord,true).length,2);
+});
+test('batch remains pending until all child runs finish, combines their results',()=>{
+ const a={id:'a',status:'succeeded',payload:{createdOutfitIds:['one']}} as ActivityRecord;
+ const b={id:'b',status:'succeeded',payload:{createdOutfitIds:['two']}} as ActivityRecord;
+ assert.equal(combinedRun(['a','b'],[a])?.status,'running');
+ const result=combinedRun(['a','b'],[a,b]);
+ assert.deepEqual(result?.payload?.createdOutfitIds,['one','two']);
+ assert.equal(result?.status,'succeeded');
+});

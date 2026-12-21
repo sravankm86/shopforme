@@ -25,7 +25,7 @@ export const TriggerSchema = z.object({
   // Generate outfits (build_outfits) inputs
   weather: z.enum(['Hot', 'Cold']).optional(),
   anchorItemId: z.string().uuid().optional(),
-  count: z.union([z.literal(3), z.literal(5), z.literal(10)]).optional(),
+  count: z.union([z.number().int().min(1).max(5), z.literal(10)]).optional(),
   // Shared optional free-text note (discover_shopping & build_outfits)
   note: z.string().max(1000).optional(),
   // Try-on fix inputs

@@ -855,7 +855,7 @@ export const buildOutfitsJob = inngest.createFunction(
       scenarioId?: string | null;
       weather?: 'Hot' | 'Cold' | null;
       anchorItemId?: string | null;
-      count?: 3 | 5 | 10 | null;
+      count?: number | null;
       note?: string;
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       outfitMode?: OutfitExecutionMode;

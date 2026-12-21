@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './StylistIcons';
 import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather, sortedMedia } from './format';
 import { occasionLabel } from './occasion-groups';
@@ -71,12 +71,22 @@ export function Overlay({title,onClose,children,full=false,save,saveLabel='Save'
  return full?<section className="fs" ref={root} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><div className="top">{x}<h3>{title}</h3>{save?<button className="sv" disabled={disabled} onClick={save}>{saveLabel}</button>:<span style={{width:60}}/>}</div><div className="bd">{children}</div></section>:<><div className="scrim" onClick={onClose}/><section className="sh" ref={root} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><div className="gr"/><div className="sb"><h3>{title}<span className="x">{x}</span></h3>{children}</div></section></>;
 }
 export interface Slide {key:string; title:string;content:ReactNode;thumb:ReactNode;product?:boolean;open?:()=>void;mediaId?:string}
-export function Viewer({slides,title,weather,onClose,actions,below,more,onSlide,busy=false}:{slides:Slide[];title:string;weather?:'Hot'|'Cold';onClose:()=>void;actions:ReactNode;below?:ReactNode;more?:()=>void;onSlide?:(s:Slide)=>void;busy?:boolean}){
+export function Viewer({slides,title,weather,onClose,actions,below,more,onSlide,busy=false,focusKey}:{slides:Slide[];title:string;weather?:'Hot'|'Cold';onClose:()=>void;actions:ReactNode;below?:ReactNode;more?:()=>void;onSlide?:(s:Slide)=>void;busy?:boolean;focusKey?:string}){
  const [index,setIndex]=useState(0);const scroller=useRef<HTMLDivElement>(null);
  const root=useRef<HTMLElement>(null);const close=useRef(onClose);close.current=onClose;
  useEffect(()=>{function key(e:KeyboardEvent){if(e.key==='Escape'&&Array.from(document.querySelectorAll('.stylist [role=dialog]')).at(-1)===root.current){e.stopImmediatePropagation();close.current()}}document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[]);
+ const lastKey=useRef<string|undefined>(undefined);const previousFocus=useRef<string|undefined>(undefined);
+ const signature=slides.map(s=>s.key).join('|');
+ useLayoutEffect(()=>{
+  const nextFocus=focusKey&&focusKey!==previousFocus.current?focusKey:lastKey.current;
+  previousFocus.current=focusKey;
+  const found=slides.findIndex(s=>s.key===nextFocus);
+  const next=found>=0?found:Math.min(index,Math.max(0,slides.length-1));
+  setIndex(next);if(scroller.current)scroller.current.scrollLeft=next*scroller.current.clientWidth;
+  lastKey.current=slides[next]?.key;
+ },[signature,focusKey]);
  const active=slides[Math.min(index,slides.length-1)];
- useEffect(()=>{if(active)onSlide?.(active)},[active?.key]); // notify only on slide changes
+ useEffect(()=>{if(active){lastKey.current=active.key;onSlide?.(active)}},[active?.key]); // notify only on slide changes
  const go=(n:number)=>{setIndex(n);scroller.current?.scrollTo({left:n*(scroller.current.clientWidth||0),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
  return <section className="lv" ref={root} role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span></div>{more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>}</div><div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map(s=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}>{s.content}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')} key={s.key} aria-label={s.title} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}</button>)}</div>}{below}<div className="acts">{actions}</div></section>
 }
