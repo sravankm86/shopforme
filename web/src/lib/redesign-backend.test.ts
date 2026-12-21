@@ -330,3 +330,19 @@ test('prompt versions are bumped for outfits, watchlist, and discovery', () => {
   assert.equal(PROMPT_VERSIONS.judge_watchlist, 'watchlist-v4');
   assert.equal(PROMPT_VERSIONS.discover_shopping, 'discovery-v3');
 });
+
+test('auto try-on selection and batch ID survive a generation retry',()=>{
+ const batchId='00000000-0000-4000-8000-000000000123';
+ for(const job of ['build_outfits','judge_watchlist'] as const){
+   const parsed=TriggerSchema.parse({userId:USER_ID,job,autoTryon:true,batchId});
+   const payload=buildTriggerPayload(parsed);
+   assert.equal(payload.autoTryon,true);
+   assert.equal(payload.batchId,batchId);
+   const restored=restoreTriggerFromPayload({userId:USER_ID,job,retryRunId:batchId},payload);
+   assert.ok(restored.success);
+   assert.equal(restored.data.autoTryon,true);
+   assert.equal(restored.data.batchId,batchId);
+ }
+ const off=TriggerSchema.parse({userId:USER_ID,job:'build_outfits',autoTryon:false});
+ assert.equal(buildTriggerPayload(off).autoTryon,false);
+});
