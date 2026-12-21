@@ -44,7 +44,7 @@ test('kill switch, toggle off, and daily cap fall back to classic mode', () => {
   );
   const models = getOutfitCompareModels({} as unknown as NodeJS.ProcessEnv);
   assert.equal(models.A, 'gemini-3.5-flash');
-  assert.equal(models.B, 'gemini-3.1-pro-preview');
+  assert.equal(models.B, 'muse-spark-1.3');
 });
 
 test('mergeAndDedupeCompareLooks keeps unique looks and flags cross-model duplicates as ties', () => {
@@ -115,6 +115,7 @@ test('computeOutfitCompareSummary computes rates, ties, cost, latency, notes, an
       { wasSeen: true, wasKept: false, wasHidden: true },
     ],
     baselineModelName: 'gemini-3.1-flash-lite',
+    models: { A: 'gemini-3.5-flash', B: 'gemini-3.1-pro-preview' },
   });
 
   const a = summary.models.find((m) => m.modelSlot === 'A')!;
@@ -146,4 +147,30 @@ test('computeOutfitCompareSummary computes rates, ties, cost, latency, notes, an
 test('blind payload check: compare Tasks model label does not leak model names', () => {
   const modelLabel = 'compare';
   assert.equal(/flash|pro|gemini/i.test(modelLabel), false);
+});
+
+test('summary keeps an earlier model in a slot apart from the current one, with cost per look', () => {
+  const summary = computeOutfitCompareSummary({
+    runs: [
+      { id: 'r-a', model: 'gemini-3.5-flash', modelSlot: 'A', status: 'ok', costUsd: 0.03, latencyMs: 13000, rejectedCount: 0 },
+      { id: 'r-old', model: 'gemini-3.1-pro-preview', modelSlot: 'B', status: 'ok', costUsd: 0.05, latencyMs: 24000, rejectedCount: 1 },
+      { id: 'r-new', model: 'muse-spark-1.3', modelSlot: 'B', status: 'ok', costUsd: 0.02, latencyMs: 20000, rejectedCount: 0 },
+    ],
+    looks: [
+      { outputId: 'o1', outfitId: 'f1', outfitName: 'L1', modelSlot: 'B', model: 'gemini-3.1-pro-preview', isTie: false, wasSeen: true, wasKept: false, wasHidden: true, wasEdited: false, note: '', createdAt: '2026-12-21T10:00:00Z' },
+      { outputId: 'o2', outfitId: 'f2', outfitName: 'L2', modelSlot: 'B', model: 'muse-spark-1.3', isTie: false, wasSeen: true, wasKept: true, wasHidden: false, wasEdited: false, note: '', createdAt: '2026-12-21T11:00:00Z' },
+      { outputId: 'o3', outfitId: 'f3', outfitName: 'L3', modelSlot: 'B', model: 'muse-spark-1.3', isTie: false, wasSeen: true, wasKept: false, wasHidden: false, wasEdited: false, note: '', createdAt: '2026-12-21T11:00:00Z' },
+    ],
+    baselineLooks: [],
+    baselineModelName: 'gemini-3.1-flash-lite',
+    models: { A: 'gemini-3.5-flash', B: 'muse-spark-1.3' },
+  });
+  const b = summary.models.find((m) => m.modelSlot === 'B')!;
+  assert.equal(b.modelName, 'muse-spark-1.3');
+  assert.equal(b.looksMade, 2);
+  assert.equal(b.keptRate, 50);
+  assert.equal(b.avgCostPerLook, 0.01);
+  assert.equal(summary.earlier.length, 1);
+  assert.equal(summary.earlier[0].modelName, 'gemini-3.1-pro-preview');
+  assert.equal(summary.earlier[0].hiddenRate, 100);
 });
