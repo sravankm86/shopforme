@@ -154,11 +154,11 @@ export async function GET(req: NextRequest) {
     resolversByInsight.set(row.insightId, arr);
   }
 
-  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean }[]>();
+  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number }[]>();
   for (const m of householdMedia) {
     const key = `${m.entityType}:${m.entityId}`;
     const arr = mediaByEntity.get(key) ?? [];
-    arr.push({ id: m.id, isPrimary: m.isPrimary, isGenerated: m.isGenerated });
+    arr.push({ id: m.id, isPrimary: m.isPrimary, isGenerated: m.isGenerated, sortOrder: m.sortOrder });
     mediaByEntity.set(key, arr);
   }
 

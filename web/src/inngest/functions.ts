@@ -1277,25 +1277,18 @@ export const generateTryonJob = inngest.createFunction(
           if (!primaryByItem.has(m.entityId)) primaryByItem.set(m.entityId, m);
         }
 
-        const inlineParts: { inline_data: { mime_type: string; data: string } }[] = [];
+        const refInlineParts: { inline_data: { mime_type: string; data: string } }[] = [];
         for (const ref of refPhotos.slice(0, 3)) {
           if (ref.storageUrl.startsWith('http')) continue;
           const obj = await getObjectBuffer(ref.storageUrl);
-          inlineParts.push({
-            inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
-          });
-        }
-        for (const p of pieceRows) {
-          const media = primaryByItem.get(p.id);
-          if (!media || media.storageUrl.startsWith('http')) continue;
-          const obj = await getObjectBuffer(media.storageUrl);
-          inlineParts.push({
+          refInlineParts.push({
             inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
           });
         }
 
-        // G: On fix runs, attach the previous generated image alongside original reference + garment photos
+        // G: On fix runs, find previous image & target its specific layer (sortOrder 0=Base, 1=Warm)
         let prevAssetKey: string | null = null;
+        let fixTargetSortOrder: number | null = null;
         if (trigger === 'fix' && parentMediaAssetId) {
           const [prevAsset] = await db
             .select()
@@ -1304,6 +1297,7 @@ export const generateTryonJob = inngest.createFunction(
             .limit(1);
           if (prevAsset && !prevAsset.storageUrl.startsWith('http')) {
             prevAssetKey = prevAsset.storageUrl;
+            fixTargetSortOrder = prevAsset.sortOrder === 1 ? 1 : 0;
           }
         } else if (trigger === 'fix') {
           const [latestAsset] = await db
@@ -1320,71 +1314,31 @@ export const generateTryonJob = inngest.createFunction(
             .limit(1);
           if (latestAsset && !latestAsset.storageUrl.startsWith('http')) {
             prevAssetKey = latestAsset.storageUrl;
+            fixTargetSortOrder = latestAsset.sortOrder === 1 ? 1 : 0;
           }
         }
-        if (prevAssetKey) {
-          const prevObj = await getObjectBuffer(prevAssetKey);
-          inlineParts.push({
-            inline_data: { mime_type: prevObj.mimeType, data: prevObj.buffer.toString('base64') },
-          });
-        }
+        const prevInlinePart = prevAssetKey
+          ? await getObjectBuffer(prevAssetKey).then((prevObj) => ({
+              inline_data: { mime_type: prevObj.mimeType, data: prevObj.buffer.toString('base64') },
+            }))
+          : null;
 
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
 
-        const pieceDesc = edges
-          .map(e => { const p = pieceRows.find(p => p.id === e.itemId); if (!p) throw new Error("Linked garment not found"); return `- ${p.category} (${e.role}): ${[p.brandName,p.color,p.name].filter(Boolean).join(" ")}`; })
-          .join('\n');
+        const baseEdges = edges.filter((e) => e.role === 'base');
+        const warmEdges = edges.filter((e) => e.role === 'warm');
+        const allLayerSpecs = [
+          { layerLabel: 'Base' as const, sortOrder: 0, layerEdges: baseEdges.length ? baseEdges : edges },
+          ...(warmEdges.length > 0
+            ? [{ layerLabel: 'Warm' as const, sortOrder: 1, layerEdges: edges }]
+            : []),
+        ];
+        const layerSpecs =
+          trigger === 'fix' && fixTargetSortOrder !== null
+            ? allLayerSpecs.filter((s) => s.sortOrder === fixTargetSortOrder)
+            : allLayerSpecs;
 
-        const hasPattern = pieceRows.some((p) =>
-          /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
-            `${p.name} ${p.color} ${p.notes}`,
-          ),
-        );
-        const patternType = hasPattern ? 'print' : 'plain';
-        const primaryCategory = pieceRows[0]?.category ?? null;
-
-        const fixInstruction =
-          trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
-            ? `\n\nFIX INSTRUCTIONS (The LAST attached image is the previous attempt #${Math.max(1, attemptNumber - 1)} that had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
-              (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
-              (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
-            : '';
-
-        const rollout = await resolveJobRollout({
-          householdId,
-          job: 'generate_tryon',
-          defaultPromptVersion: PROMPT_VERSIONS.generate_tryon,
-          defaultModel: tryonModel,
-          seedKey: runId,
-        });
-        const effectiveTryonModel = rollout.model;
-        const t0 = Date.now();
-        const apiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    {
-                      text:
-                        'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
-                        pieceDesc +
-                        (outfit.rejectReason ? "\nStyling direction (do not change the listed pieces): " + outfit.rejectReason : "") +
-                        fixInstruction,
-                    },
-                    ...inlineParts,
-                  ],
-                },
-              ],
-              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
-            }),
-          },
-        );
-        const latencyMs = Date.now() - t0;
         const [scRow] = await db
           .select({ name: scenarios.name })
           .from(scenarios)
@@ -1400,56 +1354,156 @@ export const generateTryonJob = inngest.createFunction(
           if (p.priceCents === null) return acc;
           return acc === null ? p.priceCents : Math.max(acc, p.priceCents);
         }, null);
-        const tryonInputSnapshot = {
-          outfitId,
-          scenarioName: scRow?.name ?? null,
-          refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
-          garmentMediaIds: pieceRows.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
-          pieces: pieceRows.map((p) => ({ id: p.id, category: p.category, layer: p.layer, color: p.color, name: p.shortName || p.name })),
-          fixNote: trigger === 'fix' ? fixNote : null,
-          fixTags: trigger === 'fix' ? fixTags : [],
-          parentMediaAssetId,
-        };
+        const rollout = await resolveJobRollout({
+          householdId,
+          job: 'generate_tryon',
+          defaultPromptVersion: PROMPT_VERSIONS.generate_tryon,
+          defaultModel: tryonModel,
+          seedKey: runId,
+        });
+        const effectiveTryonModel = rollout.model;
 
-        if (!apiRes.ok) {
-          const errText = await apiRes.text();
-          await recordAiRun({
-            job: 'generate_tryon',
-            householdId,
-            userId,
-            trigger,
-            model: effectiveTryonModel,
-            promptVersion: rollout.promptVersion,
-            latencyMs,
-            status: 'failed',
-            error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
-            parentOutputId,
-            inputSnapshot: tryonInputSnapshot,
-          });
-          throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
-        }
+        const generatedAssets: { id: string; objectKey: string; layerLabel: 'Base' | 'Warm'; sortOrder: number }[] = [];
+        let totalInputTokens = 0;
+        let totalOutputTokens = 0;
 
-        const json = (await apiRes.json()) as {
-          candidates?: {
-            content?: {
-              parts?: { inlineData?: { mimeType?: string; data?: string } }[];
-            };
-          }[];
-          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
-        };
+        for (const spec of layerSpecs) {
+          const specItemIds = new Set(spec.layerEdges.map((e) => e.itemId));
+          const specPieces = pieceRows.filter((p) => specItemIds.has(p.id));
+          const inlineParts = [...refInlineParts];
+          for (const p of specPieces) {
+            const media = primaryByItem.get(p.id);
+            if (!media || media.storageUrl.startsWith('http')) continue;
+            const obj = await getObjectBuffer(media.storageUrl);
+            inlineParts.push({
+              inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
+            });
+          }
+          if (prevInlinePart) inlineParts.push(prevInlinePart);
 
-        const usage: GeminiUsage = {
-          inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
-          cachedTokens: 0,
-          outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
-          thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
-          toolTokens: 0,
-          searchQueries: 0,
-        };
+          const pieceDesc = spec.layerEdges
+            .map((e) => {
+              const p = pieceRows.find((row) => row.id === e.itemId);
+              if (!p) throw new Error('Linked garment not found');
+              return `- ${p.category} (${e.role}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`;
+            })
+            .join('\n');
 
-        const imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-        if (!imgPart?.inlineData?.data) {
-          await recordAiRun({
+          const hasPattern = specPieces.some((p) =>
+            /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
+              `${p.name} ${p.color} ${p.notes}`,
+            ),
+          );
+          const patternType = hasPattern ? 'print' : 'plain';
+          const primaryCategory = specPieces[0]?.category ?? null;
+          const layerNote =
+            warmEdges.length > 0
+              ? spec.layerLabel === 'Base'
+                ? '\nShow the BASE LAYER outfit only (do not add any outerwear/warm layer).'
+                : '\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.'
+              : '';
+          const fixInstruction =
+            trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
+              ? `\n\nFIX INSTRUCTIONS (The LAST attached image is the previous attempt #${Math.max(1, attemptNumber - 1)} that had issues. Keep everything else from it that is already accurate, and fix ONLY the following):\n` +
+                (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
+                (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
+              : '';
+
+          const tryonInputSnapshot = {
+            outfitId,
+            scenarioName: scRow?.name ?? null,
+            layer: spec.layerLabel,
+            refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+            garmentMediaIds: specPieces.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
+            pieces: specPieces.map((p) => ({ id: p.id, category: p.category, layer: p.layer, color: p.color, name: p.shortName || p.name })),
+            fixNote: trigger === 'fix' ? fixNote : null,
+            fixTags: trigger === 'fix' ? fixTags : [],
+            parentMediaAssetId,
+          };
+
+          const t0 = Date.now();
+          const apiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveTryonModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text:
+                          'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
+                          pieceDesc +
+                          layerNote +
+                          (outfit.rejectReason ? '\nStyling direction (do not change the listed pieces): ' + outfit.rejectReason : '') +
+                          fixInstruction,
+                      },
+                      ...inlineParts,
+                    ],
+                  },
+                ],
+                generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+              }),
+            },
+          );
+          const latencyMs = Date.now() - t0;
+
+          if (!apiRes.ok) {
+            const errText = await apiRes.text();
+            await recordAiRun({
+              job: 'generate_tryon',
+              householdId,
+              userId,
+              trigger,
+              model: effectiveTryonModel,
+              promptVersion: rollout.promptVersion,
+              latencyMs,
+              status: 'failed',
+              error: `HTTP ${apiRes.status}: ${errText.slice(0, 240)}`,
+              parentOutputId,
+              inputSnapshot: tryonInputSnapshot,
+            });
+            throw new Error(`Gemini try-on API (${apiRes.status}): ${errText.slice(0, 240)}`);
+          }
+
+          const json = (await apiRes.json()) as {
+            candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[];
+            usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+          };
+
+          const usage: GeminiUsage = {
+            inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
+            cachedTokens: 0,
+            outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+            thoughtTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+            toolTokens: 0,
+            searchQueries: 0,
+          };
+          totalInputTokens += usage.inputTokens;
+          totalOutputTokens += usage.outputTokens;
+
+          const imgPart = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+          if (!imgPart?.inlineData?.data) {
+            await recordAiRun({
+              job: 'generate_tryon',
+              householdId,
+              userId,
+              trigger,
+              model: effectiveTryonModel,
+              promptVersion: rollout.promptVersion,
+              usage,
+              costUsd: costUsd(effectiveTryonModel, usage, false),
+              latencyMs,
+              status: 'no_output',
+              error: `No image returned by model for ${spec.layerLabel} layer`,
+              parentOutputId,
+              inputSnapshot: tryonInputSnapshot,
+            });
+            throw new Error(`Gemini did not return an image for the ${spec.layerLabel} layer try-on request.`);
+          }
+
+          const aiRunId = await recordAiRun({
             job: 'generate_tryon',
             householdId,
             userId,
@@ -1459,110 +1513,100 @@ export const generateTryonJob = inngest.createFunction(
             usage,
             costUsd: costUsd(effectiveTryonModel, usage, false),
             latencyMs,
-            status: 'no_output',
-            error: 'No image returned by model',
+            status: 'ok',
             parentOutputId,
             inputSnapshot: tryonInputSnapshot,
           });
-          throw new Error('Gemini did not return an image for this try-on request.');
-        }
 
-        const aiRunId = await recordAiRun({
-          job: 'generate_tryon',
-          householdId,
-          userId,
-          trigger,
-          model: effectiveTryonModel,
-          promptVersion: rollout.promptVersion,
-          usage,
-          costUsd: costUsd(effectiveTryonModel, usage, false),
-          latencyMs,
-          status: 'ok',
-          parentOutputId,
-          inputSnapshot: tryonInputSnapshot,
-        });
+          const mimeType = imgPart.inlineData.mimeType || 'image/png';
+          const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
+          const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${spec.layerLabel.toLowerCase()}-${Date.now()}.${ext}`;
+          await putObjectBuffer(objectKey, Buffer.from(imgPart.inlineData.data, 'base64'), mimeType);
 
-        const mimeType = imgPart.inlineData.mimeType || 'image/png';
-        const ext = mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png';
-        const objectKey = `households/${householdId}/outfit_tryon/${outfitId}/${Date.now()}.${ext}`;
-        await putObjectBuffer(objectKey, Buffer.from(imgPart.inlineData.data, 'base64'), mimeType);
+          // Replace only the existing primary try-on for THIS layer (sortOrder 0=Base, 1=Warm).
+          // Older images stay privately in DB/R2 for fix-chain provenance and evals.
+          await db
+            .update(mediaAssets)
+            .set({ isPrimary: false })
+            .where(
+              and(
+                eq(mediaAssets.householdId, householdId),
+                eq(mediaAssets.entityType, 'outfit_tryon'),
+                eq(mediaAssets.entityId, outfitId),
+                eq(mediaAssets.isGenerated, true),
+                eq(mediaAssets.sortOrder, spec.sortOrder),
+              ),
+            );
 
-        // Demote previous generated try-ons so only the latest try-on is primary in UX
-        // (historical assets stay in DB/R2 privately for fix-chain provenance and evals).
-        await db
-          .update(mediaAssets)
-          .set({ isPrimary: false })
-          .where(
-            and(
-              eq(mediaAssets.householdId, householdId),
-              eq(mediaAssets.entityType, 'outfit_tryon'),
-              eq(mediaAssets.entityId, outfitId),
-              eq(mediaAssets.isGenerated, true),
-            ),
-          );
+          const [asset] = await db
+            .insert(mediaAssets)
+            .values({
+              householdId,
+              userId,
+              entityType: 'outfit_tryon',
+              entityId: outfitId,
+              storageUrl: objectKey,
+              mimeType,
+              isPrimary: true,
+              isGenerated: true,
+              sortOrder: spec.sortOrder,
+            })
+            .returning();
 
-        // Insert media asset and update ONLY try-on signature/generator (preserving Locked composition!)
-        const [asset] = await db
-          .insert(mediaAssets)
-          .values({
+          await recordAiOutput({
+            runId: aiRunId,
             householdId,
             userId,
-            entityType: 'outfit_tryon',
-            entityId: outfitId,
-            storageUrl: objectKey,
-            mimeType,
-            isPrimary: true,
-            isGenerated: true,
-            sortOrder: 0,
-          })
-          .returning();
+            job: 'generate_tryon',
+            kind: 'tryon_image',
+            outfitId,
+            parentOutputId,
+            attemptNumber,
+            occasion: scRow?.name ?? null,
+            weather: outfitWeather,
+            category: primaryCategory,
+            layer: spec.layerLabel,
+            priceBand: priceBand(maxTryonPriceCents),
+            patternType,
+            source: 'tryon',
+            aiValue: {
+              mediaAssetId: asset.id,
+              objectKey,
+              layer: spec.layerLabel,
+              sortOrder: spec.sortOrder,
+              fixNote: trigger === 'fix' ? fixNote : null,
+              fixTags: trigger === 'fix' ? fixTags : [],
+            },
+          });
 
-        await recordAiOutput({
-          runId: aiRunId,
-          householdId,
-          userId,
-          job: 'generate_tryon',
-          kind: 'tryon_image',
-          outfitId,
-          parentOutputId,
-          attemptNumber,
-          occasion: scRow?.name ?? null,
-          weather: outfitWeather,
-          category: primaryCategory,
-          layer: pieceRows[0]?.layer ?? null,
-          priceBand: priceBand(maxTryonPriceCents),
-          patternType,
-          source: 'tryon',
-          aiValue: {
-            mediaAssetId: asset.id,
-            objectKey,
-            fixNote: trigger === 'fix' ? fixNote : null,
-            fixTags: trigger === 'fix' ? fixTags : [],
-          },
-        });
+          generatedAssets.push({ id: asset.id, objectKey, layerLabel: spec.layerLabel, sortOrder: spec.sortOrder });
+        }
 
-        // Sign the exact snapshot used for this image; if the composition changes in flight,
-        // the read API labels this image stale rather than claiming it matches.
-        const signature = signedTryon(edges, outfit.rejectReason, asset.id);
-        const [latest]=await db.select().from(outfits).where(eq(outfits.id,outfitId)).limit(1);
-        const latestEdges=await db.select().from(outfitItems).where(eq(outfitItems.outfitId,outfitId));
-        if(latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges,latest.rejectReason)===compositionDigest(edges,outfit.rejectReason)) await db
-          .update(outfits)
-          .set({
-            tryonSignature: signature,
-            tryonGeneratedBy: tryonModel,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(outfits.id, outfitId),sql`date_trunc('milliseconds', ${outfits.updatedAt}) = ${latest.updatedAt.toISOString()}::timestamptz`));
+        // Sign the exact snapshot using the Base asset (or first generated asset) so the read API
+        // tracks composition staleness without breaking existing signature verification.
+        const primaryAsset = generatedAssets.find((a) => a.sortOrder === 0) ?? generatedAssets[0];
+        const signature = signedTryon(edges, outfit.rejectReason, primaryAsset.id);
+        const [latest] = await db.select().from(outfits).where(eq(outfits.id, outfitId)).limit(1);
+        const latestEdges = await db.select().from(outfitItems).where(eq(outfitItems.outfitId, outfitId));
+        if (latest && !latest.isRetired && !latest.isRejected && compositionDigest(latestEdges, latest.rejectReason) === compositionDigest(edges, outfit.rejectReason)) {
+          await db
+            .update(outfits)
+            .set({
+              tryonSignature: signature,
+              tryonGeneratedBy: effectiveTryonModel,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(outfits.id, outfitId), sql`date_trunc('milliseconds', ${outfits.updatedAt}) = ${latest.updatedAt.toISOString()}::timestamptz`));
+        }
 
         await markRunStatus(runId, 'succeeded', {
-          body: `Generated AI try-on for outfit #${outfit.outfitNumber}.`,
+          body: `Generated ${generatedAssets.length} AI try-on(s) (${generatedAssets.map((a) => a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,
           outfitId,
-          inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
-          outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
-          payload: { mediaAssetId: asset.id, objectKey },
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
+          payload: { mediaAssetId: primaryAsset.id, objectKey: primaryAsset.objectKey, assets: generatedAssets },
         });
-        return { mediaAssetId: asset.id };
+        return { mediaAssetId: primaryAsset.id, layers: generatedAssets.map((a) => a.layerLabel) };
       });
 
       return outcome;

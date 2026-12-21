@@ -58,6 +58,7 @@ export interface MediaThumb {
   id: string;
   isPrimary: boolean;
   isGenerated: boolean;
+  sortOrder?: number;
 }
 
 export interface MemberRecord {

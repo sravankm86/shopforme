@@ -121,14 +121,18 @@ export function OutfitCard({
   // A set or one-piece outfit is a single composition, not half of a two-column grid.
   const singlePieceCollage = outfit.items.length === 1 && collagePieces.length === 1;
 
+  const hasWarmLayer = outfit.items.some((e) => e.role === 'warm');
   const userPhotos = outfit.media.filter((m) => !m.isGenerated);
   const generatedPhotos = outfit.media.filter((m) => m.isGenerated);
-  const latestTryon =
-    (outfit.verifiedTryonId ? generatedPhotos.find((m) => m.id === outfit.verifiedTryonId) : undefined) ??
-    generatedPhotos.find((m) => m.isPrimary) ??
-    generatedPhotos[generatedPhotos.length - 1] ??
+  const pickLatest = (list: typeof generatedPhotos) =>
+    (outfit.verifiedTryonId ? list.find((m) => m.id === outfit.verifiedTryonId) : undefined) ??
+    list.find((m) => m.isPrimary) ??
+    list[0] ??
     null;
-  const tryonSlides = latestTryon ? [...userPhotos, latestTryon] : userPhotos;
+  const baseTryon = pickLatest(generatedPhotos.filter((m) => (m.sortOrder ?? 0) !== 1));
+  const warmTryon = hasWarmLayer ? pickLatest(generatedPhotos.filter((m) => m.sortOrder === 1)) : null;
+  const layerTryons = [baseTryon, warmTryon].filter((m): m is NonNullable<typeof m> => Boolean(m));
+  const tryonSlides = [...userPhotos, ...layerTryons];
   const regenerating = ['queued', 'running', 'delayed'].includes(outfit.tryonTaskStatus ?? '');
   const totalSlides = tryonSlides.length + 1;
   const showingCollage = slide === tryonSlides.length;
@@ -204,8 +208,12 @@ export function OutfitCard({
                 {!m.isGenerated
                   ? 'Photo'
                   : m.id === outfit.staleTryonId
-                    ? 'Outdated AI image'
-                    : 'AI try-on'}
+                    ? hasWarmLayer
+                      ? `Outdated · ${m.sortOrder === 1 ? 'Warm' : 'Base'}`
+                      : 'Outdated AI image'
+                    : hasWarmLayer
+                      ? `AI · ${m.sortOrder === 1 ? 'Warm' : 'Base'}`
+                      : 'AI try-on'}
               </span></>)}
             </div>
           ))}
