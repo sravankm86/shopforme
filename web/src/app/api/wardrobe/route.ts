@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
         (SELECT notes FROM outfits WHERE outfits.id = v_outfits_classified.id) AS notes
       FROM v_outfits_classified
       WHERE household_id = ${hhId}::uuid AND user_id = ${uid}::uuid
-      ORDER BY outfit_number ASC
+      ORDER BY outfit_number DESC
     `),
     db
       .select()
@@ -109,10 +109,11 @@ export async function GET(req: NextRequest) {
         isPrimary: mediaAssets.isPrimary,
         isGenerated: mediaAssets.isGenerated,
         mimeType: mediaAssets.mimeType,
+        createdAt: mediaAssets.createdAt,
       })
       .from(mediaAssets)
       .where(eq(mediaAssets.householdId, hhId))
-      .orderBy(asc(mediaAssets.sortOrder), desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt)),
+      .orderBy(desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt), asc(mediaAssets.sortOrder)),
     withTenantContext(hhId,uid,tx=>tx.selectDistinct({itemId:aiOutputs.itemId}).from(feedbackEvents)
       .innerJoin(aiOutputs,eq(feedbackEvents.outputId,aiOutputs.id))
       .where(and(eq(feedbackEvents.householdId,hhId),eq(feedbackEvents.userId,uid),
@@ -166,11 +167,17 @@ export async function GET(req: NextRequest) {
     resolversByInsight.set(row.insightId, arr);
   }
 
-  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number }[]>();
+  const mediaByEntity = new Map<string, { id: string; isPrimary: boolean; isGenerated: boolean; sortOrder: number; createdAt: string }[]>();
   for (const m of householdMedia) {
     const key = `${m.entityType}:${m.entityId}`;
     const arr = mediaByEntity.get(key) ?? [];
-    arr.push({ id: m.id, isPrimary: m.isPrimary, isGenerated: m.isGenerated, sortOrder: m.sortOrder });
+    arr.push({
+      id: m.id,
+      isPrimary: m.isPrimary,
+      isGenerated: m.isGenerated,
+      sortOrder: m.sortOrder,
+      createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : String(m.createdAt ?? ''),
+    });
     mediaByEntity.set(key, arr);
   }
 
@@ -264,13 +271,19 @@ export async function GET(req: NextRequest) {
         const p = (payload ?? {}) as {
           retryOf?: string;
           count?: number;
+          createdCount?: number;
+          requestedCount?: number;
           aiFilledFields?: string[];
           needsClarification?: string | null;
         };
         return {
           ...a,
           retryOf: p.retryOf ?? null,
-          payload: {count: p.count},
+          payload: {
+            count: p.count,
+            ...(p.createdCount !== undefined ? { createdCount: p.createdCount } : {}),
+            ...(p.requestedCount !== undefined ? { requestedCount: p.requestedCount } : {}),
+          },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),
         };

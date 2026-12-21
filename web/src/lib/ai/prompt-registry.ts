@@ -185,6 +185,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
         'Identity is the top priority. The person must be the same individual as in the reference photos: same face shape, eyes, nose, mouth, skin tone, hair colour and style, age and body proportions.',
         'Never take a face or body from a garment photo or invent a new one.',
         'If garments and identity conflict, keep the identity and adjust how the garment sits.',
+        'Frame as a vertical 3:4 portrait full-body photograph with the person filling most of the frame height.',
         'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
         input.pieceDesc +
           (input.layerNote ?? '') +

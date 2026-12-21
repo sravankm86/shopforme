@@ -32,6 +32,8 @@ export const outfitInputCases: OutfitInputCase[] = [
     note: 'Include the yellow dino tee in one look.', mustIncludeInSome: ['Yellow Dino Short-Sleeve Tee'] },
   { id: 'cold-no-cardigans-fleece', scenarioId: S.cold, weather: 'Cold', count: 3,
     note: 'No cardigans today; use the zip fleece for warmth.', mustExclude: ['Fox Cardigan', 'Bear Cardigan', 'Cream Cable Cardigan'], mustIncludeInSome: ['Navy Zip Fleece'] },
+  { id: 'cold-anchor-cardigan-dark-denim', scenarioId: S.cold, weather: 'Cold', anchor: 'Fox Cardigan', count: 3,
+    note: 'Pair it with dark denim. Layers must come off easily indoors.', mustIncludeInAll: ['Dark Wash Jeans'], mustExclude: ['Green Crewneck Sweatshirt', 'Grey Quarter-Zip Sweater'] },
 ];
 
 export const anchorIdOf = (c: OutfitInputCase) => (c.anchor ? itemByName(c.anchor).id : null);

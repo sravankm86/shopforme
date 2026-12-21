@@ -59,6 +59,7 @@ export interface MediaThumb {
   isPrimary: boolean;
   isGenerated: boolean;
   sortOrder?: number;
+  createdAt?: string;
 }
 
 export interface MemberRecord {
@@ -186,7 +187,7 @@ export interface ActivityRecord {
   aiFilledFields?: string[];
   needsClarification?: string | null;
   result?: IntakeResult;
-  payload?: { result?: IntakeResult; count?: number };
+  payload?: { result?: IntakeResult; count?: number; createdCount?: number; requestedCount?: number };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
   status: string;

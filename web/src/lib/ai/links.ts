@@ -35,12 +35,12 @@ export async function resolveRedirect(url: string): Promise<string> {
   return current;
 }
 
-import { productFactsFromHtml } from './page.ts';
+import { extractProductFacts, type ProductPageFacts } from './page.ts';
 
 export type LinkVerdict = 'ok' | 'unverifiable' | 'dead' | 'off_brand' | 'not_product' | 'missing' | 'invalid' | 'redirect_link';
 
 /** Decide whether a pick's link is a live product page on the brand's own site. */
-export interface LinkSnapshot { fetchedAt: string; title: string; facts: string }
+export interface LinkSnapshot { fetchedAt: string; title: string; facts: string; factsData?: ProductPageFacts }
 
 /** Decide whether a pick's link is a live product page on the brand's own site. The snapshot keeps what the page said at check time, so a page that later expires or changes price doesn't change a past score. */
 export async function verifyProductLink(url: string | null, brand: string, productName: string): Promise<{ verdict: LinkVerdict; url: string | null; status?: number; snapshot?: LinkSnapshot }> {
@@ -56,8 +56,17 @@ export async function verifyProductLink(url: string | null, brand: string, produ
     if (res.status === 404 || res.status === 410) return { verdict: 'dead', url, status: res.status };
     if (!res.ok) return { verdict: onBrand ? 'unverifiable' : 'off_brand', url, status: res.status };
     if (!hostMatchesBrand(finalHost, brand)) return { verdict: 'off_brand', url: finalUrl, status: res.status };
-    const rawHtml = (await res.text()).slice(0, 300000);
-    const snapshot: LinkSnapshot = { fetchedAt: new Date().toISOString(), title: (rawHtml.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '').trim().slice(0, 200), facts: productFactsFromHtml(rawHtml) };
+    const rawHtml = (await res.text()).slice(0, 350000);
+    const factsData = extractProductFacts(rawHtml, finalUrl);
+    const snapshot: LinkSnapshot = {
+      fetchedAt: new Date().toISOString(),
+      title: factsData.title.slice(0, 200),
+      facts: factsData.summary,
+      factsData,
+    };
+    if (factsData.isBlocked) {
+      return { verdict: 'unverifiable', url: finalUrl, status: res.status, snapshot };
+    }
     const html = rawHtml.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
     const words = productName.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length > 3 && !['kids', 'baby', 'toddler', 'boys'].includes(w));
     const hits = words.filter((w) => html.includes(w)).length;

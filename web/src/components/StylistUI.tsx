@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './StylistIcons';
-import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather } from './format';
+import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather, sortedMedia } from './format';
 import type { ItemRecord, OutfitRecord, MediaThumb, ScenarioRecord } from './types';
 
 export async function request<T = Record<string,unknown>>(url:string,method='GET',body?:unknown):Promise<T> {
@@ -27,7 +27,7 @@ export function lookText(o:OutfitRecord,items:Map<string,ItemRecord>,scenarios:S
 export function lookLabel(o:OutfitRecord,items:Map<string,ItemRecord>){return o.name||o.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i).slice(0,3).map(itemLabel).join(' · ')||'Outfit #'+o.outfitNumber}
 export const lookCold=(o:OutfitRecord,items:Map<string,ItemRecord>)=>o.items.some(e=>e.role==='warm'||items.get(e.itemId)?.weatherMode==='Cold');
 export function matchesLookWeather(o:OutfitRecord,items:Map<string,ItemRecord>,weather:'All'|'Hot'|'Cold'){return outfitMatchesWeather(o,items,weather)}
-export function sortedMedia(media:MediaThumb[]){return [...media].sort((a,b)=>Number(b.isPrimary)-Number(a.isPrimary)||(a.sortOrder??0)-(b.sortOrder??0))}
+export { sortedMedia };
 export function itemMedia(item?:ItemRecord){return item?primaryMediaId(item.media):null}
 export function Photo({id,alt='',lazy=false}:{id?:string|null;alt?:string;lazy?:boolean}){
   return id?<img src={mediaUrl(id)} alt={alt} loading={lazy?'lazy':undefined} draggable={false}/>:<span className="photo-empty"><Icon name="image" size={30}/></span>;
