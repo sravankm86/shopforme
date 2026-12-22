@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Overlay } from './StylistUI';
+import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
 import { occasionLabel, occasionContext } from './occasion-groups';
@@ -148,6 +149,20 @@ export function SettingsModal({
     }
   }
 
+  const [editSc,setEditSc]=useState<{id:string;name:string;weatherBand:ScenarioWeatherBand;targetOutfits:number;repeatCap:number;brief:string}|null>(null);
+  async function saveScenario() {
+    if(!editSc)return;
+    if(!editSc.name.trim()){setError('Enter an occasion name.');return;}
+    if(!Number.isInteger(editSc.targetOutfits)||editSc.targetOutfits<1||editSc.targetOutfits>200||!Number.isInteger(editSc.repeatCap)||editSc.repeatCap<1||editSc.repeatCap>50){setError('Outfits to keep ready must be 1–200 and times an item can repeat 1–50.');return;}
+    setBusy(true);setError(null);
+    try{
+      const res=await fetch(`/api/scenarios/${editSc.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:editSc.name.trim(),weatherBand:editSc.weatherBand,targetOutfits:editSc.targetOutfits,repeatCap:editSc.repeatCap,brief:editSc.brief.trim()})});
+      const json=(await res.json().catch(()=>({}))) as {error?:string};
+      if(!res.ok)throw new Error(json.error||'Could not save occasion');
+      setEditSc(null);await onRefresh();setMsg('Occasion saved');
+    }catch(err){setError(err instanceof Error?err.message:'Could not save occasion')}finally{setBusy(false)}
+  }
+
   async function toggleScenarioActive(sc: ScenarioRecord) {
     setBusy(true);
     setError(null);
@@ -187,7 +202,7 @@ export function SettingsModal({
   }
 
   return (
-    <Overlay title="Settings" onClose={onClose}>
+    <Overlay full title="Settings" onClose={onClose}>
       <div className="settings-content space-y-4">
         <button className="mrow" onClick={onOpenTasks}>Tasks <span className="r">›</span></button>
         <p className="text-xs text-[var(--mute)]">{authEmail}</p>
@@ -328,7 +343,7 @@ export function SettingsModal({
                   <input
                     value={newMemberName}
                     onChange={(e) => setNewMemberName(e.target.value)}
-                    placeholder="Display name (e.g. Kid's wardrobe)"
+                    placeholder="Their name"
                     className="inp"
                   />
                   <button
@@ -351,27 +366,25 @@ export function SettingsModal({
 
             <div className="space-y-3">
               <div className="space-y-2">
-                {scenarios.map((sc) => (
-                  <div
-                    key={sc.id}
-                    className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-white px-3.5 py-2.5 dark:border-[var(--border)] dark:bg-[var(--surface)]"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <p className="text-xs font-semibold">
-                        {scenarioGlyph(sc)} {occasionLabel(sc)}
-                      </p>
-                      <p className="text-[11px] opacity-65">
-                        {sc.weatherBand}{scenarios.filter(other=>other.userId===sc.userId&&other.weatherBand===sc.weatherBand&&occasionLabel(other)===occasionLabel(sc)).length>1?' · '+occasionContext(sc):''} · Target {sc.targetOutfits} · Cap {sc.repeatCap}
-                      </p>
+                {scenarios.map((sc) => editSc?.id===sc.id ? (
+                  <div key={sc.id} className="ui-panel space-y-2.5">
+                    <label className="fld"><small>Name</small><input value={editSc.name} autoFocus onChange={e=>setEditSc({...editSc,name:e.target.value})}/></label>
+                    <div className="lbl" style={{margin:'4px 0'}}>Weather</div>
+                    <div className="wrap">{(['Hot','Cold','Both'] as ScenarioWeatherBand[]).map(w=><button key={w} type="button" className={'chip'+(editSc.weatherBand===w?' on':'')} aria-pressed={editSc.weatherBand===w} onClick={()=>setEditSc({...editSc,weatherBand:w})}>{w==='Both'?'Hot and cold':w}</button>)}</div>
+                    <div className="grid grid-cols-2 gap-2"><label className="fld"><small>Outfits to keep ready</small><input type="number" inputMode="numeric" value={editSc.targetOutfits} onChange={e=>setEditSc({...editSc,targetOutfits:Number(e.target.value)})}/></label><label className="fld"><small>Times an item can repeat</small><input type="number" inputMode="numeric" value={editSc.repeatCap} onChange={e=>setEditSc({...editSc,repeatCap:Number(e.target.value)})}/></label></div>
+                    <label className="fld"><small>What it's for</small><input value={editSc.brief} onChange={e=>setEditSc({...editSc,brief:e.target.value})}/></label>
+                    <div className="btns" style={{marginTop:4}}><button type="button" className="btn ghost" onClick={()=>setEditSc(null)}>Cancel</button><button type="button" className="btn" disabled={busy} onClick={()=>void saveScenario()}>Save</button></div>
+                  </div>
+                ) : (
+                  <div key={sc.id} className="orw">
+                    <div>
+                      <b>{scenarioGlyph(sc)} {occasionLabel(sc)}</b>
+                      <small>{sc.weatherBand==='Both'?'Hot and cold':sc.weatherBand==='Hot'?'Hot only':'Cold only'}{scenarios.filter(other=>other.userId===sc.userId&&other.weatherBand===sc.weatherBand&&occasionLabel(other)===occasionLabel(sc)).length>1?' · '+occasionContext(sc):''} · {sc.targetOutfits} ready · repeat {sc.repeatCap}{sc.isActive?'':' · removed'}</small>
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => toggleScenarioActive(sc)}
-                      className="h-9 rounded-xl border border-[var(--border)] px-3 text-[11px] font-semibold dark:border-[var(--line-strong)]"
-                    >
-                      {sc.isActive ? 'Archive' : 'Restore'}
-                    </button>
+                    <span className="ras">
+                      <button type="button" className="ra" disabled={busy} aria-label={'Edit '+occasionLabel(sc)} onClick={()=>setEditSc({id:sc.id,name:sc.name,weatherBand:sc.weatherBand,targetOutfits:sc.targetOutfits,repeatCap:sc.repeatCap,brief:sc.brief??''})}><Icon name="pen" size={17}/><small>Edit</small></button>
+                      <button type="button" className="ra" disabled={busy} aria-label={(sc.isActive?'Remove ':'Restore ')+occasionLabel(sc)} onClick={() => toggleScenarioActive(sc)}><Icon name={sc.isActive?'x':'back'} size={17}/><small>{sc.isActive?'Remove':'Restore'}</small></button>
+                    </span>
                   </div>
                 ))}
               </div>

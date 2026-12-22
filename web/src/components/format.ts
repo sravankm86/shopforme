@@ -1,7 +1,8 @@
 import type { GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
 
-export function mediaUrl(assetId: string): string {
-  return `/api/media/${assetId}`;
+/** Grid tiles ask for a small preview (400 or 800 px wide); viewers ask for the original. */
+export function mediaUrl(assetId: string, width?: 400 | 800): string {
+  return `/api/media/${assetId}${width ? `?w=${width}` : ''}`;
 }
 
 export function sortedMedia<T extends { isPrimary: boolean; sortOrder?: number; createdAt?: string }>(
