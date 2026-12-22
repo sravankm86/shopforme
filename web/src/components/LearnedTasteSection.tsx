@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './StylistIcons';
+import { FieldMessage } from './StylistUI';
 
 interface TasteLineRow {
   id: string;
@@ -73,7 +74,7 @@ export function LearnedTasteSection({ userId }: { userId: string }) {
       <div className="space-y-2 p-2">
         <p className="text-xs opacity-70">From what you keep, hide and write in notes. It fades if your taste changes.</p>
         {loading && <p className="text-xs opacity-70">Loading…</p>}
-        {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
+        <FieldMessage>{error}</FieldMessage>
         {!loading && !lines.some((l) => l.override !== 'rejected') && (
           <p className="text-xs opacity-70">Nothing learned yet. Keep or hide outfits with a reason or a note, and what the app learns shows up here.</p>
         )}
