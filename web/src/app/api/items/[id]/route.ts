@@ -1,4 +1,5 @@
 import { validateScenarioIds } from '@/lib/scope-validation';
+import { isRetireStatus, retiresOutfits } from '@/lib/item-lifecycle';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -97,7 +98,7 @@ export async function PATCH(
   }
   if (patch.status !== undefined) {
     nextUpdate.status = patch.status;
-    if (['Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'].includes(patch.status)) {
+    if (isRetireStatus(patch.status)) {
       if (patch.stage === undefined && existing.stage !== 'watchlist') {
         nextUpdate.stage = 'archived';
       }
@@ -186,13 +187,11 @@ export async function PATCH(
     existing.stage === 'watchlist' &&
     (nextUpdate.decision === 'Passed' ||
       (patch.isRejected === true && existing.decision !== 'Passed'));
-  // Returned item lifecycle rule: ALL linked outfits become retired/invalid everywhere
-  // (including previously locked outfits), so they never appear or count toward caps.
-  const becameReturned =
-    (patch.status === 'Returned' && existing.status !== 'Returned') ||
-    (nextUpdate.status === 'Returned' && existing.status !== 'Returned');
+  // Retired item lifecycle rule: retiring an item for any reason retires ALL linked outfits
+  // everywhere (including kept ones), so they never appear or count toward caps. Undo restores them.
+  const becameRetired = retiresOutfits(existing.status, nextUpdate.status);
 
-  if (becamePassed || becameReturned) {
+  if (becamePassed || becameRetired) {
     const linkedEdges = await db
       .select({ outfitId: outfitItems.outfitId })
       .from(outfitItems)
