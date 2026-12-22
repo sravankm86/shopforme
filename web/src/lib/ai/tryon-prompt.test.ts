@@ -4,6 +4,7 @@ import { TriggerSchema,buildTriggerPayload,restoreTriggerFromPayload } from '../
 import {
   buildTryonPartsByVersion,
   tryonLayerSpecs,
+  tryonFinalCheck,
   type TryonInlineImage,
 } from './prompt-registry.ts';
 import { PROMPT_VERSIONS } from './telemetry-core.ts';
@@ -94,4 +95,31 @@ test('retry preserves the try-on feedback and selected previous image',()=>{
   assert.equal(restored.data.fixNote,'Roll the sleeves');
   assert.deepEqual(restored.data.fixTags,['Fit']);
   assert.equal(restored.data.parentMediaAssetId,parentMediaAssetId);
+});
+
+test('no references uses a pale mannequin, not a previous human image, in every prompt version',()=>{
+ for(const version of ['tryon-v1','tryon-v2','tryon-v2.1']){
+  const built=buildTryonPartsByVersion(version,{
+   refImages:[],pieceDesc:'- Shirts (base): Floral polo',layerNote:'\nShow base layer only.',garments:[{category:'Shirts',name:'Floral polo',image:fakeImg('polo')}],prevImage:fakeImg('previous-human'),
+  });
+  const texts=built.parts.flatMap(p=>'text' in p?[p.text]:[]).join('\n');
+  assert.match(texts,/pale skin-toned retail display mannequin/);
+  assert.match(texts,/head to toe/);
+  assert.match(texts,/Floral polo/);
+  assert.match(texts,/Show base layer only/);
+  assert.doesNotMatch(texts,/face must match the reference photos|Identity is the top priority/);
+  assert.deepEqual(built.parts.filter(p=>'inline_data' in p),[fakeImg('polo')]);
+  assert.match(tryonFinalCheck(built.version,false),/mannequin, not a living person/);
+ }
+});
+test('even one reference photo selects the person, never the mannequin fallback',()=>{
+ for(const version of ['tryon-v1','tryon-v2','tryon-v2.1'])for(const count of [1,2,3]){
+  const refs=Array.from({length:count},(_,i)=>fakeImg('reference'+i));
+  const built=buildTryonPartsByVersion(version,{refImages:refs,pieceDesc:'Shirt',garments:[{category:'Shirts',name:'Shirt',image:fakeImg('shirt')}]});
+  const texts=built.parts.flatMap(p=>'text' in p?[p.text]:[]).join('\n');
+  assert.match(texts,/exact person|same individual/);
+  assert.doesNotMatch(texts,/pale skin-toned retail display mannequin/);
+  assert.deepEqual(built.parts.filter(p=>'inline_data' in p),[...refs,fakeImg('shirt')]);
+  assert.match(tryonFinalCheck(built.version,true),/face must match/);
+ }
 });
