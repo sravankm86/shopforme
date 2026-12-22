@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Icon, type IconName } from './StylistIcons';
 import { formatMoney, primaryMediaId, outfitMatchesWeather, sortedMedia, outfitCoverMediaId } from './format';
 import { occasionLabel } from './occasion-groups';
-import { Photo,PhotoPriorityContext } from './Photo';
+import { Photo,PhotoPriorityContext,SafeImage } from './Photo';
 import { slidePriority } from './image-loading';
 export { Photo,SafeImage } from './Photo';
 import type { ItemRecord, OutfitRecord, MediaThumb, ScenarioRecord } from './types';
@@ -68,8 +68,11 @@ export function WeatherChips({value,onChange}:{value:'All'|'Hot'|'Cold';onChange
 export function Action({icon,label,onClick,primary=false,kept=false,dot=false,disabled=false}:{icon:IconName;label:string;onClick:()=>void;primary?:boolean;kept?:boolean;dot?:boolean;disabled?:boolean}){
  return <button type="button" className={'qa'+(primary?' pri':'')+(kept?' on':'')} disabled={disabled} aria-pressed={primary?kept:undefined} onClick={onClick}><span className="c"><Icon name={icon} size={21} filled={primary&&kept}/></span>{label}{dot&&<span className="nd"/>}</button>;
 }
-export function Loom({count=1}:{count?:number}){return <>{Array.from({length:count},(_,i)=><div className="loom" key={i} role="status" aria-label="Working"><i/><i/><i/></div>)}</>}
-export function CardDrawing(){return <div className="extract" style={{height:440}} role="status" aria-label="Reading item"><svg className="card" viewBox="0 0 120 150"><rect x="1" y="1" width="118" height="148" rx="16"/></svg><span className="dots"><i/><i/><i/></span></div>}
+/** Dec 22: the one "AI is working" look everywhere: a light passes top to bottom over the thing being made
+ *  (a photo, a collage, or an empty frame where the result will land). */
+export function AiWorking({children,label='Working',className=''}:{children?:ReactNode;label?:string;className?:string}){return <div className={'aiw '+className} role="status" aria-label={label}>{children}<span className="scan"/></div>}
+export function Loom({count=1}:{count?:number}){return <>{Array.from({length:count},(_,i)=><AiWorking key={i} className="loom" label="Working"/>)}</>}
+export function CardDrawing({src}:{src?:string}){return <div className="extract" style={{height:440}}><AiWorking className="card-ph" label="Reading item">{src&&<SafeImage src={src} alt=""/>}</AiWorking></div>}
 /** Validation feedback belongs beside the affected control; warnings never look like blockers. */
 export function FieldMessage({children,id,tone='error'}:{children:ReactNode;id?:string;tone?:'error'|'hint'}){
  return children?<p id={id} className={'field-message '+(tone==='error'?'err':'hint')} role={tone==='error'?'alert':undefined}>{children}</p>:null;

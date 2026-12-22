@@ -1,9 +1,8 @@
 'use client';
-import {OutfitSketch} from './OutfitSketch';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ActivityRecord,ItemRecord,OutfitRecord,WardrobePayload} from './types';
 import {Icon} from './StylistIcons';
-import {LookPhoto,Photo,SafeImage,itemLabel,itemMedia,itemVisible,lookLabel,lookVisible,request,shopVisible} from './StylistUI';
+import {AiWorking,Collage,LookPhoto,Photo,SafeImage,itemLabel,itemMedia,itemVisible,lookLabel,lookVisible,request,shopVisible} from './StylistUI';
 import {runDelayed} from './ui-model';
 import {sortedOutfitMedia,sortedTryonCandidates} from './format';
 import {resultIds,waitingIsTerminal,snackItems,pairingOptions,pairingTip,tastePair,type WaitingJob,type WaitingMode} from '../lib/waiting-style';
@@ -55,7 +54,7 @@ export function WaitingExperience({session,run,data,onBackground,onContinue,onOf
  useEffect(()=>{if(result&&result.kind!=='grade'&&!seenRef.current.has(result.key)){seenRef.current.add(result.key);onSeen(result.kind,result.id);if(result.kind==='look'&&result.outfit.media.length)onSeen('tryon_image',result.id)}},[result?.key,onSeen]);
  const finish=()=>{if(offerEligible.current)onOffer(false);onContinue()};
  const leave=()=>{if(offerEligible.current)onOffer(false);onBackground()};
- const previewWeather=session.weathers?.length?session.weathers[Math.floor(elapsed/5)%session.weathers.length]:session.weather;
+
  const chooseTaste=async(a:ItemRecord,b:ItemRecord)=>{if(saving||choice)return;setSaving(true);setAnswer('');try{const saved=await request<{recorded:boolean}>('/api/taste-choice','POST',{userId:data.activeUserId,chosenId:a.id,otherId:b.id});setChoice(a.id);setAnswer(saved.recorded?'Preference noted for future styling.':'You’ve already answered a similar question.')}catch{setAnswer('Couldn’t save this choice. You can try again.')}finally{setSaving(false)}};
  const label=option?.kind==='taste'?'Which feels more like you?':option?.kind==='snack'?'Style snack':'Guess the pairing';
  return <section className="wait-screen" role="dialog" aria-modal="true" aria-label={terminal?'Generation results':jobTitle[session.job]} tabIndex={-1} ref={root}>
@@ -67,7 +66,7 @@ export function WaitingExperience({session,run,data,onBackground,onContinue,onOf
    {activity&&option?<div className="wait-activity">
     {option.kind==='snack'?<><h3>{option.snack.title}</h3><div className="wait-pair">{option.snack.items.map(i=><div key={i.id}><Photo id={itemMedia(i)} alt={itemLabel(i)} w={400}/></div>)}</div><p>{option.snack.tip}</p></>:option.kind==='pairing'?<><h3>What would you pair this with?</h3><div className="wait-anchor"><Photo id={itemMedia(option.pair.anchor)} alt={itemLabel(option.pair.anchor)} w={400}/></div><div className="wait-pair">{option.pair.choices.map(i=><button key={i.id} aria-pressed={choice===i.id} onClick={()=>{setChoice(i.id);setAnswer(pairingTip(option.pair.anchor,i))}}><Photo id={itemMedia(i)} alt={itemLabel(i)} w={400}/><span>{itemLabel(i)}</span></button>)}</div></>:<><h3>Which feels more like you?</h3><div className="wait-pair">{option.pair.map((i,j)=><button key={i.id} disabled={saving||!!choice} aria-pressed={choice===i.id} onClick={()=>void chooseTaste(i,option.pair[1-j])}><Photo id={itemMedia(i)} alt={itemLabel(i)} w={400}/><span>{itemLabel(i)}</span></button>)}</div><p className="wait-secondary">Your choice is a soft preference for future styling.</p></>}
     {answer&&<p role="status" className="wait-secondary">{answer}</p>}<button className="chip" onClick={()=>setActivity(false)}>Back to animation</button>
-   </div>:<><div className="wait-illustration"><OutfitSketch items={data.items} anchor={anchor} weather={previewWeather} fixed={fit?fit.items.flatMap(e=>map.get(e.itemId)??[]):undefined} quote={false}/></div><p className="wait-quote">{quotes[(Math.floor(elapsed/8)+session.id.charCodeAt(0))%quotes.length]}</p>{offer&&<button className="chip wait-offer" onClick={()=>{setConsumed(true);onOffer(true);setActivity(true)}}>{label}<Icon name="down" size={14}/></button>}</>}
+   </div>:<><div className="wait-illustration"><AiWorking className="wait-frame" label={jobTitle[session.job]}>{fit?<Collage outfit={fit} items={map}/>:anchor?<Photo id={itemMedia(anchor)} alt={itemLabel(anchor)} w={400}/>:null}</AiWorking></div><p className="wait-quote">{quotes[(Math.floor(elapsed/8)+session.id.charCodeAt(0))%quotes.length]}</p>{offer&&<button className="chip wait-offer" onClick={()=>{setConsumed(true);onOffer(true);setActivity(true)}}>{label}<Icon name="down" size={14}/></button>}</>}
   </div><footer className="wait-footer"><button className="btn" onClick={leave}>Continue browsing</button><span className="wait-secondary">We’ll let you know when it’s ready.</span></footer></>}
  </section>;
 }
