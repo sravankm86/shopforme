@@ -1,9 +1,10 @@
 import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { activityLog, outfitItems, outfits, scenarios, users } from '@/db/schema';
+import { activityLog, items, outfitItems, outfits, scenarios, users } from '@/db/schema';
+import { itemNameLabel, itemsChanged, nameFollowsItems } from '@/lib/outfit-name';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 import { inngest } from '@/inngest/client';
@@ -86,6 +87,14 @@ export async function PATCH(
   if (patch.rejectionReasons !== undefined) nextUpdate.rejectionReasons = patch.rejectionReasons;
   if (patch.name !== undefined) nextUpdate.name = patch.name.trim();
   if (patch.scenarioId !== undefined) nextUpdate.scenarioId = patch.scenarioId;
+  // New items rename the look unless the person typed its name: an empty name follows the items.
+  if (patch.items && patch.name === undefined && itemsChanged(beforeEdges, patch.items)) {
+    const ids = beforeEdges.map((e) => e.itemId);
+    const rows = ids.length ? await db.select({ id: items.id, name: items.name, shortName: items.shortName }).from(items).where(and(eq(items.householdId, session.householdId), inArray(items.id, ids))) : [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const oldLabels = beforeEdges.flatMap((e) => { const r = byId.get(e.itemId); return r ? [itemNameLabel(r)] : []; });
+    if (nameFollowsItems(existing.name, oldLabels, existing.lastUpdatedBy)) nextUpdate.name = '';
+  }
   if (isCompositionEdit || patch.notes !== undefined) {
     nextUpdate.lastUpdatedBy = 'Manual';
   }
