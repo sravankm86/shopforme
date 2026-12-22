@@ -212,12 +212,12 @@ export function SettingsModal({
           {!page && <>
             <div className="sgrp" style={{ marginTop: 4 }}>{activeMember.displayName}</div>
             <SetRow icon="gear" title="Profile and limits" sub={`Repeat cap ${repeatCapOverall}${homeLocation ? ' · ' + homeLocation : ''}`} onClick={() => setPage('prof')} />
-            <SetRow icon="looks" title="Occasions" sub={`${scenarios.filter((s) => s.isActive).length} occasions`} onClick={() => setPage('occ')} />
-            <SetRow icon="tag" title="Sizes, brands and budgets" sub={`${activeMember.sizes.length} sizes · ${activeMember.brands.length} brands · ${activeMember.budgetRules.length} budgets`} onClick={() => setPage('sbb')} />
+            <SetRow icon="looks" title="Occasions" sub={count(scenarios.filter((s) => s.isActive).length, 'occasion')} onClick={() => setPage('occ')} />
+            <SetRow icon="tag" title="Sizes, brands and budgets" sub={[count(activeMember.sizes.length, 'size'), count(activeMember.brands.length, 'brand'), count(activeMember.budgetRules.length, 'budget')].join(' · ')} onClick={() => setPage('sbb')} />
             <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
             <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
             <div className="sgrp">Family</div>
-            <SetRow icon="hanger" title="People" sub={`${members.filter((m) => m.isActive).length} profiles${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
+            <SetRow icon="hanger" title="People" sub={`${count(members.filter((m) => m.isActive).length, 'profile')}${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
             {onOpenTasks && <SetRow icon="check" title="Tasks" sub="What's running and what failed" onClick={onOpenTasks} />}
             <button type="button" onClick={onSignOut} className="srw signout"><span className="t">Sign out<small>{authEmail}</small></span></button>
           </>}
@@ -624,3 +624,5 @@ const PAGE_TITLES = { prof: 'Profile and limits', learn: "What I've learned", oc
 function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
   return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;
 }
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
