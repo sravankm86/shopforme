@@ -5,6 +5,7 @@ import type {ActivityRecord,ItemRecord,OutfitRecord,WardrobePayload} from './typ
 import {Icon} from './StylistIcons';
 import {LookPhoto,Photo,itemLabel,itemMedia,itemVisible,lookLabel,lookVisible,request,shopVisible} from './StylistUI';
 import {runDelayed} from './ui-model';
+import {sortedOutfitMedia,sortedTryonCandidates} from './format';
 import {resultIds,waitingIsTerminal,snackItems,pairingOptions,pairingTip,tastePair,type WaitingJob,type WaitingMode} from '../lib/waiting-style';
 
 export interface WaitingSession {id:string;runIds?:string[];weathers?:string[];job:WaitingJob;startedAt:number;mode:WaitingMode;outfitId?:string;anchorId?:string;weather?:string;used?:boolean}
@@ -39,8 +40,8 @@ export function WaitingExperience({session,run,data,onBackground,onContinue,onOf
   if(!success)return [];
   if(session.job==='generate_tryon'){
    if(!fit||!lookVisible(fit)||fit.isBroken||!fit.items.every(e=>{const i=map.get(e.itemId);return !!i&&itemVisible(i)}))return [];
-   if(grading)return grading.candidates.flatMap(c=>c.imageUrl&&!c.failed?[{key:c.label,kind:'grade' as const,id:fit.id,label:c.layer?c.layer+' · '+c.label:'Try-on '+c.label,url:c.imageUrl}]:[]);
-   return ids.flatMap(id=>fit.media.some(m=>m.id===id)?[{key:id,kind:'tryon_image' as const,id:fit.id,label:lookLabel(fit,map),media:id}]:[]);
+   if(grading)return sortedTryonCandidates(grading.candidates).flatMap(c=>c.imageUrl&&!c.failed?[{key:c.label,kind:'grade' as const,id:fit.id,label:c.layer?c.layer+' · '+c.label:'Try-on '+c.label,url:c.imageUrl}]:[]);
+   return sortedOutfitMedia(fit).filter(m=>ids.includes(m.id)).map(m=>({key:m.id,kind:'tryon_image' as const,id:fit.id,label:lookLabel(fit,map),media:m.id}));
   }
   if(session.job==='discover_shopping')return ids.flatMap(id=>{const i=map.get(id);return i&&shopVisible(i)?[{key:id,kind:'pick' as const,id,label:itemLabel(i),media:itemMedia(i)}]:[]});
   return ids.flatMap(id=>{const o=data.outfits.find(x=>x.id===id);return o&&lookVisible(o)&&!o.isBroken&&!o.isTentative&&o.items.every(e=>{const i=map.get(e.itemId);return !!i&&itemVisible(i)})?[{key:id,kind:'look' as const,id,label:lookLabel(o,map),outfit:o}]:[]});
