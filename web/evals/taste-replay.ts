@@ -67,60 +67,111 @@ async function main() {
   }
   const outputById = new Map(outputRows.map((o) => [o.id, o]));
 
-  const trainEvents: TasteGradeEvent[] = [];
-  const testCases: { items: { itemId: string; role: string }[]; label: 0 | 1; scenarioSlug: string | null; weather: string | null }[] = [];
+  const byUser = new Map<string, { ev: TasteGradeEvent; label: 0 | 1 | null; time: number }[]>();
+  const seenOutfitIds = new Set<string>();
+  const push = (uid: string, ev: TasteGradeEvent, label: 0 | 1 | null, time: number) => {
+    const list = byUser.get(uid) ?? [];
+    list.push({ ev, label, time });
+    byUser.set(uid, list);
+  };
 
   for (const fb of fbRows) {
     const out = outputById.get(fb.outputId);
     if (!out?.outfitId) continue;
     const outfit = outfitById.get(out.outfitId);
     const lookItems = edgesByOutfit.get(out.outfitId) ?? [];
-    if (!lookItems.length) continue;
-    const sc = outfit ? scById.get(outfit.scenarioId) : undefined;
+    if (!outfit || !lookItems.length) continue;
+    seenOutfitIds.add(outfit.id);
+    const sc = scById.get(outfit.scenarioId);
     const t = new Date(fb.createdAt);
-
-    if (t < cutoff) {
-      trainEvents.push({
-        outputId: out.id,
-        outfitId: out.outfitId,
-        event: fb.event as TasteGradeEvent['event'],
-        createdAt: t,
-        scenarioSlug: sc?.slug ?? null,
-        weather: out.weather ?? null,
-        reasons: fb.reasons ?? [],
-        learnable:
-          fb.learnable === 'full' || fb.learnable === 'finicky'
-            ? fb.learnable
-            : classifyHideLearnable({ reasons: fb.reasons ?? [], rejectReason: outfit?.rejectReason, note: outfit?.notes }),
-        items: lookItems,
-      });
-    } else if (fb.event === 'saved' || fb.event === 'liked' || fb.event === 'rejected') {
-      testCases.push({
-        items: lookItems,
-        label: fb.event === 'rejected' ? 0 : 1,
-        scenarioSlug: sc?.slug ?? null,
-        weather: out.weather ?? null,
-      });
-    }
+    const ev: TasteGradeEvent = {
+      outputId: out.id,
+      outfitId: out.outfitId,
+      event: fb.event as TasteGradeEvent['event'],
+      createdAt: t,
+      scenarioSlug: sc?.slug ?? null,
+      weather: out.weather ?? null,
+      reasons: fb.reasons ?? [],
+      learnable:
+        fb.learnable === 'full' || fb.learnable === 'finicky'
+          ? fb.learnable
+          : classifyHideLearnable({ reasons: fb.reasons ?? [], rejectReason: outfit.rejectReason, note: outfit.notes }),
+      items: lookItems,
+    };
+    const label: 0 | 1 | null = fb.event === 'rejected' ? 0 : fb.event === 'saved' || fb.event === 'liked' ? 1 : null;
+    push(outfit.userId, ev, label, t.getTime());
   }
 
-  const lines = rebuildLearnedTaste(trainEvents, { now: cutoff, itemMap });
-  const scores = testCases.map((tc) =>
-    scoreCandidateByTaste(tc.items, itemMap, lines, { scenarioSlug: tc.scenarioSlug, weather: tc.weather }).score,
-  );
-  const labels = testCases.map((tc) => tc.label);
-  const auc = computeTasteAuc(scores, labels);
+  for (const o of outfitRows) {
+    if (seenOutfitIds.has(o.id) || (!o.isLocked && !o.isRejected)) continue;
+    const lookItems = edgesByOutfit.get(o.id) ?? [];
+    if (!lookItems.length) continue;
+    const sc = scById.get(o.scenarioId);
+    const t = new Date(o.updatedAt);
+    const ev: TasteGradeEvent = {
+      outputId: `manual:${o.id}`,
+      outfitId: o.id,
+      event: o.isRejected ? 'rejected' : 'saved',
+      createdAt: t,
+      scenarioSlug: sc?.slug ?? null,
+      reasons: o.rejectionReasons ?? [],
+      rejectReason: o.rejectReason,
+      note: o.notes,
+      learnable: o.isRejected
+        ? classifyHideLearnable({ reasons: o.rejectionReasons, rejectReason: o.rejectReason, note: o.notes })
+        : 'full',
+      items: lookItems,
+    };
+    push(o.userId, ev, o.isRejected ? 0 : 1, t.getTime());
+  }
 
+  const allScores: number[] = [];
+  const allLabels: (0 | 1)[] = [];
+  let trainEventCount = 0;
+  let activeLineCount = 0;
+  const activeFeatureKeys: string[] = [];
+
+  for (const [uid, list] of byUser.entries()) {
+    list.sort((a, b) => a.time - b.time);
+    let train: typeof list;
+    let test: typeof list;
+    let evalCutoff: Date;
+    if (arg) {
+      train = list.filter((x) => x.time < cutoff.getTime());
+      test = list.filter((x) => x.time >= cutoff.getTime() && x.label !== null);
+      evalCutoff = cutoff;
+    } else {
+      if (list.length < 10) continue;
+      const split = Math.floor(list.length * 0.7);
+      train = list.slice(0, split);
+      test = list.slice(split).filter((x) => x.label !== null);
+      evalCutoff = new Date(list[split].time);
+    }
+    const lines = rebuildLearnedTaste(train.map((x) => x.ev), { now: evalCutoff, itemMap });
+    trainEventCount += train.length;
+    const active = lines.filter((l) => l.status === 'active');
+    activeLineCount += active.length;
+    activeFeatureKeys.push(...active.map((l) => `${l.direction} ${l.featureKey}${l.lowConfidence ? ' [low]' : ''}`));
+    const scores = test.map((tc) =>
+      scoreCandidateByTaste(tc.ev.items, itemMap, lines, { scenarioSlug: tc.ev.scenarioSlug, weather: tc.ev.weather }).score,
+    );
+    const labels = test.map((tc) => tc.label as 0 | 1);
+    const userAuc = computeTasteAuc(scores, labels);
+    console.log({ userId: uid.slice(0, 8), train: train.length, test: test.length, activeLines: active.length, rocAuc: userAuc });
+    allScores.push(...scores);
+    allLabels.push(...labels);
+  }
+
+  const auc = computeTasteAuc(allScores, allLabels);
   const report = {
     generatedAt: new Date().toISOString(),
-    cutoff: cutoff.toISOString(),
-    trainEventCount: trainEvents.length,
-    testCaseCount: testCases.length,
-    learnedLineCount: lines.length,
-    activeLineCount: lines.filter((l) => l.status === 'active').length,
+    method: arg ? `cutoff:${cutoff.toISOString()}` : 'chronological_70_30_all_graded_looks',
+    trainEventCount,
+    testCaseCount: allScores.length,
+    activeLineCount,
     rocAuc: auc,
     targetMet: auc >= 0.7,
-    activeFeatureKeys: lines.filter((l) => l.status === 'active').map((l) => `${l.direction} ${l.featureKey}${l.lowConfidence ? ' [low]' : ''}`),
+    activeFeatureKeys: activeFeatureKeys.slice(0, 40),
   };
 
   const outPath = path.join(process.cwd(), 'evals', 'results', 'taste-replay.json');

@@ -2352,11 +2352,6 @@ export const generateTryonJob = inngest.createFunction(
           await markRunStatus(runId,'succeeded',{body:'Superseded by a newer outfit edit; no AI image generated.'});
           return {skipped:'Superseded by newer composition'};
         }
-        if (refPhotos.length < 3) {
-          throw new Error(
-            `At least 3 reference photos are required in Settings before generating a try-on (currently ${refPhotos.length}).`,
-          );
-        }
 
         const pieceIds = [...new Set(edges.map((e) => e.itemId))];
         const [pieceRows, pieceMedia] = await Promise.all([
@@ -2386,18 +2381,13 @@ export const generateTryonJob = inngest.createFunction(
         for (const ref of refPhotos.slice(0, 3)) {
           if (ref.storageUrl.startsWith('http')) {
             throw new Error(
-              'Reference photo is stored as an external URL and could not be loaded as a private R2 object. Re-upload 3 reference photos in Settings.',
+              'Reference photo is stored as an external URL and could not be loaded as a private R2 object. Re-upload the reference photo in Settings.',
             );
           }
           const obj = await getObjectBuffer(ref.storageUrl);
           refInlineParts.push({
             inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
           });
-        }
-        if (refInlineParts.length < 3) {
-          throw new Error(
-            `Expected 3 loaded reference photos for try-on, got ${refInlineParts.length}. Check reference photos in Settings before regenerating.`,
-          );
         }
 
         const warmEdges = edges.filter((e) => e.role === 'warm');
@@ -2497,7 +2487,7 @@ export const generateTryonJob = inngest.createFunction(
             .filter(Boolean)
             .join(', ');
           const layerNote = hasWarmLayer
-            ? gradeSpec.layerLabel==='Base'?'\nShow only the BASE LAYER garments listed below; do not add a cardigan, jacket, warm or outer layer. Ignore outerwear in the person reference photos.':`\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
+            ? gradeSpec.layerLabel==='Base'?'\nShow only the BASE LAYER garments listed below; do not add a cardigan, jacket, warm or outer layer. Ignore outerwear in any supplied reference photos.':`\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
             : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
@@ -2518,7 +2508,7 @@ export const generateTryonJob = inngest.createFunction(
           const firstText = builtTryon.parts.find(
             (p): p is { text: string } => 'text' in p && typeof p.text === 'string',
           )?.text ?? '';
-          const flatPrompt = [firstText, tryonFinalCheck(builtTryon.version)]
+          const flatPrompt = [firstText, tryonFinalCheck(builtTryon.version, refInlineParts.length > 0)]
             .filter(Boolean)
             .join('\n\n');
 
@@ -2547,6 +2537,7 @@ export const generateTryonJob = inngest.createFunction(
             layer: gradeSpec.layerLabel,
             hasWarmLayer,
             refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+            tryonSubject: refInlineParts.length ? 'reference' : 'mannequin',
             garmentMediaIds: specPieces.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
             pieces: specPieces.map((p) => ({
               id: p.id,
@@ -2748,7 +2739,7 @@ export const generateTryonJob = inngest.createFunction(
             ??currentMedia.find(m=>m.sortOrder===spec.sortOrder);
           const previousOutput=previous?await tryonOutputForMedia({householdId,userId,outfitId,mediaAssetId:previous.id}):null;
           const variantParentId=previousOutput?.id??(previous?.id===parentMediaAssetId?parentOutputId:null);
-          const prevInlinePart=previous&&!previous.storageUrl.startsWith('http')
+          const prevInlinePart=refInlineParts.length>0&&previous&&!previous.storageUrl.startsWith('http')
             ?await getObjectBuffer(previous.storageUrl).then(obj=>({inline_data:{mime_type:obj.mimeType,data:obj.buffer.toString('base64')}}))
             :null;
           const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
@@ -2832,6 +2823,7 @@ export const generateTryonJob = inngest.createFunction(
             scenarioName: scRow?.name ?? null,
             layer: spec.layerLabel,
             refPhotoIds: refPhotos.slice(0, 3).map((r) => r.id),
+            tryonSubject: refInlineParts.length ? 'reference' : 'mannequin',
             garmentMediaIds: specPieces.map((p) => primaryByItem.get(p.id)?.id).filter(Boolean),
             pieces: specPieces.map((p) => ({ id: p.id, category: p.category, layer: p.layer, color: p.color, name: p.shortName || p.name })),
             fixNote: trigger === 'fix' ? fixNote : null,
@@ -2863,7 +2855,7 @@ export const generateTryonJob = inngest.createFunction(
             });
             const firstText =
               metaTryon.parts.find((p): p is { text: string } => 'text' in p && typeof p.text === 'string')?.text ?? '';
-            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version)].filter(Boolean).join('\n\n');
+            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0)].filter(Boolean).join('\n\n');
             const orderedImages = [
               ...refInlineParts.map((r, idx) => ({
                 role: 'reference' as const,

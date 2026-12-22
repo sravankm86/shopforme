@@ -1,0 +1,21 @@
+{
+  "generatedAt": "2026-12-22T00:19:19.544Z",
+  "method": "chronological_70_30_all_graded_looks",
+  "trainEventCount": 165,
+  "testCaseCount": 71,
+  "activeLineCount": 10,
+  "rocAuc": 0.5571,
+  "targetMet": false,
+  "activeFeatureKeys": [
+    "+ bottomType:chino@office",
+    "+ shoes:sneaker_slim&bottom=chino",
+    "+ pattern:top=plain&bottom=plain@office",
+    "+ shoes:sneaker_slim&bottom=chino@office",
+    "+ item:63d22e52-affe-574e-8d6b-bf8092957e20",
+    "- bottomType:jogger",
+    "- bottomType:jogger@casual",
+    "+ item:6a14124b-a3df-51d1-bb4c-9bb8c8fb0047",
+    "+ item:526145d1-81eb-5b4c-bd47-fe978482d482",
+    "+ formality_gap:top-bottom>=2"
+  ]
+}

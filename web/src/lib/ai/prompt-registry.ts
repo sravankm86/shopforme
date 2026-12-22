@@ -159,7 +159,8 @@ export const TRYON_POSE_INSTRUCTION =
   'Pose: standing straight and facing the camera, with the head and shoulders turned toward the viewer and the whole face clearly visible, both eyes looking at the camera. Never show the person in profile, from the side, from behind or with the face turned away or hidden.';
 
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
-export function tryonFinalCheck(version: string): string {
+export function tryonFinalCheck(version: string, hasReference = true): string {
+  if (!hasReference) return 'Final check: show the complete outfit on a pale skin-toned retail mannequin, not a living person.';
   return version === 'tryon-v2' || version === 'tryon-v1'
     ? 'Final check: the face must match the reference photos.'
     : 'Final check: the face must match the reference photos and face the camera.';
@@ -169,6 +170,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   version: string;
   parts: TryonRequestPart[];
 } {
+  const hasReference = input.refImages.length > 0;
+  const mannequinInstruction = 'Generate a realistic full-body fashion product photograph of a pale skin-toned retail display mannequin with a smooth, minimal-feature face. Stand it upright facing the camera, fully dressed in the listed garments, head to toe, against a clean warm neutral studio wall. This is a mannequin, not a human model. Use garment photos only for the clothing, never for a face or body.';
   if (version === 'tryon-v1') {
     const garmentImgs = input.garments.map((g) => g.image).filter((x): x is TryonInlineImage => Boolean(x));
     return {
@@ -176,15 +179,17 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
       parts: [
         {
           text:
-            'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first 3 reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
+            (hasReference
+              ? 'Generate a natural, realistic full-body editorial photograph of the exact person shown in the supplied reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n'
+              : mannequinInstruction + '\n') +
             input.pieceDesc +
             (input.layerNote ?? '') +
             (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
-            (input.fixInstruction ?? ''),
+            (input.fixInstruction ?? '') + (hasReference ? '' : '\n' + tryonFinalCheck(version, false)),
         },
         ...input.refImages,
         ...garmentImgs,
-        ...(input.prevImage ? [input.prevImage] : []),
+        ...(hasReference && input.prevImage ? [input.prevImage] : []),
       ],
     };
   }
@@ -195,13 +200,15 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   const parts: TryonRequestPart[] = [
     {
       text: [
-        'Identity is the top priority. The person must be the same individual as in the reference photos: same face shape, eyes, nose, mouth, skin tone, hair colour and style, age and body proportions.',
-        'Never take a face or body from a garment photo or invent a new one.',
-        'If garments and identity conflict, keep the identity and adjust how the garment sits.',
-        ...poseLines,
-        'Frame as a vertical 3:4 portrait full-body photograph with the person filling most of the frame height.',
+        ...(hasReference ? [
+          'Identity is the top priority. The person must be the same individual as in the reference photos: same face shape, eyes, nose, mouth, skin tone, hair colour and style, age and body proportions.',
+          'Never take a face or body from a garment photo or invent a new one.',
+          'If garments and identity conflict, keep the identity and adjust how the garment sits.',
+          ...poseLines,
+          'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
+        ] : [mannequinInstruction]),
+        'Frame as a vertical 3:4 portrait full-body photograph with the subject filling most of the frame height.',
         'Copy small construction details exactly: perforations and brogue lines on shoes, embroidery, buttons, collars.',
-        'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
         input.pieceDesc +
           (input.layerNote ?? '') +
           (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
@@ -226,7 +233,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
     parts.push(g.image);
   }
 
-  if (input.prevImage) {
+  if (hasReference && input.prevImage) {
     parts.push({
       text: 'PREVIOUS ATTEMPT: keep what is right; the fix notes say what to change. Identity still comes from the reference photos.',
     });
@@ -234,7 +241,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   }
 
   parts.push({
-    text: tryonFinalCheck(version),
+    text: tryonFinalCheck(version, hasReference),
   });
 
   return {

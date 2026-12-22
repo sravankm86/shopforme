@@ -69,7 +69,7 @@ test('four ranked chips remain visible, and a weather-restricted occasion presel
  assert.match(markup,/aria-pressed="true"[^>]*>[^<]*<svg/);
  assert.match(markup,/aria-pressed="false" disabled=""/);
  assert.match(markup,/type="range" min="1" max="5"[^>]*value="2"/);
- assert.match(markup,/Note \(optional\)/);assert.doesNotMatch(markup,/Styling context/);
+ assert.match(markup,/>Note</);assert.doesNotMatch(markup,/Styling context/);
  const opts=Array.from({length:5},(_,i)=>({id:String(i),label:'Category'+i,count:10-i}));
  const chips=render(FilterChips,{options:opts,selected:'',onChange:noop});
  assert.match(chips,/Category3/);assert.doesNotMatch(chips,/Category4/);assert.match(chips,/More/);
@@ -100,30 +100,49 @@ test('try-on grading uses shared theme-aware chips, input and primary button',()
  }
 });
 
-test('generated outfits use the base try-on as the cover even when warm is primary',()=>{
- const look={...outfit,verifiedTryonId:'warm',media:[{id:'warm',isPrimary:true,isGenerated:true,sortOrder:1},{id:'base',isPrimary:false,isGenerated:true,sortOrder:0}]};
+test('generated outfits show the fullest try-on first, even when base is primary',()=>{
+ const look={...outfit,verifiedTryonId:'base',media:[{id:'base',isPrimary:true,isGenerated:true,sortOrder:0},{id:'warm',isPrimary:false,isGenerated:true,sortOrder:1}]};
+ const {sortedOutfitMedia,sortedTryonCandidates}=require('./format.ts');
  const markup=render(LookPhoto,{outfit:look,items:itemById});
- assert.match(markup,/\/api\/media\/base/);
- assert.doesNotMatch(markup,/\/api\/media\/warm/);
- assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/warm/);
+ assert.match(markup,/\/api\/media\/warm/);
+ assert.doesNotMatch(markup,/\/api\/media\/base/);
+ assert.deepEqual(sortedOutfitMedia(look).map((m:{id:string})=>m.id),['warm','base']);
+ assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/base/);
+ assert.deepEqual(sortedTryonCandidates([{label:'A',layer:'Base'},{label:'B',layer:'Warm'},{label:'C',layer:'Base'},{label:'D',layer:'Warm'}]).map((c:{label:string})=>c.label),['B','D','A','C']);
 });
-test('Generate outfits starts with try-ons checked; item carousel can omit thumbnails',()=>{
+test('Generate starts with try-ons on, shows the cost on its bottom button; item carousel can omit thumbnails',()=>{
  const {GenerateSheet}=require('./StylistForms.tsx');
  const markup=render(GenerateSheet,{scenarios:[scenario],items,initialScenario:'sc',initialWeather:'Hot',onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop});
- assert.match(markup,/Generate try-ons<\/span><input[^>]*type="checkbox"[^>]*checked/);
+ assert.match(markup,/Try on each outfit<small>[^<]*<\/small><\/span><input[^>]*type="checkbox"[^>]*checked/);
+ assert.match(markup,/class="ft"><button class="btn"[^>]*>.*Generate · 2¢/);
+ assert.doesNotMatch(markup,/Generate outfits/);
  const slides=[{key:'a',title:'Item',content:'A',thumb:'A'},{key:'b',title:'Item',content:'B',thumb:'B'}];
  assert.doesNotMatch(render(Viewer,{slides,title:'Item',hideThumbs:true,onClose:noop,actions:null}),/class="strip"/);
 });
 
-test('Wardrobe and Shop share exactly the same three item header action positions',()=>{
- const {ItemViewer}=require('./StylistUI.tsx');
+test('item actions sit in the bottom bar, not the header',()=>{
+ const {ItemViewer,Action}=require('./StylistUI.tsx');
+ const React=require('react');
  const slides=[{key:'photo',title:'Item',content:'Photo',thumb:'Photo'}];
- for(const [item,remove] of [[shirt,'Retire item'],[pick,'Hide item']] as const){
-  const markup=render(ItemViewer,{item,slides,onClose:noop,onEdit:noop,onNote:noop,onRemove:noop,below:'Item details'});
-  const header=markup.slice(0,markup.indexOf('class="sw"'));
-  assert.match(header,/class="item-header-icons"/);
-  assert.deepEqual([...header.matchAll(/aria-label="([^"]+)"/g)].map(m=>m[1]).slice(-3),['Edit item','Note on item',remove]);
-  for(const label of ['Edit item','Note on item',remove])assert.equal(markup.split('aria-label="'+label+'"').length-1,1);
-  assert.doesNotMatch(markup.slice(markup.indexOf('class="sw"')),/item-header-icons/);
- }
+ const actions=React.createElement(Action,{icon:'pen',label:'Edit',onClick:noop});
+ const markup=render(ItemViewer,{item:shirt,slides,onClose:noop,actions,below:'Item details'});
+ const header=markup.slice(0,markup.indexOf('class="sw"'));
+ assert.doesNotMatch(header,/item-header-icons|>Edit</);
+ assert.match(markup.slice(markup.indexOf('class="sw"')),/class="acts".*>Edit</);
+});
+
+test('anything you type in opens as a full page with its button at the bottom; tap-only stays a sheet',()=>{
+ const {NoteSheet,ReasonSheet}=require('./StylistForms.tsx');
+ const note=render(NoteSheet,{value:'',onClose:noop,onSave:asyncNoop});
+ assert.match(note,/class="fs"/);assert.match(note,/class="ft"><button class="btn"[^>]*>Save/);
+ const hide=render(ReasonSheet,{kind:'outfit',keptLook:true,onClose:noop,onSubmit:asyncNoop});
+ assert.match(hide,/class="fs"/);assert.match(hide,/Hiding it also removes the Keep/);
+ const retire=render(ReasonSheet,{kind:'retire',onClose:noop,onSubmit:asyncNoop});
+ assert.match(retire,/class="sh"/);assert.doesNotMatch(retire,/textarea/);
+});
+
+test('every tile caption has a fixed shape: name first, then New, Check or the heart',()=>{
+ const {Caption}=require('./StylistUI.tsx');
+ const m=render(Caption,{text:'Navy cords',kept:true,fresh:true,check:true});
+ assert.match(m,/^<span class="cap"><span>Navy cords<\/span>.*Check.*New.*aria-label="Kept"/);
 });

@@ -404,7 +404,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .inp{width:100%;height:50px;border-radius:14px;border:0;background:var(--surf);padding:0 16px;outline:none}
 textarea.inp{height:84px;padding:12px 16px;resize:none}
 .inp:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.lbl{font-size:13px;font-weight:600;color:var(--mute);margin:16px 0 8px}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:16px 0 8px}
 .warn{display:flex;gap:10px;align-items:center;background:light-dark(#fbeeea,#2a1714);color:var(--bad);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:14px}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .slot{aspect-ratio:1;border-radius:16px;background:var(--photo);position:relative;overflow:hidden;display:grid;place-items:center;color:#6b6b68;font-size:13px}
@@ -493,6 +493,7 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .xr .slot img{padding:12%}
 .fs .lbl{margin:14px 0 8px}
 .fs .inp{height:46px}
+.fs textarea.inp{height:112px}
 .tcard{background:var(--surf);border-radius:16px;margin-top:14px;overflow:hidden}
 .tcard .th{display:flex;align-items:center;gap:10px;padding:12px 14px;font-size:16px;font-weight:500;cursor:pointer}
 .tcard .th span{flex:1}
@@ -658,7 +659,9 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .fl .menu{top:100%}
 .stylist .grid-cell .no-photo-name{display:grid;place-items:center;text-align:center;color:#555;font-size:12px;padding:6px;overflow-wrap:anywhere;width:100%;height:100%}
 .stylist .no-photo-edit{align-self:center;display:grid;place-items:center;margin:2px auto;border-radius:999px;width:28px;height:28px;background:var(--surf);color:var(--ink)}
-.stylist .settings-section{border-bottom:1px solid var(--line);padding-bottom:8px}
+.stylist .settings-section{border-bottom:1px solid var(--line)}
+.stylist .settings-section>summary.mrow{border-bottom:0}
+.stylist .settings-section[open]{padding-bottom:12px}
 .stylist .settings-section summary{cursor:pointer;list-style:none}
 .stylist .settings-section summary::after{content:"›";margin-left:auto;color:var(--mute)}
 .stylist .settings-section[open] summary::after{transform:rotate(90deg)}
@@ -740,3 +743,144 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 @media(prefers-reduced-motion:reduce){.stylist .linked-heading .sp{animation:none}}
 .stylist .look-cover{position:relative;display:block;width:100%;height:100%;overflow:hidden}
 .stylist .look-cover>.col{width:100%;height:100%}
+
+/* ===== Redesign (Dec 22): one system for every screen =====
+   Spacing 4 / 8 / 12 / 16 / 24 · page gutter 16 · grid gap 8 across, 14 down · tile radius 12
+   Captions 12px on a 16px line, fixed 22px tall · price line fixed 18px · controls 40 tall, filter chips 36
+   Main buttons sit at the bottom (thumb reach). Anything you type in is a full page above the keyboard.
+   Every field is 16px or larger, so iOS never zooms. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.stylist{--gut:16px;--gx:8px;--gy:14px;--rt:12px;position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);touch-action:manipulation}
+.stylist input,.stylist textarea,.stylist select{font-size:16px!important}
+@keyframes sty-shim{to{background-position:-200% 0}}
+
+/* chrome */
+.stylist .hd{padding:max(16px,env(safe-area-inset-top)) var(--gut) 12px;min-height:62px}
+.stylist .srow{padding:0 var(--gut);gap:var(--gx)}
+.stylist .srow>*{height:40px}
+.stylist .srow>.chip{border-radius:12px;padding:0 12px}
+.stylist .fl{padding:8px var(--gut) 0;gap:var(--gx);flex-wrap:nowrap;overflow:hidden}
+.stylist .fl>.chip{height:36px;flex-shrink:0}
+.stylist .wrap{gap:var(--gx)}
+.stylist .main{padding:16px var(--gut) 24px}
+.stylist .tb button{min-height:50px;justify-content:flex-start;padding:6px 0 0}
+.stylist .tb .plus{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;font-size:11px;font-weight:600;color:var(--ink);padding:3px 0 0;min-height:50px}
+.stylist .tb .plus .c{margin-bottom:-3px}
+.stylist .tb .plus .c{width:44px;height:30px;border-radius:12px;background:var(--ink);color:var(--paper);display:grid;place-items:center}
+.stylist .tb .plus:active .c{transform:scale(.94)}
+.stylist .mrow.pm{min-height:60px;gap:14px}
+.stylist .mrow.pm .t{display:flex;flex-direction:column;font-size:16px;font-weight:600;text-align:left}
+.stylist .mrow.pm .t small{font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
+
+/* grids: three across in Wardrobe and pickers, names under every tile */
+.stylist .g2,.stylist .g3,.stylist .g4{column-gap:var(--gx);row-gap:var(--gy);align-items:start}
+.stylist .g4{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stylist .tile,.stylist .pc,.stylist .wi .pc,.stylist .loom{border-radius:var(--rt)}
+.stylist .cell,.stylist .wi{display:flex;flex-direction:column;min-width:0}
+.stylist .cap{display:flex;align-items:center;gap:4px;height:22px;padding:6px 0 0;font-size:12px;line-height:16px;color:var(--ink);text-align:left;min-width:0}
+.stylist .cap>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stylist .cap .h{color:var(--acc);flex:none;display:inline-flex}
+.stylist .cap .cm{flex:none;color:var(--mute);font-size:11px}
+.stylist .nw{display:inline-flex;align-items:center;gap:3px;color:var(--acc);font-size:11px;font-weight:600;flex:none}
+.stylist .nw i{width:6px;height:6px;border-radius:50%;background:currentColor;display:block}
+.stylist .cap.skl{height:10px;margin-top:10px;border-radius:5px;background:var(--surf);width:70%}
+.stylist .pr{display:flex;align-items:center;gap:4px;height:18px;padding:2px 0 0;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden}
+.stylist .pr s{color:var(--mute);font-weight:400;font-size:12px}
+.stylist img.wait{background:linear-gradient(100deg,var(--photo) 30%,color-mix(in srgb,var(--photo) 90%,#000) 50%,var(--photo) 70%);background-size:200% 100%;animation:sty-shim 1.4s linear infinite}
+.stylist .photo-empty.failed{flex-direction:column;gap:4px;font-size:11px;display:flex;align-items:center;justify-content:center}
+.stylist .grid-cell .no-photo-name{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--mute);font-size:11px}
+.stylist .es{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px 28px;color:var(--mute)}
+.stylist .es p{margin:0;font-size:15px;line-height:1.4;max-width:270px}
+.stylist .es .btn{width:auto;padding:0 22px;height:44px;font-size:15px}
+
+/* collage sized by item count: fewer items, bigger images */
+.stylist .col.n1{grid-template-columns:1fr;grid-template-rows:1fr}
+.stylist .col.n2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.stylist .col.n3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.stylist .col.n3>img:first-child{grid-column:1/3}
+.stylist .col.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.stylist .col.n5,.stylist .col.n6{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr))}.stylist .col.n5>img:first-child{grid-column:1/3}
+.stylist .col.n1>img{padding:8%}.stylist .col.n2>img,.stylist .col.n3>img:first-child{padding:4% 10%}
+
+/* viewers: actions at the bottom, icons and labels each on one line */
+.stylist .lv .acts,.stylist .acts .grp,.stylist .acts .dec{align-items:flex-start}
+.stylist .qa{gap:4px}
+.stylist .qa .c{width:44px;height:44px}
+.stylist .info{padding:12px var(--gut) 0;display:grid;gap:3px;font-size:14px}
+.stylist .info .t{font-size:13px}
+.stylist .draft{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--surf);margin:8px 0 0;font-size:14px}
+.stylist .draft span{flex:1}
+.stylist .draft button{height:32px;padding:0 12px;border-radius:999px;font-weight:600;font-size:13px;flex:none}
+.stylist .draft .f{background:var(--ink);color:var(--paper)}
+.stylist .ohd{display:flex;align-items:baseline;gap:6px;padding:16px var(--gut) 0;font-size:13px;font-weight:600;flex:none}
+.stylist .ohd small{color:var(--mute);font-weight:400}
+.stylist .orow2{display:flex;gap:var(--gx);padding:8px var(--gut) 0;flex:none;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
+.stylist .orow2::-webkit-scrollbar{display:none}
+.stylist .orow2 .cell{width:104px;flex:none;scroll-snap-align:start}
+.stylist .orow2 .tile,.stylist .orow2 .linked-pending{width:104px;height:138px;aspect-ratio:auto;border-radius:var(--rt);overflow:hidden;background:var(--surf);position:relative}
+.stylist .orow2 .gen{width:104px;height:138px;border-radius:var(--rt);border:1.5px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink);font-size:13px;font-weight:600}
+.stylist .orow2 .gen svg{color:var(--acc)}
+.stylist .orow2 .gen:active{background:var(--surf)}
+.stylist .orow2 .gen .sp{width:20px;height:20px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:sty-spin 1s linear infinite}
+.stylist .lv .acts{padding:12px var(--gut) max(14px,env(safe-area-inset-bottom))}
+
+/* full pages: title on top, main button at the bottom, the page sits above the keyboard */
+.stylist .fs .top{min-height:56px}
+.stylist .fs .bd{padding:8px var(--gut) 24px}
+.stylist .fs .ft{flex:none;display:flex;gap:var(--gx);padding:10px var(--gut) max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper)}
+.stylist .fs .ft .btn{flex:1;height:50px}
+.stylist .sh .btns{position:sticky;bottom:-20px;background:var(--paper);padding:10px 0 4px;margin-bottom:-4px}
+
+/* Generate: slider and the cost on the switch's own line */
+.stylist .sld{display:flex;align-items:center;gap:14px;background:var(--surf);border-radius:14px;padding:6px 16px;height:52px}
+.stylist .sld .sv2{width:28px;text-align:right;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto}
+.stylist .sld input{flex:1;-webkit-appearance:none;appearance:none;height:28px;background:none;margin:0}
+.stylist .sld input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+.stylist .sld input::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+.stylist .sld input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.3);margin-top:-12px}
+.stylist .sld input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.3);border:0}
+.stylist .tcard .th small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin:2px 0 0}
+
+/* item form: rows you check, one field at a time */
+.stylist .ifm2{display:flex;flex-direction:column;gap:4px}
+.stylist .ifm2 .hero{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:6px}
+.stylist .ifm2 .hero .ph{width:168px;max-height:220px;border-radius:18px;overflow:hidden;display:grid;place-items:center;color:var(--mute)}
+.stylist .ifm2 .hero .ph img{width:100%;height:auto;max-height:220px;object-fit:contain;display:block}
+.stylist .ifm2 .hero .ph.add{height:200px;border:1.5px dashed var(--line);display:flex;flex-direction:column;justify-content:center;gap:6px}
+.stylist .ifm2 .hero .ph.add small{font-size:13px}
+.stylist .ifm2 .nm{width:100%;text-align:center}
+.stylist .ifm2 .nm small{display:flex;justify-content:center;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.stylist .ifm2 .nm input{width:100%;text-align:center;border:0;background:none;font-size:20px!important;font-weight:600;letter-spacing:-.01em;padding:4px 0;outline:none;border-bottom:1px solid transparent;color:var(--ink)}
+.stylist .ifm2 .nm input:focus{border-bottom-color:var(--line)}
+.stylist .ifm2 .nm.invalid input{border-bottom-color:var(--acc)}
+.stylist .ifm2 .ai{color:var(--acc);display:inline-flex}
+.stylist .ifm2 .sgrp,.stylist .sgrp{font-size:13px;font-weight:600;color:var(--mute);margin:12px 2px 2px}
+.stylist .ifm2 .frw{border-bottom:1px solid var(--line)}
+.stylist .ifm2 .frw.invalid .rh .l{color:var(--acc)}
+.stylist .ifm2 .rh{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 2px;text-align:left;font-size:15px}
+.stylist .ifm2 .rh .l{flex:none;display:inline-flex;align-items:center;gap:4px}
+.stylist .ifm2 .rh .v{flex:1;text-align:right;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.stylist .ifm2 .rh .v.e{opacity:.55}.stylist .ifm2 .rh .v.need{color:var(--acc);font-weight:600;opacity:1}
+.stylist .ifm2 .rh>svg{flex:none;color:var(--mute);transition:transform .2s}
+.stylist .ifm2 .frw.open .rh>svg{transform:rotate(180deg)}
+.stylist .ifm2 .fed{padding:2px 0 12px;animation:sty-sin .2s}
+.stylist .ifm2 .fed .fld{margin-bottom:6px}
+.stylist .ifm2 .fed .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stylist .ifm2 .fed .sg{margin-top:2px}
+.stylist .ifm2 .fed .lbl{margin:10px 0 6px}
+.stylist .ifm2 .dn{margin-top:6px}
+.stylist .ifm2 .ask{background:var(--surf);border-radius:16px;padding:12px 14px;margin:2px 0 4px}
+.stylist .ifm2 .ask .q{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:600}
+.stylist .ifm2 .ask .q svg{color:var(--acc);flex:none;margin-top:2px}
+
+/* settings lists: labeled Edit and Remove on every row */
+.stylist .orw{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.stylist .orw>div{flex:1;min-width:0}
+.stylist .orw b{font-weight:600;font-size:15px;display:block}
+.stylist .orw small{display:block;color:var(--mute);font-size:13px}
+.stylist .ras{display:flex;gap:2px;flex:none}
+.stylist .ra{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;min-height:48px;color:var(--ink);border-radius:12px}
+.stylist .ra small{font-size:11px;color:var(--mute)}
+.stylist .ra:active{background:var(--surf)}
+
+/* laptop: the phone column, framed */
+@media(min-width:700px){body{background:light-dark(#e9e7e3,#0b0b0b)}.stylist{width:430px;margin:0 auto;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.12)}}

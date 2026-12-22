@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 let _client: S3Client | null = null;
@@ -75,3 +75,15 @@ export async function putObjectBuffer(
   );
 }
 
+
+/** True when a private R2 object exists (used to reuse generated thumbnails). */
+export async function objectExists(objectKey: string): Promise<boolean> {
+  try {
+    await getR2Client().send(new HeadObjectCommand({ Bucket: getBucket(), Key: objectKey }));
+    return true;
+  } catch (e) {
+    const status = (e as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+    if (status === 404 || (e as { name?: string })?.name === 'NotFound') return false;
+    throw e;
+  }
+}
