@@ -233,7 +233,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Steps: Tap the avatar.
   Expect: Sheet titled "People" lists each active profile (photo or first letter), a check on the current one, then "Settings". There is no Questions row and no question dot on the avatar (questions now show on their item, T16).
 - **T02-03 · U · $0 · UI** Switch profile.
-  Steps: Set a weather chip, an occasion chip and a search on Outfits. Open People, pick another profile.
+  Steps: Set a weather chip and a search on Outfits, and open an occasion group's All. Open People, pick another profile.
   Expect: Tab resets to Outfits, search and filters clear, open sheets and viewers close, data reloads for the new profile. Nothing from the old profile is visible at any moment.
 - **T02-04 · U · $0 · UI** Last profile is remembered.
   Steps: Switch to QA, reload the page.
@@ -268,8 +268,8 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T03-01 · C · $0 · UI** Add an occasion.
   Steps: Settings > Occasions > Add occasion / trip: name `QA Outings`, weather Both, target 15, cap 3, brief "Park and play dates". Add occasion.
   Expect: "Scenario added!" and the occasion appears in the list with its weather, target and cap, and Edit and Remove buttons. It is offered in Generate, the item form and the outfit editor at once, and shows as a chip on Outfits once it has at least one visible look.
-- **T03-02 · R · $0 · UI** Occasion chips on Outfits show counts.
-  Expect: Each chip shows the count of visible looks for that occasion after the weather and search filters. Chips with 0 are hidden. Chips are ordered by count; after 4 chips the rest sit under a More chip.
+- **T03-02 · R · $0 · UI** Occasion groups on Outfits show counts.
+  Expect: Outfits has no occasion chips (removed Dec 22). Each occasion group shows the count of visible looks for that occasion after the weather and search filters. Empty groups are hidden. Groups are ordered by count.
 - **T03-03 · D · $0 · UI** Remove (archive) an occasion.
   Steps: Settings > Occasions > Remove.
   Expect: Button changes to Restore. The occasion disappears from Generate, the item form and the outfit editor choices. `PATCH /api/scenarios/<id>` sets `isActive:false` and `archivedAt`.
@@ -499,8 +499,8 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Expect: Newest first (highest outfit number first). No hidden, retired, broken or watchlist looks. Only looks whose items are all owned and visible. Each tile has its name under it, marked "New" for looks you have not opened from a recent run, or with a heart when kept.
 - **T08-02 · R · $0 · UI** Weather chips.
   Expect: Hot shows looks that fit hot weather and occasions that are not Cold-only; Cold likewise; All shows everything.
-- **T08-03 · R · $0 · UI** Occasion chips.
-  Expect: One chip per occasion label with counts that match the tiles shown. Tapping a selected chip clears it.
+- **T08-03 · R · $0 · UI** Occasion groups.
+  Expect: One group per occasion label with counts that match the tiles shown; kept and not-yet-decided looks sit together in their group. All opens the whole group, back returns.
 - **T08-04 · R · $0 · UI** Search.
   Expect: Matches outfit name, note, occasion label and the names, brands and colors of its items.
 - **T08-05 · R · $0 · UI** Open an outfit.
@@ -524,7 +524,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T08-E01** Deep link to a hidden, retired or watchlist look, or to a look of another profile: the app opens normally with no viewer and no error.
 - **T08-E02** Deep link with a malformed ID (`/?outfit=abc`): no crash.
 - **T08-E03** No outfits at all: "No outfits yet. Generate a few from what you own." with a Generate button that opens Generate (and no repair list).
-- **T08-E04** Filters that match nothing: "No outfits match these filters." with a button that clears them. Occasion chip auto-clears if its count goes to zero.
+- **T08-E04** Filters that match nothing: "No outfits match these filters." with a button that clears them. An open group closes if its looks no longer match.
 - **T08-E05** Look with a missing item (item ID no longer visible): it is not in the grid; it shows in "Outfits with unavailable items" unless kept.
 - **T08-E06** Outfit with no name: the title is the first three item names joined by " · ", or "Outfit #N".
 - **T08-E07** 200+ outfits: grid scrolls smoothly; images load lazily.
@@ -554,7 +554,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T09-04 · U · $0 · UI** Edit a kept look.
   Expect: Allowed. Keep stays on after the edit.
 - **T09-05 · U · $0 · UI** Change occasion.
-  Expect: Saved; the look moves to the new occasion chip.
+  Expect: Saved; the look moves to the new occasion group.
 - **T09-06 · U · $0 · UI** Warm layer slot.
   Steps: Add `QA Navy Cardigan` in Layer.
   Expect: Stored with role warm. Try-on later makes two images (base and full).
@@ -1499,7 +1499,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ### T31 Wardrobe and Outfits grouped by use
 
-**Scope.** Wardrobe groups items by how they get used, learned from kept looks, with nothing hard-coded and nothing asked. "Not in a kept look" and "Used the most" come first; then groups named from the person's own occasion names. Outfits puts "To decide" (not kept) first, then kept looks by occasion group. Each group shows a name and count and two rows of tiles; "All" opens the whole group.
+**Scope.** Wardrobe groups items by how they get used, learned from kept looks, with nothing hard-coded and nothing asked. "Not in a kept look" and "Used the most" come first; then groups named from the person's own occasion names. Outfits groups every look by occasion (no occasion chips and no "To decide" group since Dec 22). Each group shows a name and count and two rows of tiles; "All" opens the whole group.
 
 **Preconditions.** A profile with kept looks (read-only is fine on a family profile).
 
@@ -1514,7 +1514,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Pass when: the category shows its own groups; a search shows a plain grid. With 3 or fewer items, a plain grid shows.
 - **T31-04 · R · $0 · UI** Outfits groups.
   Steps: Open Outfits with no filters.
-  Pass when: "To decide" comes first, then occasion groups (Home, Outings, Events). An occasion chip or search shows a plain grid. "All" on an occasion group turns on that occasion chip.
+  Pass when: there are no occasion chips and no "To decide" group; looks show in occasion groups (Home, Outings, Events), kept and undecided together. A search, or 3 or fewer looks, shows a plain grid. "All" opens the whole group, and Generate from there starts with that occasion.
 - **T31-05 · X · $0 · UI** Layout.
   Steps: Check at 375, 390 and 430 px.
   Pass when: group headers line up with the grid, tiles keep the same size as before, and nothing scrolls sideways.
