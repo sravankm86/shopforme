@@ -445,7 +445,7 @@ test('GPT Image candidates send at most 16 images, reference photos first', asyn
 
 test('tryon-v2.1 asks every model to face the camera; tryon-v2 is unchanged', async () => {
   const { buildTryonPartsByVersion, tryonFinalCheck, TRYON_POSE_INSTRUCTION } = await import('./prompt-registry.ts');
-  const input = { pieceDesc: 'shirt', refImages: [], garments: [] };
+  const input = { pieceDesc: 'shirt', refImages: [{ inline_data: { mime_type: 'image/png', data: 'reference' } }], garments: [] };
   const v21 = buildTryonPartsByVersion('tryon-v2.1', input);
   const first = (v21.parts[0] as { text: string }).text;
   assert.equal(v21.version, 'tryon-v2.1');
