@@ -884,3 +884,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 /* laptop: the phone column, framed */
 @media(min-width:700px){body{background:light-dark(#e9e7e3,#0b0b0b)}.stylist{width:430px;margin:0 auto;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.12)}}
+
+
+/* Form validation: messages next to fields, not a stack of error cards. */
+.stylist .field-message{font-size:13px;line-height:1.4;margin:6px 0 0;padding:0;overflow-wrap:anywhere}
+.stylist .field-message.hint{color:var(--mute)}
+.stylist .field-message.err{color:var(--bad)}
+.stylist .slot-field{min-width:0}
+.stylist .slot-field>.slot{width:100%}
+.stylist .slot.invalid{outline:1px solid var(--bad);outline-offset:-1px}
+.stylist .extra-field{min-width:0}
+.stylist .invalid-extra{width:min(100%,168px)}
+.stylist .outfit-guidance{margin-top:12px;color:var(--mute);font-size:13px;line-height:1.4}
+.stylist .outfit-guidance summary{cursor:pointer}
+.stylist .outfit-guidance ul{margin:8px 0 0;padding-left:18px}
+.stylist .ifm2 .frw>.field-message{margin:0;padding:0 12px 8px}
+.stylist .ifm2 .nm>.field-message{margin:4px 0 0}
+.stylist .tryon-grade-screen .grade-feedback{padding:0 14px 6px;text-align:center}
+.stylist .ifm2 .nm.invalid input{border-bottom-color:var(--bad)}
+.stylist .ifm2 .frw.invalid .rh .l{color:var(--bad)}
