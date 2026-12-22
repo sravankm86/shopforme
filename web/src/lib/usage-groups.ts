@@ -94,15 +94,14 @@ export function clusterByUse(ids: string[], feat: Map<string, Vec>): string[][] 
   return cl;
 }
 
-/** Name a group from the occasions its items are kept for: the top one, or the top two when close. */
+/** Name a group from the occasion its items are kept for most. Groups with the same name merge,
+ *  so there is at most one group per occasion (Dec 22: fewer, bigger groups, as in the mock). */
 export function nameGroup(ids: string[], keptBy: (id: string) => number[], scenarios: UgScenario[]): string {
   const tot = scenarios.map(() => 0);
   for (const id of ids) keptBy(id).forEach((v, k) => (tot[k] += v));
   const order = tot.map((v, k) => [v, k]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
   if (!order.length) return 'Other';
-  const first = occasionPhrase(scenarios[order[0][1]].name);
-  if (order[1] && order[1][0] >= 0.6 * order[0][0]) return `${first} and ${occasionPhrase(scenarios[order[1][1]].name).toLowerCase()}`;
-  return first;
+  return occasionPhrase(scenarios[order[0][1]].name);
 }
 
 export function wardrobeSections<T extends UgItem>(input: {

@@ -28,7 +28,7 @@ const looks = [
 test("names come from the person's own occasion names", () => {
   assert.equal(occasionPhrase('Cold, outdoors'), 'Cold outdoors');
   const keptBy = (id: string) => (id === 'a' ? [3, 0, 2] : [0, 0, 0]);
-  assert.equal(nameGroup(['a'], keptBy, scenarios), 'Cold outdoors and cold house parties');
+  assert.equal(nameGroup(['a'], keptBy, scenarios), 'Cold outdoors');
 });
 
 test('action groups come first, then groups by use; empty groups never show', () => {
