@@ -55,6 +55,14 @@ test('viewer shows an image strip outside slides and stable actions',()=>{
  assert.match(markup,/class="sw"/);assert.match(markup,/class="strip"/);assert.match(markup,/class="acts"/);
  assert.ok(markup.indexOf('class="strip"')>markup.indexOf('class="sw"'));assert.ok(markup.indexOf('class="acts"')>markup.indexOf('class="strip"'));
 });
+test('a try-on redo animates over the photos it replaces without adding thumbnails',()=>{
+ const slides=[{key:'warm',title:'Warm try-on',content:'W',thumb:'w',busy:true},{key:'base',title:'Base try-on',content:'B',thumb:'b',busy:true},{key:'collage',title:'Collage',content:'C',thumb:'c'}];
+ const markup=render(Viewer,{slides,title:'Outfit',onClose:noop,actions:null});
+ assert.equal((markup.match(/<button class="[^"]*busy/g)||[]).length,2);
+ assert.equal((markup.match(/class="strip"[\s\S]*$/)?.[0].match(/<button/g)||[]).length,3);
+ assert.equal((markup.match(/class="scan"/g)||[]).length,4);
+ assert.match(markup,/Warm try-on, being redone/);
+});
 test('Easy Add correction PATCH contains only changed item fields',()=>{
  const d={name:shirt.name,shortName:shirt.shortName,productUrl:'',brandName:shirt.brandName,color:'Red',category:shirt.category,layer:shirt.layer,sizeLabel:shirt.sizeLabel,weatherMode:shirt.weatherMode,priceCents:'12',originalPriceCents:'',currency:shirt.currency,stage:shirt.stage,status:shirt.status,purchasedOn:'',orderRef:'',sku:'',scenarioIds:shirt.scenarioIds,notes:shirt.notes};
  assert.deepEqual(changedItemFields(d,shirt),{color:'Red'});

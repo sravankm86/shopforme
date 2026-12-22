@@ -175,14 +175,16 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  };
  const outfitSlides=(look:OutfitRecord):Slide[]=>{
   const {pendingId,grading}=tryonState(look);
-  const placeholders:Slide[]=pendingId?tryonSlots(look,grading).map(({layer,index})=>{
+  // A redo plays its progress over the try-on photos it will replace; only a first try-on adds placeholder slots.
+  const redo=!!pendingId&&sortedOutfitMedia(look).some(m=>m.isGenerated);
+  const placeholders:Slide[]=pendingId&&!redo?tryonSlots(look,grading).map(({layer,index})=>{
    const edges=look.items.filter(e=>layer==='Warm'||e.role!=='warm');const fixed=(edges.length?edges:look.items).flatMap(e=>itemMap.get(e.itemId)??[]);
    const title=layer+' try-on'+(grading?' '+(index+1):'');
    return {key:'pending-'+layer+'-'+index,title,content:<OutfitSketch items={items} fixed={fixed}/>,thumb:<OutfitSketch items={items} fixed={fixed} compact quote={false}/>};
   }):[];
   const grade=data.openGradingSets?.find(s=>s.outfitId===look.id);
   const candidateSlides:Slide[]=!pendingId&&grade?sortedTryonCandidates(grade.candidates).flatMap(c=>c.imageUrl&&!c.failed?[{key:'grade-'+c.label,title:'Try-on '+c.label,content:<img src={c.imageUrl} alt={'Try-on '+c.label}/>,thumb:<img src={c.imageUrl} alt=""/>}]:[]):[];
-  return [...placeholders,...candidateSlides,...sortedOutfitMedia(look).map(m=>({key:m.id,title:lookLabel(look,itemMap),content:<Photo id={m.id} alt={lookLabel(look,itemMap)}/>,thumb:<Photo id={m.id} w={400}/>,mediaId:m.id})),{key:'collage',title:lookLabel(look,itemMap),content:<Collage outfit={look} items={itemMap}/>,thumb:<Collage outfit={look} items={itemMap}/>},...look.items.flatMap(e=>{const it=itemMap.get(e.itemId);return it?[{key:'item-'+it.id,title:itemLabel(it),content:<Photo id={itemMedia(it)} alt={itemLabel(it)}/>,thumb:<Photo id={itemMedia(it)} w={400}/>,product:true,open:()=>open('item',it.id)}]:[]})];
+  return [...placeholders,...candidateSlides,...sortedOutfitMedia(look).map(m=>({key:m.id,title:lookLabel(look,itemMap),content:<Photo id={m.id} alt={lookLabel(look,itemMap)}/>,thumb:<Photo id={m.id} w={400}/>,mediaId:m.id,busy:redo&&m.isGenerated})),{key:'collage',title:lookLabel(look,itemMap),content:<Collage outfit={look} items={itemMap}/>,thumb:<Collage outfit={look} items={itemMap}/>},...look.items.flatMap(e=>{const it=itemMap.get(e.itemId);return it?[{key:'item-'+it.id,title:itemLabel(it),content:<Photo id={itemMedia(it)} alt={itemLabel(it)}/>,thumb:<Photo id={itemMedia(it)} w={400}/>,product:true,open:()=>open('item',it.id)}]:[]})];
  };
  const itemSlides=(it:ItemRecord):Slide[]=> (it.media.length?sortedMedia(it.media):[{id:'',isPrimary:true,isGenerated:false}]).map((m,idx)=>({key:m.id||'empty',title:itemLabel(it)+(idx?' · Photo '+(idx+1):''),content:<Photo id={m.id} alt={itemLabel(it)}/>,thumb:<Photo id={m.id} w={400}/>,product:true}));
  const itemRuns=(it:ItemRecord)=>data.agentRuns.filter(r=>(r.jobName==='build_outfits'&&r.payload?.anchorItemId===it.id)||(r.jobName==='judge_watchlist'&&r.itemId===it.id)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
