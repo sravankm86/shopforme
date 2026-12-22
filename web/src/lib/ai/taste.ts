@@ -371,8 +371,7 @@ export interface RebuildTasteOptions {
  * Handles:
  *  - 21-day half-life decay (3x for confirmed overrides) over a 120-day window
  *  - cleared events removing earlier signals on the same output
- *  - finicky hides: 0.15 weight backing existing reasoned negative lines,
- *    or standalone low-confidence line only at >=8 hides across >=3 days in 60d with 0 keeps
+ *  - hides with no reason and no note ('finicky') are ignored: they teach nothing
  *  - 90-day expiry on 'rejected' overrides
  */
 export function rebuildLearnedTaste(
@@ -492,24 +491,16 @@ export function rebuildLearnedTaste(
         }
       } else if (ev.event === 'rejected') {
         const learnable = ev.learnable ?? classifyHideLearnable(ev);
+        // Dec 22 rule: a hide with no reason and no note teaches nothing.
+        if (learnable === 'finicky') continue;
         for (const f of features) {
           const ov = opts.existingOverrides?.get(f);
           const halfLife = ov?.override === 'confirmed' ? TASTE_HALF_LIFE_DAYS * CONFIRMED_HALF_LIFE_MULTIPLIER : TASTE_HALF_LIFE_DAYS;
           const w = decayWeight(ageDays, halfLife) * (ev.weightOverride ?? 1);
           const b = getBucket(f, attrSet.has(f));
-          if (learnable === 'finicky') {
-            b.finickyNegW += w * FINICKY_WEIGHT;
-            b.finickyHiddenCount += 1;
-            if (d.getTime() >= finickyCutoffMs) {
-              b.finicky60dCount += 1;
-              b.finicky60dDays.add(utcDayKey(d));
-            }
-            recordTouch(b, false);
-          } else {
-            b.reasonedNegW += w;
-            b.hiddenCount += 1;
-            recordTouch(b, true);
-          }
+          b.reasonedNegW += w;
+          b.hiddenCount += 1;
+          recordTouch(b, true);
         }
       } else if (ev.event === 'note') {
         // Note-extracted features carry weight 2 (negative by default unless overridden).

@@ -760,15 +760,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .srow{padding:0 var(--gut);gap:var(--gx)}
 .stylist .srow>*{height:40px}
 .stylist .srow>.chip{border-radius:12px;padding:0 12px}
-.stylist .fl{padding:8px var(--gut) 0;gap:var(--gx);flex-wrap:nowrap;overflow:hidden}
+.stylist .fl{padding:8px var(--gut) 0;gap:var(--gx);flex-wrap:nowrap;overflow:visible}
 .stylist .fl>.chip{height:36px;flex-shrink:0}
 .stylist .wrap{gap:var(--gx)}
 .stylist .main{padding:16px var(--gut) 24px}
 .stylist .tb button{min-height:50px;justify-content:flex-start;padding:6px 0 0}
-.stylist .tb .plus{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;font-size:11px;font-weight:600;color:var(--ink);padding:3px 0 0;min-height:50px}
-.stylist .tb .plus .c{margin-bottom:-3px}
-.stylist .tb .plus .c{width:44px;height:30px;border-radius:12px;background:var(--ink);color:var(--paper);display:grid;place-items:center}
-.stylist .tb .plus:active .c{transform:scale(.94)}
+/* New is an action, not a place: it looks like every inactive tab, so only the open tab stands out. */
+.stylist .tb .plus:active svg{transform:scale(.94)}
 .stylist .mrow.pm{min-height:60px;gap:14px}
 .stylist .mrow.pm .t{display:flex;flex-direction:column;font-size:16px;font-weight:600;text-align:left}
 .stylist .mrow.pm .t small{font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}

@@ -110,13 +110,13 @@ test('adaptation test: pattern-on-pattern flips active(+) -> no active line -> a
   assert.equal(sawFlipped, true, 'must flip to active(-) within <= 8 new grades');
 });
 
-test('finicky hides (a)-(e): high standalone bar, cleared by keep, 0.15 weight backing reasoned line', () => {
+test('hides with no reason and no note teach nothing (Dec 22 rule)', () => {
   const itemMap = makeItems();
   const now = new Date('2026-12-21T12:00:00Z');
   const nowMs = now.getTime();
   const items = [{ itemId: 'plain-top', role: 'base' }, { itemId: 'dark-jeans', role: 'base' }];
 
-  const mkFinicky = (idx: number, daysAgo: number): TasteGradeEvent => ({
+  const mkBare = (idx: number, daysAgo: number): TasteGradeEvent => ({
     outputId: `fin-${idx}`,
     outfitId: `of-${idx}`,
     event: 'rejected',
@@ -126,34 +126,11 @@ test('finicky hides (a)-(e): high standalone bar, cleared by keep, 0.15 weight b
     items,
   });
 
-  // (a) 7 finicky hides on a new feature -> no line
-  const seven = Array.from({ length: 7 }, (_, i) => mkFinicky(i, i % 4));
-  const res7 = rebuildLearnedTaste(seven, { now, itemMap });
-  assert.equal(res7.find((l) => l.featureKey === 'bottomType:jeans_dark'), undefined);
+  // Any number of bare hides, over any number of days, makes no line.
+  const many = Array.from({ length: 20 }, (_, i) => mkBare(i, i % 5));
+  assert.deepEqual(rebuildLearnedTaste(many, { now, itemMap }), []);
 
-  // (b) 8 finicky hides on 1 day -> no line
-  const eightSameDay = Array.from({ length: 8 }, (_, i) => mkFinicky(i, 1));
-  const resSameDay = rebuildLearnedTaste(eightSameDay, { now, itemMap });
-  assert.equal(resSameDay.find((l) => l.featureKey === 'bottomType:jeans_dark'), undefined);
-
-  // (c) 8 finicky hides over 3 days with no keep -> low-confidence negative line
-  const eightThreeDays = Array.from({ length: 8 }, (_, i) => mkFinicky(i, i % 3));
-  const resLow = rebuildLearnedTaste(eightThreeDays, { now, itemMap });
-  const lowLine = resLow.find((l) => l.featureKey === 'bottomType:jeans_dark');
-  assert.ok(lowLine);
-  assert.equal(lowLine.direction, '-');
-  assert.equal(lowLine.lowConfidence, true);
-  assert.equal(lowLine.status, 'active');
-
-  // (d) 1 keep removes the finicky-only line
-  const withKeep: TasteGradeEvent[] = [
-    ...eightThreeDays,
-    { outputId: 'k1', outfitId: 'ok1', event: 'saved', createdAt: new Date(nowMs).toISOString(), items },
-  ];
-  const resAfterKeep = rebuildLearnedTaste(withKeep, { now, itemMap });
-  assert.equal(resAfterKeep.find((l) => l.featureKey === 'bottomType:jeans_dark'), undefined);
-
-  // (e) 3 finicky hides on a feature that already has a reasoned negative line add exactly 0.45
+  // Bare hides add nothing to a reasoned line on the same feature.
   const reasoned: TasteGradeEvent[] = Array.from({ length: 5 }, (_, i) => ({
     outputId: `r-${i}`,
     outfitId: `or-${i}`,
@@ -164,13 +141,12 @@ test('finicky hides (a)-(e): high standalone bar, cleared by keep, 0.15 weight b
     items,
   }));
   const baseLine = rebuildLearnedTaste(reasoned, { now, itemMap, baselineKeepRate: 0.5 }).find((l) => l.featureKey === 'bottomType:jeans_dark')!;
-  const backedLine = rebuildLearnedTaste(
-    [...reasoned, mkFinicky(10, 0), mkFinicky(11, 0), mkFinicky(12, 0)],
+  const withBare = rebuildLearnedTaste(
+    [...reasoned, mkBare(10, 0), mkBare(11, 0), mkBare(12, 0)],
     { now, itemMap, baselineKeepRate: 0.5 },
   ).find((l) => l.featureKey === 'bottomType:jeans_dark')!;
-  const delta = Math.round((backedLine.beta - baseLine.beta) * 1000) / 1000;
-  assert.equal(delta, Math.round(3 * FINICKY_WEIGHT * 1000) / 1000);
-  assert.equal(delta, 0.45);
+  assert.equal(withBare.beta, baseLine.beta);
+  assert.equal(withBare.evidence.hiddenCount, baseLine.evidence.hiddenCount);
 });
 
 test('rerankAndSelectOutfits preserves an explore look when count >= 3', () => {

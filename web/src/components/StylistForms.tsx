@@ -30,7 +30,7 @@ const scOpts=(scenarios:ScenarioRecord[])=>groupOccasions(scenarios).map(g=>({va
 export function ReasonSheet({kind,onClose,onSubmit,uses=0,kept=0,keptLook=false}:{kind:'outfit'|'item'|'retire';onClose:()=>void;onSubmit:(reasons:string[],note:string)=>Promise<unknown>;uses?:number;kept?:number;keptLook?:boolean}){
  const [reasons,setReasons]=useState<string[]>([]),[note,setNote]=useState('');const {busy,error,run}=useSubmit(onClose);
  const retire=kind==='retire';
- const go=<button className={'btn'+(retire?' red':'')} disabled={busy||(!reasons.length&&!note.trim())} onClick={()=>run(()=>onSubmit(reasons,note))}>{retire?'Retire':'Hide'}</button>;
+ const go=<button className={'btn'+(retire?' red':'')} disabled={busy||(retire&&!reasons.length)} onClick={()=>run(()=>onSubmit(reasons,note))}>{retire?'Retire':'Hide'}</button>;
  if(retire)return <Overlay title="Retire item" onClose={onClose}><div className="lbl">Why retire it</div><Choices values={opts(retireReasons)} selected={reasons} onClick={v=>setReasons([v])}/>{uses>0&&<div className="warn"><Icon name="looks"/><span>Removes {uses} outfit{uses!==1?'s':''}{kept?', '+kept+' of them kept':''}.</span></div>}<Err text={error}/><div className="btns">{go}</div></Overlay>;
  return <Overlay full title={'Hide this '+kind} onClose={onClose} footer={go}>
  {keptLook&&<div className="sub">This outfit is kept. Hiding it also removes the Keep.</div>}
