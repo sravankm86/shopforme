@@ -1,8 +1,11 @@
 'use client';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './StylistIcons';
-import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather, sortedMedia, outfitCoverMediaId } from './format';
+import { formatMoney, primaryMediaId, outfitMatchesWeather, sortedMedia, outfitCoverMediaId } from './format';
 import { occasionLabel } from './occasion-groups';
+import { Photo,PhotoPriorityContext } from './Photo';
+import { slidePriority } from './image-loading';
+export { Photo,SafeImage } from './Photo';
 import type { ItemRecord, OutfitRecord, MediaThumb, ScenarioRecord } from './types';
 
 export async function request<T = Record<string,unknown>>(url:string,method='GET',body?:unknown):Promise<T> {
@@ -30,24 +33,13 @@ export const lookCold=(o:OutfitRecord,items:Map<string,ItemRecord>)=>o.items.som
 export function matchesLookWeather(o:OutfitRecord,items:Map<string,ItemRecord>,weather:'All'|'Hot'|'Cold'){return outfitMatchesWeather(o,items,weather)}
 export { sortedMedia };
 export function itemMedia(item?:ItemRecord){return item?primaryMediaId(item.media):null}
-/** w asks for a small preview (grids, strips); leave it out for the full photo (viewers). */
-export function Photo({id,alt='',lazy=false,w}:{id?:string|null;alt?:string;lazy?:boolean;w?:400|800}){
-  // Keyed by source so a new photo starts loading, and a cached photo that finished before hydration still counts as loaded.
-  const key=(id||'')+'|'+(w||'');
-  const [done,setDone]=useState<{k:string;s:'ok'|'failed'}|null>(null);
-  const state=done?.k===key?done.s:'loading';
-  const seen=useCallback((el:HTMLImageElement|null)=>{if(el&&el.complete&&el.naturalWidth>0)setDone(d=>d?.k===key?d:{k:key,s:'ok'})},[key]);
-  if(!id)return <span className="photo-empty failed"><Icon name="camera" size={24}/><small>No photo yet</small></span>;
-  if(state==='failed')return <span className="photo-empty failed" role="img" aria-label={alt||'Photo did not load'}><Icon name="image" size={24}/><small>Photo didn't load</small></span>;
-  return <img ref={seen} src={mediaUrl(id,w)} alt={alt} loading={lazy?'lazy':undefined} decoding="async" draggable={false} className={state==='loading'?'wait':undefined} onLoad={()=>setDone({k:key,s:'ok'})} onError={()=>setDone({k:key,s:'failed'})}/>;
-}
 export function Collage({outfit,items}:{outfit:OutfitRecord;items:Map<string,ItemRecord>}){
   const ids=outfit.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i);
   return <div className={'col n'+Math.min(ids.length,6)+(ids.length<2?' one':'')}>{ids.map(i=><Photo key={i.id} id={itemMedia(i)} alt={itemLabel(i)} w={400}/>)}</div>
 }
-export function LookPhoto({outfit,items}:{outfit:OutfitRecord;items:Map<string,ItemRecord>}){
+export function LookPhoto({outfit,items,full=false}:{outfit:OutfitRecord;items:Map<string,ItemRecord>;full?:boolean}){
   const id=outfitCoverMediaId(outfit);
-  return <span className="look-cover">{id?<Photo id={id} lazy w={400}/>:<Collage outfit={outfit} items={items}/>}</span>;
+  return <span className="look-cover">{id?<Photo id={id} lazy={!full} w={full?undefined:400} progressive={full}/>:<Collage outfit={outfit} items={items}/>}</span>;
 }
 export function Chip({on=false,children,onClick,ariaLabel,icon=false,disabled=false}:{on?:boolean;children:ReactNode;onClick:()=>void;ariaLabel?:string;icon?:boolean;disabled?:boolean}){
   return <button type="button" className={'chip'+(on?' on':'')+(icon?' ic':'')} aria-label={ariaLabel} aria-pressed={on} disabled={disabled} onClick={onClick}>{children}</button>;
@@ -105,9 +97,12 @@ export function Viewer({slides,title,weather,onClose,actions,below,more,onSlide,
   lastKey.current=slides[next]?.key;
  },[signature,focusKey]);
  const active=slides[Math.min(index,slides.length-1)];
+ const [readyKey,setReadyKey]=useState<string>(),[preloadKey,setPreloadKey]=useState<string>();
+ useEffect(()=>{if(!active)return;const t=setTimeout(()=>setPreloadKey(active.key),1500);return()=>clearTimeout(t)},[active?.key]);
+ const preload=!!active&&(readyKey===active.key||preloadKey===active.key);
  useEffect(()=>{if(active){lastKey.current=active.key;onSlide?.(active)}},[active?.key]); // notify only on slide changes
  const go=(n:number)=>{setIndex(n);scroller.current?.scrollTo({left:n*(scroller.current.clientWidth||0),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
- return <section className="lv" ref={root} role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span>{locked&&<span aria-label="Locked outfit"><Icon name="lock" size={15}/></span>}</div>{headerActions??(more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>)}</div>{above}<div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map(s=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}>{s.content}{s.busy&&<span className="scan" aria-hidden="true"/>}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{!hideThumbs&&slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')+(s.busy?' busy':'')} key={s.key} aria-label={s.busy?s.title+', being redone':s.title} aria-busy={s.busy||undefined} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}{s.busy&&<span className="scan" aria-hidden="true"/>}</button>)}</div>}{below}{actions&&<div className="acts">{actions}</div>}</section>
+ return <section className="lv" ref={root} role="dialog" aria-modal="true" aria-label={title}><div className="top"><button className="ib" aria-label="Back" onClick={onClose}><Icon name="back"/></button><div className="tt">{weather&&<Icon name={weather==='Hot'?'sun':'snow'} size={16}/>}<span>{active?.title||title}</span>{locked&&<span aria-label="Locked outfit"><Icon name="lock" size={15}/></span>}</div>{headerActions??(more?<button className="ib" aria-label="More" onClick={more}><Icon name="more"/></button>:<span style={{width:40}}/>)}</div>{above}<div className="sw" ref={scroller} onScroll={e=>{const el=e.currentTarget;setIndex(Math.round(el.scrollLeft/Math.max(1,el.clientWidth)))}}>{slides.map((s,i)=><div key={s.key}><div className={'fr'+(s.product?' pp':'')} onClick={s.open} role={s.open?'button':undefined} tabIndex={s.open?0:undefined} onKeyDown={s.open?e=>{if(e.key==='Enter'||e.key===' ')s.open?.()}:undefined}><PhotoPriorityContext.Provider value={{priority:slidePriority(i,index,preload),onReady:i===index?()=>setReadyKey(s.key):undefined}}>{s.content}</PhotoPriorityContext.Provider>{s.busy&&<span className="scan" aria-hidden="true"/>}</div></div>)}</div>{busy&&<div className="scan-status" aria-label="Generating" role="status"><div className="scan"/></div>}{!hideThumbs&&slides.length>1&&<div className="strip">{slides.map((s,i)=><button className={(s.product?'pp ':'')+(i===index?'on':'')+(s.busy?' busy':'')} key={s.key} aria-label={s.busy?s.title+', being redone':s.title} aria-busy={s.busy||undefined} aria-pressed={index===i} onClick={()=>go(i)}>{s.thumb}{s.busy&&<span className="scan" aria-hidden="true"/>}</button>)}</div>}{below}{actions&&<div className="acts">{actions}</div>}</section>
 }
 
 /** Both Wardrobe and Shop use this item shell. Actions on the item sit in the bottom bar, within thumb reach. */

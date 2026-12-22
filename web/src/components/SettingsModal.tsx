@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FieldMessage, Overlay } from './StylistUI';
+import { FieldMessage, Overlay, SafeImage } from './StylistUI';
 import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
@@ -575,8 +575,9 @@ export function SettingsModal({
                     className="aspect-[3/4] overflow-hidden rounded-xl bg-[var(--surface)] dark:bg-[var(--border)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={mediaUrl(m.id)}
+                    <SafeImage
+                      src={mediaUrl(m.id,400)}
+                      lazy
                       alt="Reference photo"
                       className="h-full w-full object-contain"
                     />

@@ -178,3 +178,18 @@ test('only a genuinely unavailable item gets an inline slot error',()=>{
  assert.doesNotMatch(markup,/Choose an active occasion/);
  assert.match(markup,/class="ft"><button class="btn" disabled="">Save/);
 });
+
+test('viewer starts with cached-size previews and requests only the selected original',()=>{
+ const {Photo}=require('./StylistUI.tsx');
+ const slides=['a','b','c'].map(id=>({key:id,title:id,content:React.createElement(Photo,{id,alt:id,progressive:true}),thumb:React.createElement(Photo,{id,w:400})}));
+ const markup=render(Viewer,{slides,title:'Outfit',onClose:noop,actions:null});
+ assert.match(markup,/src="\/api\/media\/a\?w=400"/);
+ assert.match(markup,/src="\/api\/media\/a"/);
+ assert.doesNotMatch(markup,/src="\/api\/media\/[bc]"/);
+ assert.match(markup,/src="\/api\/media\/b\?w=400"/);
+ assert.match(markup,/photo-full photo-undecoded/);
+ assert.match(markup,/photo-preview photo-undecoded/);
+ const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+ assert.match(css,/img\.photo-undecoded\{opacity:0;pointer-events:none\}/);
+ assert.match(css,/photo-stage\[data-ready="true"\]>.photo-preview\{visibility:hidden\}/);
+});

@@ -3,7 +3,7 @@
 // REMOVE WITH TRYON_BLIND_GRADING
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './StylistIcons';
-import { Chip, FieldMessage } from './StylistUI';
+import { Chip, FieldMessage, SafeImage } from './StylistUI';
 import { sortedTryonCandidates } from './format';
 import type { ClientGradingCandidate, ClientGradingSet } from './types';
 
@@ -280,8 +280,9 @@ export function TryonGradingModal({
         >
           {current && !current.failed && current.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <SafeImage
               src={current.imageUrl}
+              priority="high"
               alt={`Option ${current.label}`}
               style={{
                 maxWidth: '100%',
@@ -369,8 +370,9 @@ export function TryonGradingModal({
           >
             {!c.failed && c.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <SafeImage
                 src={c.imageUrl}
+                priority="low" lazy
                 alt=""
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
