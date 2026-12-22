@@ -16,10 +16,21 @@ export function sortedMedia<T extends { isPrimary: boolean; sortOrder?: number; 
   );
 }
 
-/** Slot 0 is the base-layer try-on; retain the signed primary as a legacy fallback. */
+/** Generated slot 1 is the full warm-layer look; slot 0 is the base look.
+ * Keep the same order in every outfit gallery and cover. */
+export function sortedOutfitMedia(outfit: Pick<OutfitRecord,'media'|'verifiedTryonId'>) {
+  const media = sortedMedia(outfit.media);
+  const rank = (m: typeof media[number]) => m.isGenerated && m.sortOrder === 1 ? 0 :
+    m.isGenerated && m.sortOrder === 0 ? 2 : m.id === outfit.verifiedTryonId ? 1 : 3;
+  return media.sort((a,b) => rank(a) - rank(b));
+}
+
 export function outfitCoverMediaId(outfit: Pick<OutfitRecord,'media'|'verifiedTryonId'>): string|null {
-  const base=sortedMedia(outfit.media).find(m=>m.isGenerated&&m.sortOrder===0);
-  return base?.id??outfit.verifiedTryonId??primaryMediaId(outfit.media);
+  return sortedOutfitMedia(outfit)[0]?.id ?? null;
+}
+
+export function sortedTryonCandidates<T extends {layer?: 'Base'|'Warm'}>(candidates: T[]): T[] {
+  return [...candidates].sort((a,b) => Number(b.layer === 'Warm') - Number(a.layer === 'Warm'));
 }
 
 export function primaryMediaId(
