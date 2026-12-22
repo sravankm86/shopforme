@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
+import { NonRetriableError } from 'inngest';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
@@ -2900,6 +2901,9 @@ export const generateTryonJob = inngest.createFunction(
                   data: g.image.inline_data.data,
                 })),
             ];
+            // Muse needs at least one picture. With no item photos and no reference photos, say how
+            // to fix it instead of passing the provider's error on (nothing is charged).
+            if (!orderedImages.length) throw new NonRetriableError('Add a photo of at least one item in this outfit, or a reference photo in Settings, to try it on.');
             const t0 = Date.now();
             try {
               const candidate = await generateTryonCandidate({
