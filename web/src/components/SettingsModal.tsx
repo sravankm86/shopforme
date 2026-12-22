@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Overlay } from './StylistUI';
+import { FieldMessage, Overlay } from './StylistUI';
 import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
@@ -210,7 +210,7 @@ export function SettingsModal({
 
           <div className="lbl">Settings for {activeMember.displayName}</div>
           {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
-          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+          <FieldMessage>{error}</FieldMessage>
 
           {/* CAPS & PROFILE */}
           <details className="settings-section" open><summary className="mrow">Profile and repeat limits</summary>

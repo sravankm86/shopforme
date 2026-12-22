@@ -3,7 +3,7 @@
 // REMOVE WITH TRYON_BLIND_GRADING
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './StylistIcons';
-import { Chip } from './StylistUI';
+import { Chip, FieldMessage } from './StylistUI';
 import { sortedTryonCandidates } from './format';
 import type { ClientGradingCandidate, ClientGradingSet } from './types';
 
@@ -446,11 +446,7 @@ export function TryonGradingModal({
         </div>
       )}
 
-      {error && (
-        <div style={{ padding: '2px 14px', fontSize: 12, color: 'var(--bad)', textAlign: 'center' }}>
-          {error}
-        </div>
-      )}
+      {error && <div className="grade-feedback"><FieldMessage>{error}</FieldMessage></div>}
 
       {/* Save footer */}
       <div

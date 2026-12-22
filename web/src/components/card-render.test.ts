@@ -154,3 +154,27 @@ test('every tile caption has a fixed shape: name first, then New, Check or the h
  const m=render(Caption,{text:'Navy cords',kept:true,fresh:true,check:true});
  assert.match(m,/^<span class="cap"><span>Navy cords<\/span>.*Check.*New.*aria-label="Kept"/);
 });
+
+test('outfit editor keeps a valid legacy cold outing and does not expose styling context',()=>{
+ const {OutfitEditor}=require('./StylistForms.tsx');
+ const variants=[{...scenario,id:'outdoor',name:'Cold, outdoors',weatherBand:'Cold',sortOrder:2},{...scenario,id:'hot',name:'Hot, outing',weatherBand:'Hot',sortOrder:3},{...scenario,id:'everyday',name:'Warm, everyday outing',weatherBand:'Cold',sortOrder:4}];
+ const markup=render(OutfitEditor,{existing:{...outfit,scenarioId:'outdoor'},member:{id:'qa'},scenarios:variants,items,onClose:noop,onSaved:asyncNoop,trigger:asyncNoop});
+ assert.doesNotMatch(markup,/Choose an active occasion|Styling context|Tap to remove|class="slot invalid"/);
+ assert.match(markup,/class="ft"><button class="btn">Save/);
+ assert.match(markup,/You can still save this outfit/);
+});
+test('missing occasion shows one field error, not per-item removal suggestions',()=>{
+ const {OutfitEditor}=require('./StylistForms.tsx');
+ const markup=render(OutfitEditor,{existing:outfit,member:{id:'qa'},scenarios:[],items,onClose:noop,onSaved:asyncNoop,trigger:asyncNoop});
+ assert.equal((markup.match(/Choose an active occasion/g)||[]).length,1);
+ assert.doesNotMatch(markup,/Tap to remove|class="slot invalid"/);
+ assert.match(markup,/class="ft"><button class="btn" disabled="">Save/);
+});
+test('only a genuinely unavailable item gets an inline slot error',()=>{
+ const {OutfitEditor}=require('./StylistForms.tsx');
+ const markup=render(OutfitEditor,{existing:outfit,member:{id:'qa'},scenarios:[scenario],items:[shirt,{...pants,status:'Returned'}],onClose:noop,onSaved:asyncNoop,trigger:asyncNoop});
+ assert.equal((markup.match(/class="slot invalid"/g)||[]).length,1);
+ assert.match(markup,/Item is not confirmed as owned. Tap to replace/);
+ assert.doesNotMatch(markup,/Choose an active occasion/);
+ assert.match(markup,/class="ft"><button class="btn" disabled="">Save/);
+});
