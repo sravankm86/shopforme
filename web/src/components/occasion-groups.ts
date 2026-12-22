@@ -1,5 +1,5 @@
 /** Display weather-independent occasions without changing stored scenario identities or rules. */
-export type OccasionVariant = { id:string; name:string; weatherBand:'Hot'|'Cold'|'Both'; isActive:boolean; kind?:string; userId?:string|null; brief?:string };
+export type OccasionVariant = { id:string; name:string; weatherBand:'Hot'|'Cold'|'Both'; isActive:boolean; kind?:string; userId?:string|null; brief?:string; sortOrder?:number };
 export type OccasionGroup<T extends OccasionVariant=OccasionVariant> = { id:string; label:string; variants:T[] };
 const legacyLabels:Record<string,string>={'at home':'Home','cold, outdoors':'Outings','hot, outing':'Outings','warm, everyday outing':'Outings','hot, events':'Events','cold, house parties':'Events'};
 const legacyContexts:Record<string,string>={'cold, outdoors':'Layered outings','warm, everyday outing':'Everyday outings'};
@@ -21,9 +21,14 @@ export function occasionCandidates<T extends OccasionVariant>(rows:T[],id:string
  if(g.variants.length===1)return g.variants;
  return g.variants.filter(v=>v.weatherBand==='Both'||v.weatherBand===weather);
 }
-export function resolveOccasion<T extends OccasionVariant>(rows:T[],id:string,weather:string,preferredId?:string):T|undefined{
+/** Keep the saved variant when compatible; otherwise prefer the selected weather and
+ * the items' saved preferences, then configured order. No extra context selection. */
+export function resolveOccasion<T extends OccasionVariant>(rows:T[],id:string,weather:string,preferredId?:string,preferences:readonly string[]= []):T|undefined{
  const candidates=occasionCandidates(rows,id,weather);
- return candidates.length===1?candidates[0]:candidates.find(v=>v.id===preferredId);
+ const preferred=candidates.find(v=>v.id===preferredId);
+ if(preferred)return preferred;
+ const score=(v:T)=>preferences.filter(p=>p===v.id).length;
+ return [...candidates].sort((a,b)=>Number(b.weatherBand===weather)-Number(a.weatherBand===weather)||score(b)-score(a)||(a.sortOrder??0)-(b.sortOrder??0)||a.id.localeCompare(b.id))[0];
 }
 export function occasionGroupId<T extends OccasionVariant>(rows:T[],id:string){return occasionGroup(rows,id)?.id??id}
 export function groupedWeather<T extends OccasionVariant>(rows:T[],id:string){
