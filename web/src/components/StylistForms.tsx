@@ -7,6 +7,7 @@ import { groupOccasions,occasionGroup,occasionGroupId,resolveOccasion,groupedWea
 import {anchorWeather,generationPlan,type GenerationWeather,type GenerationTarget} from './generation-plan';
 import { GARMENT_CATEGORIES,GARMENT_LAYERS,REJECTION_REASONS,type ActivityRecord,type ItemRecord,type MemberRecord,type OutfitRecord,type OutfitEdge,type ScenarioRecord,type ItemStage,type PieceStatus } from './types';
 import { manualOutfitPieceIssue,manualOutfitPieceWarnings } from '../lib/manual-outfit-validation';
+import { autoOutfitName,itemsChanged,nameFollowsItems } from '../lib/outfit-name';
 
 export type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
 const statuses:PieceStatus[]=['Unconfirmed','Kept','Return started','Returned','Worn out','Outgrown','Passed on','Out of style'];
@@ -182,7 +183,7 @@ export function AddComposer({member,stage:defaultStage,scenarios,items,runs,onCl
 type Slot='Top'|'Bottom'|'Shoes'|'Layer'|'Extras';
 function slotOf(i?:ItemRecord):Slot{if(!i)return 'Extras';if(i.category==='Shoes')return 'Shoes';if(i.category==='Accessories')return 'Extras';if(i.layer==='Warm'||i.layer==='Dress Jacket'||i.category==='Outerwear')return 'Layer';if(i.category==='Pants'||i.category==='Shorts')return 'Bottom';return 'Top'}
 export function OutfitEditor({existing,member,scenarios,items,onClose,onSaved,trigger}:{existing?:OutfitRecord;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];onClose:()=>void;onSaved:()=>Promise<unknown>;trigger:Trigger}){
- const map=new Map(items.map(i=>[i.id,i]));const [edges,setEdges]=useState<OutfitEdge[]>(existing?.items??[]),[occasion,setOccasion]=useState(occasionGroupId(scenarios,existing?.scenarioId??scenarios.find(s=>s.isActive)?.id??'')),[occasionWeatherMode,setOccasionWeatherMode]=useState(scenarios.find(s=>s.id===existing?.scenarioId)?.weatherBand??''),[name,setName]=useState(existing?.name??''),[style,setStyle]=useState(''),[tryon,setTryon]=useState(true),[slot,setSlot]=useState<Slot|null>(null),[query,setQuery]=useState(''),[saved,setSaved]=useState(existing?.id),[persisted,setPersisted]=useState(false);
+ const map=new Map(items.map(i=>[i.id,i]));const [edges,setEdges]=useState<OutfitEdge[]>(existing?.items??[]),[occasion,setOccasion]=useState(occasionGroupId(scenarios,existing?.scenarioId??scenarios.find(s=>s.isActive)?.id??'')),[occasionWeatherMode,setOccasionWeatherMode]=useState(scenarios.find(s=>s.id===existing?.scenarioId)?.weatherBand??''),[name,setName]=useState(existing?.name??''),[nameEdited,setNameEdited]=useState(false),[style,setStyle]=useState(''),[tryon,setTryon]=useState(true),[slot,setSlot]=useState<Slot|null>(null),[query,setQuery]=useState(''),[saved,setSaved]=useState(existing?.id),[persisted,setPersisted]=useState(false);
  const {busy,error,run}=useSubmit(onClose);
  const group=occasionGroup(scenarios,occasion);const editorLockedWeather=occasionWeather(scenarios,occasion);
  const defaultWeather=edges.some(e=>e.role==='warm'||map.get(e.itemId)?.weatherMode==='Cold')?'Cold':'Hot';
@@ -204,7 +205,14 @@ export function OutfitEditor({existing,member,scenarios,items,onClose,onSaved,tr
  });
  const choose=(i:ItemRecord)=>{if(!slot)return;const current=primary.get(slot);setEdges(prev=>slot==='Extras'?(prev.some(e=>e.itemId===i.id)?prev.filter(e=>e.itemId!==i.id):[...prev,{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]):[...prev.filter(e=>e.itemId!==current?.itemId&&e.itemId!==i.id),{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]);if(slot!=='Extras')setSlot(null)};
  const hasOnePiece=edges.some(e=>['One-pieces','Sets'].includes(map.get(e.itemId)?.category??''));const hasCore=hasOnePiece||(primary.has('Top')&&primary.has('Bottom'));
- const save=()=>run(async()=>{let id=saved;if(!persisted){const r=await request<{outfit:{id:string}}>(id?'/api/outfits/'+id:'/api/outfits',id?'PATCH':'POST',{...(id?{deferTryon:true}:{userId:member.id}),scenarioId:sc!.id,name,items:edges});id=r.outfit?.id??id;setSaved(id);setPersisted(true);await onSaved()}if(tryon&&id)await trigger('generate_tryon',{outfitId:id,fixNote:style});},true);
+ // The name follows the items unless the person typed one; while it follows, it updates live as slots change.
+ const labelsOf=(es:OutfitEdge[])=>es.flatMap(e=>{const i=map.get(e.itemId);return i?[itemLabel(i)]:[]});
+ const autoName=autoOutfitName(labelsOf(edges));
+ const follows=!existing||nameFollowsItems(existing.name,labelsOf(existing.items),existing.lastUpdatedBy);
+ const renaming=follows&&!nameEdited&&(!existing||itemsChanged(existing.items,edges));
+ const shownName=renaming?(existing?autoName:''):name;
+ const savedName=renaming?'':name;
+ const save=()=>run(async()=>{let id=saved;if(!persisted){const r=await request<{outfit:{id:string}}>(id?'/api/outfits/'+id:'/api/outfits',id?'PATCH':'POST',{...(id?{deferTryon:true}:{userId:member.id}),scenarioId:sc!.id,name:savedName,items:edges});id=r.outfit?.id??id;setSaved(id);setPersisted(true);await onSaved()}if(tryon&&id)await trigger('generate_tryon',{outfitId:id,fixNote:style});},true);
  return <Overlay full title={slot??(existing?'Edit outfit':'New outfit')} onClose={slot?()=>setSlot(null):onClose} save={slot?()=>setSlot(null):save} saveLabel={slot?'Done':existing?'Save':'Create'} disabled={busy||(!slot&&(!sc||!hasCore||issues.size>0))}>
  {slot?<><input className="inp" placeholder="Search items" value={query} onChange={e=>setQuery(e.target.value)}/><div className="g4" style={{marginTop:12}}>{items.filter(i=>!itemIssue(i,i.layer==='Warm'?'warm':'base')&&(slot==='Extras'?['Extras','Layer','Shoes'].includes(slotOf(i))&&!Array.from(primary.values()).some(e=>e.itemId===i.id):slotOf(i)===slot)&&matchText(itemText(i),query)).map(i=><button key={i.id} className={'pc'+(edges.some(e=>e.itemId===i.id)?' on':'')} aria-label={itemLabel(i)} onClick={()=>choose(i)}><Photo id={itemMedia(i)}/></button>)}</div>{slot!=='Extras'&&primary.get(slot)&&<button className="btn ghost" onClick={()=>{setEdges(e=>e.filter(x=>x.itemId!==primary.get(slot)?.itemId));setSlot(null)}}>Remove {slot.toLowerCase()}</button>}</>:<>
  <div className="slots">{(['Top','Bottom','Shoes','Layer'] as const).map(s=>{const edge=primary.get(s);const i=edge&&map.get(edge.itemId);const issue=edge&&issues.get(edge.itemId);const id='slot-'+s+'-issue';return <div className="slot-field" key={s}><button className={'slot'+(issue?' invalid':'')} aria-invalid={issue?true:undefined} aria-describedby={issue?id:undefined} onClick={()=>{setSlot(s);setQuery('')}}><b>{s}</b>{i?<Photo id={itemMedia(i)} alt={itemLabel(i)}/>:<span className="slot-empty"><Icon name="plus"/></span>}</button>{issue&&<FieldMessage id={id}>{issue} Tap to replace.</FieldMessage>}</div>})}</div>
@@ -214,7 +222,7 @@ export function OutfitEditor({existing,member,scenarios,items,onClose,onSaved,tr
  {!group&&<FieldMessage>Choose an active occasion.</FieldMessage>}
  {split&&<><div className="lbl">Weather</div><Choices values={opts(['Hot','Cold',...(group?.variants.some(v=>v.weatherBand==='Both')?['Both']:[])])} selected={[editorWeather]} locked={editorLockedWeather} onClick={v=>setOccasionWeatherMode(v as 'Hot'|'Cold'|'Both')}/></>}
  {group&&!sc&&<FieldMessage>Choose weather for this occasion.</FieldMessage>}
- <div className="lbl">Details</div><input className="inp" placeholder="Name" value={name} maxLength={120} onChange={e=>setName(e.target.value)}/>
+ <div className="lbl">Details</div><input className="inp" placeholder={autoName||'Name'} value={shownName} maxLength={120} aria-label="Name" onChange={e=>{setNameEdited(true);setName(e.target.value)}}/>
  {warnings.length>0&&<details className="outfit-guidance"><summary>Styling preferences · {warnings.length}</summary><FieldMessage tone="hint">You can still save this outfit.</FieldMessage><ul>{warnings.map((w,i)=><li key={i}>{w.name}: {w.message}</li>)}</ul></details>}
  <div className="tcard"><label className="th"><Icon name="spark" size={18}/><span>{existing?'Update try-on':'Try-on'}</span><input type="checkbox" role="switch" className="sw2" checked={tryon} onChange={e=>setTryon(e.target.checked)}/></label>{tryon&&<div className="tb2"><input className="inp" placeholder="Styling, e.g. sleeves rolled" value={style} onChange={e=>setStyle(e.target.value)}/></div>}</div><Err text={error}/></>}
  </Overlay>
