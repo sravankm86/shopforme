@@ -100,12 +100,15 @@ test('try-on grading uses shared theme-aware chips, input and primary button',()
  }
 });
 
-test('generated outfits use the base try-on as the cover even when warm is primary',()=>{
- const look={...outfit,verifiedTryonId:'warm',media:[{id:'warm',isPrimary:true,isGenerated:true,sortOrder:1},{id:'base',isPrimary:false,isGenerated:true,sortOrder:0}]};
+test('generated outfits show the fullest try-on first, even when base is primary',()=>{
+ const look={...outfit,verifiedTryonId:'base',media:[{id:'base',isPrimary:true,isGenerated:true,sortOrder:0},{id:'warm',isPrimary:false,isGenerated:true,sortOrder:1}]};
+ const {sortedOutfitMedia,sortedTryonCandidates}=require('./format.ts');
  const markup=render(LookPhoto,{outfit:look,items:itemById});
- assert.match(markup,/\/api\/media\/base/);
- assert.doesNotMatch(markup,/\/api\/media\/warm/);
- assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/warm/);
+ assert.match(markup,/\/api\/media\/warm/);
+ assert.doesNotMatch(markup,/\/api\/media\/base/);
+ assert.deepEqual(sortedOutfitMedia(look).map((m:{id:string})=>m.id),['warm','base']);
+ assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/base/);
+ assert.deepEqual(sortedTryonCandidates([{label:'A',layer:'Base'},{label:'B',layer:'Warm'},{label:'C',layer:'Base'},{label:'D',layer:'Warm'}]).map((c:{label:string})=>c.label),['B','D','A','C']);
 });
 test('Generate starts with try-ons on, shows the cost on its bottom button; item carousel can omit thumbnails',()=>{
  const {GenerateSheet}=require('./StylistForms.tsx');
