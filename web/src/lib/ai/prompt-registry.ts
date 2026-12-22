@@ -162,16 +162,27 @@ export const TRYON_POSE_INSTRUCTION =
 
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
 export function tryonFinalCheck(version: string, hasReference = true): string {
-  if (!hasReference) return 'Final check: show the complete outfit on a pale skin-toned retail mannequin, not a living person.';
+  // tryon-v2.3 (Dec 22): when the person chose how items are worn, the last line checks that too.
+  const wear = version === 'tryon-v2.3' ? ' Each garment sits exactly as described under "How it is worn", all the way around.' : '';
+  if (!hasReference) return 'Final check: show the complete outfit on a pale skin-toned retail mannequin, not a living person.' + wear;
   return version === 'tryon-v2' || version === 'tryon-v1'
     ? 'Final check: the face must match the reference photos.'
-    : 'Final check: the face must match the reference photos and face the camera.';
+    : 'Final check: the face must match the reference photos and face the camera.' + wear;
 }
 
-/** Dec 22: the person's choices for how each item is worn. They change only how the listed garments sit. */
+/**
+ * Dec 22: the person's choices for how each item is worn. They change only how the listed garments sit.
+ * tryon-v2.3: each line describes the whole garment's physical state (lib/wear.ts), and one rule says
+ * a garment is in one state only. Image models lean to catalog habits such as a front-only tuck or one
+ * rolled sleeve, so a bare label ("untucked") was not enough.
+ */
 export function wearBlock(wear?: string | null): string {
   const w = wear?.trim();
-  return w ? '\nHow it is worn (follow exactly; do not add, remove or change any garment):\n' + w : '';
+  return w
+    ? '\nHow it is worn (follow exactly; do not add, remove or change any garment):\n' +
+        w +
+        '\nEach line describes the whole garment. Apply it all the way around, front, sides and back, and on both arms or legs. Never mix two states on one garment, such as a partly tucked hem, one sleeve rolled or a half-buttoned front.'
+    : '';
 }
 
 export function buildTryonPartsByVersion(version: string, input: TryonPromptInput): {
@@ -256,7 +267,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
 
   return {
     // tryon-v2.2 (Dec 22): v2.1 plus "How it's worn" lines when the person chose any.
-    version: version === 'tryon-v2' ? 'tryon-v2' : input.wearDirection?.trim() ? 'tryon-v2.2' : 'tryon-v2.1',
+    // tryon-v2.3 (Dec 22): those lines describe the whole garment's state, with a one-state rule and a final check.
+    version: version === 'tryon-v2' ? 'tryon-v2' : input.wearDirection?.trim() ? 'tryon-v2.3' : 'tryon-v2.1',
     parts,
   };
 }

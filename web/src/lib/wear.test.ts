@@ -38,11 +38,31 @@ test('lines for each photo: the layer only in the photo with the layer', () => {
   const base = wearLines(items, choice, false);
   assert.deepEqual(warm, [
     'Pose: arms folded across the chest, still facing the camera.',
-    'RL White Oxford: sleeves rolled to the elbow, tucked in.',
-    'J&J Grey Cowboy Cardigan: worn open.',
-    'RL Khaki Chinos: hem cuffed once at the ankle.',
+    'RL White Oxford: both sleeves rolled up neatly to just below the elbow, the same on both arms; the whole hem tucked into the waistband all the way around, front, sides and back, so the full waistband shows.',
+    'J&J Grey Cowboy Cardigan: worn open, every button or the zip undone, the two front panels hanging apart so the top underneath shows down the whole front.',
+    'RL Khaki Chinos: both legs turned up once at the ankle, the same on both legs.',
   ]);
   assert.ok(!base.some((l) => l.includes('Cardigan')));
   assert.equal(layerFront(items, choice), 'open');
   assert.equal(layerFront(items, {}), null);
+});
+
+test('untucked describes the whole hem, front included (Dec 22: shirts came out front-tucked)', () => {
+  const [line] = wearLines([tee], { items: { [tee.id]: { Tuck: 'Untucked' } } }, true);
+  assert.match(line, /whole hem left out/);
+  assert.match(line, /all the way around, front, sides and back/);
+  assert.match(line, /not even at the front/);
+  assert.doesNotMatch(line, /\buntucked\b/);
+});
+
+test('every option of every group has a physical description', () => {
+  const all = [shirt, tee, cardigan, jacket, chinos];
+  for (const item of all) {
+    for (const g of wearGroups(item)) {
+      for (const o of g.options) {
+        const [line] = wearLines([item], { items: { [item.id]: { [g.key]: o } } }, true);
+        assert.ok(line && line.length > item.name.length + 30, `${item.name} ${g.key}=${o} -> ${line}`);
+      }
+    }
+  }
 });

@@ -99,22 +99,44 @@ export function hasWearChoice(choice: WearChoice | null | undefined): boolean {
 
 const itemName = (i: WearItem) => (i.shortName || i.name).trim();
 
+/** Physical description of each option, for the whole garment. Keys are the enumerated options above. */
+const FRONT: Record<string, string> = {
+  Open: 'worn open, every button or the zip undone, the two front panels hanging apart so the top underneath shows down the whole front',
+  Buttoned: 'worn buttoned, every front button fastened from the hem up',
+  Zipped: 'worn zipped, the zip closed from the hem up to the chest',
+};
+const SLEEVES: Record<string, string> = {
+  Down: 'both sleeves down at full length with the cuffs at the wrists, not rolled or pushed up',
+  Rolled: 'both sleeves rolled up neatly to just below the elbow, the same on both arms',
+  'Pushed up': 'both sleeves pushed up to mid-forearm, the same on both arms',
+};
+const TUCK: Record<string, string> = {
+  'Tucked in': 'the whole hem tucked into the waistband all the way around, front, sides and back, so the full waistband shows',
+  Untucked: 'the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered',
+};
+const HEM: Record<string, string> = {
+  'Full length': 'both legs at full length, falling straight to the shoes, not cuffed or rolled',
+  Cuffed: 'both legs turned up once at the ankle, the same on both legs',
+};
+
 /** Plain lines for the try-on prompt. Layer choices apply only to the photo with the layer. */
 export function wearLines(items: WearItem[], choice: WearChoice | null | undefined, withLayer: boolean): string[] {
   const c = sanitizeWear(choice, items);
   const lines: string[] = [];
   const arms = c.pose?.Arms;
-  if (arms) lines.push(`Pose: arms ${arms === 'Relaxed' ? 'relaxed at the sides' : arms === 'In pockets' ? 'with hands in the pockets' : 'folded across the chest'}, still facing the camera.`);
+  if (arms) lines.push(`Pose: ${arms === 'Relaxed' ? 'arms relaxed at the sides' : arms === 'In pockets' ? 'both hands in the front pockets' : 'arms folded across the chest'}, still facing the camera.`);
   for (const item of items) {
     if (isLayer(item.layer) && !withLayer) continue;
     const picked = c.items?.[item.id];
     if (!picked) continue;
+    // Each choice names the whole garment's physical state (tryon-v2.3), not just a label,
+    // because image models fall back to catalog habits such as a front-only tuck.
     const parts: string[] = [];
-    if (picked.Front) parts.push(`worn ${picked.Front.toLowerCase()}`);
-    if (picked.Sleeves) parts.push(picked.Sleeves === 'Down' ? 'sleeves down to the wrist' : picked.Sleeves === 'Rolled' ? 'sleeves rolled to the elbow' : 'sleeves pushed up to the forearm');
-    if (picked.Tuck) parts.push(picked.Tuck === 'Tucked in' ? 'tucked in' : 'untucked');
-    if (picked.Hem) parts.push(picked.Hem === 'Cuffed' ? 'hem cuffed once at the ankle' : 'hem down, full length');
-    if (parts.length) lines.push(`${itemName(item)}: ${parts.join(', ')}.`);
+    if (picked.Front) parts.push(FRONT[picked.Front] ?? `worn ${picked.Front.toLowerCase()}`);
+    if (picked.Sleeves) parts.push(SLEEVES[picked.Sleeves] ?? picked.Sleeves.toLowerCase());
+    if (picked.Tuck) parts.push(TUCK[picked.Tuck] ?? picked.Tuck.toLowerCase());
+    if (picked.Hem) parts.push(HEM[picked.Hem] ?? picked.Hem.toLowerCase());
+    if (parts.length) lines.push(`${itemName(item)}: ${parts.join('; ')}.`);
   }
   return lines;
 }

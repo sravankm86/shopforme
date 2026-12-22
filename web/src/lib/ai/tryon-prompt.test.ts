@@ -124,13 +124,23 @@ test('even one reference photo selects the person, never the mannequin fallback'
  }
 });
 
-test('tryon-v2.2: "How it is worn" lines go into the prompt only when chosen', () => {
+test('tryon-v2.3: "How it is worn" lines go into the prompt only when chosen', () => {
   const base = { pieceDesc: '- Shirts (base): RL White Oxford', refImages: [], garments: [] };
   const plain = buildTryonPartsByVersion('tryon-v2.1', base);
   assert.equal(plain.version, 'tryon-v2.1');
   assert.ok(!JSON.stringify(plain.parts).includes('How it is worn'));
   const worn = buildTryonPartsByVersion('tryon-v2.1', { ...base, wearDirection: 'RL White Oxford: sleeves rolled to the elbow, tucked in.' });
-  assert.equal(worn.version, 'tryon-v2.2');
+  assert.equal(worn.version, 'tryon-v2.3');
   const text = (worn.parts[0] as { text: string }).text;
   assert.match(text, /How it is worn \(follow exactly; do not add, remove or change any garment\):\nRL White Oxford: sleeves rolled to the elbow, tucked in\./);
+});
+
+test('tryon-v2.3: one-state rule and a final check on how it is worn', () => {
+  const base = { pieceDesc: '- Shirts (base): Paisley tee', refImages: [], garments: [] };
+  const worn = buildTryonPartsByVersion('tryon-v2.1', { ...base, wearDirection: 'Paisley tee: the whole hem left out.' });
+  const all = JSON.stringify(worn.parts);
+  assert.match(all, /Never mix two states on one garment, such as a partly tucked hem/);
+  assert.match(tryonFinalCheck(worn.version, false), /mannequin, not a living person\. Each garment sits exactly as described under "How it is worn"/);
+  assert.match(tryonFinalCheck(worn.version, true), /face the camera\. Each garment sits exactly/);
+  assert.doesNotMatch(tryonFinalCheck('tryon-v2.1', true), /How it is worn/);
 });

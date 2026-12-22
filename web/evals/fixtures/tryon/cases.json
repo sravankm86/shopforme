@@ -208,7 +208,7 @@
       "focus": "how it's worn: layer buttoned, arms folded",
       "wear": [
         "Pose: arms folded across the chest, still facing the camera.",
-        "fox cardigan: worn buttoned."
+        "fox cardigan: worn buttoned, every front button fastened from the hem up."
       ]
     },
     {
@@ -222,8 +222,8 @@
       ],
       "focus": "how it's worn: layer open, sleeves pushed up, hem cuffed",
       "wear": [
-        "fox cardigan: worn open, sleeves pushed up to the forearm.",
-        "dog twill pants: hem cuffed once at the ankle."
+        "fox cardigan: worn open, every button or the zip undone, the two front panels hanging apart so the top underneath shows down the whole front; both sleeves pushed up to mid-forearm, the same on both arms.",
+        "dog twill pants: both legs turned up once at the ankle, the same on both legs."
       ]
     },
     {
@@ -236,8 +236,47 @@
       ],
       "focus": "how it's worn: hands in pockets, tucked in",
       "wear": [
-        "Pose: arms with hands in the pockets, still facing the camera.",
-        "white tee: tucked in."
+        "Pose: both hands in the front pockets, still facing the camera.",
+        "white tee: the whole hem tucked into the waistband all the way around, front, sides and back, so the full waistband shows."
+      ]
+    },
+    {
+      "id": "wear-untucked-tee-jeans",
+      "person": "mannequin",
+      "garments": [
+        "breton-tee",
+        "black-jeans",
+        "navy-sneakers"
+      ],
+      "focus": "Untucked tee over jeans: the hem must hang loose all the way around, no front tuck, waistband and fly covered.",
+      "wear": [
+        "breton tee: the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered."
+      ]
+    },
+    {
+      "id": "wear-untucked-graphic-tee-shorts",
+      "person": "mannequin",
+      "garments": [
+        "dino-tee",
+        "khaki-shorts",
+        "white-sneakers"
+      ],
+      "focus": "Untucked graphic tee over shorts: no front or partial tuck, the shorts waistband covered.",
+      "wear": [
+        "dino tee: the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered."
+      ]
+    },
+    {
+      "id": "wear-untucked-oxford-rolled",
+      "person": "toddler",
+      "garments": [
+        "oxford-shirt",
+        "brown-cords",
+        "white-sneakers"
+      ],
+      "focus": "Untucked button shirt with both sleeves rolled: hem out all the way around, both sleeves rolled the same.",
+      "wear": [
+        "oxford shirt: both sleeves rolled up neatly to just below the elbow, the same on both arms; the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered."
       ]
     }
   ]
