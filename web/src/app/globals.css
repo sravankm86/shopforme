@@ -786,7 +786,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .cap.skl{height:10px;margin-top:10px;border-radius:5px;background:var(--surf);width:70%}
 .stylist .pr{display:flex;align-items:center;gap:4px;height:18px;padding:2px 0 0;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden}
 .stylist .pr s{color:var(--mute);font-weight:400;font-size:12px}
-.stylist img.wait{background:linear-gradient(100deg,var(--surf) 30%,var(--surf2) 50%,var(--surf) 70%);background-size:200% 100%;animation:sty-shim 1.4s linear infinite}
+.stylist img.wait{background:linear-gradient(100deg,var(--photo) 30%,color-mix(in srgb,var(--photo) 90%,#000) 50%,var(--photo) 70%);background-size:200% 100%;animation:sty-shim 1.4s linear infinite}
 .stylist .photo-empty.failed{flex-direction:column;gap:4px;font-size:11px;display:flex;align-items:center;justify-content:center}
 .stylist .grid-cell .no-photo-name{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--mute);font-size:11px}
 .stylist .es{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px 28px;color:var(--mute)}
