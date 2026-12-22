@@ -951,3 +951,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .srw.signout{margin-top:18px;border-top:1px solid var(--line)}
 .stylist .rph .rcap{display:flex;align-items:center;justify-content:center;gap:4px;min-height:24px;margin-top:4px;font-size:13px;color:var(--ink)}
 .stylist .rph .rcap svg{color:var(--ink)}
+
+/* Dec 22: one "AI is working" look everywhere (his rule): a light passes top to bottom over the
+   thing being made, a photo, a collage or an empty frame where the result will land. */
+.stylist .aiw{position:relative;overflow:hidden;background:var(--surf)}
+.stylist .aiw>img,.stylist .aiw .look-cover,.stylist .aiw picture{width:100%;height:100%;object-fit:contain;display:block}
+.stylist .loom::before{content:none}
+.stylist .tile:has(>.scan),.stylist .orow2 .tile{position:relative}
+.stylist .extract .card-ph{width:220px;aspect-ratio:3/4;border-radius:16px}
+.stylist .wait-frame{width:100%;aspect-ratio:3/4;max-height:100%;border-radius:16px}
+/* Small status marks (task list, loading text) use the same light pass instead of a spinner. */
+.stylist .task .sp,.stylist .linked-heading .sp,.stylist .wait-message .sp{background:var(--surf);border:0;border-radius:8px;position:relative;overflow:hidden;animation:none;-webkit-mask:none;mask:none}
+.stylist .task .sp::before,.stylist .linked-heading .sp::before,.stylist .wait-message .sp::before{content:"";position:absolute;left:0;right:0;height:60%;top:-60%;background:linear-gradient(to bottom,transparent,light-dark(rgba(0,0,0,.22),rgba(255,255,255,.4)) 50%,transparent);animation:sty-scan 1.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.stylist .task .sp::before,.stylist .linked-heading .sp::before,.stylist .wait-message .sp::before{animation:none}}
