@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getDb } from '@/db';
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     mimeType: rawMime,
     isPrimary: String(form.get('isPrimary') ?? 'false') === 'true',
   });
-  if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? 'Invalid upload metadata');
+  if (!parsed.success) return badRequest(plainIssue(parsed.error.issues[0], 'Invalid upload metadata'));
 
   const { userId, entityType, entityId, mimeType, isPrimary } = parsed.data;
   const mediaId = crypto.randomUUID();

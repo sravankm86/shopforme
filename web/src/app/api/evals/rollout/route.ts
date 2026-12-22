@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
@@ -181,7 +182,7 @@ export async function PATCH(req: NextRequest) {
   if (!session) return unauthorized();
 
   const parsed = RolloutSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? 'Invalid rollout payload');
+  if (!parsed.success) return badRequest(plainIssue(parsed.error.issues[0], 'Invalid rollout payload'));
   const d = parsed.data;
   const userId = session.members[0]?.id;
   if (!userId) return badRequest('No active user');

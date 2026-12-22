@@ -8,9 +8,21 @@ export function itemNameLabel(item: { shortName?: string | null; name?: string |
   return ((item.shortName || item.name || '').replace(/^Untitled piece$/i, 'Untitled item')) || 'Untitled item';
 }
 
+/** Longest outfit name the app stores. */
+export const OUTFIT_NAME_MAX = 120;
+
+/** Fit a name in OUTFIT_NAME_MAX characters, cutting at a word and ending with an ellipsis. */
+export function clampOutfitName(name: string | null | undefined): string {
+  const n = (name ?? '').replace(/\s+/g, ' ').trim();
+  if (n.length <= OUTFIT_NAME_MAX) return n;
+  const cut = n.slice(0, OUTFIT_NAME_MAX - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > OUTFIT_NAME_MAX * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:·—-]+$/, '') + '…';
+}
+
 /** The name the app derives from an outfit's items (first three, as the grid shows them). */
 export function autoOutfitName(labels: string[]): string {
-  return labels.filter(Boolean).slice(0, 3).join(' · ');
+  return clampOutfitName(labels.filter(Boolean).slice(0, 3).join(' · '));
 }
 
 /**

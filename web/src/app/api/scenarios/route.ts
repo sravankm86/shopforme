@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = CreateScenarioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid scenario payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid scenario payload'));
   }
   const data = parsed.data;
   const db = getDb();

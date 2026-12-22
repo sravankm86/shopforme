@@ -1,3 +1,5 @@
+import { plainIssue } from '@/lib/api-errors';
+import { clampOutfitName } from '@/lib/outfit-name';
 import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -24,7 +26,7 @@ const PatchOutfitSchema = z.object({
   notes: z.string().max(1000).optional(),
   deferTryon: z.boolean().optional(),
   rejectionReasons: z.array(z.enum(REJECTION_REASONS)).optional(),
-  name: z.string().max(120).optional(),
+  name: z.string().max(2000).transform(clampOutfitName).optional(),
   scenarioId: z.string().uuid().optional(),
   items: z
     .array(
@@ -47,7 +49,7 @@ export async function PATCH(
   const { id } = await context.params;
   const parsed = PatchOutfitSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid update payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid update payload'));
   }
   const patch = parsed.data;
   const db = getDb();

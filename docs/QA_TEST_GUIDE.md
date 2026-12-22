@@ -1490,6 +1490,12 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T30-06 · X · $ · Code** Item wear details.
   Steps: Add an item with Easy Add (a cardigan). Check `items.style_tags` in the database.
   Pass when: `sleeves`, `closure` and `hem` are filled when the photo shows them, from the same tagging call as before (no extra call). Items added before Dec 22 use the item name instead.
+- **T30-07 · U · $0 · UI** Edit outfit makes a try-on only when items change.
+  Steps: Open a look with a try-on > Edit. Change only the occasion, then Save.
+  Pass when: "Update try-on" starts off, stays off, and no try-on run starts. Swap an item: the switch turns on by itself and shows the same "How it's worn" rows as New try-on (no free-text styling box).
+- **T30-08 · U · $0 · UI** An old long outfit name never blocks a save.
+  Steps: On a look whose name is longer than 120 characters (imported or AI-named), Edit, change the occasion, Save.
+  Pass when: it saves; the name is left as it was. A name typed or generated now is cut at a word to 120 characters with "…". Any validation message names the field and how to fix it (for example "Name is too long. Keep it to 120 characters or fewer."), never the validator's own words.
 
 ### T31 Wardrobe and Outfits grouped by use
 

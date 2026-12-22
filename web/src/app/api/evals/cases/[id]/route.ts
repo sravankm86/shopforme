@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export async function PATCH(
   if (!/^[0-9a-f-]{36}$/i.test(id)) return badRequest('Invalid case ID');
 
   const parsed = PatchCaseSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? 'Invalid payload');
+  if (!parsed.success) return badRequest(plainIssue(parsed.error.issues[0], 'Invalid payload'));
 
   const updated = await withTenantContext(session.householdId, userId, async (tx) => {
     const [existing] = await tx
