@@ -107,7 +107,7 @@ export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismat
 
 export const PROMPT_VERSIONS = {
   easy_intake: 'intake-v2',
-  build_outfits: 'outfits-v3',
+  build_outfits: 'outfits-v4',
   judge_watchlist: 'watchlist-v4',
   discover_shopping: 'discovery-v3',
   generate_tryon: 'tryon-v2.1',
@@ -341,6 +341,7 @@ export async function recordFeedbackEvent(input: {
   reasons?: string[];
   newValue?: Record<string, unknown> | null;
   surface?: string;
+  learnable?: 'full' | 'finicky' | null;
 }): Promise<boolean> {
   try {
     const values = {
@@ -351,6 +352,7 @@ export async function recordFeedbackEvent(input: {
       reasons: input.reasons ?? [],
       newValue: input.newValue ?? null,
       surface: input.surface ?? 'pwa',
+      ...(input.learnable !== undefined ? { learnable: input.learnable } : {}),
     };
     await withTenantContext(input.householdId, input.userId, async (tx) => {
       if (input.event === 'seen') {
