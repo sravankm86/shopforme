@@ -16,7 +16,7 @@ The evals call the same prompt builders through `web/evals/variants.ts`. `v1` is
 | Generate outfits (`build_outfits`) | the wardrobe, occasions, policies, existing and rejected looks, repeat limits; since the redesign also the person's occasion, weather, an optional item that must be in every look, a count (3, 5 or 10) and a note | new outfits (items + role + name) that pass the rule gate | `outfits`: share of proposed looks that pass the gate first time; looks per run; taste checks in `checks.ts`. `outfit-inputs`: the item is in every look, every item suits the weather, the right occasion, the note is followed, an impossible request returns no looks and a reason | 90% pass first time, at least 3 looks per run when the wardrobe allows, 80% pass taste checks; 100% item in every look, 100% weather fit, 90% notes followed |
 | Watchlist outfits (`judge_watchlist`) | one watched item, the wardrobe, policies, an optional occasion | exactly 2 looks that use the item. No Buy or No buy verdict since Dec 21: the person decides Keep or Hide | both looks pass the gate and include the item | 90% of looks valid, 100% include the item |
 | Find items (`discover_shopping`) | since the redesign: optional category, occasion, weather, max price, brands and a note; with none given, the thinnest wardrobe categories; preferred brands, budget, sizes. No gaps | up to 3 product picks with links, saved to Shop as New | each link lands on the brand's own product page; category, max price and brands hold on every pick (`discovery-inputs`) | 90% working product links, 100% hard filters met, nothing made up |
-| Try-on (`generate_tryon`) | person reference photo(s) and garment photos | one image | a vision model compares the image with each garment (colour, print, cut), the person (same identity), missing or extra garments, layering | image returned 95% of the time; image quality also spot-checked by a person |
+| Try-on (`generate_tryon`) | person reference photo(s) and garment photos | one image | a vision model compares the image with each garment (colour, print, cut), the person (same identity), missing or extra garments, layering, and whether it follows "how it's worn" (pose, open or buttoned, sleeves, tuck, hem) | image returned 95% of the time; image quality also spot-checked by a person |
 
 "First pass" means before any repair. The shipped `v2` makes one call and keeps only what passes the gate.
 
@@ -31,7 +31,7 @@ All fixtures are invented. Never add real names, sizes, order numbers, photos or
 | `fixtures/watchlist-cases.ts` | 20 watched items of many kinds (duplicates, over budget, policy conflicts, a rejected item, close calls). The eval checks the 2 looks for each. The old `gold` Buy or No buy is kept for history only; nothing scores it. |
 | `fixtures/outfit-input-cases.ts` | 8 Generate outfits requests with occasion, weather, an item that must be in every look, a count and a note, each with what the note asks for in code (`mustIncludeInSome`, `mustIncludeInAll`, `mustExclude`), plus one impossible request (sandals for cold outdoors) that must return no looks and a reason. |
 | `fixtures/discovery-cases.ts` | 5 Find items requests: no inputs, shoes under $60, cold outerwear from 2 brands, an event shirt with a note, hot shorts from 1 brand under $30. Needs Google Search grounding (paid key). |
-| `fixtures/tryon/cases.json` | 12 try-on cases. One person reference (a made-up toddler model or a child-size mannequin) and 2-4 garments each, aimed at what try-on gets wrong: small motifs, stripe width, layering, a matching set, navy next to black, corduroy and velvet texture. Every reference image is generated once from the text prompts in this file, so no real person or shop photo is used. Images are saved to `fixtures/tryon/images/` by the setup run. |
+| `fixtures/tryon/cases.json` | 19 try-on cases. One person reference (a made-up toddler model or a child-size mannequin) and 2-4 garments each, aimed at what try-on gets wrong: small motifs, stripe width, layering, a matching set, navy next to black, corduroy and velvet texture. The `wear-` cases add a `wear` list, written exactly as the app writes it (`src/lib/wear.ts`), and the render prompt adds the same "How it is worn" block the app sends (`tryon-v2.2`). Every reference image is generated once from the text prompts in this file, so no real person or shop photo is used. Images are saved to `fixtures/tryon/images/` by the setup run. |
 
 ### Watchlist gold labels (retired)
 
@@ -83,7 +83,7 @@ This needs Node 22.18 or later, which runs TypeScript directly. `EVAL_CONCURRENC
 | `mode` | outfits only: `each` = one run per occasion, `all` = one run for all occasions, default = both |
 | `label` | name used in result files and `SUMMARY.md` |
 
-`plan-tryon.json` is the ready-made paid try-on plan. Copy its runs into `plan.json` to use it. The first run generates the 22 reference images, about $1.50 once. After that, each run renders 12 cases on two image models and judges them, about $1.45. Leave `plan.json` with an empty `runs` list when idle, so a push doesn't spend anything.
+`plan-tryon.json` is the ready-made paid try-on plan. Copy its runs into `plan.json` to use it. The first run generates the 22 reference images, about $1.50 once. After that, each run renders 19 cases on two image models and judges them, about $2.30. Leave `plan.json` with an empty `runs` list when idle, so a push doesn't spend anything.
 
 ## 4. Models, cost and quota
 
@@ -115,7 +115,7 @@ Summary fields by feature:
 - **watchlist:** `looksValidRate`, `avgLooksProposed`, `looksIncludeTargetRate`.
 - **discovery-inputs:** `hardFilterPassRate` (category, price and brand all hold), `categoryOkRate`, `priceOkRate`, `brandOkRate`, `weatherOkRate`, `keptAfterLinkCheckRate`, `emptyRuns`.
 - **discovery:** `urlVerdicts` (`ok`, `unverifiable` = the brand site blocked the check, `dead`, `off_brand`, `not_product`, `redirect_link`, `missing`), `workingLinkRate` (unverifiable excluded), `inBudgetRate`, `preferredBrandRate`, `thinCategoryRate`. Each checked link keeps a snapshot (time, page title, product facts), so a page that later expires or changes price doesn't change a past score.
-- **tryon-quality:** `imageReturnedRate`, `passRate` (fidelity at least 4, same identity at least 4, nothing missing or extra, layering right), `avgGarmentFidelity`, `avgSameIdentity`, `costUsd`.
+- **tryon-quality:** `imageReturnedRate`, `passRate` (fidelity at least 4, same identity at least 4, nothing missing or extra, layering right, every "how it's worn" line followed), `avgGarmentFidelity`, `avgSameIdentity`, `costUsd`.
 - **All features:** `avgCostUsd`, `avgMs`, `avgInputTokens`, `avgThoughtTokens`.
 
 Rows with `ok: false` carry the error. A `429` means quota, not quality. Re-run after the reset or on a paid key, and don't count it against the feature.

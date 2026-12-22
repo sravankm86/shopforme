@@ -130,6 +130,7 @@ export interface ItemRecord {
   scenarioIds: string[];
   media: MediaThumb[];
   liveUsageCount: number;
+  wearTraits?: { sleeves?: 'long'|'short'|'none'; closure?: 'buttons'|'zip'|'none'; hem?: 'cuffable'|'none' } | null;
 }
 
 export interface OutfitEdge {
@@ -224,6 +225,8 @@ export interface ActivityRecord {
     // REMOVE WITH TRYON_BLIND_GRADING
     gradingSetId?: string;
     tryonMode?: 'classic' | 'grading';
+    layers?: ('Base' | 'Warm')[];
+    wear?: import('../lib/wear').WearChoice;
   };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';

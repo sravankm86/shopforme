@@ -148,6 +148,8 @@ export interface TryonPromptInput {
   pieceDesc: string;
   layerNote?: string;
   stylingDirection?: string | null;
+  /** Dec 22: how each item is worn, one line each, from enumerated choices only. */
+  wearDirection?: string | null;
   fixInstruction?: string;
   refImages: TryonInlineImage[];
   garments: TryonGarmentInput[];
@@ -164,6 +166,12 @@ export function tryonFinalCheck(version: string, hasReference = true): string {
   return version === 'tryon-v2' || version === 'tryon-v1'
     ? 'Final check: the face must match the reference photos.'
     : 'Final check: the face must match the reference photos and face the camera.';
+}
+
+/** Dec 22: the person's choices for how each item is worn. They change only how the listed garments sit. */
+export function wearBlock(wear?: string | null): string {
+  const w = wear?.trim();
+  return w ? '\nHow it is worn (follow exactly; do not add, remove or change any garment):\n' + w : '';
 }
 
 export function buildTryonPartsByVersion(version: string, input: TryonPromptInput): {
@@ -185,6 +193,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
             input.pieceDesc +
             (input.layerNote ?? '') +
             (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
+            wearBlock(input.wearDirection) +
             (input.fixInstruction ?? '') + (hasReference ? '' : '\n' + tryonFinalCheck(version, false)),
         },
         ...input.refImages,
@@ -212,6 +221,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
         input.pieceDesc +
           (input.layerNote ?? '') +
           (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
+          wearBlock(input.wearDirection) +
           (input.fixInstruction ?? ''),
       ].join('\n'),
     },
@@ -245,7 +255,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   });
 
   return {
-    version: version === 'tryon-v2' ? 'tryon-v2' : 'tryon-v2.1',
+    // tryon-v2.2 (Dec 22): v2.1 plus "How it's worn" lines when the person chose any.
+    version: version === 'tryon-v2' ? 'tryon-v2' : input.wearDirection?.trim() ? 'tryon-v2.2' : 'tryon-v2.1',
     parts,
   };
 }

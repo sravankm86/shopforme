@@ -1,5 +1,5 @@
 {
-  "note": "Try-on eval. Needs billing. First run generates the 22 reference images (about $1.50 once), then renders 12 cases on two models and judges each with Gemini 3 Flash.",
+  "note": "Try-on eval. Needs billing. First run generates the 22 reference images (about $1.50 once), then renders 19 cases on two models and judges each with Gemini 3 Flash.",
   "runs": [
     { "feature": "tryon-setup", "variant": "v1", "model": "gemini-3.1-flash-image", "label": "tryon-setup" },
     { "feature": "tryon-quality", "variant": "v1", "model": "gemini-3.1-flash-image", "model2": "gemini-3-flash-preview", "label": "tryon-3.1flashimage" },

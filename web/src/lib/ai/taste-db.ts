@@ -53,6 +53,10 @@ const StyleTagsSchema = z.object({
   colorFamily: z.string().min(1).max(32),
   shoeType: z.enum(['dress', 'sneaker_slim', 'sneaker_chunky', 'sandal', 'boot']).optional(),
   bottomType: z.enum(['jeans_light', 'jeans_dark', 'chino', 'cord', 'jogger', 'shorts', 'tartan']).optional(),
+  // Dec 22: how the garment can be worn, for "How it's worn" in a try-on.
+  sleeves: z.enum(['long', 'short', 'none']).optional(),
+  closure: z.enum(['buttons', 'zip', 'none']).optional(),
+  hem: z.enum(['cuffable', 'none']).optional(),
 });
 
 /**
@@ -115,7 +119,8 @@ export async function tagItemStyleWithAi(item: TasteItemInput): Promise<ItemStyl
       model,
       schema: StyleTagsSchema,
       system:
-        'Classify a single garment into concise style tags. formality: 1=casual/athletic/tee/shorts/sandal, 2=smart-casual/everyday, 3=dressy/blazer/oxford/wingtip/trouser. Only include shoeType for Shoes and bottomType for Pants/Shorts.',
+        'Classify a single garment into concise style tags. formality: 1=casual/athletic/tee/shorts/sandal, 2=smart-casual/everyday, 3=dressy/blazer/oxford/wingtip/trouser. Only include shoeType for Shoes and bottomType for Pants/Shorts. ' +
+        'Also say how it can be worn: sleeves (long, short or none for tops, sweaters and outer layers; none otherwise), closure (buttons or zip if the front opens, otherwise none) and hem (cuffable for full-length trousers that can be rolled at the ankle, otherwise none).',
       prompt: `Name: ${item.name}\nCategory: ${item.category}\nLayer: ${item.layer}\nColor: ${item.color ?? ''}\nNotes: ${item.notes ?? ''}`,
     });
     return {

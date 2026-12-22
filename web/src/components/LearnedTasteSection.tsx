@@ -69,9 +69,7 @@ export function LearnedTasteSection({ userId }: { userId: string }) {
 
   // Each line has labeled Edit and Remove buttons. Remove means "Not true". Edit lets you reword it and make it a rule, or say it's right.
   return (
-    <details className="settings-section">
-      <summary className="mrow">What I&apos;ve learned</summary>
-      <div className="space-y-2 p-2">
+    <div className="space-y-2">
         <p className="text-xs opacity-70">From what you keep, hide and write in notes. It fades if your taste changes.</p>
         {loading && <p className="text-xs opacity-70">Loading…</p>}
         <FieldMessage>{error}</FieldMessage>
@@ -97,7 +95,6 @@ export function LearnedTasteSection({ userId }: { userId: string }) {
             </span>
           </div>
         ))}
-      </div>
-    </details>
+    </div>
   );
 }

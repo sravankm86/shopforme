@@ -224,6 +224,8 @@ export async function GET(req: NextRequest) {
     scenarioIds: scenariosByItem.get(it.id) ?? [],
     media: mediaByEntity.get(`item:${it.id}`) ?? [],
     liveUsageCount: liveUsage.get(it.id)?.size ?? 0,
+    // Dec 22: sleeves, closure and hem read by the style tagger, for "How it's worn" in a try-on.
+    wearTraits: (() => { const t = (it.styleTags ?? {}) as { sleeves?: string; closure?: string; hem?: string }; return t.sleeves || t.closure || t.hem ? { sleeves: t.sleeves, closure: t.closure, hem: t.hem } : null; })(),
   }));
 
   const uiVersion = req.nextUrl.searchParams.get('ui');
@@ -307,6 +309,8 @@ export async function GET(req: NextRequest) {
           needsClarification?: string | null;
           // REMOVE WITH TRYON_BLIND_GRADING
           gradingSetId?: string;
+          layers?: string[];
+          wear?: unknown;
         };
         return {
           ...a,
@@ -326,6 +330,8 @@ export async function GET(req: NextRequest) {
             ...(Array.isArray(p.assets) ? { createdMediaIds: p.assets.flatMap(a=>typeof a?.id==='string'?[a.id]:[]) } : {}),
             // REMOVE WITH TRYON_BLIND_GRADING
             ...(p.gradingSetId ? { gradingSetId: p.gradingSetId } : {}),
+            ...(Array.isArray(p.layers) ? { layers: p.layers.filter((l): l is 'Base'|'Warm' => l === 'Base' || l === 'Warm') } : {}),
+            ...(p.wear && typeof p.wear === 'object' ? { wear: p.wear } : {}),
           },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),

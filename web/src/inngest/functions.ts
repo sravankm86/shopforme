@@ -51,7 +51,8 @@ import {
   rebuildUserTasteInDb,
   tagItemStyleWithAi,
 } from '@/lib/ai/taste-db';
-import { compositionDigest, currentTryonMedia, signedTryonSet } from '@/lib/outfit-integrity';
+import { compositionDigest, currentTryonMedia, planTryonRedo, signedTryonSet } from '@/lib/outfit-integrity';
+import { hasWearChoice, layerFront, sanitizeWear, wearLines, type WearChoice, type WearItem } from '@/lib/wear';
 import {
   dedupeItem,
   preflightCandidates,
@@ -2295,6 +2296,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber = 1,
       fixNote = '',
       fixTags = [],
+      layers: requestedLayers = null,
+      wear: requestedWear = null,
       // REMOVE WITH TRYON_BLIND_GRADING
       tryonMode: eventTryonMode,
     } = event.data as {
@@ -2309,6 +2312,8 @@ export const generateTryonJob = inngest.createFunction(
       attemptNumber?: number;
       fixNote?: string;
       fixTags?: string[];
+      layers?: ('Base' | 'Warm')[] | null;
+      wear?: WearChoice | null;
       // REMOVE WITH TRYON_BLIND_GRADING
       tryonMode?: TryonExecutionMode;
     };
@@ -2395,7 +2400,7 @@ export const generateTryonJob = inngest.createFunction(
 
         // Every fix regenerates both required variants. Previous-attempt images must
         // match the variant being rendered and belong to this exact outfit.
-        const priorMedia = trigger==='fix' ? await db.select().from(mediaAssets).where(and(
+        const priorMedia = trigger==='fix' || requestedLayers?.length ? await db.select().from(mediaAssets).where(and(
           eq(mediaAssets.householdId,householdId),eq(mediaAssets.entityType,'outfit_tryon'),
           eq(mediaAssets.entityId,outfitId),
         )) : [];
@@ -2403,6 +2408,22 @@ export const generateTryonJob = inngest.createFunction(
         const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
         if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY is not configured');
         const layerSpecs=tryonLayerSpecs(edges);
+        // Dec 22: redo only the photos asked for. The other current photo stays as it is; when a
+        // kept photo is missing (first try-on or an old set), every photo is made.
+        const {partial,renderSpecs,keptAssets}=planTryonRedo(layerSpecs,currentMedia,requestedLayers);
+        // Dec 22: how each item is worn. Uses this request's choice, else the last one saved for
+        // this outfit, and only values that exist in each item's options.
+        let wearChoice:WearChoice|null=requestedWear;
+        if(!wearChoice){
+          const [lastWear]=await db.select({payload:activityLog.payload}).from(activityLog).where(and(
+            eq(activityLog.householdId,householdId),eq(activityLog.userId,userId),eq(activityLog.kind,'agent_run'),
+            eq(activityLog.jobName,'generate_tryon'),eq(activityLog.outfitId,outfitId),sql`${activityLog.payload} ? 'wear'`,
+          )).orderBy(desc(activityLog.createdAt)).limit(1);
+          wearChoice=((lastWear?.payload as {wear?:WearChoice}|null)?.wear)??null;
+        }
+        const wearItems:WearItem[]=pieceRows.map(p=>({id:p.id,name:p.name,shortName:p.shortName,category:p.category,layer:p.layer,wearTraits:(p.styleTags??null) as WearItem['wearTraits']}));
+        const wear=sanitizeWear(wearChoice,wearItems);
+        const chosenFront=hasWearChoice(wear)?layerFront(wearItems,wear):null;
 
         const [scRow] = await db
           .select({ name: scenarios.name })
@@ -2734,7 +2755,7 @@ export const generateTryonJob = inngest.createFunction(
         let totalInputTokens = 0;
         let totalOutputTokens = 0;
 
-        for (const spec of layerSpecs) {
+        for (const spec of renderSpecs) {
           const previous=currentMedia.find(m=>m.id===parentMediaAssetId&&m.sortOrder===spec.sortOrder)
             ??currentMedia.find(m=>m.sortOrder===spec.sortOrder);
           const previousOutput=previous?await tryonOutputForMedia({householdId,userId,outfitId,mediaAssetId:previous.id}):null;
@@ -2799,7 +2820,7 @@ export const generateTryonJob = inngest.createFunction(
             hasWarmLayer
               ? spec.layerLabel === 'Base'
                 ? '\nShow the BASE LAYER outfit only (do not add any outerwear/warm layer).'
-                : `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, worn open or buttoned over the top. An image without it is wrong.`
+                : `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, ${chosenFront?`worn ${chosenFront}`:'worn open or buttoned over the top'}. An image without it is wrong.`
               : '';
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
@@ -2807,11 +2828,13 @@ export const generateTryonJob = inngest.createFunction(
                 (fixTags.length ? `Issues flagged: ${fixTags.join(', ')}\n` : '') +
                 (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
               : '';
+          const specWear=wearLines(wearItems.filter(w=>specPieces.some(p=>p.id===w.id)),wear,true); // pieces are already this photo's
 
           const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
             pieceDesc,
             layerNote,
             stylingDirection: outfit.notes || null,
+            wearDirection: specWear.length?specWear.join('\n'):null,
             fixInstruction,
             refImages: refInlineParts,
             garments: garmentInputs,
@@ -2829,6 +2852,8 @@ export const generateTryonJob = inngest.createFunction(
             fixNote: trigger === 'fix' ? fixNote : null,
             fixTags: trigger === 'fix' ? fixTags : [],
             parentMediaAssetId: previous?.id??null,
+            wear: specWear,
+            redoLayers: partial?renderSpecs.map(r=>r.layerLabel):null,
           };
 
           // Dec 21: try-on runs on Muse Image 2 (Meta) by default after Sravan's blind tests.
@@ -2848,6 +2873,7 @@ export const generateTryonJob = inngest.createFunction(
               pieceDesc,
               layerNote,
               stylingDirection: outfit.notes || null,
+              wearDirection: specWear.length?specWear.join('\n'):null,
               fixInstruction,
               refImages: refInlineParts,
               garments: garmentInputs,
@@ -3090,7 +3116,8 @@ export const generateTryonJob = inngest.createFunction(
 
         // Publish one complete set in a single transaction. Keep prior assets for
         // feedback/history, but the new signature is the only active gallery manifest.
-        const ordered=[...generatedAssets].sort((a,b)=>b.sortOrder-a.sortOrder);
+        const kept=keptAssets.map(m=>({id:m.id,objectKey:m.storageUrl,layerLabel:(m.sortOrder===1?'Warm':'Base') as 'Base'|'Warm',sortOrder:m.sortOrder,mimeType:m.mimeType,width:m.width,height:m.height,kept:true}));
+        const ordered=[...generatedAssets.map(a=>({...a,kept:false})),...kept].sort((a,b)=>b.sortOrder-a.sortOrder);
         const primaryAsset=ordered[0];
         const signature=signedTryonSet(edges,outfit.notes,ordered.map(a=>a.id));
         const published=await withTenantContext(householdId,userId,async tx=>{
@@ -3105,9 +3132,10 @@ export const generateTryonJob = inngest.createFunction(
             return false;
           }
           await tx.update(mediaAssets).set({isPrimary:false}).where(and(eq(mediaAssets.householdId,householdId),eq(mediaAssets.entityType,'outfit_tryon'),eq(mediaAssets.entityId,outfitId)));
-          await tx.insert(mediaAssets).values(ordered.map(a=>({id:a.id,householdId,userId,entityType:'outfit_tryon' as const,entityId:outfitId,storageUrl:a.objectKey,mimeType:a.mimeType,width:a.width,height:a.height,isPrimary:a.id===primaryAsset.id,isGenerated:true,sortOrder:a.sortOrder})));
+          await tx.insert(mediaAssets).values(ordered.filter(a=>!a.kept).map(a=>({id:a.id,householdId,userId,entityType:'outfit_tryon' as const,entityId:outfitId,storageUrl:a.objectKey,mimeType:a.mimeType,width:a.width,height:a.height,isPrimary:a.id===primaryAsset.id,isGenerated:true,sortOrder:a.sortOrder})));
+          if(primaryAsset.kept)await tx.update(mediaAssets).set({isPrimary:true}).where(and(eq(mediaAssets.id,primaryAsset.id),eq(mediaAssets.householdId,householdId)));
           await tx.update(outfits).set({tryonSignature:signature,tryonGeneratedBy:effectiveTryonModel,updatedAt:new Date()}).where(eq(outfits.id,outfitId));
-          await tx.update(activityLog).set({status:'succeeded',body:`Generated ${ordered.length} AI try-on(s) (${ordered.map(a=>a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,outfitId,inputTokens:totalInputTokens,outputTokens:totalOutputTokens,payload:sql`${activityLog.payload} || ${JSON.stringify({mediaAssetId:primaryAsset.id,objectKey:primaryAsset.objectKey,assets:ordered})}::jsonb`,finishedAt:new Date()}).where(eq(activityLog.id,runId));
+          await tx.update(activityLog).set({status:'succeeded',body:partial?`Redid the ${generatedAssets.map(a=>a.layerLabel==='Warm'?'photo with the layer':'photo without the layer').join(' and ')} for outfit #${outfit.outfitNumber}; kept the other photo.`:`Generated ${ordered.length} AI try-on(s) (${ordered.map(a=>a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,outfitId,inputTokens:totalInputTokens,outputTokens:totalOutputTokens,payload:sql`${activityLog.payload} || ${JSON.stringify({mediaAssetId:primaryAsset.id,objectKey:primaryAsset.objectKey,assets:ordered.filter(a=>!a.kept)})}::jsonb`,finishedAt:new Date()}).where(eq(activityLog.id,runId));
           return true;
         });
         if(!published)return {skipped:'Task cancelled or superseded'};

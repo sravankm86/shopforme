@@ -42,3 +42,19 @@ test('pending grading candidates stay out of the regular gallery',()=>{
  assert.deepEqual(currentTryonMedia([pending],null,true),[]);
  assert.deepEqual(currentTryonMedia([base,pending],null,true).map(m=>m.id),[base.id]);
 });
+
+test('planTryonRedo redoes only the asked photo and keeps the other one', async () => {
+  const { planTryonRedo } = await import('./outfit-integrity.ts');
+  const specs = [{ layerLabel: 'Base' as const, sortOrder: 0 }, { layerLabel: 'Warm' as const, sortOrder: 1 }];
+  const current = [{ id: 'base', sortOrder: 0 }, { id: 'warm', sortOrder: 1 }];
+  const onlyWarm = planTryonRedo(specs, current, ['Warm']);
+  assert.equal(onlyWarm.partial, true);
+  assert.deepEqual(onlyWarm.renderSpecs.map((s) => s.layerLabel), ['Warm']);
+  assert.deepEqual(onlyWarm.keptAssets.map((m) => m.id), ['base']);
+  // Both asked, nothing asked, or the kept photo missing: make every photo.
+  assert.equal(planTryonRedo(specs, current, ['Base', 'Warm']).renderSpecs.length, 2);
+  assert.equal(planTryonRedo(specs, current, null).renderSpecs.length, 2);
+  assert.equal(planTryonRedo(specs, [{ id: 'warm', sortOrder: 1 }], ['Warm']).renderSpecs.length, 2);
+  // A look without a warm layer has one photo.
+  assert.equal(planTryonRedo([specs[0]], current, ['Base']).renderSpecs.length, 1);
+});

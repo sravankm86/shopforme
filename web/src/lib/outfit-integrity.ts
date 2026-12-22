@@ -41,3 +41,12 @@ export function currentTryonMedia<T extends TryonMedia>(media:T[],signature:stri
   const companion=hasWarmLayer?eligible.find(m=>m.sortOrder===(primary.sortOrder===0?1:0))??eligible[0]:undefined;
   return [primary,...(companion?[companion]:[])].map((m,i)=>({...m,isPrimary:i===0}));
 }
+
+/** Dec 22: redo only the try-on photos asked for. The other current photo is kept; if a kept
+ * photo is missing (first try-on, old set) or no layer was asked for, every photo is made. */
+export function planTryonRedo<S extends {layerLabel:'Base'|'Warm';sortOrder:number},M extends {sortOrder:number}>(specs:S[],current:M[],requested:readonly ('Base'|'Warm')[]|null|undefined){
+  const wanted=new Set(requested??[]);
+  const kept=specs.length>1&&wanted.size>0&&wanted.size<specs.length?specs.filter(sp=>!wanted.has(sp.layerLabel)).map(sp=>current.find(m=>m.sortOrder===sp.sortOrder)):[];
+  const partial=kept.length>0&&kept.every(Boolean);
+  return {partial,renderSpecs:partial?specs.filter(sp=>wanted.has(sp.layerLabel)):specs,keptAssets:partial?kept.filter((m):m is M=>!!m):[] as M[]};
+}
