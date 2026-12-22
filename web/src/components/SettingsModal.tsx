@@ -553,8 +553,7 @@ export function SettingsModal({
 
             <div className="ui-panel space-y-3">
               <p className="text-xs leading-relaxed opacity-75">
-                Stored privately in Cloudflare R2 (never public). Upload at least 3 clear photos of{' '}
-                <strong>{activeMember.displayName}</strong> to enable Gemini Nano Banana AI try-on.
+                Try-ons use photos of <strong>{activeMember.displayName}</strong> whenever available. Without reference photos, try-ons use a mannequin. Upload up to three clear photos for better likeness. Photos are stored privately.
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {activeMember.referenceMedia.map((m) => (
