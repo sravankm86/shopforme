@@ -343,7 +343,7 @@ export function SettingsModal({
                   <input
                     value={newMemberName}
                     onChange={(e) => setNewMemberName(e.target.value)}
-                    placeholder="Display name (e.g. Kid's wardrobe)"
+                    placeholder="Their name"
                     className="inp"
                   />
                   <button

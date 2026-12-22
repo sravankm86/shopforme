@@ -34,7 +34,7 @@ export function itemMedia(item?:ItemRecord){return item?primaryMediaId(item.medi
 export function Photo({id,alt='',lazy=false,w}:{id?:string|null;alt?:string;lazy?:boolean;w?:400|800}){
   const [state,setState]=useState<'loading'|'ok'|'failed'>('loading');
   useEffect(()=>setState('loading'),[id,w]);
-  if(!id)return <span className="photo-empty"><Icon name="image" size={30}/></span>;
+  if(!id)return <span className="photo-empty failed"><Icon name="camera" size={24}/><small>No photo yet</small></span>;
   if(state==='failed')return <span className="photo-empty failed" role="img" aria-label={alt||'Photo did not load'}><Icon name="image" size={24}/><small>Photo didn't load</small></span>;
   return <img src={mediaUrl(id,w)} alt={alt} loading={lazy?'lazy':undefined} decoding="async" draggable={false} className={state==='loading'?'wait':undefined} onLoad={()=>setState('ok')} onError={()=>setState('failed')}/>;
 }
