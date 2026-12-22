@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { asc, eq, and, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = IntakeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid intake payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid intake payload'));
   }
   const rawInput = [parsed.data.url?.trim(), parsed.data.text?.trim()].filter(Boolean).join('\n');
   const photoMediaId = parsed.data.photoMediaId ?? null;

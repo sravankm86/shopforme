@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { inngest } from '@/inngest/client';
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!session) return unauthorized();
 
   const parsed = TriggerSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? 'Invalid trigger payload');
+  if (!parsed.success) return badRequest(plainIssue(parsed.error.issues[0], 'Invalid trigger payload'));
   const d = parsed.data;
   const userId = session.members[0]?.id;
   if (!userId) return badRequest('No active user');

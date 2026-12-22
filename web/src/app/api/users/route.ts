@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = CreateUserSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid member payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid member payload'));
   }
   const data = parsed.data;
   const db = getDb();

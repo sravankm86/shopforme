@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { validateScenarioIds } from '@/lib/scope-validation';
 import { isRetireStatus, retiresOutfits } from '@/lib/item-lifecycle';
 import { NextRequest, NextResponse } from 'next/server';
@@ -63,7 +64,7 @@ export async function PATCH(
   const { id } = await context.params;
   const parsed = PatchItemSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid item update');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid item update'));
   }
   const patch = parsed.data;
   const db = getDb();

@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = FeedbackSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid feedback payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid feedback payload'));
   }
   const data = parsed.data;
   const activeUserId = data.userId ?? session.members[0]?.id;

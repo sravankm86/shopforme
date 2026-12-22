@@ -1,3 +1,5 @@
+import { plainIssue } from '@/lib/api-errors';
+import { clampOutfitName } from '@/lib/outfit-name';
 import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
@@ -9,7 +11,7 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 const CreateOutfitSchema = z.object({
   userId: z.string().uuid(),
   scenarioId: z.string().uuid(),
-  name: z.string().max(120).optional().default(''),
+  name: z.string().max(2000).transform(clampOutfitName).optional().default(''),
   items: z
     .array(
       z.object({
@@ -27,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = CreateOutfitSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid outfit payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid outfit payload'));
   }
   const data = parsed.data;
   const db = getDb();

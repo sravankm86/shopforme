@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ export async function PATCH(
   const { id } = await context.params;
   const parsed = PatchQuestionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid question response');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid question response'));
   }
   const { status, answerText } = parsed.data;
   if (status === 'answered' && !answerText?.trim()) {

@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, gte, inArray, isNull, or } from 'drizzle-orm';
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = TriggerSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid agent trigger payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid agent trigger payload'));
   }
   let data = parsed.data;
   const db = getDb();

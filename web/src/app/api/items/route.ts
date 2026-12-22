@@ -1,3 +1,4 @@
+import { plainIssue } from '@/lib/api-errors';
 import { validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = CreateItemSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return badRequest(parsed.error.issues[0]?.message ?? 'Invalid item payload');
+    return badRequest(plainIssue(parsed.error.issues[0], 'Invalid item payload'));
   }
   const data = parsed.data;
   const db = getDb();

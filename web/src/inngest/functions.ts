@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { NonRetriableError } from 'inngest';
+import { clampOutfitName } from '@/lib/outfit-name';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
@@ -1232,7 +1233,7 @@ export const buildOutfitsJob = inngest.createFunction(
                   userId,
                   scenarioId: entry.payload.scenarioId,
                   outfitNumber: outfitNum,
-                  name: entry.payload.name || `AI Look #${outfitNum}`,
+                  name: clampOutfitName(entry.payload.name || `AI Look #${outfitNum}`),
                   lastUpdatedBy: 'AI',
                 })
                 .returning();
@@ -1563,7 +1564,7 @@ export const buildOutfitsJob = inngest.createFunction(
                 userId,
                 scenarioId: acc.outfit.scenarioId,
                 outfitNumber: outfitNum,
-                name: meta?.name?.trim() || `AI Look #${outfitNum}`,
+                name: clampOutfitName(meta?.name?.trim() || `AI Look #${outfitNum}`),
                 lastUpdatedBy: 'AI',
               })
               .returning();
@@ -1835,7 +1836,7 @@ export const judgeWatchlistJob = inngest.createFunction(
                 userId,
                 scenarioId: acc.outfit.scenarioId,
                 outfitNumber: outfitNum,
-                name: meta?.name?.trim() || `Watchlist Look #${outfitNum}`,
+                name: clampOutfitName(meta?.name?.trim() || `Watchlist Look #${outfitNum}`),
                 lastUpdatedBy: 'AI',
               })
               .returning();
