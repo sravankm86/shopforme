@@ -18,6 +18,9 @@ export interface ItemStyleTags {
   colorFamily: string;
   shoeType?: ShoeType;
   bottomType?: BottomType;
+  sleeves?: 'long' | 'short' | 'none';
+  closure?: 'buttons' | 'zip' | 'none';
+  hem?: 'cuffable' | 'none';
 }
 
 export interface TasteItemInput {

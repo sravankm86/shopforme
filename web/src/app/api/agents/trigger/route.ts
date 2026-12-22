@@ -315,6 +315,8 @@ export async function POST(req: NextRequest) {
         attemptNumber: isTryonFix ? resolvedAttemptNumber : 1,
         fixNote: isTryonFix ? (data.fixNote?.trim() ?? '') : '',
         fixTags: isTryonFix ? (data.fixTags ?? []) : [],
+        layers: data.job === 'generate_tryon' && data.layers?.length ? [...new Set(data.layers)] : null,
+        wear: data.job === 'generate_tryon' ? (data.wear ?? null) : null,
         // REMOVE WITH TRYON_BLIND_GRADING
         tryonMode: data.job === 'generate_tryon' ? tryonMode : undefined,
         // REMOVE WITH OUTFIT_COMPARE_MODELS

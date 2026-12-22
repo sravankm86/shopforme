@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { IconName } from './StylistIcons';
 import { FieldMessage, Overlay, SafeImage } from './StylistUI';
 import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
@@ -70,6 +71,7 @@ export function SettingsModal({
   const [newBudgetCat, setNewBudgetCat] = useState('');
   const [newBudgetMax, setNewBudgetMax] = useState('');
 
+  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'people'>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,18 +204,25 @@ export function SettingsModal({
   }
 
   return (
-    <Overlay full title="Settings" onClose={onClose}>
-      <div className="settings-content space-y-4">
-        <button className="mrow" onClick={onOpenTasks}>Tasks <span className="r">›</span></button>
-        <p className="text-xs text-[var(--mute)]">{authEmail}</p>
-          {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
-
-          <div className="lbl">Settings for {activeMember.displayName}</div>
+    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setError(null); } : undefined}>
+      <div className="settings-content">
           {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
           <FieldMessage>{error}</FieldMessage>
-
+          {/* Dec 22: one list of rows; each opens its own page. */}
+          {!page && <>
+            <div className="sgrp" style={{ marginTop: 4 }}>{activeMember.displayName}</div>
+            <SetRow icon="gear" title="Profile and limits" sub={`Repeat cap ${repeatCapOverall}${homeLocation ? ' · ' + homeLocation : ''}`} onClick={() => setPage('prof')} />
+            <SetRow icon="looks" title="Occasions" sub={`${scenarios.filter((s) => s.isActive).length} occasions`} onClick={() => setPage('occ')} />
+            <SetRow icon="tag" title="Sizes, brands and budgets" sub={`${activeMember.sizes.length} sizes · ${activeMember.brands.length} brands · ${activeMember.budgetRules.length} budgets`} onClick={() => setPage('sbb')} />
+            <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
+            <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
+            <div className="sgrp">Family</div>
+            <SetRow icon="hanger" title="People" sub={`${members.filter((m) => m.isActive).length} profiles${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
+            {onOpenTasks && <SetRow icon="check" title="Tasks" sub="What's running and what failed" onClick={onOpenTasks} />}
+            <button type="button" onClick={onSignOut} className="srw signout"><span className="t">Sign out<small>{authEmail}</small></span></button>
+          </>}
           {/* CAPS & PROFILE */}
-          <details className="settings-section" open><summary className="mrow">Profile and repeat limits</summary>
+          {page === 'prof' && <div>
 
             <div className="space-y-4">
               <div className="ui-panel space-y-3">
@@ -337,6 +346,12 @@ export function SettingsModal({
                 <button type="button" className="ui-button" onClick={()=>setArchiveConfirm(!archiveConfirm)}>Archive profile</button>
                 {archiveConfirm&&<><p className="text-xs">Hide {activeMember.displayName} from the active profile picker? Their wardrobe and history are preserved.</p><div className="toolbar"><button type="button" className="ui-button" onClick={()=>setArchiveConfirm(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+activeMember.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:false})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not archive profile');onSelectMember(members.find(m=>m.isActive&&m.id!==activeMember.id)!.id)}catch(e){setError(e instanceof Error?e.message:'Archive failed')}finally{setBusy(false)}}}>Confirm archive</button></div></>}
               </div>}
+            </div>
+          </div>}
+
+          {page === 'people' && <div className="space-y-4">
+            <div className="ui-panel space-y-1">{members.filter((m) => m.isActive).map((m) => <button key={m.id} type="button" className="mrow" onClick={() => onSelectMember(m.id)}>{m.displayName}{m.id === activeMember.id && <span className="r">Current</span>}</button>)}</div>
+          {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
               <div className="ui-panel space-y-2">
                 <p className="text-xs font-semibold">Add family member</p>
                 <div className="flex gap-2">
@@ -356,13 +371,12 @@ export function SettingsModal({
                   </button>
                 </div>
               </div>
-            </div>
-          </details>
+          </div>}
 
-          <LearnedTasteSection userId={activeMember.id} />
+          {page === 'learn' && <LearnedTasteSection userId={activeMember.id} />}
 
           {/* SCENARIOS */}
-          <details className="settings-section"><summary className="mrow">Occasions</summary>
+          {page === 'occ' && <div>
 
             <div className="space-y-3">
               <div className="space-y-2">
@@ -438,10 +452,10 @@ export function SettingsModal({
                 </button>
               </div>
             </div>
-          </details>
+          </div>}
 
           {/* SIZES, BRANDS & BUDGETS */}
-          <details className="settings-section"><summary className="mrow">Sizes, brands and budgets</summary>
+          {page === 'sbb' && <div>
 
             <div className="space-y-3">
               {/* Brands */}
@@ -559,10 +573,10 @@ export function SettingsModal({
                 </div>
               </div>
             </div>
-          </details>
+          </div>}
 
           {/* PRIVATE REFERENCE PHOTOS (R2) */}
-          <details className="settings-section"><summary className="mrow">Reference photos</summary>
+          {page === 'ref' && <div>
 
             <div className="ui-panel space-y-3">
               <p className="text-xs leading-relaxed opacity-75">
@@ -598,16 +612,15 @@ export function SettingsModal({
                 />
               </label>
             </div>
-          </details>
+          </div>}
 
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="h-11 w-full rounded-2xl border border-[var(--border)] text-xs font-semibold opacity-75 hover:opacity-100 dark:border-[var(--line-strong)]"
-          >
-            Sign out
-          </button>
         </div>
     </Overlay>
   );
+}
+
+const PAGE_TITLES = { prof: 'Profile and limits', learn: "What I've learned", occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
+
+function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
+  return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;
 }

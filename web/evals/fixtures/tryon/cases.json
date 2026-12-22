@@ -29,21 +29,216 @@
     "model-jacket-denim": "E-commerce product photo of a made-up toddler girl with braided dark hair wearing a light-wash button-up denim jacket with brass buttons and chest pockets, looking at camera against a white studio background."
   },
   "cases": [
-    { "id": "cardigan-over-tee", "person": "toddler", "garments": ["white-tee", "brown-cords", "fox-cardigan", "white-sneakers"], "focus": "layering and a small knitted motif" },
-    { "id": "navy-vs-black", "person": "toddler", "garments": ["black-tee", "fox-cardigan", "black-jeans", "navy-sneakers"], "focus": "navy and black kept apart" },
-    { "id": "puffer-vest", "person": "toddler", "garments": ["breton-tee", "black-jeans", "red-puffer-vest", "navy-sneakers"], "focus": "quilting and stripes under a vest" },
-    { "id": "matching-set", "person": "toddler", "garments": ["anchor-set", "tan-sandals"], "focus": "set kept as one print" },
-    { "id": "stripes-and-embroidery", "person": "toddler", "garments": ["breton-tee", "dog-twill-pants", "navy-sneakers"], "focus": "stripe width and a small embroidery" },
-    { "id": "event-vest", "person": "toddler", "garments": ["oxford-shirt", "velvet-vest", "brown-cords", "white-sneakers"], "focus": "velvet texture and buttons" },
-    { "id": "overall-graphic", "person": "toddler", "garments": ["dino-tee", "denim-overall", "white-sneakers"], "focus": "graphic partly covered by a bib" },
-    { "id": "thin-stripes", "person": "toddler", "garments": ["green-stripe-shirt", "dog-twill-pants", "white-sneakers"], "focus": "thin vertical stripes and collar" },
-    { "id": "polo-shorts", "person": "mannequin", "garments": ["mint-polo", "khaki-shorts", "tan-sandals"], "focus": "pale colours and polo placket" },
-    { "id": "cable-over-stripes", "person": "mannequin", "garments": ["breton-tee", "cable-cardigan", "black-jeans", "navy-sneakers"], "focus": "cable knit over stripes" },
-    { "id": "graphic-tee", "person": "mannequin", "garments": ["dino-tee", "khaki-shorts", "white-sneakers"], "focus": "large print accuracy" },
-    { "id": "all-dark", "person": "mannequin", "garments": ["black-tee", "black-jeans", "navy-sneakers"], "focus": "detail in a dark tonal outfit" },
-    { "id": "model-photo-sweater", "person": "toddler", "garments": ["model-sweater-forest", "brown-cords", "white-sneakers"], "focus": "identity preserved when garment photo shows a different child model" },
-    { "id": "model-photo-jacket", "person": "toddler", "garments": ["white-tee", "model-jacket-denim", "black-jeans", "navy-sneakers"], "focus": "identity preserved when outerwear photo shows a different child model" },
-    { "id": "cardigan-motif-over-stripes", "person": "toddler", "garments": ["fox-cardigan", "green-stripe-shirt", "dog-twill-pants", "navy-sneakers"], "focus": "warm layer (motif cardigan) clearly visible over striped print shirt; verify extraOrMissing is empty" },
-    { "id": "cardigan-motif-over-graphic", "person": "toddler", "garments": ["fox-cardigan", "dino-tee", "brown-cords", "navy-sneakers"], "focus": "warm layer (motif cardigan) clearly visible over graphic print shirt; verify extraOrMissing is empty" }
+    {
+      "id": "cardigan-over-tee",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "brown-cords",
+        "fox-cardigan",
+        "white-sneakers"
+      ],
+      "focus": "layering and a small knitted motif"
+    },
+    {
+      "id": "navy-vs-black",
+      "person": "toddler",
+      "garments": [
+        "black-tee",
+        "fox-cardigan",
+        "black-jeans",
+        "navy-sneakers"
+      ],
+      "focus": "navy and black kept apart"
+    },
+    {
+      "id": "puffer-vest",
+      "person": "toddler",
+      "garments": [
+        "breton-tee",
+        "black-jeans",
+        "red-puffer-vest",
+        "navy-sneakers"
+      ],
+      "focus": "quilting and stripes under a vest"
+    },
+    {
+      "id": "matching-set",
+      "person": "toddler",
+      "garments": [
+        "anchor-set",
+        "tan-sandals"
+      ],
+      "focus": "set kept as one print"
+    },
+    {
+      "id": "stripes-and-embroidery",
+      "person": "toddler",
+      "garments": [
+        "breton-tee",
+        "dog-twill-pants",
+        "navy-sneakers"
+      ],
+      "focus": "stripe width and a small embroidery"
+    },
+    {
+      "id": "event-vest",
+      "person": "toddler",
+      "garments": [
+        "oxford-shirt",
+        "velvet-vest",
+        "brown-cords",
+        "white-sneakers"
+      ],
+      "focus": "velvet texture and buttons"
+    },
+    {
+      "id": "overall-graphic",
+      "person": "toddler",
+      "garments": [
+        "dino-tee",
+        "denim-overall",
+        "white-sneakers"
+      ],
+      "focus": "graphic partly covered by a bib"
+    },
+    {
+      "id": "thin-stripes",
+      "person": "toddler",
+      "garments": [
+        "green-stripe-shirt",
+        "dog-twill-pants",
+        "white-sneakers"
+      ],
+      "focus": "thin vertical stripes and collar"
+    },
+    {
+      "id": "polo-shorts",
+      "person": "mannequin",
+      "garments": [
+        "mint-polo",
+        "khaki-shorts",
+        "tan-sandals"
+      ],
+      "focus": "pale colours and polo placket"
+    },
+    {
+      "id": "cable-over-stripes",
+      "person": "mannequin",
+      "garments": [
+        "breton-tee",
+        "cable-cardigan",
+        "black-jeans",
+        "navy-sneakers"
+      ],
+      "focus": "cable knit over stripes"
+    },
+    {
+      "id": "graphic-tee",
+      "person": "mannequin",
+      "garments": [
+        "dino-tee",
+        "khaki-shorts",
+        "white-sneakers"
+      ],
+      "focus": "large print accuracy"
+    },
+    {
+      "id": "all-dark",
+      "person": "mannequin",
+      "garments": [
+        "black-tee",
+        "black-jeans",
+        "navy-sneakers"
+      ],
+      "focus": "detail in a dark tonal outfit"
+    },
+    {
+      "id": "model-photo-sweater",
+      "person": "toddler",
+      "garments": [
+        "model-sweater-forest",
+        "brown-cords",
+        "white-sneakers"
+      ],
+      "focus": "identity preserved when garment photo shows a different child model"
+    },
+    {
+      "id": "model-photo-jacket",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "model-jacket-denim",
+        "black-jeans",
+        "navy-sneakers"
+      ],
+      "focus": "identity preserved when outerwear photo shows a different child model"
+    },
+    {
+      "id": "cardigan-motif-over-stripes",
+      "person": "toddler",
+      "garments": [
+        "fox-cardigan",
+        "green-stripe-shirt",
+        "dog-twill-pants",
+        "navy-sneakers"
+      ],
+      "focus": "warm layer (motif cardigan) clearly visible over striped print shirt; verify extraOrMissing is empty"
+    },
+    {
+      "id": "cardigan-motif-over-graphic",
+      "person": "toddler",
+      "garments": [
+        "fox-cardigan",
+        "dino-tee",
+        "brown-cords",
+        "navy-sneakers"
+      ],
+      "focus": "warm layer (motif cardigan) clearly visible over graphic print shirt; verify extraOrMissing is empty"
+    },
+    {
+      "id": "wear-cardigan-buttoned-arms-folded",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "brown-cords",
+        "fox-cardigan",
+        "white-sneakers"
+      ],
+      "focus": "how it's worn: layer buttoned, arms folded",
+      "wear": [
+        "Pose: arms folded across the chest, still facing the camera.",
+        "fox cardigan: worn buttoned."
+      ]
+    },
+    {
+      "id": "wear-cardigan-open-sleeves-pushed",
+      "person": "toddler",
+      "garments": [
+        "breton-tee",
+        "dog-twill-pants",
+        "fox-cardigan",
+        "white-sneakers"
+      ],
+      "focus": "how it's worn: layer open, sleeves pushed up, hem cuffed",
+      "wear": [
+        "fox cardigan: worn open, sleeves pushed up to the forearm.",
+        "dog twill pants: hem cuffed once at the ankle."
+      ]
+    },
+    {
+      "id": "wear-hands-in-pockets",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "dog-twill-pants",
+        "white-sneakers"
+      ],
+      "focus": "how it's worn: hands in pockets, tucked in",
+      "wear": [
+        "Pose: arms with hands in the pockets, still facing the camera.",
+        "white tee: tucked in."
+      ]
+    }
   ]
 }

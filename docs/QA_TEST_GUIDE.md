@@ -2,7 +2,7 @@
 
 This is the single guide for testing the stylist web app in `web/` (Next.js on Vercel, Neon Postgres, Cloudflare R2 for photos, Inngest for background jobs, Gemini for text jobs, Muse Image 2 for try-on).
 
-It is written so that any QA agent or person who has never seen the app can run it. It is split into **themes** with stable IDs (`T01` to `T28`). You can run the whole guide, one theme, or one scenario.
+It is written so that any QA agent or person who has never seen the app can run it. It is split into **themes** with stable IDs (`T01` to `T32`). You can run the whole guide, one theme, or one scenario.
 
 It was written from the code on `main` at commit `fc03dad`, after the redesign went live on Dec 22, 2026 (PRs #60 to #64). When the code changes, update the matching theme in the same pull request.
 
@@ -43,6 +43,10 @@ It was written from the code on `main` at commit `fc03dad`, after the redesign w
   - [T26 PWA, mobile layout, accessibility and design rules](#t26-pwa-mobile-layout-accessibility-and-design-rules)
   - [T27 Environment switches, models and cost](#t27-environment-switches-models-and-cost)
   - [T28 Error messages and recovery](#t28-error-messages-and-recovery)
+  - [T29 Redo one try-on photo](#t29-redo-one-try-on-photo)
+  - [T30 How it's worn](#t30-how-its-worn)
+  - [T31 Wardrobe and Outfits grouped by use](#t31-wardrobe-and-outfits-grouped-by-use)
+  - [T32 Settings pages](#t32-settings-pages)
 - [Part 4. Suites](#part-4-suites)
 - [Appendix A. Data model and visibility rules](#appendix-a-data-model-and-visibility-rules)
 - [Appendix B. API reference](#appendix-b-api-reference)
@@ -1437,6 +1441,94 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ---
 
+### T29 Redo one try-on photo
+
+**Scope.** A look with a warm layer has two try-on photos, "With layer" and "Base only". New try-on lets the person redo one of them or both. Only the chosen photos change, and the cost shown matches the photos made.
+
+**Preconditions.** QA profile. A kept look with a warm layer and two try-on photos (T12 makes one). Each photo is about 1¢.
+
+- **T29-01 · R · $0 · UI** The photo picker opens on the photo you were viewing.
+  Steps: Open the look, swipe to "Base only", tap Try on.
+  Pass when: New try-on shows both photos whole, with nothing on top of them, and only "Base only" is ticked (check under the photo). The button reads "Try on · 1¢".
+- **T29-02 · U · $$ · UI** Redo only one photo.
+  Steps: With only "Base only" ticked, tap Try on.
+  Pass when: only the "Base only" photo shows the progress scan; "With layer" stays as it was. When done, the new "Base only" photo shows and "With layer" is the same image as before (same id in devtools). One image is charged (check T27 cost or `ai_runs`).
+- **T29-03 · U · $$ · UI** Redo both.
+  Steps: Tick both photos. The button reads "Try on · 2¢". Tap it.
+  Pass when: both photos scan and both are replaced.
+- **T29-04 · X · $0 · UI** At least one photo stays ticked.
+  Steps: Untick both photos.
+  Pass when: the last ticked photo can't be unticked, and the button stays usable.
+- **T29-05 · X · $0 · UI** Looks without a layer.
+  Steps: Open a look with no warm layer and a try-on, tap Try on.
+  Pass when: no photo picker shows; the button reads "Try on · 1¢".
+- **T29-06 · X · $0 · Code** A missing kept photo falls back to a full redo.
+  Steps: Read `planTryonRedo` in `web/src/lib/outfit-integrity.ts` and its test.
+  Pass when: if the photo to keep no longer exists, both photos are made and the run says so.
+
+### T30 How it's worn
+
+**Scope.** New try-on asks how each item is worn: pose (arms relaxed, in pockets, folded), a layer open or buttoned (or zipped), sleeves down, rolled or pushed up, a shirt tucked in or not, a hem full length or cuffed. Only rows that fit the item show. Choices are saved with the outfit and reused on the next try-on. Leaving a row blank lets the stylist pick. The try-on prompt carries the choices as a "How it is worn" block (prompt version `tryon-v2.2`); with no choices it is unchanged (`tryon-v2.1`).
+
+**Preconditions.** QA profile, a look with a cardigan or jacket, a long-sleeve shirt and pants.
+
+- **T30-01 · R · $0 · UI** Only fitting rows show.
+  Steps: Open New try-on on the look.
+  Pass when: Pose always shows; the cardigan shows Front and Sleeves with the note "Only in the photo with the layer"; a long-sleeve shirt shows Sleeves and Hem (tuck); pants show Hem; shoes and short sleeves show nothing.
+- **T30-02 · U · $0 · UI** "What the try-on is told" matches the picks.
+  Steps: Pick Folded, Buttoned and Cuffed, open "What the try-on is told".
+  Pass when: each photo lists the lines for its own items (the cardigan line only under "With layer"). Tapping a picked chip again clears it.
+- **T30-03 · U · $$ · UI** Choices are followed and saved.
+  Steps: Tap Try on with those picks. When done, open New try-on again.
+  Pass when: the photo shows arms folded, the cardigan buttoned, pants cuffed; the picks are already set. The run's snapshot in Admin shows `wear` lines and prompt version `tryon-v2.2`.
+- **T30-04 · X · $$ · UI** No choices, no change.
+  Steps: On a look never given choices, tap Try on with every row blank.
+  Pass when: the run uses prompt version `tryon-v2.1`, as before.
+- **T30-05 · X · $0 · API** Bad values are dropped.
+  Steps: POST `/api/agents/trigger` for `generate_tryon` with `wear.items` naming an item not in the outfit, or a value like "Inside out".
+  Pass when: the run starts and those values are ignored (`sanitizeWear`), never sent to the model.
+- **T30-06 · X · $ · Code** Item wear details.
+  Steps: Add an item with Easy Add (a cardigan). Check `items.style_tags` in the database.
+  Pass when: `sleeves`, `closure` and `hem` are filled when the photo shows them, from the same tagging call as before (no extra call). Items added before Dec 22 use the item name instead.
+
+### T31 Wardrobe and Outfits grouped by use
+
+**Scope.** Wardrobe groups items by how they get used, learned from kept looks, with nothing hard-coded and nothing asked. "Not in a kept look" and "Used the most" come first; then groups named from the person's own occasion names. Outfits puts "To decide" (not kept) first, then kept looks by occasion group. Each group shows a name and count and two rows of tiles; "All" opens the whole group.
+
+**Preconditions.** A profile with kept looks (read-only is fine on a family profile).
+
+- **T31-01 · R · $0 · UI** Wardrobe groups.
+  Steps: Open Wardrobe with no filters.
+  Pass when: groups show in this order: "Not in a kept look", "Used the most" (items in at least the repeat cap of kept looks, not counting categories that can repeat without limit), then named groups, largest first. Every item shows once. No group is empty.
+- **T31-02 · R · $0 · UI** All and back.
+  Steps: Tap "All" on a group with more than 6 items, then the back arrow.
+  Pass when: the whole group shows with its name and count; back returns to the groups at the same filters. Changing a filter also returns to the groups.
+- **T31-03 · R · $0 · UI** Filters keep groups; search does not.
+  Steps: Tap a category chip, then type in search.
+  Pass when: the category shows its own groups; a search shows a plain grid. With 3 or fewer items, a plain grid shows.
+- **T31-04 · R · $0 · UI** Outfits groups.
+  Steps: Open Outfits with no filters.
+  Pass when: "To decide" comes first, then occasion groups (Home, Outings, Events). An occasion chip or search shows a plain grid. "All" on an occasion group turns on that occasion chip.
+- **T31-05 · X · $0 · UI** Layout.
+  Steps: Check at 375, 390 and 430 px.
+  Pass when: group headers line up with the grid, tiles keep the same size as before, and nothing scrolls sideways.
+
+### T32 Settings pages
+
+**Scope.** Settings is one list of rows. Each row opens its own page with a back arrow: Profile and limits, Occasions, Sizes brands and budgets, Reference photos, What I've learned, People, Tasks. Sign out is the last row.
+
+**Preconditions.** Any profile; change values only on the QA profile.
+
+- **T32-01 · R · $0 · UI** Rows and summaries.
+  Steps: Open Settings.
+  Pass when: every row shows a one-line summary (repeat cap, number of occasions, sizes, brands, budgets, photos, profiles).
+- **T32-02 · U · $0 · UI** Each page saves and goes back.
+  Steps: Open Profile and limits, change the repeat cap on QA, Save, tap back.
+  Pass when: the saved message shows on the page; back returns to the list with the new cap in the summary; Escape goes back, then closes.
+- **T32-03 · R · $0 · UI** Nothing went missing.
+  Steps: Visit every page.
+  Pass when: Compare models (where offered) and Archive profile are under Profile and limits; Add family member and archived profiles are under People; Tasks opens the task list.
+
 ## Part 4. Suites
 
 ### 4.1 Smoke suite (free, about 30 minutes)
@@ -1463,10 +1555,11 @@ Everything in the smoke suite, plus: T06-01, T06-02, T06-04, T06-E02, T06-E03, T
 | Easy Add or intake prompt | T06, T22-10, T27-02 |
 | Outfit editor or outfit API | T09, T10, T22, T23 |
 | Generate, prompts, rule gate | T11, T18, T19, T22 |
-| Try-on | T12, T21 if switches on |
+| Try-on | T12, T29, T30, T21 if switches on |
 | Shop or watchlist | T13, T14, T22-04, T22-05 |
 | Background jobs or Inngest | T15, T25 |
-| Settings | T17, T02, T03 |
+| Settings | T17, T02, T03, T32 |
+| Wardrobe or Outfits grid | T31, T26 |
 | Layout or styling | T26 and Part 2 rules |
 | Any error message or failure path | T28 and T25 |
 | Auth, sessions, env | T01, T23, T24, T27 |

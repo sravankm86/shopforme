@@ -32,6 +32,13 @@ export const TriggerSchema = z.object({
   note: z.string().max(1000).optional(),
   // Try-on fix inputs
   layer: z.enum(['Base', 'Warm']).optional(),
+  // Dec 22: redo only these try-on photos (Base = without the layer, Warm = with it).
+  layers: z.array(z.enum(['Base', 'Warm'])).min(1).max(2).optional(),
+  // Dec 22: how each item is worn. Values are checked against each item's options in the worker.
+  wear: z.object({
+    pose: z.object({ Arms: z.string().max(40).optional() }).optional(),
+    items: z.record(z.string().uuid(), z.record(z.string().max(16), z.string().max(40))).optional(),
+  }).optional(),
   fixNote: z.string().max(2000).optional(),
   fixTags: z.array(z.string().max(64)).optional().default([]),
   parentOutputId: z.string().uuid().optional(),
@@ -89,6 +96,8 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     payload.fixTags=data.fixTags;
     if(data.parentOutputId)payload.parentOutputId=data.parentOutputId;
     if(data.parentMediaAssetId)payload.parentMediaAssetId=data.parentMediaAssetId;
+    if(data.layers?.length)payload.layers=[...new Set(data.layers)];
+    if(data.wear)payload.wear=data.wear;
   }
   return payload;
 }
@@ -120,5 +129,7 @@ export function restoreTriggerFromPayload(
     fixTags:payload.fixTags??undefined,
     parentOutputId:payload.parentOutputId??undefined,
     parentMediaAssetId:payload.parentMediaAssetId??undefined,
+    layers:payload.layers??undefined,
+    wear:payload.wear??undefined,
   });
 }

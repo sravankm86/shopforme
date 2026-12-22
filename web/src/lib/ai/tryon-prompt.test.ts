@@ -123,3 +123,14 @@ test('even one reference photo selects the person, never the mannequin fallback'
   assert.match(tryonFinalCheck(built.version,true),/face must match/);
  }
 });
+
+test('tryon-v2.2: "How it is worn" lines go into the prompt only when chosen', () => {
+  const base = { pieceDesc: '- Shirts (base): RL White Oxford', refImages: [], garments: [] };
+  const plain = buildTryonPartsByVersion('tryon-v2.1', base);
+  assert.equal(plain.version, 'tryon-v2.1');
+  assert.ok(!JSON.stringify(plain.parts).includes('How it is worn'));
+  const worn = buildTryonPartsByVersion('tryon-v2.1', { ...base, wearDirection: 'RL White Oxford: sleeves rolled to the elbow, tucked in.' });
+  assert.equal(worn.version, 'tryon-v2.2');
+  const text = (worn.parts[0] as { text: string }).text;
+  assert.match(text, /How it is worn \(follow exactly; do not add, remove or change any garment\):\nRL White Oxford: sleeves rolled to the elbow, tucked in\./);
+});
