@@ -55,6 +55,8 @@ export function FilterChips({options,selected,onChange}:{options:{id:string;labe
   useLayoutEffect(()=>{setFit(4)},[sig]);
   useLayoutEffect(()=>{const el=row.current;if(!el||fit<=1)return;const kids=[...el.children].filter(c=>c.classList.contains('chip')) as HTMLElement[];const last=kids.at(-1);const pad=parseFloat(getComputedStyle(el).paddingRight)||0;if(last&&last.offsetLeft+last.offsetWidth>el.clientWidth-pad+1)setFit(f=>f-1)});
   useEffect(()=>{const el=row.current;if(!el||typeof ResizeObserver==='undefined')return;let w=el.clientWidth;const ro=new ResizeObserver(()=>{if(Math.abs(el.clientWidth-w)>2){w=el.clientWidth;setFit(4)}});ro.observe(el);return()=>ro.disconnect()},[]);
+  // A tap anywhere outside the open More menu closes it and does nothing else.
+  useEffect(()=>{if(!more)return;const close=(e:Event)=>{if(row.current&&!row.current.contains(e.target as Node)){e.stopPropagation();e.preventDefault();setMore(false)}};document.addEventListener('click',close,true);return()=>document.removeEventListener('click',close,true)},[more]);
   const visible=sorted.slice(0,fit),overflow=sorted.slice(fit);
   const choose=(id:string)=>{onChange(selected===id?'':id);setMore(false)};
   const chosen=overflow.find(x=>x.id===selected);
