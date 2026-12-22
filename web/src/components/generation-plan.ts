@@ -24,7 +24,7 @@ export function generationPlan(scenarios:ScenarioRecord[],occasionIds:string[],w
  return targets.filter(t=>t.count>0);
 }
 export function tryonSlots(outfit:OutfitRecord,grading:boolean){
- const layers=outfit.items.some(e=>e.role==='warm')?['Base','Warm'] as const:['Base'] as const;
+ const layers=outfit.items.some(e=>e.role==='warm')?['Warm','Base'] as const:['Base'] as const;
  return layers.flatMap(layer=>Array.from({length:grading?2:1},(_,index)=>({layer,index})));
 }
 

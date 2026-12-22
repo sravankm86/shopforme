@@ -40,6 +40,26 @@ export function runDelayed(run: ActivityRecord, now = Date.now()): boolean {
   return runIsActive(run) && age >= (run.status === 'queued' || run.status === 'pending' ? 10 : 60) * 60_000;
 }
 
+/** A retry or a later successful try-on for the same outfit supersedes an old failure. */
+export function taskIssueResolved(run: ActivityRecord, runs: ActivityRecord[]): boolean {
+  return runs.some(next => next.retryOf === run.id ||
+    (run.jobName === 'generate_tryon' && !!run.outfitId &&
+      next.jobName === run.jobName && next.outfitId === run.outfitId &&
+      next.status === 'succeeded' && Date.parse(next.createdAt) > Date.parse(run.createdAt)));
+}
+
+export function taskHasIssue(run: ActivityRecord, runs: ActivityRecord[], now = Date.now()): boolean {
+  return (run.status === 'failed' || (run.status === 'queued' && runDelayed(run, now))) &&
+    !taskIssueResolved(run, runs);
+}
+
+/** First snapshot is history; announce only transitions/new failures after it. */
+export function newTaskIssues(runs: ActivityRecord[], seen: Set<string>, jobs: Set<string>, initial: boolean, now = Date.now()): ActivityRecord[] {
+  const issues = runs.filter(run => jobs.has(run.jobName ?? '') && taskHasIssue(run, runs, now) && !seen.has(run.id));
+  for (const run of issues) seen.add(run.id);
+  return initial ? [] : issues;
+}
+
 /** Delayed/terminal runs never occupy progress tiles, even while a local trigger is pending. */
 export function visibleRunCount(runs:ActivityRecord[],pending:Record<string,{job:string;count:number}>,job:string,now=Date.now(),fallback=5) {
   return runs.filter(r=>r.jobName===job&&runIsActive(r)&&!runDelayed(r,now)).reduce((n,r)=>n+(pending[r.id]?.count??r.payload?.count??fallback),0)

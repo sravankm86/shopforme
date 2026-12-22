@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './StylistIcons';
 import { Chip } from './StylistUI';
+import { sortedTryonCandidates } from './format';
 import type { ClientGradingCandidate, ClientGradingSet } from './types';
 
 type MatchGrade = 'Match' | 'Close' | 'Off';
@@ -30,7 +31,7 @@ export function TryonGradingModal({
   onClose: () => void;
   onSaved: (published:boolean) => Promise<void> | void;
 }) {
-  const candidates = gradingSet.candidates;
+  const candidates = sortedTryonCandidates(gradingSet.candidates);
   const gradable = candidates.filter((c) => !c.failed && c.imageUrl);
   const [activeIndex, setActiveIndex] = useState(() => {
     const firstOk = candidates.findIndex((c) => !c.failed && c.imageUrl);

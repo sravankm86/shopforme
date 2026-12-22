@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wardrobeBucket, pieceLooks, runIsActive, statusLabel, normalizeTryonMode, runDelayed, activitySummary, canCancelQueuedRun } from './ui-model.ts';
+import { wardrobeBucket, pieceLooks, runIsActive, statusLabel, normalizeTryonMode, runDelayed, activitySummary, canCancelQueuedRun, newTaskIssues, taskIssueResolved } from './ui-model.ts';
 import type { ItemRecord, OutfitRecord, ScenarioRecord, ActivityRecord } from './types';
 const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,stage:'owned',status:'Kept',category:'Shirts',isRejected:false,scenarioIds:[],...overrides} as ItemRecord);
 const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,isLocked:false,isRejected:false,isTentative:false,isRetired:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
@@ -103,4 +103,26 @@ test('shop dot depends on unseen New rows and profile load prefers explicit/pers
   assert.equal(profileLoadTarget(undefined,'current','persisted'),'current');
   assert.equal(profileLoadTarget('switched','current','persisted'),'switched');
   assert.deepEqual(outfitHideRestore(look('kept',['p'],{isLocked:true,rejectReason:'',rejectionReasons:[],notes:'Styling note'})),{isLocked:true,isRejected:false,rejectReason:'',rejectionReasons:[]});
+});
+
+test('historical failures do not replay; a new failure or delayed queue is announced once',()=>{
+ const now=Date.parse('2026-12-21T23:00:00Z');
+ const run=(id:string,status:string,minutes:number)=>({id,jobName:'generate_tryon',status,createdAt:new Date(now-minutes*60_000).toISOString(),outfitId:id} as ActivityRecord);
+ const jobs=new Set(['generate_tryon']);
+ const seen=new Set<string>();
+ const old=run('old','failed',60), active=run('active','running',1), queued=run('queued','queued',3);
+ assert.deepEqual(newTaskIssues([old,active,queued],seen,jobs,true,now),[]);
+ const failure={...active,status:'failed'};
+ assert.deepEqual(newTaskIssues([old,failure,queued],seen,jobs,false,now).map(r=>r.id),['active']);
+ assert.deepEqual(newTaskIssues([old,failure,queued],seen,jobs,false,now),[]);
+ assert.deepEqual(newTaskIssues([old,failure,queued],seen,jobs,false,now+10*60_000).map(r=>r.id),['queued']);
+});
+test('later successful try-on or explicit retry supersedes only that failure',()=>{
+ const failed={id:'old',status:'failed',jobName:'generate_tryon',outfitId:'outfit',createdAt:'2026-12-21T18:00:00Z'} as ActivityRecord;
+ const success={...failed,id:'new',status:'succeeded',createdAt:'2026-12-21T19:00:00Z'};
+ assert.equal(taskIssueResolved(failed,[failed,success]),true);
+ assert.equal(taskIssueResolved(failed,[failed,{...success,outfitId:'different'}]),false);
+ assert.equal(taskIssueResolved(failed,[failed,{...success,createdAt:'2026-12-21T17:00:00Z'}]),false);
+ assert.equal(taskIssueResolved(failed,[failed,{...success,status:'queued',retryOf:failed.id}]),true);
+ assert.deepEqual(newTaskIssues([failed,success],new Set(),new Set(['generate_tryon']),false),[]);
 });
