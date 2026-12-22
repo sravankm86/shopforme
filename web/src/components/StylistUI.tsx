@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './StylistIcons';
 import { formatMoney, mediaUrl, primaryMediaId, outfitMatchesWeather, sortedMedia, outfitCoverMediaId } from './format';
 import { occasionLabel } from './occasion-groups';
@@ -32,11 +32,14 @@ export { sortedMedia };
 export function itemMedia(item?:ItemRecord){return item?primaryMediaId(item.media):null}
 /** w asks for a small preview (grids, strips); leave it out for the full photo (viewers). */
 export function Photo({id,alt='',lazy=false,w}:{id?:string|null;alt?:string;lazy?:boolean;w?:400|800}){
-  const [state,setState]=useState<'loading'|'ok'|'failed'>('loading');
-  useEffect(()=>setState('loading'),[id,w]);
+  // Keyed by source so a new photo starts loading, and a cached photo that finished before hydration still counts as loaded.
+  const key=(id||'')+'|'+(w||'');
+  const [done,setDone]=useState<{k:string;s:'ok'|'failed'}|null>(null);
+  const state=done?.k===key?done.s:'loading';
+  const seen=useCallback((el:HTMLImageElement|null)=>{if(el&&el.complete&&el.naturalWidth>0)setDone(d=>d?.k===key?d:{k:key,s:'ok'})},[key]);
   if(!id)return <span className="photo-empty failed"><Icon name="camera" size={24}/><small>No photo yet</small></span>;
   if(state==='failed')return <span className="photo-empty failed" role="img" aria-label={alt||'Photo did not load'}><Icon name="image" size={24}/><small>Photo didn't load</small></span>;
-  return <img src={mediaUrl(id,w)} alt={alt} loading={lazy?'lazy':undefined} decoding="async" draggable={false} className={state==='loading'?'wait':undefined} onLoad={()=>setState('ok')} onError={()=>setState('failed')}/>;
+  return <img ref={seen} src={mediaUrl(id,w)} alt={alt} loading={lazy?'lazy':undefined} decoding="async" draggable={false} className={state==='loading'?'wait':undefined} onLoad={()=>setDone({k:key,s:'ok'})} onError={()=>setDone({k:key,s:'failed'})}/>;
 }
 export function Collage({outfit,items}:{outfit:OutfitRecord;items:Map<string,ItemRecord>}){
   const ids=outfit.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i);
