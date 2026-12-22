@@ -76,6 +76,10 @@ export function Action({icon,label,onClick,primary=false,kept=false,dot=false,di
 }
 export function Loom({count=1}:{count?:number}){return <>{Array.from({length:count},(_,i)=><div className="loom" key={i} role="status" aria-label="Working"><i/><i/><i/></div>)}</>}
 export function CardDrawing(){return <div className="extract" style={{height:440}} role="status" aria-label="Reading item"><svg className="card" viewBox="0 0 120 150"><rect x="1" y="1" width="118" height="148" rx="16"/></svg><span className="dots"><i/><i/><i/></span></div>}
+/** Validation feedback belongs beside the affected control; warnings never look like blockers. */
+export function FieldMessage({children,id,tone='error'}:{children:ReactNode;id?:string;tone?:'error'|'hint'}){
+ return children?<p id={id} className={'field-message '+(tone==='error'?'err':'hint')} role={tone==='error'?'alert':undefined}>{children}</p>:null;
+}
 export function Price({item}:{item:ItemRecord}){return <span>{formatMoney(item.priceCents,item.currency)} {item.originalPriceCents!=null&&<s>{formatMoney(item.originalPriceCents,item.currency)}</s>}</span>}
 /** Sheets are for taps only. Anything you type in is a full page (full), with its main button at the bottom so it sits above the keyboard. */
 export function Overlay({title,onClose,children,full=false,save,saveLabel='Save',disabled=false,footer}:{title:string;onClose:()=>void;children:ReactNode;full?:boolean;save?:()=>void;saveLabel?:ReactNode;disabled?:boolean;footer?:ReactNode}){
