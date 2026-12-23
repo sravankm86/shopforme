@@ -26,7 +26,8 @@
     "navy-sneakers": "Product photo of a pair of toddler navy sneakers with two hook-and-loop straps and white soles, side view, on a white background.",
     "tan-sandals": "Product photo of a pair of toddler tan leather sandals with a buckle strap, on a white background.",
     "model-sweater-forest": "E-commerce product photo of a made-up fair-skinned toddler boy with curly blonde hair wearing a forest green crewneck knit sweater with raglan sleeves, smiling at camera against a light beige studio background.",
-    "model-jacket-denim": "E-commerce product photo of a made-up toddler girl with braided dark hair wearing a light-wash button-up denim jacket with brass buttons and chest pockets, looking at camera against a white studio background."
+    "model-jacket-denim": "E-commerce product photo of a made-up toddler girl with braided dark hair wearing a light-wash button-up denim jacket with brass buttons and chest pockets, looking at camera against a white studio background.",
+    "tan-tall-boots": "Product photo of a pair of toddler tan leather lace-up boots that reach mid-calf, side view, on a light grey background."
   },
   "cases": [
     {
@@ -337,6 +338,33 @@
         {
           "note": "pants full length to the ankle, not cuffed"
         }
+      ]
+    },
+    {
+      "id": "as-worn-full-length-over-boots",
+      "person": "mannequin",
+      "garments": [
+        "breton-tee",
+        "black-jeans",
+        "tan-tall-boots"
+      ],
+      "focus": "Full-length jeans fall over mid-calf boots and hide the boot shaft; only the toes show. The boots must not be shown by cropping or stacking the jeans.",
+      "wear": [
+        "black jeans: both legs at full length, falling straight over the top of the shoes or boots and covering any boot shaft, not cuffed, rolled, cropped or tucked into the boots."
+      ]
+    },
+    {
+      "id": "as-worn-tee-under-buttoned-cardigan",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "fox-cardigan",
+        "khaki-shorts",
+        "navy-sneakers"
+      ],
+      "focus": "A tee under a fully buttoned cardigan shows only at the neck; the cardigan is not left open to show the tee.",
+      "wear": [
+        "fox cardigan: worn buttoned, every front button fastened from the hem up."
       ]
     }
   ]
