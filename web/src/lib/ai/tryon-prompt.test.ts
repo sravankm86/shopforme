@@ -33,13 +33,13 @@ test('tryon-v2 interleaves labels before every image, puts identity rules first,
   assert.match(texts[0], /Identity is the top priority/);
   assert.match(texts[0], /Never take a face or body from a garment photo/);
   assert.match(texts[0], /If garments and identity conflict/);
-  assert.match(texts[0], /Copy small construction details exactly: perforations and brogue lines on shoes, embroidery, buttons, collars\./);
+  assert.match(texts[0], /Copy small construction details exactly where they show: perforations and brogue lines on shoes, embroidery, buttons, collars\./);
   assert.match(texts[1], /^REFERENCE PHOTO 1 of 3:/);
   assert.match(texts[2], /^REFERENCE PHOTO 2 of 3:/);
   assert.match(texts[3], /^REFERENCE PHOTO 3 of 3:/);
   assert.match(texts[4], /^GARMENT PHOTO: Shirts Zara White Tee\. Use ONLY the clothing\./);
   assert.match(texts[5], /^PREVIOUS ATTEMPT: keep what is right/);
-  assert.equal(texts[texts.length - 1], 'Final check: the face must match the reference photos.');
+  assert.equal(texts[texts.length - 1], 'Final check: the face must match the reference photos. Nothing is shortened or moved to show another garment; a garment hidden as it would be when worn is fine.');
 
   // Garment without image is skipped; exact alternating label -> image sequence
   assert.equal(built.parts.length, 1 + 3 * 2 + 1 * 2 + 1 * 2 + 1);
@@ -140,7 +140,19 @@ test('tryon-v2.3: one-state rule and a final check on how it is worn', () => {
   const worn = buildTryonPartsByVersion('tryon-v2.1', { ...base, wearDirection: 'Paisley tee: the whole hem left out.' });
   const all = JSON.stringify(worn.parts);
   assert.match(all, /Never mix two states on one garment, such as a partly tucked hem/);
-  assert.match(tryonFinalCheck(worn.version, false), /mannequin, not a living person\. Each garment sits exactly as described under "How it is worn"/);
-  assert.match(tryonFinalCheck(worn.version, true), /face the camera\. Each garment sits exactly/);
+  assert.match(tryonFinalCheck(worn.version, false), /mannequin, not a living person, exactly as it would be worn in real life\..* Each garment sits exactly as described under "How it is worn"/);
+  assert.match(tryonFinalCheck(worn.version, true), /face the camera\..* Each garment sits exactly/);
   assert.doesNotMatch(tryonFinalCheck('tryon-v2.1', true), /How it is worn/);
+});
+
+test('as worn (Dec 23): every try-on says to dress the outfit as worn, never restyle to show an item', () => {
+  for (const refs of [[], [fakeImg('r1')]]) {
+    for (const version of ['tryon-v1', 'tryon-v2.1']) {
+      const built = buildTryonPartsByVersion(version, { pieceDesc: '- Pants (base): Black jeans\n- Shoes (base): Tall boots', refImages: refs, garments: [] });
+      const text = (built.parts[0] as { text: string }).text;
+      assert.match(text, /exactly as it would be worn in real life, not as a display of every item/);
+      assert.match(text, /Full-length trousers and jeans fall over the top of boots and shoes and cover the boot shaft/);
+      assert.match(tryonFinalCheck(built.version, refs.length > 0), /Nothing is shortened or moved to show another garment/);
+    }
+  }
 });
