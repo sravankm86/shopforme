@@ -57,7 +57,7 @@ import {
   tagItemStyleWithAi,
 } from '@/lib/ai/taste-db';
 import { compositionDigest, currentTryonMedia, planTryonRedo, signedTryonSet } from '@/lib/outfit-integrity';
-import { hasWearChoice, layerFront, sanitizeWear, wearLines, type WearChoice, type WearItem } from '@/lib/wear';
+import { hasWearChoice, layerFront, sanitizeWear, wearFacets, wearLines, type WearChoice, type WearItem } from '@/lib/wear';
 import {
   dedupeItem,
   preflightCandidates,
@@ -2842,6 +2842,7 @@ export const generateTryonJob = inngest.createFunction(
                 (fixNote.trim() ? `User note: ${fixNote.trim()}\n` : '')
               : '';
           const specWear=wearLines(wearItems.filter(w=>specPieces.some(p=>p.id===w.id)),wear,true); // pieces are already this photo's
+          const specWearFacets=wearFacets(wearItems.filter(w=>specPieces.some(p=>p.id===w.id)),wear,true);
 
           const builtTryon = buildTryonPartsByVersion(rollout.promptVersion, {
             pieceDesc,
@@ -3129,6 +3130,7 @@ export const generateTryonJob = inngest.createFunction(
               fixNote: trigger === 'fix' ? fixNote : null,
               fixTags: trigger === 'fix' ? fixTags : [],
               wear: specWear,
+              wearFacets: specWearFacets,
             },
           });
 

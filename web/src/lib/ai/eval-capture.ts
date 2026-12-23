@@ -222,3 +222,159 @@ export function tryonKeptCase(out: TryonOutputForCapture): CapturedCase {
     notes: 'Try-on on a kept outfit (good example).',
   };
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// Dec 23: "Be judicious in what gets added to the eval. Make sure you don't save redundant
+// scenarios" (Sravan). Each case names the scenarios it tests (facets). A new case is saved only
+// when it adds something: a scenario with fewer than SCENARIO_CAP cases, a look that isn't a near
+// copy of one already saved, or a change of mind, which retires the older opposite case.
+// ───────────────────────────────────────────────────────────────────────────
+
+/** Most cases kept per scenario (one item type and choice, one reason in one occasion, ...). */
+export const SCENARIO_CAP = 3;
+/** Looks sharing this share of items count as the same look. */
+export const SAME_LOOK = 0.75;
+/** Notes sharing this share of words count as the same note. */
+export const SAME_NOTE = 0.6;
+
+const STOP = new Set(
+  'the and for with but not too its it is are was were this that his her him she they them their there here from into onto out off over under just very more less much make made like want wanted should would could please also been being have has had dont does did then than when what which who why how all any some one two can cant will wont lets let get got put keep need needs instead same again don doesn didn isn wasn aren won'.split(' '),
+);
+
+function stem(w: string): string {
+  const base = w.replace(/(ing|ed)$/, '');
+  const one = base.length > 3 && base.endsWith('s') && !base.endsWith('ss') ? base.slice(0, -1) : base;
+  return one.length >= 3 ? one : w;
+}
+
+/** A note as a small set of content words, so "no front tuck" and "don't tuck the front" match. */
+export function noteWords(note: string): string[] {
+  const words = (note.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => w.length >= 3 && !STOP.has(w)).map(stem);
+  return [...new Set(words)].sort();
+}
+
+function jaccard(a: string[], b: string[]): number {
+  if (!a.length && !b.length) return 1;
+  const sb = new Set(b);
+  const inter = a.filter((x) => sb.has(x)).length;
+  return inter / (a.length + b.length - inter || 1);
+}
+
+export interface CaseLike {
+  sourceKind: string;
+  sliceTags: Record<string, unknown>;
+  goldLabel: Record<string, unknown>;
+  inputSnapshot: Record<string, unknown>;
+}
+
+export interface ExistingCase extends CaseLike {
+  id: string;
+}
+
+function lower(v: unknown): string {
+  return text(v).toLowerCase();
+}
+
+/** Item ids of a look case (the look as generated, or as edited to). */
+export function lookItems(c: CaseLike): string[] {
+  const av = (c.inputSnapshot.aiValue ?? {}) as { items?: { itemId?: string }[] };
+  const edited = (c.goldLabel.editedTo ?? {}) as { items?: { itemId?: string }[] };
+  const list = c.sourceKind === 'look_edited' && Array.isArray(edited.items) ? edited.items : av.items ?? [];
+  return [...new Set(list.map((e) => text(e?.itemId)).filter(Boolean))].sort();
+}
+
+/** The scenarios a case tests. Notes are matched by word overlap, not by these strings. */
+export function caseFacets(c: CaseLike): string[] {
+  const s = c.sliceTags;
+  const occ = lower(s.occasion) || 'any';
+  const wx = lower(s.weather) || 'any';
+  const out: string[] = [];
+  switch (c.sourceKind) {
+    case 'tryon_fix_fail':
+      for (const t of (Array.isArray(c.goldLabel.tags) ? c.goldLabel.tags : []) as string[]) out.push(`tag:${lower(t)}`);
+      break;
+    case 'tryon_wear_pick': {
+      const av = (c.inputSnapshot.aiValue ?? {}) as { wearFacets?: unknown };
+      const f = Array.isArray(av.wearFacets) ? (av.wearFacets as string[]) : [];
+      if (f.length) for (const x of f) out.push(`wear:${lower(x)}`);
+      else for (const line of (Array.isArray(c.goldLabel.wear) ? c.goldLabel.wear : []) as string[]) {
+        out.push(`wearline:${lower(line.includes(': ') ? line.slice(line.indexOf(': ') + 2) : line)}`);
+      }
+      break;
+    }
+    case 'tryon_kept':
+      out.push(`kept:${occ}|${wx}|${lower(s.category) || 'any'}`);
+      break;
+    case 'look_rejected':
+      for (const r of (Array.isArray(c.goldLabel.reasons) ? c.goldLabel.reasons : []) as string[]) out.push(`reason:${occ}|${lower(r)}`);
+      break;
+    case 'intake_correction':
+      out.push(`field:${lower(c.goldLabel.fieldName)}=${lower(JSON.stringify(c.goldLabel.correctedValue ?? ''))}`);
+      break;
+    case 'discover_pick_hidden': {
+      const avoid = (c.goldLabel.avoid ?? {}) as { brandName?: unknown };
+      out.push(`hidden:${lower(avoid.brandName)}`);
+      for (const r of (Array.isArray(c.goldLabel.reasons) ? c.goldLabel.reasons : []) as string[]) out.push(`hidden-reason:${lower(r)}`);
+      break;
+    }
+    default:
+      if (c.sourceKind.startsWith('discover_')) out.push(`${c.sourceKind}:${lower((c.inputSnapshot.aiValue as { brandName?: unknown } | undefined)?.brandName)}`);
+  }
+  return [...new Set(out)];
+}
+
+function noteOf(c: CaseLike): string {
+  return text(c.goldLabel.note) || text(c.goldLabel.rejectReason);
+}
+
+export interface CaseDecision {
+  keep: boolean;
+  /** Older cases this one contradicts (a look kept then hidden, or the other way round). */
+  retireIds: string[];
+  why: string;
+}
+
+const LOOK_KINDS = new Set(['look_kept', 'look_rejected', 'look_edited']);
+const OPPOSITE: Record<string, string> = { look_kept: 'look_rejected', look_rejected: 'look_kept' };
+
+/** Should a new case be saved, given the approved cases already there? */
+export function judgeNewCase(c: CaseLike, existing: ExistingCase[], cap = SCENARIO_CAP): CaseDecision {
+  const retireIds: string[] = [];
+  if (LOOK_KINDS.has(c.sourceKind)) {
+    const items = lookItems(c);
+    const occ = lower(c.sliceTags.occasion);
+    if (items.length) {
+      const opposite = OPPOSITE[c.sourceKind];
+      for (const e of existing) {
+        if (opposite && e.sourceKind === opposite && jaccard(items, lookItems(e)) >= SAME_LOOK) retireIds.push(e.id);
+      }
+      const twin = existing.find(
+        (e) => e.sourceKind === c.sourceKind && lower(e.sliceTags.occasion) === occ && jaccard(items, lookItems(e)) >= SAME_LOOK,
+      );
+      if (twin && !retireIds.length) return { keep: false, retireIds: [], why: 'same look already saved' };
+    }
+    if (c.sourceKind !== 'look_rejected') return { keep: true, retireIds, why: retireIds.length ? 'change of mind' : 'new look' };
+  }
+
+  const same = existing.filter((e) => e.sourceKind === c.sourceKind);
+  const facets = caseFacets(c);
+  const counts = new Map<string, number>();
+  for (const e of same) for (const f of caseFacets(e)) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const newFacet = facets.find((f) => (counts.get(f) ?? 0) < cap);
+
+  const note = noteOf(c);
+  let newNote = false;
+  if (note) {
+    const words = noteWords(note);
+    const twins = same.filter((e) => noteOf(e) && jaccard(words, noteWords(noteOf(e))) >= SAME_NOTE).length;
+    newNote = twins < cap;
+  }
+
+  if (newFacet) return { keep: true, retireIds, why: `new scenario ${newFacet}` };
+  if (newNote) return { keep: true, retireIds, why: 'new note' };
+  if (!facets.length && !note) {
+    // Nothing to compare by (an edit, a kept look): keep unless it was a near copy, handled above.
+    return { keep: true, retireIds, why: 'nothing to compare' };
+  }
+  return { keep: retireIds.length > 0, retireIds, why: retireIds.length ? 'change of mind' : `already ${cap} of this scenario` };
+}

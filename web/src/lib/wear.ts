@@ -147,3 +147,20 @@ export function layerFront(items: WearItem[], choice: WearChoice | null | undefi
   for (const item of items) if (isLayer(item.layer) && c.items?.[item.id]?.Front) return c.items[item.id]!.Front!.toLowerCase();
   return null;
 }
+
+/**
+ * Dec 23 (eval capture): what a set of picks tests, as "category|group=value" plus "pose=value",
+ * so the capture can tell a new scenario from one it already has.
+ */
+export function wearFacets(items: WearItem[], choice: WearChoice | null | undefined, withLayer: boolean): string[] {
+  const c = sanitizeWear(choice, items);
+  const out = new Set<string>();
+  if (c.pose?.Arms) out.add(`pose=${c.pose.Arms}`);
+  for (const item of items) {
+    if (isLayer(item.layer) && !withLayer) continue;
+    const picked = c.items?.[item.id];
+    if (!picked) continue;
+    for (const [k, v] of Object.entries(picked)) if (v) out.add(`${item.category}|${k}=${v}`);
+  }
+  return [...out].sort();
+}
