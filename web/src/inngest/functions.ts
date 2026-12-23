@@ -10,6 +10,7 @@ import { getDb, withTenantContext } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
   activityLog,
+  aiOutputs,
   aiRuns,
   itemOwners,
   itemScenarios,
@@ -26,8 +27,8 @@ import {
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
-import { isMetaImageModel } from '@/lib/ai/meta';
-import { notedTryonAttempts, tryonHistoryBlock } from '@/lib/ai/tryon-history';
+import { isMetaImageModel, selectMetaInputImages } from '@/lib/ai/meta';
+import { notedTryonAttempts, tryonHistoryBlock, tryonImageGuide } from '@/lib/ai/tryon-history';
 import { captureWearPicks } from '@/lib/ai/eval-capture-db';
 import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
@@ -2430,13 +2431,28 @@ export const generateTryonJob = inngest.createFunction(
         const wear=sanitizeWear(wearChoice,wearItems);
         const chosenFront=hasWearChoice(wear)?layerFront(wearItems,wear):null;
         // Dec 23 (tryon-v2.4): the person's notes from the last 3 noted attempts on this outfit.
-        const pastRuns=await db.select({createdAt:aiRuns.createdAt,inputSnapshot:aiRuns.inputSnapshot}).from(aiRuns).where(and(
+        const pastRuns=await db.select({createdAt:aiRuns.createdAt,inputSnapshot:aiRuns.inputSnapshot,runId:aiRuns.id}).from(aiRuns).where(and(
           eq(aiRuns.householdId,householdId),eq(aiRuns.userId,userId),eq(aiRuns.job,'generate_tryon'),
           sql`${aiRuns.inputSnapshot}->>'outfitId' = ${outfitId}`,
           sql`(coalesce(${aiRuns.inputSnapshot}->>'fixNote','') <> '' or jsonb_array_length(coalesce(${aiRuns.inputSnapshot}->'fixTags','[]'::jsonb)) > 0)`,
         )).orderBy(desc(aiRuns.createdAt)).limit(12);
         const pastAttempts=notedTryonAttempts(pastRuns,3);
         const tryonHistory=tryonHistoryBlock(pastAttempts);
+        // Dec 23 (tryon-v2.5): the photos of the newest noted attempt, one or both, as he asked.
+        const lastNoted=pastAttempts[pastAttempts.length-1];
+        const lastNotedPhotos:{layer:string;mimeType:string;data:string}[]=[];
+        if(lastNoted?.runIds.length){
+          const outs=await db.select({aiValue:aiOutputs.aiValue,layer:aiOutputs.layer}).from(aiOutputs).where(and(
+            eq(aiOutputs.householdId,householdId),eq(aiOutputs.kind,'tryon_image'),inArray(aiOutputs.runId,lastNoted.runIds),
+          ));
+          const ids=[...new Set(outs.map(o=>(o.aiValue as {mediaAssetId?:string}|null)?.mediaAssetId).filter((x):x is string=>Boolean(x)))];
+          const assets=ids.length?await db.select({id:mediaAssets.id,storageUrl:mediaAssets.storageUrl,sortOrder:mediaAssets.sortOrder}).from(mediaAssets).where(and(eq(mediaAssets.householdId,householdId),inArray(mediaAssets.id,ids))):[];
+          for(const a of assets.sort((x,y)=>x.sortOrder-y.sortOrder)){
+            if(a.storageUrl.startsWith('http'))continue;
+            const obj=await getObjectBuffer(a.storageUrl).catch(()=>null);
+            if(obj)lastNotedPhotos.push({layer:a.sortOrder===1?'Warm':'Base',mimeType:obj.mimeType,data:obj.buffer.toString('base64')});
+          }
+        }
 
         const [scRow] = await db
           .select({ name: scenarios.name })
@@ -2870,6 +2886,7 @@ export const generateTryonJob = inngest.createFunction(
             wear: specWear,
             redoLayers: partial?renderSpecs.map(r=>r.layerLabel):null,
             historyNotes: pastAttempts.map(a=>({at:a.at.toISOString(),note:a.note,tags:a.tags})),
+            previousPhotos: 0,
           };
 
           // Dec 21: try-on runs on Muse Image 2 (Meta) by default after Sravan's blind tests.
@@ -2898,7 +2915,7 @@ export const generateTryonJob = inngest.createFunction(
             });
             const firstText =
               metaTryon.parts.find((p): p is { text: string } => 'text' in p && typeof p.text === 'string')?.text ?? '';
-            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0, { wear: specWear.length > 0, history: !!tryonHistory })].filter(Boolean).join('\n\n');
+            const flatPromptBase = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0, { wear: specWear.length > 0, history: !!tryonHistory })].filter(Boolean).join('\n\n');
             const orderedImages = [
               ...refInlineParts.map((r, idx) => ({
                 role: 'reference' as const,
@@ -2916,7 +2933,27 @@ export const generateTryonJob = inngest.createFunction(
                   mimeType: g.image.inline_data.mime_type,
                   data: g.image.inline_data.data,
                 })),
+              ...lastNotedPhotos.map((p) => ({
+                role: 'previous' as const,
+                label: `previous attempt (${p.layer === 'Warm' ? 'with the warm layer' : 'without the warm layer'})`,
+                mimeType: p.mimeType,
+                data: p.data,
+              })),
             ];
+            // Tell Muse which images are which, counting only what fits under its 10-image cap.
+            const keptImages = selectMetaInputImages(orderedImages).kept;
+            const keptPrev = keptImages.filter((i) => i.role === 'previous');
+            const guide = tryonImageGuide({
+              references: keptImages.filter((i) => i.role === 'reference').length,
+              garments: keptImages.filter((i) => i.role === 'garment').length,
+              previous: keptPrev.length,
+              previousLayers: lastNotedPhotos.slice(0, keptPrev.length).map((p) => p.layer),
+            });
+            const flatPrompt = guide ? `${flatPromptBase}\n\n${guide}` : flatPromptBase;
+            if (keptPrev.length) {
+              builtTryon.version = 'tryon-v2.5';
+              tryonInputSnapshot.previousPhotos = keptPrev.length;
+            }
             // Muse needs at least one picture. With no item photos and no reference photos, say how
             // to fix it instead of passing the provider's error on (nothing is charged).
             if (!orderedImages.length) throw new NonRetriableError('Add a photo of at least one item in this outfit, or a reference photo in Settings, to try it on.');

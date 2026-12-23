@@ -3,17 +3,33 @@
 // person's notes from its last 3 noted attempts, with the items and "How it's worn" lines used
 // then, so a note from an earlier redo is not forgotten. Attempts without a note or tag are skipped.
 //
-// Text only, no earlier photos: Muse takes at most 10 input images, which reference photos and
-// garments already fill, and an earlier attempt's photo would teach the model that attempt's
-// mistakes (a drifted face, a front tuck). Cost is unchanged: Muse charges per image made.
+// Dec 23 (tryon-v2.5, his ask: "add the last redo photos along with the notes. If only one photo is
+// redone, add that. If both are redone, add both"): the photos of the newest noted attempt also go
+// to Muse, after the reference and garment photos, labelled as the attempt to correct, not copy.
+// The 10-image cap drops them first. Cost is unchanged: Muse charges per image made.
+
+/** The line that tells Muse what each input image is, once the cap has been applied. */
+export function tryonImageGuide(counts: { references: number; garments: number; previous: number; previousLayers: string[] }): string {
+  if (!counts.previous) return '';
+  const who = counts.references ? `${counts.references} reference photo${counts.references === 1 ? '' : 's'} of the person` : 'no reference photo';
+  const which = counts.previousLayers.length === 1
+    ? counts.previousLayers[0] === 'Warm' ? ' (the photo with the warm layer)' : ' (the photo without the warm layer)'
+    : counts.previousLayers.length > 1 ? ' (both photos)' : '';
+  const n = counts.previous;
+  return `IMAGES, in order: ${who}, then ${counts.garments} garment photo${counts.garments === 1 ? '' : 's'}, then the last ${n === 1 ? 'image, which is' : `${n} images, which are`} the previous attempt${which} that the newest note above is about. ` +
+    `Use ${n === 1 ? 'it' : 'them'} only to see what to correct. Never copy a face, body or any mistake from ${n === 1 ? 'it' : 'them'}: the person comes from the reference photos and the clothing from the garment photos.`;
+}
 
 export interface TryonAttemptSnapshot {
   createdAt: Date | string;
   inputSnapshot: unknown;
+  /** ai_runs.id, so the attempt's photos can be found. */
+  runId?: string;
 }
 
 export interface TryonAttempt {
   at: Date;
+  runIds: string[];
   layers: string[];
   note: string;
   tags: string[];
@@ -56,11 +72,12 @@ export function notedTryonAttempts(rows: TryonAttemptSnapshot[], limit = 3): Try
       at.getTime() - last.at.getTime() <= SAME_ATTEMPT_MS
     ) {
       if (layer && !last.layers.includes(layer)) last.layers.push(layer);
+      if (row.runId && !last.runIds.includes(row.runId)) last.runIds.push(row.runId);
       for (const p of pieces) if (!last.pieces.includes(p)) last.pieces.push(p);
       for (const w of wear) if (!last.wear.includes(w)) last.wear.push(w);
       continue;
     }
-    noted.push({ at, layers: layer ? [layer] : [], note, tags, pieces, wear });
+    noted.push({ at, runIds: row.runId ? [row.runId] : [], layers: layer ? [layer] : [], note, tags, pieces, wear });
   }
   return noted.slice(-limit);
 }

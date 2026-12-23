@@ -58,3 +58,33 @@ test('tryon-v2.4: history goes into the prompt and the final check', () => {
   assert.equal(plain.version, 'tryon-v2.1');
   assert.doesNotMatch(JSON.stringify(plain.parts), /EARLIER ATTEMPTS/);
 });
+
+import { tryonImageGuide } from './tryon-history.ts';
+import { selectMetaInputImages } from './meta.ts';
+
+test('tryon-v2.5: the newest noted attempt keeps its run ids for both photos', () => {
+  const rows = [
+    { ...run(0, { fixNote: 'untuck it', layer: 'Base' }), runId: 'r1' },
+    { ...run(1, { fixNote: 'untuck it', layer: 'Warm' }), runId: 'r2' },
+  ];
+  const [a] = notedTryonAttempts(rows, 3);
+  assert.deepEqual(a.runIds, ['r1', 'r2']);
+  assert.deepEqual(a.layers, ['Base', 'Warm']);
+});
+
+test('tryon-v2.5: image guide names the previous photos as the attempt to correct, not copy', () => {
+  assert.equal(tryonImageGuide({ references: 3, garments: 4, previous: 0, previousLayers: [] }), '');
+  const one = tryonImageGuide({ references: 3, garments: 4, previous: 1, previousLayers: ['Base'] });
+  assert.match(one, /3 reference photos of the person, then 4 garment photos, then the last image, which is the previous attempt \(the photo without the warm layer\)/);
+  assert.match(one, /Never copy a face, body or any mistake from it/);
+  const two = tryonImageGuide({ references: 3, garments: 5, previous: 2, previousLayers: ['Base', 'Warm'] });
+  assert.match(two, /the last 2 images, which are the previous attempt \(both photos\)/);
+});
+
+test('tryon-v2.5: the 10-image cap drops previous photos before any garment', () => {
+  const img = (role: 'reference' | 'garment' | 'previous', i: number) => ({ role, label: `${role}${i}`, mimeType: 'image/png', data: 'x' });
+  const images = [...[1, 2, 3].map((i) => img('reference', i)), ...[1, 2, 3, 4, 5, 6].map((i) => img('garment', i)), img('previous', 1), img('previous', 2)];
+  const { kept, dropped } = selectMetaInputImages(images, 10);
+  assert.equal(kept.filter((k) => k.role === 'previous').length, 1);
+  assert.deepEqual(dropped.map((d) => d.label), ['previous2']);
+});
