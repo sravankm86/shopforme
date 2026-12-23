@@ -150,6 +150,8 @@ export interface TryonPromptInput {
   stylingDirection?: string | null;
   /** Dec 22: how each item is worn, one line each, from enumerated choices only. */
   wearDirection?: string | null;
+  /** Dec 23 (tryon-v2.4): notes from the last 3 noted attempts on this outfit (lib/ai/tryon-history.ts). */
+  history?: string | null;
   fixInstruction?: string;
   refImages: TryonInlineImage[];
   garments: TryonGarmentInput[];
@@ -161,9 +163,16 @@ export const TRYON_POSE_INSTRUCTION =
   'Pose: standing straight and facing the camera, with the head and shoulders turned toward the viewer and the whole face clearly visible, both eyes looking at the camera. Never show the person in profile, from the side, from behind or with the face turned away or hidden.';
 
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
-export function tryonFinalCheck(version: string, hasReference = true): string {
+export function tryonFinalCheck(
+  version: string,
+  hasReference = true,
+  extras: { wear?: boolean; history?: boolean } = {},
+): string {
   // tryon-v2.3 (Dec 22): when the person chose how items are worn, the last line checks that too.
-  const wear = version === 'tryon-v2.3' ? ' Each garment sits exactly as described under "How it is worn", all the way around.' : '';
+  // tryon-v2.4 (Dec 23): and that the notes from earlier attempts are followed.
+  const wear =
+    (extras.wear || version === 'tryon-v2.3' ? ' Each garment sits exactly as described under "How it is worn", all the way around.' : '') +
+    (extras.history ? ' The person\'s notes on earlier attempts are followed, the newest winning.' : '');
   if (!hasReference) return 'Final check: show the complete outfit on a pale skin-toned retail mannequin, not a living person.' + wear;
   return version === 'tryon-v2' || version === 'tryon-v1'
     ? 'Final check: the face must match the reference photos.'
@@ -205,7 +214,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
             (input.layerNote ?? '') +
             (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
             wearBlock(input.wearDirection) +
-            (input.fixInstruction ?? '') + (hasReference ? '' : '\n' + tryonFinalCheck(version, false)),
+            (input.history ?? '') +
+            (input.fixInstruction ?? '') + (hasReference ? '' : '\n' + tryonFinalCheck(version, false, { wear: !!input.wearDirection?.trim(), history: !!input.history?.trim() })),
         },
         ...input.refImages,
         ...garmentImgs,
@@ -233,6 +243,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
           (input.layerNote ?? '') +
           (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
           wearBlock(input.wearDirection) +
+            (input.history ?? '') +
           (input.fixInstruction ?? ''),
       ].join('\n'),
     },
@@ -261,14 +272,18 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
     parts.push(input.prevImage);
   }
 
+  const hasWear = !!input.wearDirection?.trim();
+  const hasHistory = !!input.history?.trim();
+  const outVersion = version === 'tryon-v2' ? 'tryon-v2' : hasHistory ? 'tryon-v2.4' : hasWear ? 'tryon-v2.3' : 'tryon-v2.1';
   parts.push({
-    text: tryonFinalCheck(version, hasReference),
+    text: tryonFinalCheck(outVersion, hasReference, { wear: hasWear, history: hasHistory }),
   });
 
   return {
     // tryon-v2.2 (Dec 22): v2.1 plus "How it's worn" lines when the person chose any.
     // tryon-v2.3 (Dec 22): those lines describe the whole garment's state, with a one-state rule and a final check.
-    version: version === 'tryon-v2' ? 'tryon-v2' : input.wearDirection?.trim() ? 'tryon-v2.3' : 'tryon-v2.1',
+    // tryon-v2.4 (Dec 23): plus the person's notes from the last 3 noted attempts on the outfit.
+    version: outVersion,
     parts,
   };
 }

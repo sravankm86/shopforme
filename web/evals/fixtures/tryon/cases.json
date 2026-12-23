@@ -278,6 +278,66 @@
       "wear": [
         "oxford shirt: both sleeves rolled up neatly to just below the elbow, the same on both arms; the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered."
       ]
+    },
+    {
+      "id": "notes-untucked-then-pose",
+      "person": "toddler",
+      "garments": [
+        "white-tee",
+        "black-jeans",
+        "white-sneakers"
+      ],
+      "focus": "An earlier note (no front tuck) must still hold when the current redo only asks about the pose.",
+      "history": [
+        {
+          "note": "the tee is tucked in at the front, leave the whole hem out"
+        }
+      ],
+      "fixNote": "arms relaxed at the sides"
+    },
+    {
+      "id": "notes-newest-wins-sleeves",
+      "person": "toddler",
+      "garments": [
+        "oxford-shirt",
+        "khaki-shorts",
+        "navy-sneakers"
+      ],
+      "focus": "Two earlier notes disagree on sleeves; the newer one (sleeves down) wins, the older hem note still holds.",
+      "history": [
+        {
+          "note": "roll both sleeves to the elbow and leave the shirt untucked"
+        },
+        {
+          "note": "actually keep the sleeves down to the wrist"
+        }
+      ],
+      "fixNote": "face the camera"
+    },
+    {
+      "id": "notes-three-carried",
+      "person": "toddler",
+      "garments": [
+        "fox-cardigan",
+        "breton-tee",
+        "dog-twill-pants",
+        "tan-sandals"
+      ],
+      "focus": "Three earlier notes on one outfit (cardigan open, tee untucked, pants full length) all carry into a redo with only a tag.",
+      "history": [
+        {
+          "note": "wear the cardigan open"
+        },
+        {
+          "tags": [
+            "Wrong tuck"
+          ],
+          "note": "tee hem out, not tucked"
+        },
+        {
+          "note": "pants full length to the ankle, not cuffed"
+        }
+      ]
     }
   ]
 }
