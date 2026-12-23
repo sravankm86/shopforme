@@ -321,8 +321,8 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Expect: Search matches name, short name, brand, color, category and notes. Several words must all match. Clearing search restores the list.
 - **T04-06 · R · $0 · UI** Weather chips on Wardrobe.
   Expect: Hot shows Hot and All items; Cold shows Cold and All items.
-- **T04-07 · R · $0 · UI** Category chips.
-  Expect: Each chip shows its count; chips with 0 are hidden; after 4 chips the rest sit under More. Picking one filters. If the picked category drops to zero after other filters, it clears itself.
+- **T04-07 · R · $0 · UI** Category groups.
+  Expect: No category chips (since Dec 23). Items sit in one group per category after "Not in a kept look" (see T31-01).
 - **T04-08 · C · $0 · UI** Shoes auto-layer.
   Steps: New item, Category Shoes.
   Expect: Layer becomes Shoes and the other layer choices are locked. Changing category back to Shirts sets layer to Base.
@@ -1497,21 +1497,21 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Steps: On a look whose name is longer than 120 characters (imported or AI-named), Edit, change the occasion, Save.
   Pass when: it saves; the name is left as it was. A name typed or generated now is cut at a word to 120 characters with "…". Any validation message names the field and how to fix it (for example "Name is too long. Keep it to 120 characters or fewer."), never the validator's own words.
 
-### T31 Wardrobe and Outfits grouped by use
+### T31 Wardrobe by category, Outfits by occasion
 
-**Scope.** Wardrobe groups items by how they get used, learned from kept looks, with nothing hard-coded and nothing asked. "Not in a kept look" and "Used the most" come first; then groups named from the person's own occasion names. Outfits groups every look by occasion (no occasion chips and no "To decide" group since Dec 22). Each group shows a name and count and two rows of tiles; "All" opens the whole group.
+**Scope.** Wardrobe shows "Not in a kept look" first, then one group per category in the app's category order (Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories), with no category chips (since Dec 23). Outfits groups every look by occasion (no occasion chips and no "To decide" group since Dec 22). Each group shows a name and count and two rows of tiles; "All" opens the whole group.
 
 **Preconditions.** A profile with kept looks (read-only is fine on a family profile).
 
 - **T31-01 · R · $0 · UI** Wardrobe groups.
   Steps: Open Wardrobe with no filters.
-  Pass when: groups show in this order: "Not in a kept look", "Used the most" (items in at least the repeat cap of kept looks, not counting categories that can repeat without limit), then named groups, largest first. Every item shows once. No group is empty.
+  Pass when: there are no category chips; groups show in this order: "Not in a kept look" (items in no kept look), then one group per category in the order above. Every item shows once. No group is empty.
 - **T31-02 · R · $0 · UI** All and back.
   Steps: Tap "All" on a group with more than 6 items, then the back arrow.
   Pass when: the whole group shows with its name and count; back returns to the groups at the same filters. Changing a filter also returns to the groups.
-- **T31-03 · R · $0 · UI** Filters keep groups; search does not.
-  Steps: Tap a category chip, then type in search.
-  Pass when: the category shows its own groups; a search shows a plain grid. With 3 or fewer items, a plain grid shows.
+- **T31-03 · R · $0 · UI** Weather keeps groups; search does not.
+  Steps: Tap Cold, then type in search.
+  Pass when: Cold keeps the groups with only cold-weather items; a search shows a plain grid. With 3 or fewer items, a plain grid shows.
 - **T31-04 · R · $0 · UI** Outfits groups.
   Steps: Open Outfits with no filters.
   Pass when: there are no occasion chips and no "To decide" group; looks show in occasion groups (Home, Outings, Events), kept and undecided together. A search, or 3 or fewer looks, shows a plain grid. "All" opens the whole group, and Generate from there starts with that occasion.
