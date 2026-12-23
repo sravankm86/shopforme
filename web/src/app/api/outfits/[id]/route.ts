@@ -12,6 +12,7 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
 import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
+import { captureTryonKept } from '@/lib/ai/eval-capture-db';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { classifyHideLearnable, diffOutfitEdges } from '@/lib/ai/taste';
 import { upsertCompareLookGrade } from '@/lib/ai/outfit-compare-grades-db';
@@ -215,6 +216,8 @@ export async function PATCH(
           event: 'saved',
           surface: 'pwa',
         });
+        // Dec 23 (capture): the try-on photos on a kept outfit are good examples for evals.
+        await captureTryonKept(session.householdId, existing.userId, id);
         shouldRebuildTaste = true;
       } else if (patch.isLocked === false && existing.isLocked) {
         await recordFeedbackEvent({

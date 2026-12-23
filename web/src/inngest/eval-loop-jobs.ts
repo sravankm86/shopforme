@@ -23,6 +23,8 @@ import {
   detectRepeatedReasons,
 } from '@/lib/ai/eval-loop';
 import { buildSliceTags, explodeSliceKeys, sliceDimensionKey } from '@/lib/ai/slices';
+import { CAPTURE_EVENTS, evalCaseFromFeedback, type CapturedCase, type FeedbackForCapture } from '@/lib/ai/eval-capture';
+import { insertCapturedCase } from '@/lib/ai/eval-capture-db';
 import { PROMPT_VERSIONS, classifyLinkCheck } from '@/lib/ai/telemetry-core';
 import { generateJson, toGeminiSchema } from '@/lib/ai/gemini';
 import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
@@ -213,6 +215,7 @@ export const evalHarvestJob = inngest.createFunction(
               event: feedbackEvents.event,
               reasons: feedbackEvents.reasons,
               newValue: feedbackEvents.newValue,
+              learnable: feedbackEvents.learnable,
               job: aiOutputs.job,
               kind: aiOutputs.kind,
               aiValue: aiOutputs.aiValue,
@@ -235,153 +238,22 @@ export const evalHarvestJob = inngest.createFunction(
               and(
                 eq(feedbackEvents.householdId, householdId),
                 gte(feedbackEvents.createdAt, since),
-                inArray(feedbackEvents.event, [
-                  'edited',
-                  'rejected',
-                  'passed',
-                  'bought',
-                  'liked',
-                  'link_checked',
-                  'fix_requested',
-                ]),
+                inArray(feedbackEvents.event, [...CAPTURE_EVENTS]),
               ),
             )
             .orderBy(desc(feedbackEvents.createdAt))
             .limit(200);
 
-          const candidates: {
-            priority: number;
-            sourceKind: string;
-            job: string;
-            outputId: string;
-            eventId: string;
-            sliceTags: Record<string, unknown>;
-            inputSnapshot: Record<string, unknown>;
-            goldLabel: Record<string, unknown>;
-            notes: string;
-          }[] = [];
-
-          for (const ev of events) {
-            const sliceTags = buildSliceTags({
-              job: ev.job,
-              occasion: ev.occasion,
-              weather: ev.weather,
-              category: ev.category,
-              layer: ev.layer,
-              priceBand: ev.priceBand,
-              patternType: ev.patternType,
-              recommendation: ev.recommendation,
-            }) as unknown as Record<string, unknown>;
-            // REMOVE WITH OUTFIT_COMPARE_MODELS
-            const avSlot =
-              ev.aiValue && typeof ev.aiValue === 'object'
-                ? (ev.aiValue as { modelSlot?: string }).modelSlot
-                : undefined;
-            if (ev.job === 'build_outfits' && avSlot) {
-              sliceTags.modelSlot = avSlot;
-              if (ev.runModel) sliceTags.model = ev.runModel;
-            }
-
-            const baseInput =
-              ev.runInputSnapshot && typeof ev.runInputSnapshot === 'object'
-                ? { ...(ev.runInputSnapshot as Record<string, unknown>) }
-                : {};
-
-            // Watchlist Buy / No buy verdicts are retired (Dec 21): the human decides Keep or Hide.
-            if (ev.kind === 'tryon_image' && ev.event === 'fix_requested') {
-              const nv = (ev.newValue ?? {}) as { note?: string };
-              candidates.push({
-                priority: 25,
-                sourceKind: 'tryon_fix_fail',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, aiValue: ev.aiValue, fixTags: ev.reasons, fixNote: nv.note ?? '' },
-                goldLabel: { grade: 'fail', tags: ev.reasons, note: nv.note ?? '' },
-                notes: 'Try-on image required user fix.',
-              });
-            } else if (ev.kind === 'intake_field' && ev.event === 'edited') {
-              const nv = (ev.newValue ?? {}) as { before?: unknown; after?: unknown };
-              candidates.push({
-                priority: 30,
-                sourceKind: 'intake_correction',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, fieldName: ev.fieldName, aiValue: ev.aiValue },
-                goldLabel: { fieldName: ev.fieldName, correctedValue: nv.after ?? ev.newValue },
-                notes: `Easy Add correction on ${ev.fieldName ?? 'field'}.`,
-              });
-            } else if (ev.kind === 'look' && (ev.event === 'rejected' || ev.event === 'edited') && !avSlot) {
-              // Blind-compare looks (avSlot set) are saved as approved cases at grade time instead.
-              candidates.push({
-                priority: 40,
-                sourceKind: ev.event === 'rejected' ? 'look_rejected' : 'look_edited',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
-                goldLabel: { outcome: ev.event, reasons: ev.reasons, editedTo: ev.newValue },
-                notes: `Look ${ev.event} by user.`,
-              });
-            } else if (ev.kind === 'pick' && ev.event === 'passed') {
-              // Find items pick the user hid: replay the same search and check it isn't suggested again.
-              const av = (ev.aiValue ?? {}) as { brandName?: string; name?: string };
-              candidates.push({
-                priority: 45,
-                sourceKind: 'discover_pick_hidden',
-                job: ev.job,
-                outputId: ev.outputId,
-                eventId: ev.eventId,
-                sliceTags,
-                inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
-                goldLabel: { avoid: { brandName: av.brandName ?? '', name: av.name ?? '' }, reasons: ev.reasons },
-                notes: 'Find items pick hidden by the user.',
-              });
-            } else if (ev.kind === 'pick' && ev.event === 'link_checked') {
-              const nv = (ev.newValue ?? {}) as { result?: string };
-              if (nv.result === 'dead' || nv.result === 'price_mismatch' || nv.result === 'wrong_product') {
-                candidates.push({
-                  priority: 50,
-                  sourceKind: `discover_${nv.result}`,
-                  job: ev.job,
-                  outputId: ev.outputId,
-                  eventId: ev.eventId,
-                  sliceTags,
-                  inputSnapshot: { ...baseInput, aiValue: ev.aiValue },
-                  goldLabel: { linkResult: nv.result, details: nv },
-                  notes: `Discover pick failed link check (${nv.result}).`,
-                });
-              }
-            }
-          }
+          // Dec 23: the same mapping as the live capture (lib/ai/eval-capture.ts). The weekly run
+          // now only fills gaps the live capture missed, and saves them approved.
+          const candidates = events
+            .map((ev) => evalCaseFromFeedback({ ...ev, learnable: ev.learnable ?? null } as FeedbackForCapture))
+            .filter((c): c is CapturedCase => Boolean(c));
 
           candidates.sort((a, b) => a.priority - b.priority);
           const batch = candidates.slice(0, MAX_HARVEST_PER_WEEK);
           for (const c of batch) {
-            const inserted = await tx
-              .insert(evalCases)
-              .values({
-                householdId,
-                userId: data.userId ?? userId,
-                job: c.job,
-                sourceOutputId: c.outputId,
-                sourceEventId: c.eventId,
-                sourceKind: c.sourceKind,
-                status: 'proposed',
-                isHoldout: false,
-                priority: c.priority,
-                sliceTags: c.sliceTags,
-                inputSnapshot: c.inputSnapshot,
-                goldLabel: c.goldLabel,
-                notes: c.notes,
-              })
-              .onConflictDoNothing()
-              .returning({ id: evalCases.id });
-            if (inserted.length) totalProposed += 1;
+            if (await insertCapturedCase(tx, householdId, data.userId ?? userId, c)) totalProposed += 1;
           }
         });
       }
@@ -412,6 +284,8 @@ export const evalRunJob = inngest.createFunction(
         const conds = [
           eq(evalCases.householdId, data.householdId),
           eq(evalCases.status, 'approved'),
+          // Kept try-ons are reference images for later re-render evals; the runner only judges stored images.
+          sql`${evalCases.sourceKind} <> 'tryon_kept'`,
         ];
         if (data.job) conds.push(eq(evalCases.job, data.job));
         if (data.includeHoldout === false) conds.push(eq(evalCases.isHoldout, false));
@@ -521,7 +395,8 @@ export const evalRunJob = inngest.createFunction(
             const rejectedIds = new Set(
               ((snap.aiValue as { items?: { itemId: string }[] } | undefined)?.items ?? []).map((e) => e.itemId),
             );
-            const rejectedSig = [...rejectedIds].sort().join('|');
+            // Only a hidden look must not come back; a kept or edited one may.
+            const rejectedSig = gold.outcome === 'rejected' ? [...rejectedIds].sort().join('|') : '';
             const p = buildOutfitPromptByVersion(promptVersion, {
               guardItems,
               shortNameById: new Map(guardItems.map((i) => [i.id, i.name ?? i.id])),
@@ -582,7 +457,9 @@ export const evalRunJob = inngest.createFunction(
             if (!asset || asset.storageUrl.startsWith('http')) throw new Error('Try-on asset not found in R2');
             const obj = await getObjectBuffer(asset.storageUrl);
             const tags = (Array.isArray(gold.tags) ? gold.tags : []) as string[];
-            const note = String(gold.note ?? '');
+            const wearGold = (Array.isArray(gold.wear) ? gold.wear : []) as string[];
+            // tryon_wear_pick: the "issue" is how it should be worn, so the judge checks every line.
+            const note = wearGold.length ? `It must be worn exactly like this: ${wearGold.join(' ')}` : String(gold.note ?? '');
             const jRes = await fetch(
               `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
               {

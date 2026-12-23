@@ -28,6 +28,7 @@ import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
 import { isMetaImageModel } from '@/lib/ai/meta';
 import { notedTryonAttempts, tryonHistoryBlock } from '@/lib/ai/tryon-history';
+import { captureWearPicks } from '@/lib/ai/eval-capture-db';
 import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
   getTryonGradeModels,
@@ -3127,6 +3128,7 @@ export const generateTryonJob = inngest.createFunction(
               sortOrder: spec.sortOrder,
               fixNote: trigger === 'fix' ? fixNote : null,
               fixTags: trigger === 'fix' ? fixTags : [],
+              wear: specWear,
             },
           });
 
@@ -3157,7 +3159,15 @@ export const generateTryonJob = inngest.createFunction(
           return true;
         });
         if(!published)return {skipped:'Task cancelled or superseded'};
-        for(const output of outputs)await recordAiOutput(output);
+        const recorded:{outputId:string;outfitId:string;aiValue:unknown;layer:string|null;wear:string[]}[]=[];
+        for(const output of outputs){
+          const id=await recordAiOutput(output);
+          if(id)recorded.push({outputId:id,outfitId,aiValue:output.aiValue,layer:output.layer??null,wear:((output.aiValue as {wear?:string[]}|undefined)?.wear)??[]});
+        }
+        // Dec 23 (capture): the "How it's worn" picks he made for these photos become eval cases now.
+        if(requestedWear&&hasWearChoice(requestedWear)){
+          for(const r of recorded)await captureWearPicks(householdId,userId,[r],r.wear);
+        }
         return { mediaAssetId: primaryAsset.id, layers: generatedAssets.map((a) => a.layerLabel) };
       });
 
