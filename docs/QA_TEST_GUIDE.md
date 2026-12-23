@@ -33,7 +33,7 @@ It was written from the code on `main` at commit `fc03dad`, after the redesign w
   - [T16 Questions on items](#t16-questions-on-items)
   - [T17 Settings](#t17-settings)
   - [T18 Adaptive taste](#t18-adaptive-taste)
-  - [T19 Waiting experience](#t19-waiting-experience)
+  - [T19 Waiting experience (removed Dec 23)](#t19-waiting-experience-removed-dec-23)
   - [T20 Admin, evals, metrics and health](#t20-admin-evals-metrics-and-health)
   - [T21 Model comparison and blind grading](#t21-model-comparison-and-blind-grading)
   - [T22 Data integrity and cascades](#t22-data-integrity-and-cascades)
@@ -252,7 +252,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T02-E03** Name of 80 characters is accepted; 81 is refused by the API with 400.
 - **T02-E04** Archive the last active profile: the Archive button is not shown when only one profile is active. Via API `PATCH /api/users/<id> {"isActive":false}` returns 400 "Keep at least one active family profile."
 - **T02-E05** Browser remembers an archived profile (archive it in another tab, then reload this one): the app loads the first active profile instead and does not error.
-- **T02-E06** Switch profile while a Generate run is in progress on the first profile: no toast or waiting screen from the first profile appears on the second.
+- **T02-E06** Switch profile while a Generate run is in progress on the first profile: no toast or placeholder tiles from the first profile appear on the second.
 - **T02-E07** Emoji and non-Latin names (`QA 🧪`, `QA Ünïcode`) display correctly in People, Settings and the avatar letter.
 
 ---
@@ -638,7 +638,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Expect: Full page "Generate" with Occasion (chips), Weather (Hot, Cold, Both), Build around ("Any item", Optional), "How many" slider 1–5 (default 2), "Try on each outfit" switch (on by default, "1¢ a photo, 2 with a warm layer") and Note. The bottom button reads "Generate · N¢" with the try-on cost, or just "Generate" with try-ons off. It stays disabled until at least one occasion and one allowed weather are picked. The name "Generate outfits" appears nowhere.
 - **T11-02 · C · $ · UI** Generate 2 looks, no anchor, try-ons off.
   Steps: Occasion `QA Outings`, Weather Hot, count 2, Try on each outfit off. Generate.
-  Expect: The waiting screen opens (T19). Loom tiles show on the grid. When done: "Your outfits are ready" with View if you left the waiting screen. 2 new looks at the top, each a full valid outfit for hot weather: one top and one bottom (or a set or one-piece), shoes, no warm layer.
+  Expect: Outfits opens at the top with 2 lit placeholder tiles (no waiting screen). When done, the tiles become 2 new looks at the top, each a full valid outfit for hot weather: one top and one bottom (or a set or one-piece), shoes, no warm layer.
 - **T11-03 · C · $ · UI** Build around an item.
   Steps: Build around `QA Dark Jeans`, count 3.
   Expect: Every new look contains the jeans.
@@ -650,13 +650,13 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Expect: Looks split across hot and cold.
 - **T11-06 · C · $ · UI** Several occasions.
   Steps: Pick 2 occasions, count 4.
-  Expect: Looks are spread across both occasions (separate background runs, one waiting screen).
+  Expect: Looks are spread across both occasions (separate background runs, lit placeholder tiles on Outfits).
 - **T11-07 · C · $ · UI** Fewer looks than asked.
   Steps: Lower the profile repeat cap to 1 and ask for 5.
   Expect: A message such as "Made 2 of 5. Your repeat limits stopped the rest." If none fit: "No new outfits made. Your repeat limits were reached."
 - **T11-08 · C · $ · UI** Generate from an item.
   Steps: Open an owned item > the Generate tile in "Outfits with this item".
-  Expect: Generate opens with that item picked. No full waiting screen; pending sketches appear in "Outfits with this item"; the button shows "Generating…" until done; new looks are marked New.
+  Expect: Generate opens with that item picked. After Generate, Outfits opens at the top with lit placeholder tiles, the same as T11-02; new looks are marked New.
 - **T11-09 · C · $$ · UI** Auto try-ons.
   Steps: Generate 2 with Try on each outfit on. Check the button showed 2¢ for two hot looks (4¢ for two cold looks with a warm layer).
   Expect: After the looks are made, one try-on task starts per new, visible, unkept look (T12).
@@ -950,35 +950,13 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ---
 
-### T19 Waiting experience
+### T19 Waiting experience (removed Dec 23)
 
-**Scope.** The screen shown while Generate runs: modes (passive animation, style snack, guess the pairing, "Which feels more like you?"), leaving and coming back, results view, the taste choice it saves.
+**Scope.** There is no waiting screen any more (his Dec 23 pick). Every AI job shows lit placeholder tiles on the page where its results land: Generate on Outfits (with or without an item), Add on Wardrobe or Shop, try-ons on the outfit. See T11-02, T11-08 and T29-T30.
 
-**Preconditions.** QA profile with 6+ owned items with photos and colors.
-
-**Scenarios**
-
-- **T19-01 · R · $ · UI** Waiting screen opens on Generate (no anchor).
-  Expect: Full-screen view with a Continue browsing button. When the run ends it shows the results, with Continue.
-- **T19-02 · R · $ · UI** Leave and return.
-  Steps: Continue browsing while it runs.
-  Expect: Grid shows loom tiles. When done: "Your outfits are ready" with View, which reopens the results.
-- **T19-03 · C · $0 · UI** "Which feels more like you?"
-  Steps: Run Generate until this mode appears (it rotates), pick one item.
-  Expect: A soft color preference is saved for that category (`POST /api/taste-choice` returns `recorded:true`). It does not appear again for 24 hours.
-- **T19-04 · R · $0 · UI** Style snack and Guess the pairing show items from the wardrobe and a tip; tapping does not change any data.
-- **T19-05 · R · $0 · UI** Results.
-  Expect: Seen events are recorded for looks shown on the results view.
-
-**Edge cases**
-
-- **T19-E01** Ignore the offer three times in a row: the next waits are mostly passive.
-- **T19-E02** Taste choice with two items of the same color family or different categories: not offered. API → 400 "These items are no longer available for this choice."
-- **T19-E03** Second taste choice for the same category: `recorded:false`, no new rule.
-- **T19-E04** Run fails while on the waiting screen: the screen ends cleanly and the failure toast shows.
-- **T19-E05** Profile with no photos: passive animation only; no broken images.
-
----
+- **T19-01 · R · $ · UI** No waiting screen.
+  Steps: Generate with no item, then Generate from an item.
+  Expect: Neither opens a full-screen view. Both land on Outfits at the top with lit placeholder tiles, which turn into the new looks.
 
 ### T20 Admin, evals, metrics and health
 
