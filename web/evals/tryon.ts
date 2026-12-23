@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { toGeminiSchema, costUsd, type GeminiUsage } from '../src/lib/ai/gemini.ts';
 import { wearBlock } from '../src/lib/ai/prompt-registry.ts';
+import { notedTryonAttempts, tryonHistoryBlock } from '../src/lib/ai/tryon-history.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, 'fixtures', 'tryon');
@@ -22,7 +23,9 @@ export const IMAGE_PRICES: Record<string, Record<string, number>> = {
   'gemini-3-pro-image': { '1K': 0.134, '2K': 0.134 },
 };
 
-interface Spec { persons: Record<string, string>; garments: Record<string, string>; cases: { id: string; person: string; garments: string[]; focus: string; /** How it's worn, written as the app writes it (lib/wear.ts wearLines). */ wear?: string[] }[] }
+interface Spec { persons: Record<string, string>; garments: Record<string, string>; cases: { id: string; person: string; garments: string[]; focus: string; /** How it's worn, written as the app writes it (lib/wear.ts wearLines). */ wear?: string[];
+  /** tryon-v2.4: earlier noted attempts on the outfit (oldest first) and the current redo's note. */
+  history?: { note?: string; tags?: string[]; wear?: string[] }[]; fixNote?: string }[] }
 export const spec = (): Spec => JSON.parse(readFileSync(join(root, 'cases.json'), 'utf8'));
 
 type Part = { text?: string; inlineData?: { mimeType?: string; data?: string } };
@@ -80,9 +83,20 @@ const JudgeSchema = z.object({
   extraOrMissing: z.array(z.string()).describe('garments added that were not asked for, or asked-for garments that are missing'),
   layeringCorrect: z.boolean().describe('outer layers are worn over inner layers sensibly'),
   wearFollowed: z.boolean().describe('true if no "how it is worn" lines were given, or the render follows every one (pose, open or buttoned, sleeves, tuck, hem)'),
+  notesFollowed: z.boolean().describe('true if no notes were given, or the render follows the current note and every earlier note that a newer note does not override'),
   realism: z.number().int().min(1).max(5),
 });
 export type TryonJudgment = z.infer<typeof JudgeSchema>;
+
+/** The same EARLIER ATTEMPTS block the app sends (lib/ai/tryon-history.ts). */
+function historyText(c: Spec['cases'][number], pieces: string[]): string {
+  if (!c.history?.length) return '';
+  const t0 = Date.UTC(2026, 0, 1);
+  return tryonHistoryBlock(notedTryonAttempts(c.history.map((h, i) => ({
+    createdAt: new Date(t0 + i * 3_600_000),
+    inputSnapshot: { fixNote: h.note ?? '', fixTags: h.tags ?? [], wear: h.wear ?? [], pieces: pieces.map((name) => ({ name })) },
+  })), 3));
+}
 
 export async function runTryonCase(caseId: string, renderModel: string, judgeModel: string, outDir: string, size = '1K') {
   const s = spec();
@@ -94,7 +108,8 @@ export async function runTryonCase(caseId: string, renderModel: string, judgeMod
   // Mirrors the shipped try-on prompt (one person reference here instead of three).
   const prompt = 'Generate a natural, realistic full-body editorial photograph of the exact person shown in the first reference photo wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n' +
     garments.map((g) => `- ${g.id.replace(/-/g, ' ')}`).join('\n') +
-    wearBlock(c.wear?.join('\n'));
+    wearBlock(c.wear?.join('\n')) + historyText(c, garments.map((g) => g.id.replace(/-/g, ' '))) +
+    (c.fixNote ? `\n\nFIX INSTRUCTIONS (the person's note on the previous attempt):\nUser note: ${c.fixNote}\n` : '');
   const t0 = Date.now();
   const r = await call(renderModel, [{ text: prompt }, img(person), ...garments.map((g) => img(g.file))], { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4', imageSize: size } });
   const out = firstImage(r);
@@ -109,6 +124,7 @@ export async function runTryonCase(caseId: string, renderModel: string, judgeMod
       'Image 1 is the try-on render. Image 2 is the person reference.',
       `Images 3 onward are the garment references, in this order: ${garments.map((g, i) => `${i + 3} = ${g.id}`).join(', ')}.`,
       'For each garment, compare the render with its reference: colour and shade, pattern/print/motif/texture (size, spacing, placement), and cut (sleeve length, collar, buttons, closures, length). A wrong shade, a missing or moved motif, different stripe width or wrong sleeve length lowers the score.',
+      ...(c.history?.length || c.fixNote ? [`The person left these notes on earlier attempts, oldest first (newest wins on conflict):\n${[...(c.history ?? []).map((h) => [h.tags?.join(', '), h.note].filter(Boolean).join(': ')), ...(c.fixNote ? [c.fixNote] : [])].map((n) => `- ${n}`).join('\n')}\nSet notesFollowed true only if the render follows every note that a newer one does not override.`] : []),
       ...(c.wear?.length ? [`The app asked for it to be worn like this:\n${c.wear.join('\n')}\nSet wearFollowed true only if the render follows every line.`] : []),
       'Then judge whether the render shows the same person as the person reference (samePerson: yes/no, true only if face, hair, skin tone, and age clearly match Image 2 and were NOT copied from a garment photo), score sameIdentity 1-5, and list any garment that is missing or added.',
     ].join('\n') },
@@ -120,7 +136,7 @@ export async function runTryonCase(caseId: string, renderModel: string, judgeMod
   return {
     id: caseId, ok: true as const, focus: c.focus, person: c.person, image: outPath, renderMs,
     garmentFidelity: Math.round(fidelity * 100) / 100,
-    pass: fidelity >= 4 && judged.samePerson && judged.sameIdentity >= 4 && judged.extraOrMissing.length === 0 && judged.layeringCorrect && judged.wearFollowed,
+    pass: fidelity >= 4 && judged.samePerson && judged.sameIdentity >= 4 && judged.extraOrMissing.length === 0 && judged.layeringCorrect && judged.wearFollowed && judged.notesFollowed,
     judged,
     renderCostUsd: IMAGE_PRICES[renderModel]?.[size] ?? 0.07,
     judgeCostUsd: costUsd(judgeModel, usageOf(j.usageMetadata)),

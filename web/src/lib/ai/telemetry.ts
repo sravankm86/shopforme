@@ -7,6 +7,8 @@ import type { GeminiUsage } from './gemini';
 import type { LinkVerdict } from './links';
 import { buildSliceTags } from './slices';
 import { pickRolloutVariant } from './eval-loop';
+import { CAPTURE_EVENTS } from './eval-capture';
+import { captureFeedbackEvent } from './eval-capture-db';
 
 export interface TelemetryFailureStats {
   recordAiRunFailures: number;
@@ -354,13 +356,21 @@ export async function recordFeedbackEvent(input: {
       surface: input.surface ?? 'pwa',
       ...(input.learnable !== undefined ? { learnable: input.learnable } : {}),
     };
-    await withTenantContext(input.householdId, input.userId, async (tx) => {
+    const eventId = await withTenantContext(input.householdId, input.userId, async (tx) => {
       if (input.event === 'seen') {
         await tx.insert(feedbackEvents).values(values).onConflictDoNothing();
-      } else {
-        await tx.insert(feedbackEvents).values(values);
+        return null;
       }
+      const [row] = await tx.insert(feedbackEvents).values(values).returning({ id: feedbackEvents.id });
+      return row?.id ?? null;
     });
+    // Dec 23 (capture): feedback that carries a label becomes an approved eval case right away.
+    // Its own transaction, so a failed capture never loses the feedback.
+    if (eventId && (CAPTURE_EVENTS as readonly string[]).includes(input.event)) {
+      await withTenantContext(input.householdId, input.userId, (tx) =>
+        captureFeedbackEvent(tx, input.householdId, input.userId, eventId),
+      ).catch((err) => countTelemetryFailure('recordFeedbackEvent', err));
+    }
     return true;
   } catch (err) {
     countTelemetryFailure('recordFeedbackEvent', err);

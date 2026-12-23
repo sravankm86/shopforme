@@ -10,6 +10,7 @@ import { getDb, withTenantContext } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
   activityLog,
+  aiRuns,
   itemOwners,
   itemScenarios,
   items,
@@ -26,6 +27,8 @@ import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
 import { isMetaImageModel } from '@/lib/ai/meta';
+import { notedTryonAttempts, tryonHistoryBlock } from '@/lib/ai/tryon-history';
+import { captureWearPicks } from '@/lib/ai/eval-capture-db';
 import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
   getTryonGradeModels,
@@ -2426,6 +2429,14 @@ export const generateTryonJob = inngest.createFunction(
         const wearItems:WearItem[]=pieceRows.map(p=>({id:p.id,name:p.name,shortName:p.shortName,category:p.category,layer:p.layer,wearTraits:(p.styleTags??null) as WearItem['wearTraits']}));
         const wear=sanitizeWear(wearChoice,wearItems);
         const chosenFront=hasWearChoice(wear)?layerFront(wearItems,wear):null;
+        // Dec 23 (tryon-v2.4): the person's notes from the last 3 noted attempts on this outfit.
+        const pastRuns=await db.select({createdAt:aiRuns.createdAt,inputSnapshot:aiRuns.inputSnapshot}).from(aiRuns).where(and(
+          eq(aiRuns.householdId,householdId),eq(aiRuns.userId,userId),eq(aiRuns.job,'generate_tryon'),
+          sql`${aiRuns.inputSnapshot}->>'outfitId' = ${outfitId}`,
+          sql`(coalesce(${aiRuns.inputSnapshot}->>'fixNote','') <> '' or jsonb_array_length(coalesce(${aiRuns.inputSnapshot}->'fixTags','[]'::jsonb)) > 0)`,
+        )).orderBy(desc(aiRuns.createdAt)).limit(12);
+        const pastAttempts=notedTryonAttempts(pastRuns,3);
+        const tryonHistory=tryonHistoryBlock(pastAttempts);
 
         const [scRow] = await db
           .select({ name: scenarios.name })
@@ -2837,6 +2848,7 @@ export const generateTryonJob = inngest.createFunction(
             layerNote,
             stylingDirection: outfit.notes || null,
             wearDirection: specWear.length?specWear.join('\n'):null,
+            history: tryonHistory||null,
             fixInstruction,
             refImages: refInlineParts,
             garments: garmentInputs,
@@ -2856,6 +2868,7 @@ export const generateTryonJob = inngest.createFunction(
             parentMediaAssetId: previous?.id??null,
             wear: specWear,
             redoLayers: partial?renderSpecs.map(r=>r.layerLabel):null,
+            historyNotes: pastAttempts.map(a=>({at:a.at.toISOString(),note:a.note,tags:a.tags})),
           };
 
           // Dec 21: try-on runs on Muse Image 2 (Meta) by default after Sravan's blind tests.
@@ -2876,6 +2889,7 @@ export const generateTryonJob = inngest.createFunction(
               layerNote,
               stylingDirection: outfit.notes || null,
               wearDirection: specWear.length?specWear.join('\n'):null,
+              history: tryonHistory||null,
               fixInstruction,
               refImages: refInlineParts,
               garments: garmentInputs,
@@ -2883,7 +2897,7 @@ export const generateTryonJob = inngest.createFunction(
             });
             const firstText =
               metaTryon.parts.find((p): p is { text: string } => 'text' in p && typeof p.text === 'string')?.text ?? '';
-            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0)].filter(Boolean).join('\n\n');
+            const flatPrompt = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0, { wear: specWear.length > 0, history: !!tryonHistory })].filter(Boolean).join('\n\n');
             const orderedImages = [
               ...refInlineParts.map((r, idx) => ({
                 role: 'reference' as const,
@@ -3114,6 +3128,7 @@ export const generateTryonJob = inngest.createFunction(
               sortOrder: spec.sortOrder,
               fixNote: trigger === 'fix' ? fixNote : null,
               fixTags: trigger === 'fix' ? fixTags : [],
+              wear: specWear,
             },
           });
 
@@ -3144,7 +3159,15 @@ export const generateTryonJob = inngest.createFunction(
           return true;
         });
         if(!published)return {skipped:'Task cancelled or superseded'};
-        for(const output of outputs)await recordAiOutput(output);
+        const recorded:{outputId:string;outfitId:string;aiValue:unknown;layer:string|null;wear:string[]}[]=[];
+        for(const output of outputs){
+          const id=await recordAiOutput(output);
+          if(id)recorded.push({outputId:id,outfitId,aiValue:output.aiValue,layer:output.layer??null,wear:((output.aiValue as {wear?:string[]}|undefined)?.wear)??[]});
+        }
+        // Dec 23 (capture): the "How it's worn" picks he made for these photos become eval cases now.
+        if(requestedWear&&hasWearChoice(requestedWear)){
+          for(const r of recorded)await captureWearPicks(householdId,userId,[r],r.wear);
+        }
         return { mediaAssetId: primaryAsset.id, layers: generatedAssets.map((a) => a.layerLabel) };
       });
 
