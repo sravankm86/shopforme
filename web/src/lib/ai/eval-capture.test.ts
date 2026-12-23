@@ -56,3 +56,51 @@ test('wear picks and kept try-ons', () => {
   assert.equal(k.sourceKind, 'tryon_kept');
   assert.equal(k.goldLabel.grade, 'pass');
 });
+
+import { caseFacets, judgeNewCase, noteWords, SCENARIO_CAP, type ExistingCase } from './eval-capture.ts';
+import { wearFacets } from '../wear.ts';
+
+const wearCase = (id: string, facets: string[]): ExistingCase => ({
+  id, sourceKind: 'tryon_wear_pick', sliceTags: {}, goldLabel: { wear: ['x'] }, inputSnapshot: { aiValue: { wearFacets: facets } },
+});
+
+test('wear picks: a 4th "Shirts untucked" is redundant, a new item type or choice is kept', () => {
+  const have = [1, 2, 3].map((i) => wearCase(`w${i}`, ['Shirts|Tuck=Untucked']));
+  assert.equal(SCENARIO_CAP, 3);
+  assert.equal(judgeNewCase(wearCase('n', ['Shirts|Tuck=Untucked']), have).keep, false);
+  assert.equal(judgeNewCase(wearCase('n', ['T-shirts|Tuck=Untucked']), have).keep, true);
+  assert.equal(judgeNewCase(wearCase('n', ['Shirts|Tuck=Untucked', 'Shirts|Sleeves=Rolled']), have).keep, true);
+});
+
+test('wearFacets names item type, choice and pose', () => {
+  const items = [{ id: 'a', name: 'Oxford', category: 'Shirts', layer: 'Base', wearTraits: { sleeves: 'long', closure: 'buttons', hem: 'none' } as const }];
+  const f = wearFacets(items, { pose: { Arms: 'Relaxed' }, items: { a: { Sleeves: 'Rolled' } } }, true);
+  assert.ok(f.includes('pose=Relaxed'));
+  assert.ok(f.some((x) => x.startsWith('Shirts|Sleeves=')));
+});
+
+test('redo notes: same meaning counts as a repeat, a new complaint is kept', () => {
+  const fix = (id: string, note: string, tags: string[] = []): ExistingCase => ({
+    id, sourceKind: 'tryon_fix_fail', sliceTags: {}, goldLabel: { grade: 'fail', tags, note }, inputSnapshot: {},
+  });
+  assert.deepEqual(noteWords("Don't tuck the front, leave the hem out"), noteWords('leave the hem out, do not tuck the front'));
+  const have = [fix('a', 'face the camera'), fix('b', 'face the camera please'), fix('c', 'faces the camera')];
+  assert.equal(judgeNewCase(fix('n', 'face the camera'), have).keep, false);
+  assert.equal(judgeNewCase(fix('n', 'shorts should end above the knee'), have).keep, true);
+  assert.equal(judgeNewCase(fix('n', 'face the camera', ['person changed']), have).keep, true);
+});
+
+test('looks: a near copy is skipped, a change of mind retires the older case', () => {
+  const look = (id: string, kind: string, items: string[], over: Record<string, unknown> = {}): ExistingCase => ({
+    id, sourceKind: kind, sliceTags: { occasion: 'Casual' }, goldLabel: { outcome: kind === 'look_kept' ? 'kept' : 'rejected', reasons: [], ...over },
+    inputSnapshot: { aiValue: { items: items.map((itemId) => ({ itemId })) } },
+  });
+  const have = [look('k1', 'look_kept', ['a', 'b', 'c', 'd'])];
+  assert.equal(judgeNewCase(look('n', 'look_kept', ['a', 'b', 'c', 'd']), have).keep, false);
+  assert.equal(judgeNewCase(look('n', 'look_kept', ['a', 'x', 'y', 'z']), have).keep, true);
+  const flip = judgeNewCase(look('n', 'look_rejected', ['a', 'b', 'c', 'd'], { reasons: ['Too plain'] }), have);
+  assert.deepEqual(flip, { keep: true, retireIds: ['k1'], why: 'new scenario reason:casual|too plain' });
+  const reasons = [1, 2, 3].map((i) => look(`r${i}`, 'look_rejected', [`p${i}`, `q${i}`], { reasons: ['Too dressy'] }));
+  assert.equal(judgeNewCase(look('n', 'look_rejected', ['m', 'n'], { reasons: ['Too dressy'] }), reasons).keep, false);
+  assert.ok(caseFacets(reasons[0]).includes('reason:casual|too dressy'));
+});
