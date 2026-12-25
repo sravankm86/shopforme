@@ -164,3 +164,25 @@ export function wearFacets(items: WearItem[], choice: WearChoice | null | undefi
   }
   return [...out].sort();
 }
+
+/** Dec 25 (Add outfits): words like "shirt untucked, cardigan open" set how a kind is worn.
+ *  Shirts covers shirts and sweaters worn as the top, Layers covers warm layers and dress jackets,
+ *  Pants covers bottoms. Only values that item offers survive sanitizeWear. */
+export type WearKind = 'Shirts' | 'Layers' | 'Pants';
+export type WearKinds = Partial<Record<WearKind, Partial<Record<WearGroup['key'], string>>>>;
+export function wearKindOf(item: Pick<WearItem, 'category' | 'layer'>): WearKind | null {
+  if (isLayer(item.layer)) return 'Layers';
+  if (item.category === 'Shirts' || item.category === 'Sweaters') return 'Shirts';
+  if (item.category === 'Pants' || item.category === 'Shorts') return 'Pants';
+  return null;
+}
+export function wearFromKinds(items: WearItem[], kinds: WearKinds | null | undefined): WearChoice {
+  if (!kinds) return {};
+  const raw: WearChoice = { items: {} };
+  for (const it of items) {
+    const k = wearKindOf(it);
+    const pick = k ? kinds[k] : undefined;
+    if (pick && Object.keys(pick).length) raw.items![it.id] = { ...pick };
+  }
+  return sanitizeWear(raw, items);
+}

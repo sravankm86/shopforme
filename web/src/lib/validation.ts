@@ -24,10 +24,11 @@ export interface GuardItem {
 /** Explicit build-around selection overrides only the anchor's occasion preference for this run.
  * Do not modify saved tags or relax weather, availability, caps or other items' preferences.
  */
-export function withExplicitAnchorOccasion(items: GuardItem[], anchorId?: string | null, scenarioId?: string | null): GuardItem[] {
-  if (!anchorId || !scenarioId) return items;
+export function withExplicitAnchorOccasion(items: GuardItem[], anchorId?: string | null | string[], scenarioId?: string | null): GuardItem[] {
+  const ids = new Set((Array.isArray(anchorId) ? anchorId : [anchorId]).filter((x): x is string => !!x));
+  if (!ids.size || !scenarioId) return items;
   return items.map((item) =>
-    item.id === anchorId && item.scenarioIds.length && !item.scenarioIds.includes(scenarioId)
+    ids.has(item.id) && item.scenarioIds.length && !item.scenarioIds.includes(scenarioId)
       ? { ...item, scenarioIds: [...item.scenarioIds, scenarioId] }
       : item,
   );
@@ -192,6 +193,8 @@ export function preflightCandidates(
   candidates: GuardOutfit[],
   caps: RepeatCapConfig,
   blankExceptions: Set<string> = new Set(),
+  // Dec 25 (Add outfits): the person set Shoes to None, so a look without shoes is what they asked for.
+  opts: { allowNoShoes?: boolean } = {},
 ) {
   const itemById = new Map(allItems.map((i) => [i.id, i]));
   const exempt = new Set(caps.exemptCategories.map((c) => c.toLowerCase()));
@@ -266,7 +269,7 @@ export function preflightCandidates(
 
     if (!isTentative) {
       if (!hasBase) reasons.push('missing_base');
-      if (cand.scenarioSlug !== 'home' && !hasShoes) reasons.push('missing_shoes');
+      if (cand.scenarioSlug !== 'home' && !hasShoes && !opts.allowNoShoes) reasons.push('missing_shoes');
     }
     if (baseModes.size > 1) reasons.push('weather_conflict:Hot+Cold');
 
@@ -302,4 +305,16 @@ export function preflightCandidates(
   });
 
   return { ok: rejected.length === 0, accepted, rejected };
+}
+
+/** Dec 25 (Add outfits): a candidate keeps every item the person picked and none of the kinds they set to None. */
+export function candidateFitsPicks(
+  items: { itemId: string }[],
+  requiredIds: string[],
+  skippedKinds: Set<string>,
+  kindOf: (itemId: string) => string | undefined,
+): boolean {
+  if (!requiredIds.every((id) => items.some((e) => e.itemId === id))) return false;
+  if (skippedKinds.size && items.some((e) => !requiredIds.includes(e.itemId) && skippedKinds.has(kindOf(e.itemId) ?? ''))) return false;
+  return true;
 }

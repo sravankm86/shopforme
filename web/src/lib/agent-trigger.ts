@@ -25,6 +25,10 @@ export const TriggerSchema = z.object({
   // Generate outfits (build_outfits) inputs
   weather: z.enum(['Hot', 'Cold']).optional(),
   anchorItemId: z.string().uuid().optional(),
+  // Dec 25 (Add outfits): items every outfit keeps, kinds to leave out, and how kinds are worn (from the words box).
+  keepItemIds: z.array(z.string().uuid()).max(6).optional(),
+  skipKinds: z.array(z.enum(['warm', 'shoes', 'accessory'])).max(3).optional(),
+  wearKinds: z.record(z.enum(['Shirts', 'Layers', 'Pants']), z.record(z.enum(['Front', 'Sleeves', 'Hem', 'Tuck']), z.string().max(40))).optional(),
   autoTryon: z.boolean().optional(),
   batchId: z.string().uuid().optional(),
   count: z.union([z.number().int().min(1).max(5), z.literal(10)]).optional(),
@@ -88,6 +92,9 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
   if (data.job === 'build_outfits') {
     if (data.weather !== undefined) payload.weather = data.weather;
     if (data.anchorItemId !== undefined) payload.anchorItemId = data.anchorItemId;
+    if (data.keepItemIds?.length) payload.keepItemIds = [...new Set(data.keepItemIds)];
+    if (data.skipKinds?.length) payload.skipKinds = [...new Set(data.skipKinds)];
+    if (data.wearKinds && Object.keys(data.wearKinds).length) payload.wearKinds = data.wearKinds;
     if (data.count !== undefined) payload.count = data.count;
     if (data.note !== undefined) payload.note = data.note.trim();
   }
@@ -121,6 +128,9 @@ export function restoreTriggerFromPayload(
     brands: payload.brands ?? undefined,
     weather: payload.weather ?? undefined,
     anchorItemId: payload.anchorItemId ?? undefined,
+    keepItemIds: payload.keepItemIds ?? undefined,
+    skipKinds: payload.skipKinds ?? undefined,
+    wearKinds: payload.wearKinds ?? undefined,
     count: payload.count ?? undefined,
     autoTryon: payload.autoTryon ?? undefined,
     batchId: payload.batchId ?? undefined,
