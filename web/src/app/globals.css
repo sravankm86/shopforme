@@ -1074,3 +1074,44 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .xb .xt{font-size:14px}
 .stylist .xb small{color:var(--mute);font-size:12px;display:block}
 .stylist .bar0{position:relative;height:10px;border-radius:5px;background:var(--surf);overflow:hidden;margin:4px 0}
+
+/* Dec 25 new look (his ask: "fonts similar to Anthropic/Apple or Airbnb"; built Dec 25). Figtree for everything
+   (SIL Open Font License, served from /fonts), clean white paper, neutral greys, ink black for every main action,
+   the red kept for New and Keep only. Large bold titles; hairline outlines instead of grey fills on unselected chips. */
+@font-face{font-family:'Figtree';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/Figtree-Variable.woff2) format('woff2')}
+.stylist{--f:Figtree,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ --bg:light-dark(#e7e7e5,#050505);--paper:light-dark(#ffffff,#111111);--surf:light-dark(#f4f4f3,#1c1c1c);--surf2:light-dark(#ebebea,#262626);
+ --ink:light-dark(#111111,#f5f5f4);--mute:light-dark(#666666,#a1a1a1);--line:light-dark(#ececeb,#2a2a2a);--line2:light-dark(#dcdcda,#3a3a3a);
+ --photo:light-dark(#f4f4f3,#e9e9e7);--glass:light-dark(rgba(255,255,255,.86),rgba(17,17,17,.86));
+ --gut:20px;--gx:10px;--gy:16px;--rt:16px;-webkit-font-smoothing:antialiased}
+.stylist,.stylist button,.stylist input,.stylist textarea,.stylist select{font-family:var(--f)}
+.stylist .hd h2{font-weight:700;font-size:32px;letter-spacing:-.03em;line-height:1.05}
+.stylist .sech b,.stylist .secb b{font-weight:700;font-size:19px;letter-spacing:-.02em}
+.stylist .sech .n,.stylist .secb .n{font-size:14px;font-weight:500}
+.stylist .fs .top h3{font-size:17px;font-weight:650;letter-spacing:-.01em}
+.stylist .sh h3{font-weight:700;letter-spacing:-.02em}
+.stylist .lbl,.stylist .fs .lbl{color:var(--ink);letter-spacing:-.005em}
+.stylist .chip{background:transparent;box-shadow:inset 0 0 0 1px var(--line2);font-weight:500;padding:0 14px}
+.stylist .chip.on{background:var(--ink);color:var(--paper);box-shadow:none}
+.stylist .chip.xs{padding:0 8px 0 11px}
+.stylist .chip.xs.gsave{padding:0 11px 0 9px}
+.stylist .srow{gap:6px}.stylist .srow .chip{padding:0 10px;gap:5px}
+.stylist .sbox{border-radius:999px;background:var(--surf);padding:0 14px}
+.stylist .tile,.stylist .rph .tile,.stylist .pc{border-radius:16px}
+.stylist .cap{font-size:13px;font-weight:500}
+.stylist .btn{height:52px;font-size:16px;font-weight:600}
+.stylist .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+.stylist .fs .ft .btn{height:52px}
+.stylist .fs .ft{border-top:0;box-shadow:0 -1px 0 var(--line);padding-left:20px;padding-right:20px}
+.stylist .sh{border-radius:28px 28px 0 0}
+.stylist .srw{font-size:16px;padding:15px 2px}
+.stylist .draft{border-radius:20px;padding:10px 10px 10px 16px}
+.stylist .tb{background:var(--glass);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
+.stylist .tb button{font-size:11px;font-weight:500}
+.stylist .tb button.on{font-weight:650}
+.stylist .toast{font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.stylist .cmp{border-radius:22px}
+.stylist .gtile.gph .gim{border-color:var(--line2)}
+.stylist .stp,.stylist .chip.xs.gsave{box-shadow:inset 0 0 0 1px var(--line2)}
+/* Dark mode: the switch knob stays visible on the light track. */
+.sw2:checked::after{background:var(--paper)}
