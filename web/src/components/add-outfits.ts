@@ -81,7 +81,7 @@ export function saveScenarioId(scenarios:ScenarioRecord[],occasionId:string,weat
  return fromItem??active[0]?.id;
 }
 
-export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number}
+export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number;toBuy?:boolean}
 const WORD_N:Record<string,number>={one:1,two:2,three:3,four:4,five:5};
 const OCC_HINTS:[RegExp,string[]][]=[[/\b(party|event|wedding|birthday|dinner|dressy)\b/,['events','event','dressy']],[/\b(home|indoors|lounge)\b/,['home']],[/\b(outing|park|play|errand|mall|weekend)\b/,['outings','outing','casual outing']]];
 const KIND_WORDS:[Slot,RegExp][]=[['Extras',/accessor|belt|hat|cap|socks?/],['Shoes',/shoe|sneaker|sandal|boot|loafer|wingtip/],['Layer',/layer|jacket|cardigan|vest|sweater|coat/],['Top',/\btop\b|shirt|tee|polo/],['Bottom',/bottom|pants|shorts|jeans|chinos|cords/]];
@@ -116,6 +116,8 @@ export function parseWords(text:string,scenarios:ScenarioRecord[],items:ItemReco
  const change=t.match(/\b(different|new|other|swap|change|another|find)\b(.*)$/);
  if(change)for(const [s,re] of KIND_WORDS)if(re.test(change[2])&&!res.pick.includes(s))res.pick.push(s);
  for(const m of t.matchAll(/\bno\s+(layers?|jackets?|shoes|accessor(?:y|ies)|belts?)\b/g)){const s:Slot=/layer|jacket/.test(m[1])?'Layer':/shoe/.test(m[1])?'Shoes':'Extras';if(!res.out.includes(s))res.out.push(s)}
+ // Words like "to buy" or "shop": if nothing he owns fits, suggest items to buy without asking.
+ if(/\b(to buy|buy|shop|store|new piece)\b/.test(t))res.toBuy=true;
  const nm=t.match(/\b([1-5]|one|two|three|four|five)\s*(outfits?|looks?|options?|ideas?)\b/);if(nm)res.count=Number(nm[1])||WORD_N[nm[1]];
  return res;
 }

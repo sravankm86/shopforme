@@ -22,8 +22,14 @@ export const lookVisible=(o:OutfitRecord)=>!o.isRejected&&!o.isRetired;
 export function ownedLook(o:OutfitRecord,items:Map<string,ItemRecord>){
   return lookVisible(o)&&!o.isBroken&&!o.isTentative&&o.items.length>0&&o.items.every(e=>items.get(e.itemId)?.stage==='owned'&&itemVisible(items.get(e.itemId)!));
 }
+/** Dec 24 (his words): "An outfit can contain to buy items or owned items." A to-buy look holds at least one item on Watching. */
+export function toBuyCount(o:OutfitRecord,items:Map<string,ItemRecord>){return o.items.filter(e=>items.get(e.itemId)?.stage==='watchlist').length}
+export function toBuyLook(o:OutfitRecord,items:Map<string,ItemRecord>){
+  return lookVisible(o)&&!o.isBroken&&o.items.length>0&&toBuyCount(o,items)>0&&o.items.every(e=>{const it=items.get(e.itemId);return !!it&&itemVisible(it)&&(it.stage==='owned'||it.stage==='watchlist')});
+}
 export function itemLooks(item:ItemRecord,looks:OutfitRecord[],items:Map<string,ItemRecord>){
-  return looks.filter(o=>lookVisible(o)&&!o.isBroken&&o.items.some(e=>e.itemId===item.id)&&(item.stage==='watchlist'?o.items.every(e=>e.itemId===item.id||(items.get(e.itemId)?.stage==='owned'&&itemVisible(items.get(e.itemId)!))):ownedLook(o,items)));
+  // Owned looks first, then looks with items to buy.
+  return looks.filter(o=>o.items.some(e=>e.itemId===item.id)&&(ownedLook(o,items)||toBuyLook(o,items))).sort((a,b)=>Number(toBuyLook(a,items))-Number(toBuyLook(b,items)));
 }
 export function matchText(text:string,query:string){return query.toLowerCase().trim().split(/\s+/).every(w=>text.toLowerCase().includes(w))}
 export function itemText(i:ItemRecord){return [i.name,i.shortName,i.brandName,i.color,i.category,i.notes].join(' ')}
@@ -116,6 +122,6 @@ export function ItemViewer({item,slides,onClose,actions,below}:{item:ItemRecord;
 }
 
 /** One caption under every tile: the name, then markers (New, Check, heart). Fixed height so rows never shift. */
-export function Caption({text,kept=false,fresh=false,check=false,meta}:{text:string;kept?:boolean;fresh?:boolean;check?:boolean;meta?:string}){
- return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
+export function Caption({text,kept=false,fresh=false,check=false,meta,toBuy=0}:{text:string;kept?:boolean;fresh?:boolean;check?:boolean;meta?:string;toBuy?:number}){
+ return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{toBuy>0&&<span className="nw tb" role="img" aria-label={'Has '+toBuy+' item'+(toBuy>1?'s':'')+' to buy'}><Icon name="tag" size={14}/></span>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
 }

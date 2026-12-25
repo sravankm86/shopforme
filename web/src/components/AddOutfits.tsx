@@ -5,7 +5,7 @@
  *  Save once every tile is set. Nothing is drawn over a photo; tap a tile to change it. */
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Icon,type IconName} from './StylistIcons';
-import {Chip,FieldMessage,Overlay,Photo,itemLabel,itemMedia,itemText,matchText,request,wardrobeVisible} from './StylistUI';
+import {Chip,FieldMessage,Overlay,Photo,Price,itemLabel,itemMedia,itemText,matchText,request,shopVisible,wardrobeVisible} from './StylistUI';
 import {groupOccasions} from './occasion-groups';
 import type {GenerationTarget,GenerationWeather} from './generation-plan';
 import type {ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
@@ -13,14 +13,16 @@ import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots
 import {wearFromKinds} from '../lib/wear';
 
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
-export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>};
+export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;suggestToBuy?:boolean};
 type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[]};
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
 
-export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string)=>Promise<unknown>|void}){
+export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
  const map=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items]);
  const owned=useMemo(()=>items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'),[items]);
+ // Dec 24 (his words): to-buy items join only when he adds them, from the To buy group on the Items page.
+ const toBuy=useMemo(()=>items.filter(shopVisible),[items]);
  const groups=useMemo(()=>groupOccasions(scenarios),[scenarios]);
  const [slots,setSlots]=useState<Slots>(()=>initialAnchor?setSlot(defaultSlots(),slotOf(initialAnchor),{m:'keep',id:initialAnchor.id}):defaultSlots());
  const touched=useRef(new Set<Slot>(initialAnchor?[slotOf(initialAnchor)]:[]));
@@ -91,10 +93,9 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
  };
 
  const kept=keptIds(slots).flatMap(id=>map.get(id)??[]);
- const watched=kept.find(i=>i.stage==='watchlist');
  const weather=allowedWeather(kept,wx);
- const anchor=watched??kept[0];
- const n=watched?2:count;
+ const anchor=kept[0];
+ const n=count;
  const targets=buildPlan(scenarios,outfits,occ,weather,n,anchor);
  const open=openSlots(slots).length;
  const looks=photos.filter(p=>p.status!=='failed');
@@ -110,8 +111,7 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
   try{
    if(open){
     if(!targets.length)throw new Error(!weather.length?'These items need different weather. Change Weather or an item.':'No occasion fits this weather. Change For or Weather.');
-    if(watched)await trigger('judge_watchlist',{itemId:watched.id,scenarioId:targets[0].scenarioId,autoTryon:tryon,batchId:crypto.randomUUID()},true);
-    else await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{})});
+    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(parsed?.toBuy?{suggestToBuy:true}:{})});
     onClose();
    }else{
     if(!canSave(slots))throw new Error('Pick a top and a bottom to save this outfit, or leave one to the stylist.');
@@ -120,7 +120,7 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
     const r=await request<{outfit:{id:string}}>('/api/outfits','POST',{userId:member.id,scenarioId,items:kept.map(i=>({itemId:i.id,role:i.layer==='Warm'?'warm':'base'}))});
     const id=r.outfit?.id;
     if(id&&tryon)await trigger('generate_tryon',{outfitId:id,wear:wearFromKinds(kept.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits})),wearKinds)},true);
-    if(id)await onSaved(id);
+    if(id)await onSaved(id,kept.some(i=>i.stage==='watchlist'));
     onClose();
    }
   }catch(e){setError(errorText(e))}finally{setBusy(false)}
@@ -145,13 +145,16 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
  if(view==='items'){
   const x=slots[tab];
   const pool=owned.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
-  const extra=initialAnchor&&initialAnchor.stage==='watchlist'&&slotOf(initialAnchor)===tab?[initialAnchor]:[];
+  const buy=toBuy.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
+  const cell=(i:ItemRecord)=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(i.stage==='watchlist'?', to buy':'')} onClick={()=>userSet(tab,{m:'keep',id:i.id})}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span>{i.stage==='watchlist'&&<span className="cap"><span className="wn"><Price item={i}/></span></span>}</div>;
   return <Overlay full title="Items" onClose={onClose} onBack={()=>setView('main')} footer={<button className="btn" onClick={()=>setView('main')}>Done</button>}>
    <div className="wrap" style={{margin:'2px 0 12px'}} role="tablist">{SLOTS.map(([k,l])=><Chip key={k} on={tab===k} onClick={()=>{setTab(k);setQuery('')}}>{slots[k].m==='keep'&&<Icon name="check" size={14} width={2}/>}{l}</Chip>)}</div>
    <div className="wrap" style={{marginBottom:12}}><Chip on={x.m==='pick'} onClick={()=>userSet(tab,{m:'pick'})}><Icon name="spark" size={16}/>Stylist picks</Chip>{OPTIONAL.has(tab)&&<Chip on={x.m==='out'} onClick={()=>userSet(tab,{m:'out'})}><Icon name="x" size={16}/>None</Chip>}</div>
-   {pool.length>8&&<input className="inp" style={{marginBottom:12}} placeholder="Search items" value={query} onChange={e=>setQuery(e.target.value)}/>}
-   <div className="g4">{[...extra,...pool].map(i=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(i.stage==='watchlist'?', to buy':'')} onClick={()=>userSet(tab,{m:'keep',id:i.id})}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span></div>)}</div>
-   {!pool.length&&!extra.length&&<FieldMessage>{query?'No items match.':'No '+(SLOTS.find(s=>s[0]===tab)?.[1]??'').toLowerCase()+' items yet. The stylist can still pick one when you add some.'}</FieldMessage>}
+   {pool.length+buy.length>8&&<input className="inp" style={{marginBottom:12}} placeholder="Search items" value={query} onChange={e=>setQuery(e.target.value)}/>}
+   {buy.length>0&&<div className="lbl" style={{marginTop:0}}>You own</div>}
+   <div className="g4">{pool.map(cell)}</div>
+   {!pool.length&&<FieldMessage>{query?'No items match.':'No '+(SLOTS.find(s=>s[0]===tab)?.[1]??'').toLowerCase()+' items yet.'}</FieldMessage>}
+   {buy.length>0&&<><div className="lbl">To buy</div><div className="g4">{buy.map(cell)}</div></>}
   </Overlay>;
  }
 
@@ -160,7 +163,7 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
   <Overlay full title="Add outfits" onClose={onClose}>
    <div className="gwrap lay-board">
     <div className="gstage">{blank?<SketchIntro/>:<div className="gboard">{lookTile}{SLOTS.map(([k,l])=>tile(k,l))}</div>}</div>
-    <div className="gctl"><div className="stp sm" role="group" aria-label="How many outfits to generate"><button onClick={()=>{setCountByUser(true);setCount(c=>Math.max(1,c-1))}} aria-label="Fewer" disabled={!!watched||count<=1}><Icon name="minus" size={16} width={2}/></button><b>{n}</b><button onClick={()=>{setCountByUser(true);setCount(c=>Math.min(5,c+1))}} aria-label="More" disabled={!!watched||count>=5}><Icon name="plus" size={16} width={2}/></button></div><span className="gctl-l">{n===1?'outfit':'outfits'}</span><label className="gtry">Try on<input type="checkbox" role="switch" className="sw2" checked={tryon} onChange={e=>setTryon(e.target.checked)} aria-label="Try on each outfit"/></label></div>
+    <div className="gctl"><div className="stp sm" role="group" aria-label="How many outfits to generate"><button onClick={()=>{setCountByUser(true);setCount(c=>Math.max(1,c-1))}} aria-label="Fewer" disabled={count<=1}><Icon name="minus" size={16} width={2}/></button><b>{n}</b><button onClick={()=>{setCountByUser(true);setCount(c=>Math.min(5,c+1))}} aria-label="More" disabled={count>=5}><Icon name="plus" size={16} width={2}/></button></div><span className="gctl-l">{n===1?'outfit':'outfits'}</span><label className="gtry">Try on<input type="checkbox" role="switch" className="sw2" checked={tryon} onChange={e=>setTryon(e.target.checked)} aria-label="Try on each outfit"/></label></div>
     {worn&&<div className="secs gline"><Icon name="spark" size={13}/><span>Worn: {worn}</span></div>}
     {ruleLine}
     {error&&<FieldMessage>{error}</FieldMessage>}

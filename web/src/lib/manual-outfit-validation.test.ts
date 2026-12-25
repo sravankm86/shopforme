@@ -41,7 +41,9 @@ test('occasion and weather mismatches produce soft warnings instead of blocking 
 
 test('manual outfit editor preserves confirmation, ownership-stage, rejection and layer hard gates', () => {
   assert.match(manualOutfitPieceIssue({ ...base, status: 'Unconfirmed' }, hot, 'base')!, /not confirmed/);
-  assert.match(manualOutfitPieceIssue({ ...base, stage: 'watchlist' }, hot, 'base')!, /not confirmed/);
+  assert.equal(manualOutfitPieceIssue({ ...base, stage: 'watchlist' }, hot, 'base'), null);
+  assert.match(manualOutfitPieceIssue({ ...base, stage: 'watchlist', decision: 'Passed' }, hot, 'base')!, /hidden/);
+  assert.match(manualOutfitPieceIssue({ ...base, stage: 'archived' }, hot, 'base')!, /not confirmed/);
   assert.match(manualOutfitPieceIssue({ ...base, isRejected: true }, hot, 'base')!, /rejected/);
   assert.match(manualOutfitPieceIssue({ ...base, layer: 'Warm' }, hot, 'base')!, /Move/);
   assert.match(manualOutfitPieceIssue(undefined, hot, 'base')!, /unavailable/);

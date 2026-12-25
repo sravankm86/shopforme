@@ -15,7 +15,7 @@ for (const extension of ['.tsx','.ts']) {
 }
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
-const {Action,Viewer,Chip,FilterChips,LookPhoto,ownedLook,itemLooks,wardrobeVisible,shopVisible,matchText}=require('./StylistUI.tsx');
+const {Action,Viewer,Chip,FilterChips,LookPhoto,ownedLook,itemLooks,toBuyLook,toBuyCount,Caption,wardrobeVisible,shopVisible,matchText}=require('./StylistUI.tsx');
 const {changedItemFields}=require('./StylistForms.tsx');
 const noop=()=>{};
 const asyncNoop=async()=>{};
@@ -32,15 +32,20 @@ test('one action pattern stays neutral except the kept heart',()=>{
  assert.match(render(Action,{icon:'pen',label:'Edit',disabled:true,onClick:noop}),/disabled/);
  assert.doesNotMatch(render(Action,{icon:'eyeoff',label:'Hide',onClick:noop}),/pri on/);
 });
-test('owned and watchlist outfits stay separate; hidden, archived and broken looks never browse',()=>{
+test('Dec 24: an item lists owned looks first, then looks with items to buy; hidden, archived and broken looks never browse',()=>{
  assert.equal(ownedLook(outfit,itemById),true);
  for(const patch of [{isRejected:true},{isRetired:true},{isBroken:true},{isTentative:true}])assert.equal(ownedLook({...outfit,...patch},itemById),false);
  const tentative={...outfit,id:'tent',isTentative:true,items:[...outfit.items,{itemId:pick.id,role:'base' as const}]};
- assert.deepEqual(itemLooks(shirt,[outfit,tentative],itemById).map((o:OutfitRecord)=>o.id),['look']);
+ assert.deepEqual(itemLooks(shirt,[tentative,outfit],itemById).map((o:OutfitRecord)=>o.id),['look','tent']);
+ assert.equal(toBuyLook(tentative,itemById),true);assert.equal(toBuyLook(outfit,itemById),false);assert.equal(toBuyCount(tentative,itemById),1);
  assert.deepEqual(itemLooks(pick,[outfit,tentative],itemById).map((o:OutfitRecord)=>o.id),['tent']);
  assert.equal(shopVisible({...pick,decision:'Passed'}),false);
  assert.equal(wardrobeVisible({...shirt,stage:'archived'}),false);
  assert.equal(wardrobeVisible({...shirt,stage:'ordered',status:'Unconfirmed'}),true);
+});
+test('a look with items to buy carries the tag cue in its caption',()=>{
+ assert.match(render(Caption,{text:'Look',toBuy:2}),/class="nw tb" role="img" aria-label="Has 2 items to buy"/);
+ assert.doesNotMatch(render(Caption,{text:'Look'}),/nw tb/);
 });
 test('filter chips rank by count; extra categories get More',()=>{
  const options=[{id:'a',label:'A',count:4},{id:'b',label:'B',count:8},{id:'c',label:'C',count:3},{id:'d',label:'D',count:5},{id:'e',label:'E',count:2}];
