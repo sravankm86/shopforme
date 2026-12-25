@@ -9,12 +9,13 @@ import {anchorWeather,generationPlan,type GenerationWeather,type GenerationTarge
 import { GARMENT_CATEGORIES,GARMENT_LAYERS,REJECTION_REASONS,type ActivityRecord,type ItemRecord,type MemberRecord,type OutfitRecord,type OutfitEdge,type ScenarioRecord,type ItemStage,type PieceStatus } from './types';
 import { manualOutfitPieceIssue,manualOutfitPieceWarnings } from '../lib/manual-outfit-validation';
 import { autoOutfitName,itemsChanged,nameFollowsItems } from '../lib/outfit-name';
-import { POSE_GROUP,sanitizeWear,wearGroups,wearLines,type WearChoice,type WearItem } from '../lib/wear';
+import { POSE_GROUP,prefillWear,sanitizeWear,wearGroups,type WearChoice,type WearItem } from '../lib/wear';
 
 export type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
 const statuses:PieceStatus[]=['Unconfirmed','Kept','Return started','Returned','Worn out','Outgrown','Passed on','Out of style'];
 export const retireReasons:PieceStatus[]=['Outgrown','Worn out','Returned','Passed on','Out of style'];
-const fixes=['Face changed','Color','Print','Fit','Item missing','Item added','Other'];
+// Dec 24 (built Dec 25): what's off with the photo, in plain words. They go to the try-on as "Issues flagged".
+const fixes=['Face looks different','Fit','Color or print','Extra item','Missing item','Shoes cut off'];
 const toggle=(values:string[],value:string)=>values.includes(value)?values.filter(x=>x!==value):[...values,value];
 /** Cost shown before you spend: one try-on photo costs 1¢ (Meta Muse Image 2), two when a warm layer is tried on too. */
 export const TRYON_CENTS=1;
@@ -45,13 +46,22 @@ export function NoteSheet({value,onClose,onSave}:{value:string;onClose:()=>void;
  return <Overlay full title="Note for the stylist" onClose={onClose} footer={<button className="btn" disabled={busy} onClick={()=>run(()=>onSave(note))}>Save</button>}><textarea className="inp" autoFocus style={{height:140}} aria-label="Note" placeholder="What should the stylist know?" value={note} maxLength={1000} onChange={e=>setNote(e.target.value)}/><Err text={error}/></Overlay>
 }
 /** Dec 22: "How it's worn" rows, the same on New try-on and Edit outfit. Only rows that fit an item show. */
+/** Dec 24 (his comment "archaic and overwhelming", built Dec 25): one row per item that has choices, showing how it's worn now;
+ *  tap the row for that item's choices in a sheet. A new kind of item only adds its own row, never a new section. */
+const SHORT_WEAR:Record<string,string>={'Tucked in':'tucked in','Untucked':'untucked','Rolled':'sleeves rolled','Down':'sleeves down','Pushed up':'sleeves pushed up','Full length':'full length','Cuffed':'cuffed','Open':'open','Buttoned':'buttoned','Zipped':'zipped','Relaxed':'arms relaxed','In pockets':'hands in pockets','Folded':'arms folded'};
 export function WearRows({items,warmIds,hasLayer,wear,setWear}:{items:ItemRecord[];warmIds:string[];hasLayer:boolean;wear:WearChoice;setWear:(f:(w:WearChoice)=>WearChoice)=>void}){
+ const [open,setOpen]=useState<string|null>(null);
  const wItems:WearItem[]=items.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits}));
  const pick=(scope:'pose'|'item',id:string,key:string,v:string)=>setWear(w=>{const next:WearChoice=JSON.parse(JSON.stringify(w));if(scope==='pose'){const cur=next.pose?.Arms;next.pose=cur===v?{}:{Arms:v}}else{const items=next.items??(next.items={});const row=items[id]??(items[id]={});const k=key as keyof typeof row;if(row[k]===v)delete row[k];else row[k]=v;if(!Object.keys(row).length)delete items[id]}return next});
- const row=(id:string,key:string,label:string,options:string[],value:string|undefined,scope:'pose'|'item')=><div className="wg" key={key}><span className="wl">{label}</span><div className="wrap">{options.map(o=><button key={o} type="button" className={'chip'+(value===o?' on':'')} aria-pressed={value===o} onClick={()=>pick(scope,id,key,o)}>{o}</button>)}</div></div>;
- return <><div className="lbl">How it&apos;s worn</div><div className="sub" style={{margin:'-4px 0 8px'}}>Leave a row blank and the stylist picks. Saved with this outfit.</div>
-  <div className="wrow"><span className="wth pose"><Icon name="hanger" size={20}/></span><div className="wb"><b>Pose</b>{row('',POSE_GROUP.key,POSE_GROUP.label,POSE_GROUP.options,wear.pose?.Arms,'pose')}</div></div>
-  {items.map(i=>{const gs=wearGroups(wItems.find(w=>w.id===i.id)!);if(!gs.length)return null;const isL=warmIds.includes(i.id);return <div className="wrow" key={i.id}><span className="wth"><Photo id={itemMedia(i)} w={400}/></span><div className="wb"><b>{itemLabel(i)}</b>{isL&&hasLayer&&<small>Only in the photo with the layer</small>}{gs.map(g=>row(i.id,g.key,g.label,g.options,wear.items?.[i.id]?.[g.key],'item'))}</div></div>})}</>;
+ const sum=(vals:(string|undefined)[])=>{const v=vals.filter((x):x is string=>!!x).map(x=>SHORT_WEAR[x]??x.toLowerCase());return v.length?v.join(', '):'Stylist picks'};
+ const rows=items.flatMap(i=>{const gs=wearGroups(wItems.find(w=>w.id===i.id)!);return gs.length?[{i,gs}]:[]});
+ const sel=open==='pose'?null:rows.find(r=>r.i.id===open);
+ const chips=(scope:'pose'|'item',id:string,key:string,options:string[],value:string|undefined)=><div className="wrap">{options.map(o=><button key={o} type="button" className={'chip'+(value===o?' on':'')} aria-pressed={value===o} onClick={()=>pick(scope,id,key,o)}>{o}</button>)}</div>;
+ return <><div className="lbl">How it&apos;s worn</div>
+  <button type="button" className="srw wit" onClick={()=>setOpen('pose')}><span className="wth pose"><Icon name="hanger" size={20}/></span><span className="t">Pose<small>{sum([wear.pose?.Arms])}</small></span><span className="chev"><Icon name="back" size={16}/></span></button>
+  {rows.map(({i,gs})=><button type="button" key={i.id} className="srw wit" onClick={()=>setOpen(i.id)}><span className="wth"><Photo id={itemMedia(i)} w={400}/></span><span className="t">{itemLabel(i)}<small>{warmIds.includes(i.id)&&hasLayer?'With the layer only · ':''}{sum(gs.map(g=>wear.items?.[i.id]?.[g.key]))}</small></span><span className="chev"><Icon name="back" size={16}/></span></button>)}
+  {open==='pose'&&<Overlay title="Pose" onClose={()=>setOpen(null)}><div className="lbl" style={{marginTop:0}}>{POSE_GROUP.label}</div>{chips('pose','',POSE_GROUP.key,POSE_GROUP.options,wear.pose?.Arms)}<div className="sub" style={{marginTop:12}}>Tap again to let the stylist pick.</div><div className="btns"><button className="btn" onClick={()=>setOpen(null)}>Done</button></div></Overlay>}
+  {sel&&<Overlay title={itemLabel(sel.i)} onClose={()=>setOpen(null)}>{sel.gs.map(g=><div key={g.key}><div className="lbl">{g.label}</div>{chips('item',sel.i.id,g.key,g.options,wear.items?.[sel.i.id]?.[g.key])}</div>)}<div className="sub" style={{marginTop:12}}>Tap again to let the stylist pick.</div><div className="btns"><button className="btn" onClick={()=>setOpen(null)}>Done</button></div></Overlay>}</>;
 }
 
 /** Dec 22: redo one try-on photo or both, and say how each item is worn. Choices are saved with the outfit. */
@@ -60,13 +70,11 @@ export function TryonSheet({items=[],warmIds=[],photos=[],initialLayers,savedWea
  const [note,setNote]=useState(''),[tags,setTags]=useState<string[]>([]),[sel,setSel]=useState<('Base'|'Warm')[]>(()=>two?(initialLayers?.length?initialLayers:photos.map(p=>p.layer)):photos.map(p=>p.layer)),[wear,setWear]=useState<WearChoice>(()=>JSON.parse(JSON.stringify(savedWear??{})));const {busy,error,run}=useSubmit(onClose);
  const wItems:WearItem[]=items.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits}));
  const photoCount=photos.length?(two?sel.length:1):(hasLayer?2:1);
- const told=(two?sel:photos.length?photos.map(p=>p.layer):(hasLayer?['Warm','Base'] as const:['Base'] as const)).slice().sort((a,b)=>a==='Warm'?-1:b==='Warm'?1:0).map(l=>{const lines=wearLines(wItems.filter(w=>l==='Warm'||!warmIds.includes(w.id)),wear,true);return <li key={l}><b>{hasLayer?(l==='Warm'?'With layer':'Base only'):'Try-on'}:</b> {lines.join(' ')||'The stylist decides how everything is worn.'}</li>});
- return <Overlay full title="New try-on" onClose={onClose} footer={<button className="btn" disabled={busy||(two&&!sel.length)} onClick={()=>run(()=>onSubmit(note,tags,two?sel:undefined,sanitizeWear(wear,wItems)))}><Icon name="spark" size={18}/>Try on · {photoCount*TRYON_CENTS}¢</button>}>
-  {two&&<><div className="lbl" style={{marginTop:4}}>Photos to redo</div><div className="rph">{photos.map(p=>{const on=sel.includes(p.layer);return <div className="cell" key={p.id}><button type="button" className={'rtile'+(on?' on':'')} aria-pressed={on} aria-label={p.layer==='Warm'?'With layer':'Base only'} onClick={()=>setSel(s=>on?(s.length>1?s.filter(x=>x!==p.layer):s):[...s,p.layer])}><Photo id={p.id} w={400}/></button><div className="rcap">{on&&<Icon name="check" size={14} width={2.4}/>}<span>{p.layer==='Warm'?'With layer':'Base only'}</span></div></div>})}</div></>}
+ return <Overlay full title={photos.length?'Redo try-on':'Try on'} onClose={onClose} footer={<button className="btn" disabled={busy||(two&&!sel.length)} onClick={()=>run(()=>onSubmit(note,tags,two?sel:undefined,sanitizeWear(wear,wItems)))}><Icon name="spark" size={18}/>Try on · {photoCount*TRYON_CENTS}¢</button>}>
+  {two&&<><div className="lbl" style={{marginTop:4}}>Redo</div><div className="rph">{photos.map(p=>{const on=sel.includes(p.layer);return <div className="cell" key={p.id}><button type="button" className={'rtile'+(on?' on':'')} aria-pressed={on} aria-label={p.layer==='Warm'?'With layer':'Base only'} onClick={()=>setSel(s=>on?(s.length>1?s.filter(x=>x!==p.layer):s):[...s,p.layer])}><Photo id={p.id} w={400}/></button><div className="rcap">{on&&<Icon name="check" size={14} width={2.4}/>}<span>{p.layer==='Warm'?'With layer':'Base only'}</span></div></div>})}</div></>}
+  {photos.length>0&&<><div className="lbl">What&apos;s off</div><Choices values={opts(fixes)} selected={tags} onClick={v=>setTags(toggle(tags,v))}/></>}
   <WearRows items={items} warmIds={warmIds} hasLayer={hasLayer} wear={wear} setWear={setWear}/>
-  {photos.length>0&&<><div className="lbl">What was wrong</div><Choices values={opts(fixes)} selected={tags} onClick={v=>setTags(toggle(tags,v))}/></>}
-  <div className="lbl">Note</div><textarea className="inp" value={note} placeholder="The shirt should be pale blue, not white" aria-label="Fix note" maxLength={2000} onChange={e=>setNote(e.target.value)}/>
-  <details className="outfit-guidance"><summary>What the try-on is told</summary><ul>{told}</ul></details>
+  <div className="lbl">{photos.length?'Anything else':'Note'}</div><textarea className="inp" value={note} placeholder={photos.length?'Leave the sweater outside, not tucked in':'Optional'} aria-label={photos.length?'Anything else':'Note'} maxLength={2000} onChange={e=>setNote(e.target.value)}/>
   <Err text={error}/></Overlay>
 }
 export function FindSheet({member,scenarios,onClose,trigger}:{member:MemberRecord;scenarios:ScenarioRecord[];onClose:()=>void;trigger:Trigger}){
@@ -181,7 +189,7 @@ type Slot='Top'|'Bottom'|'Shoes'|'Layer'|'Extras';
 const FIND_CATEGORY:Record<Slot,string>={Top:'Shirts',Bottom:'Pants',Layer:'Outerwear',Shoes:'Shoes',Extras:'Accessories'};
 const FIND_WORD:Record<Slot,string>={Top:'a top',Bottom:'a bottom',Layer:'a layer',Shoes:'shoes',Extras:'an extra'};
 function slotOf(i?:ItemRecord):Slot{if(!i)return 'Extras';if(i.category==='Shoes')return 'Shoes';if(i.category==='Accessories')return 'Extras';if(i.layer==='Warm'||i.layer==='Dress Jacket'||i.category==='Outerwear')return 'Layer';if(i.category==='Pants'||i.category==='Shorts')return 'Bottom';return 'Top'}
-export function OutfitEditor({existing,member,scenarios,items,runs=[],savedWear,onClose,onSaved,trigger}:{existing?:OutfitRecord;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];runs?:ActivityRecord[];savedWear?:WearChoice|null;onClose:()=>void;onSaved:(toBuy?:boolean)=>Promise<unknown>;trigger:Trigger}){
+export function OutfitEditor({existing,member,scenarios,items,runs=[],savedWear,wearMemory,onClose,onSaved,trigger}:{existing?:OutfitRecord;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];runs?:ActivityRecord[];savedWear?:WearChoice|null;wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;onClose:()=>void;onSaved:(toBuy?:boolean)=>Promise<unknown>;trigger:Trigger}){
  const map=new Map(items.map(i=>[i.id,i]));const [edges,setEdges]=useState<OutfitEdge[]>(existing?.items??[]),[occasion,setOccasion]=useState(occasionGroupId(scenarios,existing?.scenarioId??scenarios.find(s=>s.isActive)?.id??'')),[occasionWeatherMode,setOccasionWeatherMode]=useState(scenarios.find(s=>s.id===existing?.scenarioId)?.weatherBand??''),[name,setName]=useState(existing?.name??''),[nameEdited,setNameEdited]=useState(false),[wear,setWear]=useState<WearChoice>(()=>JSON.parse(JSON.stringify(savedWear??{}))),[tryonPick,setTryonPick]=useState<boolean|null>(null),[slot,setSlot]=useState<Slot|null>(null),[query,setQuery]=useState(''),[saved,setSaved]=useState(existing?.id),[persisted,setPersisted]=useState(false),[findRuns,setFindRuns]=useState<Partial<Record<Slot,string>>>({});
  const {busy,error,run}=useSubmit(onClose);
  const group=occasionGroup(scenarios,occasion);const editorLockedWeather=occasionWeather(scenarios,occasion);
@@ -202,7 +210,7 @@ export function OutfitEditor({existing,member,scenarios,items,runs=[],savedWear,
   const normalized=groupMatch?{...item,scenarioIds:[...item.scenarioIds,sc.id]}:item;
   return manualOutfitPieceWarnings(normalized,sc).map(w=>({name:itemLabel(item),message:w.startsWith('Occasion mismatch')?'Not tagged for '+group?.label:w.replace('Weather mismatch: ','').replaceAll('piece','item')}));
  });
- const choose=(i:ItemRecord)=>{if(!slot)return;const current=primary.get(slot);setEdges(prev=>slot==='Extras'?(prev.some(e=>e.itemId===i.id)?prev.filter(e=>e.itemId!==i.id):[...prev,{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]):[...prev.filter(e=>e.itemId!==current?.itemId&&e.itemId!==i.id),{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]);if(slot!=='Extras')setSlot(null)};
+ const choose=(i:ItemRecord)=>{if(!slot)return;const current=primary.get(slot);setEdges(prev=>slot==='Extras'?(prev.some(e=>e.itemId===i.id)?prev.filter(e=>e.itemId!==i.id):[...prev,{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]):[...prev.filter(e=>e.itemId!==current?.itemId&&e.itemId!==i.id),{itemId:i.id,role:i.layer==='Warm'?'warm':'base'}]);if(wearMemory)setWear(w=>prefillWear(w,wearMemory([i.id]),[i.id]));if(slot!=='Extras')setSlot(null)};
  const hasOnePiece=edges.some(e=>['One-pieces','Sets'].includes(map.get(e.itemId)?.category??''));const hasCore=hasOnePiece||(primary.has('Top')&&primary.has('Bottom'));
  // The name follows the items unless the person typed one; while it follows, it updates live as slots change.
  const labelsOf=(es:OutfitEdge[])=>es.flatMap(e=>{const i=map.get(e.itemId);return i?[itemLabel(i)]:[]});

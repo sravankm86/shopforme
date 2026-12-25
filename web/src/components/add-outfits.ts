@@ -31,6 +31,13 @@ export const canSave=(s:Slots)=>s.Top.m==='keep'&&s.Bottom.m==='keep';
 const SKIP:Record<'Layer'|'Shoes'|'Extras',SkipKind>={Layer:'warm',Shoes:'shoes',Extras:'accessory'};
 export const skipKinds=(s:Slots):SkipKind[]=>(['Layer','Shoes','Extras'] as const).filter(k=>s[k].m==='out').map(k=>SKIP[k]);
 
+/** Generate from this outfit: its items fill their tiles; kinds it doesn't have are None, except a top and a bottom. */
+export function slotsFromItems(items:Pick<ItemRecord,'id'|'category'|'layer'>[]):Slots{
+ const s:Slots={Top:{m:'pick'},Bottom:{m:'pick'},Layer:{m:'out'},Shoes:{m:'out'},Extras:{m:'out'}};
+ const set=new Set<Slot>();
+ for(const it of items){const k=slotOf(it);if(set.has(k))continue;set.add(k);s[k]={m:'keep',id:it.id}}
+ return s;
+}
 /** Put an item in its kind's tile; tapping the same kept item again gives the tile back to the stylist. */
 export function setSlot(s:Slots,slot:Slot,next:SlotState):Slots{
  const cur=s[slot];

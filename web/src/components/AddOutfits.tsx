@@ -9,8 +9,8 @@ import {Chip,FieldMessage,Overlay,Photo,Price,itemLabel,itemMedia,itemText,match
 import {groupOccasions} from './occasion-groups';
 import type {GenerationTarget,GenerationWeather} from './generation-plan';
 import type {ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
-import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,keptIds,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
-import {wearFromKinds} from '../lib/wear';
+import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,keptIds,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
+import {prefillWear,sanitizeWear,wearFromKinds} from '../lib/wear';
 
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
 export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;suggestToBuy?:boolean};
@@ -18,17 +18,19 @@ type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:stri
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
 
-export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
+export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnchor,fromOutfit,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;fromOutfit?:OutfitRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
  const map=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items]);
  const owned=useMemo(()=>items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'),[items]);
  // Dec 24 (his words): to-buy items join only when he adds them, from the To buy group on the Items page.
  const toBuy=useMemo(()=>items.filter(shopVisible),[items]);
  const groups=useMemo(()=>groupOccasions(scenarios),[scenarios]);
- const [slots,setSlots]=useState<Slots>(()=>initialAnchor?setSlot(defaultSlots(),slotOf(initialAnchor),{m:'keep',id:initialAnchor.id}):defaultSlots());
- const touched=useRef(new Set<Slot>(initialAnchor?[slotOf(initialAnchor)]:[]));
+ const fromItems=fromOutfit?fromOutfit.items.flatMap(e=>map.get(e.itemId)??[]):[];
+ const [slots,setSlots]=useState<Slots>(()=>fromItems.length?slotsFromItems(fromItems):initialAnchor?setSlot(defaultSlots(),slotOf(initialAnchor),{m:'keep',id:initialAnchor.id}):defaultSlots());
+ const touched=useRef(new Set<Slot>(!fromItems.length&&initialAnchor?[slotOf(initialAnchor)]:[]));
  const fromWords=useRef(new Set<Slot>()),fromPhotos=useRef(new Map<Slot,string>());
  const [words,setWords]=useState(''),[parsed,setParsed]=useState<Parsed|null>(null);
- const [occ,setOcc]=useState(initialOccasion),[occByUser,setOccByUser]=useState(!!initialOccasion);
+ const startOcc=fromOutfit?groups.find(g=>g.variants.some(v=>v.id===fromOutfit.scenarioId))?.id??initialOccasion:initialOccasion;
+ const [occ,setOcc]=useState(startOcc),[occByUser,setOccByUser]=useState(!!startOcc);
  const [wx,setWx]=useState<''|GenerationWeather>(initialWeather),[wxByUser,setWxByUser]=useState(!!initialWeather);
  const [count,setCount]=useState(3),[countByUser,setCountByUser]=useState(false),[tryon,setTryon]=useState(true);
  const [photos,setPhotos]=useState<LookPhoto[]>([]);
@@ -55,7 +57,7 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
   fromWords.current=new Set(SLOTS.map(([k])=>k).filter(k=>!touched.current.has(k)&&(JSON.stringify(r.slots[k])!==JSON.stringify(base[k])||!!p.keep[k]||p.out.includes(k))));
   setSlots(r.slots);
   glow(r.lit.filter(k=>JSON.stringify(slots[k])!==JSON.stringify(r.slots[k])));
-  if(!occByUser)setOcc(p.occasionId??initialOccasion);
+  if(!occByUser)setOcc(p.occasionId??startOcc);
   if(!wxByUser)setWx(p.weather??initialWeather);
   if(!countByUser&&p.count)setCount(p.count);
  };
@@ -119,7 +121,7 @@ export function AddOutfits({member,scenarios,items,outfits,initialAnchor,initial
     if(!scenarioId)throw new Error('Add an occasion in Settings first.');
     const r=await request<{outfit:{id:string}}>('/api/outfits','POST',{userId:member.id,scenarioId,items:kept.map(i=>({itemId:i.id,role:i.layer==='Warm'?'warm':'base'}))});
     const id=r.outfit?.id;
-    if(id&&tryon)await trigger('generate_tryon',{outfitId:id,wear:wearFromKinds(kept.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits})),wearKinds)},true);
+    if(id&&tryon)await trigger('generate_tryon',{outfitId:id,wear:(()=>{const wi=kept.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits}));const fromWords=wearFromKinds(wi,wearKinds);return sanitizeWear(prefillWear(fromWords,wearMemory?.(kept.map(i=>i.id))??{},kept.map(i=>i.id)),wi)})()},true);
     if(id)await onSaved(id,kept.some(i=>i.stage==='watchlist'));
     onClose();
    }

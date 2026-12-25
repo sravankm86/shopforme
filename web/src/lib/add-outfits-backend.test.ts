@@ -87,3 +87,17 @@ test('a to-buy item joins the stylist list only when it is kept', () => {
   assert.match(kept.prompt, /Sage Linen Shirt.*\[REQUIRED ANCHOR\]/);
   assert.equal(kept.anchorBlockedReason, null);
 });
+
+test('each item remembers how it was last worn; the newest try-on wins, blank clears', async () => {
+  const { rememberedWear, prefillWear } = await import('./wear.ts');
+  const outfitItems = new Map([['o1', [TEE, PANTS]], ['o2', [TEE]], ['o3', [PANTS]]]);
+  const runs = [
+    { outfitId: 'o1', createdAt: '2026-12-20T10:00:00Z', wear: { items: { [TEE]: { Tuck: 'Tucked in' }, [PANTS]: { Hem: 'Cuffed' } } } },
+    { outfitId: 'o2', createdAt: '2026-12-22T10:00:00Z', wear: { items: { [TEE]: { Tuck: 'Untucked' } } } },
+    { outfitId: 'o3', createdAt: '2026-12-23T10:00:00Z', wear: { items: {} } },
+  ];
+  const m = rememberedWear([TEE, PANTS, SHOES], runs as Parameters<typeof rememberedWear>[1], outfitItems);
+  assert.deepEqual(m, { [TEE]: { Tuck: 'Untucked' } });
+  const w = prefillWear({ items: { [PANTS]: { Hem: 'Full length' } } }, { ...m, [PANTS]: { Hem: 'Cuffed' } }, [TEE, PANTS]);
+  assert.deepEqual(w.items, { [PANTS]: { Hem: 'Full length' }, [TEE]: { Tuck: 'Untucked' } });
+});
