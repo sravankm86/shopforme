@@ -186,3 +186,29 @@ export function wearFromKinds(items: WearItem[], kinds: WearKinds | null | undef
   }
   return sanitizeWear(raw, items);
 }
+
+/** Dec 24 (his yes, built Dec 25): each item remembers how he last wore it. The newest try-on that held the item wins;
+ *  if that try-on left the item blank, it is blank again. No table: the try-on runs already keep their choices. */
+export function rememberedWear(
+  itemIds: string[],
+  runs: { outfitId: string | null; createdAt: string; wear?: WearChoice | null }[],
+  outfitItems: Map<string, string[]>,
+): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  const newest = [...runs].filter((r) => r.outfitId && r.wear).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  for (const id of itemIds) {
+    const run = newest.find((r) => outfitItems.get(r.outfitId!)?.includes(id));
+    const row = run?.wear?.items?.[id];
+    if (row && Object.keys(row).length) out[id] = { ...(row as Record<string, string>) };
+  }
+  return out;
+}
+/** Start from the outfit's own last choices; an item it never set takes the item's remembered choice. */
+export function prefillWear(saved: WearChoice | null | undefined, remembered: Record<string, Record<string, string>>, itemIds: string[]): WearChoice {
+  const w: WearChoice = JSON.parse(JSON.stringify(saved ?? {}));
+  for (const id of itemIds) {
+    if (w.items?.[id] || !remembered[id]) continue;
+    (w.items ??= {})[id] = { ...remembered[id] } as NonNullable<WearChoice['items']>[string];
+  }
+  return w;
+}
