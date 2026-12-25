@@ -129,7 +129,8 @@ export async function POST(req: NextRequest) {
     const [anchor] = await db.select({ id: items.id, userId: items.userId }).from(items).where(and(
       eq(items.id, data.anchorItemId),
       eq(items.householdId, session.householdId),
-      eq(items.stage, 'owned'),
+      // Dec 24 (his words): to-buy items join generation only when explicitly added, as here.
+      data.job === 'build_outfits' ? inArray(items.stage, ['owned', 'watchlist']) : eq(items.stage, 'owned'),
       eq(items.isRejected, false),
     )).limit(1);
     if (!anchor) return badRequest('Anchor item not found in confirmed wardrobe.');
@@ -147,7 +148,7 @@ export async function POST(req: NextRequest) {
     const found = await db.select({ id: items.id, userId: items.userId }).from(items).where(and(
       inArray(items.id, ids),
       eq(items.householdId, session.householdId),
-      eq(items.stage, 'owned'),
+      inArray(items.stage, ['owned', 'watchlist']),
       eq(items.isRejected, false),
     ));
     if (found.length !== ids.length) return badRequest('One of the items you picked is no longer in the wardrobe.');

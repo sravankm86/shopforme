@@ -54,6 +54,7 @@ test('words set occasion, weather, worn, items, kinds, and how many',()=>{
  assert.equal(parseWords('Outings please',rows,all).occasionId,'oh');
  assert.deepEqual(parseWords('keep the oxford but a different pair of pants',rows,all).pick,['Bottom']);
  assert.equal(parseWords('',rows,all).wear,null);
+ assert.equal(parseWords('something new to buy for events',rows,all).toBuy,true);assert.equal(p.toBuy,undefined);
  assert.equal(wearSummary(p.wear),'shirt untucked · layer open · pants cuffed');
 });
 test('words never change a tile he set by hand',()=>{

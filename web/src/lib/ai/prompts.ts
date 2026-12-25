@@ -442,7 +442,10 @@ export function outfitPromptV2(
       : Math.max(0, Math.min(opts.perScenario ?? 5, s.targetOutfits - (c.liveCountByScenario.get(s.id) ?? 0)));
     if (!want) return;
     const band = effectiveWeather ?? s.weatherBand;
-    const pieces = c.ownedEligible.filter((i) => {
+    // Dec 24 (his words): "Outfit generation workflows should not consider to buy items unless they are explicitly added".
+    // A to-buy item joins the list only when he kept it on Add outfits.
+    const keptToBuy = input.guardItems.filter((i) => i.stage === 'watchlist' && !i.isRejected && anchors.includes(i.id));
+    const pieces = [...c.ownedEligible, ...keptToBuy].filter((i) => {
       if (skip.has(pieceKind(i.category, i.layer)) && !anchors.includes(i.id)) return false;
       if (i.scenarioIds.length > 0 && !i.scenarioIds.includes(s.id)) return false; // empty occasion preference = OK with any occasion
       if (band === 'Hot' && i.weatherMode === 'Cold') return false;

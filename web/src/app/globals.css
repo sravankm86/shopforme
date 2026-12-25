@@ -781,6 +781,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .cap .h{color:var(--acc);flex:none;display:inline-flex}
 .stylist .cap .cm{flex:none;color:var(--mute);font-size:11px}
 .stylist .nw{display:inline-flex;align-items:center;gap:3px;color:var(--acc);font-size:11px;font-weight:600;flex:none}
+.stylist .nw.tb{color:light-dark(#a8650f,#e9c27d)}
 .stylist .nw i{width:6px;height:6px;border-radius:50%;background:currentColor;display:block}
 .stylist .cap.skl{height:10px;margin-top:10px;border-radius:5px;background:var(--surf);width:70%}
 .stylist .pr{display:flex;align-items:center;gap:4px;height:18px;padding:2px 0 0;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden}

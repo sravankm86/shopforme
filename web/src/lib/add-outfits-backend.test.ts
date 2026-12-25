@@ -77,3 +77,13 @@ test('worn words apply to every item of that kind in the outfit', () => {
   assert.equal(w.items?.[PANTS], undefined);
   assert.deepEqual(wearFromKinds([], null), {});
 });
+
+test('a to-buy item joins the stylist list only when it is kept', () => {
+  const BUY = '00000000-0000-4000-8000-000000000105';
+  const withBuy = () => ({ ...ctx(), guardItems: [...items, { id: BUY, stage: 'watchlist', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SC], name: 'Sage Linen Shirt', color: 'Sage' } as GuardItem] });
+  const c = withBuy();
+  assert.doesNotMatch(outfitPromptV2({ ...c, shortNameById: new Map(c.guardItems.map((i) => [i.id, i.name ?? ''])) }, { count: 1, weather: 'Hot' }).prompt, /Sage Linen Shirt/);
+  const kept = outfitPromptV2({ ...c, shortNameById: new Map(c.guardItems.map((i) => [i.id, i.name ?? ''])) }, { count: 1, weather: 'Hot', anchorItemId: BUY });
+  assert.match(kept.prompt, /Sage Linen Shirt.*\[REQUIRED ANCHOR\]/);
+  assert.equal(kept.anchorBlockedReason, null);
+});

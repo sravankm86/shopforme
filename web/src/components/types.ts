@@ -210,6 +210,7 @@ export interface ActivityRecord {
   result?: IntakeResult;
   payload?: {
     result?: IntakeResult;
+    scenarioId?: string|null;
     count?: number;
     anchorItemId?: string;
     weather?: 'Hot'|'Cold';
