@@ -1065,3 +1065,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .zv .zdots i.on{background:var(--ink)}
 @media (prefers-reduced-motion:reduce){.zv,.zv .zl.ease{animation:none;transition:none}}
 .stylist .srw.wit .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Dec 23 Explore more on a watched item (built Dec 25). */
+.stylist .srw.explore{margin-top:8px;padding:10px 0;border-top:1px solid var(--line)}
+.stylist .xpl{margin-top:8px}
+.stylist .xpl .wrow{padding:8px 0;align-items:center}
+.stylist .xpl .wth{width:36px;height:36px}
+.stylist .xb{flex:1;min-width:0}
+.stylist .xb .xt{font-size:14px}
+.stylist .xb small{color:var(--mute);font-size:12px;display:block}
+.stylist .bar0{position:relative;height:10px;border-radius:5px;background:var(--surf);overflow:hidden;margin:4px 0}
