@@ -58,11 +58,12 @@ import {
   tagItemStyleWithAi,
 } from '@/lib/ai/taste-db';
 import { compositionDigest, currentTryonMedia, planTryonRedo, signedTryonSet } from '@/lib/outfit-integrity';
-import { hasWearChoice, layerFront, sanitizeWear, wearFacets, wearLines, type WearChoice, type WearItem } from '@/lib/wear';
+import { hasWearChoice, layerFront, sanitizeWear, wearFacets, wearFromKinds, wearLines, type WearChoice, type WearItem, type WearKinds } from '@/lib/wear';
 import {
   dedupeItem,
   preflightCandidates,
   withExplicitAnchorOccasion,
+  candidateFitsPicks,
   type GuardItem,
   type GuardOutfit,
   type Role,
@@ -112,6 +113,9 @@ import {
   normalizeIntake,
   outfitPromptV2,
   watchlistPromptV2,
+  pieceKind,
+  skippedPieceKinds,
+  type SkipKind,
 } from '@/lib/ai/prompts';
 import { resolveRedirect, verifyProductLink } from '@/lib/ai/links';
 import { extractProductFacts, type StockAvailability } from '@/lib/ai/page';
@@ -871,21 +875,31 @@ export const easyIntakeJob = inngest.createFunction(
 // ───────────────────────────────────────────────────────────────────────────
 
 /** Queue a durable classic try-on for each newly created, still-visible outfit. */
+/** Piece kind by item id, for checking picks and None kinds on candidates. */
+function kindOfItem(all:{id:string;category:string;layer:string}[]){const m=new Map(all.map(i=>[i.id,pieceKind(i.category,i.layer)]));return (id:string)=>m.get(id);}
+
 async function autoTryonEvents(parentRunId:string,householdId:string,userId:string) {
   const db=getDb();
   const [parent]=await db.select({payload:activityLog.payload,status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,parentRunId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
-  const payload=parent?.payload as {autoTryon?:boolean;createdOutfitIds?:string[]}|undefined;
+  const payload=parent?.payload as {autoTryon?:boolean;createdOutfitIds?:string[];wearKinds?:WearKinds}|undefined;
   if(!payload?.autoTryon||!['succeeded','partial'].includes(parent?.status??'')||!payload.createdOutfitIds?.length)return [];
   const rows=await db.select({id:outfits.id,isLocked:outfits.isLocked,isRejected:outfits.isRejected,isRetired:outfits.isRetired}).from(outfits).where(and(eq(outfits.householdId,householdId),eq(outfits.userId,userId),inArray(outfits.id,payload.createdOutfitIds)));
   const events=[];
   for(const row of rows){
     if(row.isLocked||row.isRejected||row.isRetired)continue;
+    // Dec 25: styling words from Add outfits ("shirt untucked") become this outfit's wear choice.
+    let wear:WearChoice|null=null;
+    if(payload.wearKinds&&Object.keys(payload.wearKinds).length){
+      const rowsW=await db.select({id:items.id,name:items.name,shortName:items.shortName,category:items.category,layer:items.layer,styleTags:items.styleTags}).from(outfitItems).innerJoin(items,eq(items.id,outfitItems.itemId)).where(eq(outfitItems.outfitId,row.id));
+      const w=wearFromKinds(rowsW.map(p=>({id:p.id,name:p.name,shortName:p.shortName,category:p.category,layer:p.layer,wearTraits:(p.styleTags??null) as WearItem['wearTraits']})),payload.wearKinds);
+      if(hasWearChoice(w))wear=w;
+    }
     const hex=createHash('sha256').update('auto-tryon:'+parentRunId+':'+row.id).digest('hex');
     const id=[hex.slice(0,8),hex.slice(8,12),'4'+hex.slice(13,16),'8'+hex.slice(17,20),hex.slice(20,32)].join('-');
     const [existing]=await db.select({id:activityLog.id}).from(activityLog).where(and(eq(activityLog.householdId,householdId),eq(activityLog.userId,userId),eq(activityLog.outfitId,row.id),eq(activityLog.jobName,'generate_tryon'),inArray(activityLog.status,['queued','running']))).limit(1);
     if(existing&&existing.id!==id)continue;
-    await db.insert(activityLog).values({id,householdId,userId,kind:'agent_run',status:'queued',title:'Generate AI try-on',jobName:'generate_tryon',triggerSource:'auto',outfitId:row.id,payload:{parentRunId,tryonMode:'classic'}}).onConflictDoNothing({target:activityLog.id});
-    events.push({id,name:'wardrobe/tryon.generate' as const,data:{runId:id,householdId,userId,outfitId:row.id,trigger:'auto',tryonMode:'classic'}});
+    await db.insert(activityLog).values({id,householdId,userId,kind:'agent_run',status:'queued',title:'Generate AI try-on',jobName:'generate_tryon',triggerSource:'auto',outfitId:row.id,payload:{parentRunId,tryonMode:'classic',...(wear?{wear}:{})}}).onConflictDoNothing({target:activityLog.id});
+    events.push({id,name:'wardrobe/tryon.generate' as const,data:{runId:id,householdId,userId,outfitId:row.id,trigger:'auto',tryonMode:'classic',...(wear?{wear}:{})}});
   }
   return events;
 }
@@ -901,6 +915,8 @@ export const buildOutfitsJob = inngest.createFunction(
       scenarioId,
       weather = null,
       anchorItemId = null,
+      keepItemIds = [],
+      skipKinds = [],
       count = null,
       note = '',
       // REMOVE WITH OUTFIT_COMPARE_MODELS
@@ -913,6 +929,8 @@ export const buildOutfitsJob = inngest.createFunction(
       scenarioId?: string | null;
       weather?: 'Hot' | 'Cold' | null;
       anchorItemId?: string | null;
+      keepItemIds?: string[] | null;
+      skipKinds?: SkipKind[] | null;
       count?: number | null;
       note?: string;
       // REMOVE WITH OUTFIT_COMPARE_MODELS
@@ -920,6 +938,11 @@ export const buildOutfitsJob = inngest.createFunction(
       outfitCompareCapHit?: boolean;
     };
 
+    // Dec 25 (Add outfits): every outfit keeps the anchor and the picked items; None kinds stay out.
+    const requiredIds = [...new Set([anchorItemId, ...(keepItemIds ?? [])].filter((x): x is string => !!x))];
+    const skips = (skipKinds ?? []) as SkipKind[];
+    const skippedKinds = skippedPieceKinds(skips);
+    const allowNoShoes = skips.includes('shoes');
     try {
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       const isCompareMode = eventOutfitMode === 'compare';
@@ -957,7 +980,7 @@ export const buildOutfitsJob = inngest.createFunction(
           const p = buildOutfitPromptByVersion(
             rollout.promptVersion,
             {
-              guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
+              guardItems: withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
               shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
               guardOutfits: ctx.guardOutfits,
               scenarios: ctx.scenarios,
@@ -974,6 +997,8 @@ export const buildOutfitsJob = inngest.createFunction(
               count: count ?? undefined,
               weather,
               anchorItemId,
+              keepItemIds: requiredIds.filter((id) => id !== anchorItemId),
+              skipKinds: skips,
               note: note?.trim() || null,
             },
           );
@@ -1008,7 +1033,7 @@ export const buildOutfitsJob = inngest.createFunction(
           const p = buildOutfitPromptByVersion(
             prep.promptVersion,
             {
-              guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
+              guardItems: withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
               shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
               guardOutfits: ctx.guardOutfits,
               scenarios: ctx.scenarios,
@@ -1025,6 +1050,8 @@ export const buildOutfitsJob = inngest.createFunction(
               count: count ?? undefined,
               weather,
               anchorItemId,
+              keepItemIds: requiredIds.filter((id) => id !== anchorItemId),
+              skipKinds: skips,
               note: note?.trim() || null,
             },
           );
@@ -1053,9 +1080,7 @@ export const buildOutfitsJob = inngest.createFunction(
             let totalOut = logTokens(gen.usage).outputTokens;
 
             const rawCandidates = p.decode(gen.object as never);
-            const anchorFiltered = anchorItemId
-              ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
-              : rawCandidates;
+            const anchorFiltered = rawCandidates.filter((c) => candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)));
             const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
 
             const noteCatalog = ctx.items
@@ -1102,7 +1127,7 @@ export const buildOutfitsJob = inngest.createFunction(
                 const retryDecoded = p.decode(retryGen.object as never);
                 const retryValid = retryDecoded.filter(
                   (c) =>
-                    (!anchorItemId || c.items.some((e) => e.itemId === anchorItemId)) &&
+                    candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)) &&
                     candidateMatchesNoteConstraints(c, noteConstraints).ok,
                 );
                 if (retryValid.length > 0) candidateMeta = [...candidateMeta, ...retryValid];
@@ -1113,7 +1138,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
             // Gated strictly against existing looks only (never the other model's looks).
             const gate = preflightCandidates(
-              withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
+              withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
               ctx.guardOutfits,
               candidateMeta.map((c) => {
                 const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
@@ -1125,6 +1150,8 @@ export const buildOutfitsJob = inngest.createFunction(
                 };
               }),
               caps,
+              undefined,
+              { allowNoShoes },
             );
 
             const rejectedCount = gate.rejected.length + droppedForMissingAnchor;
@@ -1369,7 +1396,7 @@ export const buildOutfitsJob = inngest.createFunction(
         const p = buildOutfitPromptByVersion(
           rollout.promptVersion,
           {
-            guardItems: withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
+            guardItems: withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
             shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
             guardOutfits: ctx.guardOutfits,
             scenarios: ctx.scenarios,
@@ -1393,6 +1420,8 @@ export const buildOutfitsJob = inngest.createFunction(
             count: promptCount,
             weather,
             anchorItemId,
+            keepItemIds: requiredIds.filter((id) => id !== anchorItemId),
+            skipKinds: skips,
             note: note?.trim() || null,
           },
         );
@@ -1434,9 +1463,7 @@ export const buildOutfitsJob = inngest.createFunction(
         let totalIn = logTokens(gen.usage).inputTokens;
         let totalOut = logTokens(gen.usage).outputTokens;
         const rawCandidates = p.decode(gen.object as never);
-        const anchorFiltered = anchorItemId
-          ? rawCandidates.filter((c) => c.items.some((e) => e.itemId === anchorItemId))
-          : rawCandidates;
+        const anchorFiltered = rawCandidates.filter((c) => candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)));
         const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
 
         // Enforce checkable user note constraints (e.g. "Pair it with dark denim", "No sneakers", easy-off layers)
@@ -1491,7 +1518,7 @@ export const buildOutfitsJob = inngest.createFunction(
             const retryDecoded = p.decode(retryGen.object as never);
             const retryValid = retryDecoded.filter(
               (c) =>
-                (!anchorItemId || c.items.some((e) => e.itemId === anchorItemId)) &&
+                candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)) &&
                 candidateMatchesNoteConstraints(c, noteConstraints).ok,
             );
             if (retryValid.length > 0) {
@@ -1504,7 +1531,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
         // Deterministic gate
         const gate = preflightCandidates(
-          withExplicitAnchorOccasion(ctx.guardItems, anchorItemId, scenarioId),
+          withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
           ctx.guardOutfits,
           candidateMeta.map((c) => {
             const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
@@ -1516,6 +1543,8 @@ export const buildOutfitsJob = inngest.createFunction(
             };
           }),
           caps,
+          undefined,
+          { allowNoShoes },
         );
 
         const tasteItemMap = new Map<string, TasteItemInput>(

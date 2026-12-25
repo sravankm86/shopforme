@@ -964,3 +964,79 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .task .sp,.stylist .linked-heading .sp,.stylist .wait-message .sp{background:var(--surf);border:0;border-radius:8px;position:relative;overflow:hidden;animation:none;-webkit-mask:none;mask:none}
 .stylist .task .sp::before,.stylist .linked-heading .sp::before,.stylist .wait-message .sp::before{content:"";position:absolute;left:0;right:0;height:60%;top:-60%;background:linear-gradient(to bottom,transparent,light-dark(rgba(0,0,0,.22),rgba(255,255,255,.4)) 50%,transparent);animation:sty-scan 1.4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.stylist .task .sp::before,.stylist .linked-heading .sp::before,.stylist .wait-message .sp::before{animation:none}}
+
+/* Dec 25 Add outfits (his words "Build them"): six tiles fill the page, the words box sits at the bottom with
+   Inspire, Items, For and Weather, and one button. Nothing sits on a photo. Pencil-sketch intro while empty. */
+.crow .lb{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--mute);width:52px}
+.crow .lb .ib{width:34px;height:34px}
+.chip.xs{height:28px;padding:0 8px 0 11px;font-size:13px;gap:4px}
+.chip.xs.gsave{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);padding:0 11px 0 9px}
+.gcmp .crow{gap:0}
+.gcmp .lb{width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcmp .lb.on,.gcmp .lb.on .ib{color:var(--ink)}
+.gcmp textarea{height:64px}
+.gcmp .send.gpill{width:auto;height:44px;border-radius:999px;padding:0 16px 0 13px;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;white-space:nowrap;flex:none}
+.gline{display:flex;align-items:center;gap:6px;margin:10px 2px 0}
+.stylist .gline.secs{margin:10px 2px 0}
+.gwrap{height:100%;min-height:0;display:flex;flex-direction:column}
+.gwrap .grule{margin:12px 2px 10px;min-height:28px;flex-wrap:wrap}
+.gstage{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding-top:6px}
+.gboard{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+.gtile{display:flex;flex-direction:column;gap:5px;min-height:0;min-width:0;text-align:left}
+.gtile .gim{flex:1;min-height:0;border-radius:16px;background:var(--photo);display:grid;place-items:center;overflow:hidden;color:var(--mute)}
+.gtile .gim img{width:100%;height:100%;object-fit:contain}
+.gtile.gph .gim{background:transparent;border:1.5px dashed var(--line)}
+.gtile.gnone .gim{background:transparent;border:1.5px solid var(--line)}
+.gtile small{font-size:12px;line-height:16px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtile.gph small,.gtile.gnone small{color:var(--mute)}
+.gin{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;line-height:15px;color:var(--mute);text-align:center;padding:0 6px}
+@keyframes sty-glit{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 55%,transparent),0 0 24px 6px color-mix(in srgb,var(--acc) 35%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.gtile.lit .gim{animation:sty-glit 1.1s ease-out}
+.gctl{display:flex;align-items:center;gap:10px;padding:10px 0 2px;border-top:1px solid var(--line);margin-top:10px}
+.gctl-l{font-size:14px;color:var(--mute)}
+.gtry{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px}
+.stp{display:flex;align-items:center;height:52px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.stp button{width:42px;height:52px;display:grid;place-items:center;color:var(--ink)}
+.stp button:disabled{opacity:.3}
+.stp b{min-width:16px;text-align:center;font-size:16px;font-weight:600}
+.stp.sm{height:36px}.stp.sm button{width:38px;height:36px}
+.glsh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.glsh .gtile .gim{aspect-ratio:3/4}
+.glsh .gtile .chip{align-self:center}
+.gphv{border-radius:20px;background:var(--photo);overflow:hidden;display:grid;place-items:center;height:46vh;margin-bottom:12px}
+.gphv img{width:100%;height:100%;object-fit:contain}
+.gdemo2{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column}
+.dsc{position:absolute;inset:0 0 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:0;animation:sty-dScene 9s infinite;--d:0s;animation-delay:var(--d)}
+.dsc.s2{--d:3s}.dsc.s3{--d:6s}
+.skv{width:100%;max-width:330px;flex:0 1 auto;max-height:62%;overflow:visible}
+.skv .dr{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:sty-dDraw 9s infinite;animation-delay:var(--d)}
+.skv .dr.gh{stroke-width:1.2;opacity:.35}
+.skv .tk,.skv .tk2,.skv .wd{stroke:var(--acc)}
+.skv .tw{fill:none;stroke:var(--acc);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:sty-dTw 9s infinite;animation-delay:var(--d)}
+.skv .tw.b{animation-delay:calc(var(--d) + .25s)}.skv .tw.c{animation-delay:calc(var(--d) + .5s)}
+.skv .fillA,.skv .fillB,.skv .fillC,.skv .fillD{stroke:none;opacity:0;animation:sty-dFill 9s infinite;animation-delay:var(--d)}
+.skv .fillA{fill:color-mix(in srgb,var(--acc) 16%,transparent)}
+.skv .fillB{fill:color-mix(in srgb,#5b8bd6 22%,transparent)}
+.skv .fillC{fill:color-mix(in srgb,#e0b13a 26%,transparent)}
+.skv .fillD{fill:color-mix(in srgb,var(--acc) 22%,transparent)}
+.dtx{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:0 12px}
+.dtx b{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.dtx span:last-child{font-size:15px;color:var(--mute);line-height:1.35}
+.dn{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-size:13px;font-weight:700;margin-bottom:4px}
+.ddots{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px}
+.ddots i{width:6px;height:6px;border-radius:3px;background:var(--line);animation:sty-dDot 9s infinite}
+.ddots i:nth-child(2){animation-delay:3s}.ddots i:nth-child(3){animation-delay:6s}
+@keyframes sty-dScene{0%{opacity:0;transform:translateX(24px)}4%{opacity:1;transform:none}30%{opacity:1;transform:none}34%,100%{opacity:0;transform:translateX(-24px)}}
+@keyframes sty-dDraw{0%,2%{stroke-dashoffset:1}22%,100%{stroke-dashoffset:0}}
+@keyframes sty-dFill{0%,16%{opacity:0}26%,32%{opacity:1}36%,100%{opacity:0}}
+@keyframes sty-dTw{0%,14%{transform:scale(0) rotate(0)}20%{transform:scale(1.3) rotate(25deg)}24%,30%{transform:scale(1) rotate(0)}34%,100%{transform:scale(0)}}
+@keyframes sty-dDot{0%,2%{width:6px;background:var(--line)}4%,30%{width:18px;background:var(--ink)}34%,100%{width:6px;background:var(--line)}}
+@media (prefers-reduced-motion:reduce){
+ .gtile.lit .gim{animation:none}
+ .gdemo2{gap:10px;justify-content:center}
+ .dsc{position:static;opacity:1;animation:none;flex-direction:row;gap:12px;justify-content:flex-start}
+ .skv{width:96px;flex:none;max-height:none}
+ .skv .dr,.skv .tw,.skv .fillA,.skv .fillB,.skv .fillC,.skv .fillD{animation:none;stroke-dashoffset:0;opacity:1;transform:none}
+ .skv .dr.gh{opacity:.35}
+ .dtx{align-items:flex-start;text-align:left}.dtx b{font-size:17px}.dn{display:none}
+ .ddots{display:none}}

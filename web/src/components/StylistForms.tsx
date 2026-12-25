@@ -68,32 +68,6 @@ export function TryonSheet({items=[],warmIds=[],photos=[],initialLayers,savedWea
   <details className="outfit-guidance"><summary>What the try-on is told</summary><ul>{told}</ul></details>
   <Err text={error}/></Overlay>
 }
-export function GenerateSheet({scenarios,items,initialAnchor,initialScenario='',initialWeather='All',onClose,trigger,triggerBuild}:{scenarios:ScenarioRecord[];items:ItemRecord[];initialAnchor?:ItemRecord;initialScenario?:string;initialWeather?:string;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean)=>Promise<unknown>}){
- const initialBand=occasionWeather(scenarios,initialScenario);
- const [occasions,setOccasions]=useState<string[]>(initialScenario?[occasionGroupId(scenarios,initialScenario)]:[]),[weather,setWeather]=useState<GenerationWeather[]>(anchorWeather(initialAnchor).length===1?anchorWeather(initialAnchor):initialBand?[initialBand]:initialWeather==='Hot'||initialWeather==='Cold'?[initialWeather]:[]),[anchor,setAnchor]=useState(initialAnchor),[count,setCount]=useState(2),[autoTryon,setAutoTryon]=useState(true),[note,setNote]=useState(''),[picking,setPicking]=useState(false),[query,setQuery]=useState('');
- const {busy,error,run}=useSubmit(onClose);const watched=anchor?.stage==='watchlist';
- const groupBands=occasions.map(id=>occasionWeather(scenarios,id));
- const allowed=anchorWeather(anchor).filter(w=>!occasions.length||groupBands.some(b=>!b||b===w));
- const available=weather.filter(w=>allowed.includes(w));
- const targets=generationPlan(scenarios,occasions,available,watched?2:count,watched?undefined:anchor);
- const chooseOccasion=(id:string)=>{const next=watched?(occasions.includes(id)?[]:[id]):toggle(occasions,id);setOccasions(next);const bands=next.map(g=>occasionWeather(scenarios,g));if(bands.length&&bands.every(b=>b===bands[0])&&bands[0]&&anchorWeather(anchor).includes(bands[0]))setWeather([bands[0]])};
- const setItem=(i?:ItemRecord)=>{setAnchor(i);if(anchorWeather(i).length===1)setWeather(anchorWeather(i));setPicking(false)};
- const both=available.length===2;
- const n=watched?2:count;const cents=autoTryon?targets.reduce((a,t)=>a+t.count*(t.weather==='Cold'?2:1),0)*TRYON_CENTS:0;
- const go=<button className="btn" disabled={busy||!targets.length} onClick={()=>run(()=>watched?trigger('judge_watchlist',{itemId:anchor!.id,scenarioId:targets[0].scenarioId,autoTryon,batchId:crypto.randomUUID()},true):triggerBuild(targets,anchor,note.trim(),autoTryon))}><Icon name="spark" size={18}/>Generate{cents?' · '+cents+'¢':''}</button>;
- return <Overlay full title={picking?'Build around an item':'Generate'} onClose={picking?()=>setPicking(false):onClose} footer={picking?<button className="btn ghost" onClick={()=>setItem(undefined)}>Any item</button>:go}>
- {picking?<><input className="inp" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search items"/><div className="g4" style={{marginTop:12}}>{items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'&&matchText(itemText(i),query)).map(i=><div className="cell" key={i.id}><button className="pc" aria-label={itemLabel(i)} onClick={()=>setItem(i)}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span></div>)}</div></>:<>
- <div className="lbl" style={{marginTop:0}}>Occasion</div><Choices values={scOpts(scenarios)} selected={occasions} onClick={chooseOccasion}/>
- <div className="lbl">Weather</div><div className="wrap">{(['Hot','Cold'] as const).map(w=><Chip key={w} on={available.includes(w)} disabled={!allowed.includes(w)} onClick={()=>setWeather(old=>watched?[w]:old.includes(w)?old.filter(x=>x!==w):[...old,w])}><Icon name={w==='Hot'?'sun':'snow'} size={16}/>{w}</Chip>)}{!watched&&<Chip on={both} disabled={allowed.length<2} onClick={()=>setWeather(both?[]:['Hot','Cold'])}>Both</Chip>}</div>
- {occasions.length>0&&(!allowed.length||weather.length>0&&!available.length||available.length>0&&!targets.length)&&<FieldMessage>{!allowed.length?'This item and occasion have no matching weather. Change the occasion or item.':'Choose weather that matches the occasion and item.'}</FieldMessage>}
- <div className="lbl">Build around</div><button className="pick1" disabled={watched} onClick={()=>setPicking(true)}>{anchor?<span className="pc"><Photo id={itemMedia(anchor)} w={400}/></span>:<span className="pl"><Icon name="plus"/></span>}<span>{anchor?itemLabel(anchor):'Any item'}<small>{watched?'Watched item':anchor?'Tap to change':'Optional'}</small></span></button>
- <label className="lbl" htmlFor="outfit-count">How many</label>{watched?<div className="sld"><span className="sv2">2</span></div>:<div className="sld"><input id="outfit-count" type="range" min={1} max={5} step={1} value={count} onChange={e=>setCount(Number(e.target.value))} aria-label="How many outfits"/><span className="sv2">{n}</span></div>}
- 
-
- <div className="tcard"><label className="th"><Icon name="spark" size={18}/><span>Try on each outfit<small>{TRYON_CENTS}¢ a photo, 2 with a warm layer</small></span><input type="checkbox" role="switch" className="sw2" checked={autoTryon} onChange={e=>setAutoTryon(e.target.checked)} aria-label="Try on each outfit"/></label></div>
- {!watched&&<><div className="lbl">Note</div><textarea className="inp" style={{height:64}} placeholder="Keep it dressy, no sneakers" value={note} onChange={e=>setNote(e.target.value)} maxLength={1000}/></>}<Err text={error}/></>}
- </Overlay>
-}
 export function FindSheet({member,scenarios,onClose,trigger}:{member:MemberRecord;scenarios:ScenarioRecord[];onClose:()=>void;trigger:Trigger}){
  const [category,setCategory]=useState(''),[occasion,setOccasion]=useState(''),[weather,setWeather]=useState(''),[budget,setBudget]=useState('any'),[brands,setBrands]=useState<string[]>([]),[note,setNote]=useState('');
  const {busy,error,run}=useSubmit(onClose);

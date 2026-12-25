@@ -54,6 +54,8 @@ export function buildOutfitPromptByVersion(
     count?: number;
     weather?: 'Hot' | 'Cold' | null;
     anchorItemId?: string | null;
+    keepItemIds?: string[];
+    skipKinds?: import('./prompts').SkipKind[];
     note?: string | null;
   } = {},
 ) {

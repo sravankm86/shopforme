@@ -141,6 +141,22 @@ export async function POST(req: NextRequest) {
       if (!shared) return badRequest('Anchor item does not belong to this profile.');
     }
   }
+  if (data.keepItemIds?.length) {
+    // Items the person put on Add outfits: every one must be a confirmed item of this profile.
+    const ids = [...new Set(data.keepItemIds)];
+    const found = await db.select({ id: items.id, userId: items.userId }).from(items).where(and(
+      inArray(items.id, ids),
+      eq(items.householdId, session.householdId),
+      eq(items.stage, 'owned'),
+      eq(items.isRejected, false),
+    ));
+    if (found.length !== ids.length) return badRequest('One of the items you picked is no longer in the wardrobe.');
+    const foreign = found.filter((f) => f.userId && f.userId !== data.userId).map((f) => f.id);
+    if (foreign.length) {
+      const shared = await db.select({ itemId: itemOwners.itemId }).from(itemOwners).where(and(inArray(itemOwners.itemId, foreign), eq(itemOwners.userId, data.userId)));
+      if (shared.length !== foreign.length) return badRequest('One of the items you picked belongs to another profile.');
+    }
+  }
   if (data.outfitId) {
     const [outfit] = await db.select({id:outfits.id}).from(outfits).where(and(
       eq(outfits.id,data.outfitId),eq(outfits.householdId,session.householdId),
@@ -218,6 +234,8 @@ export async function POST(req: NextRequest) {
       && (data.job !== 'build_outfits' || (
         (payload.weather ?? null) === (data.weather ?? null)
         && (payload.anchorItemId ?? null) === (data.anchorItemId ?? null)
+        && JSON.stringify(payload.keepItemIds ?? []) === JSON.stringify(data.keepItemIds ? [...new Set(data.keepItemIds)] : [])
+        && JSON.stringify(payload.skipKinds ?? []) === JSON.stringify(data.skipKinds ? [...new Set(data.skipKinds)] : [])
         && (payload.count ?? null) === (data.count ?? null)
         && (payload.note ?? '') === (data.note?.trim() ?? '')
       ));
@@ -305,6 +323,9 @@ export async function POST(req: NextRequest) {
         brands: data.brands ?? [],
         weather: data.weather ?? null,
         anchorItemId: data.anchorItemId ?? null,
+        keepItemIds: data.job === 'build_outfits' && data.keepItemIds?.length ? [...new Set(data.keepItemIds)] : [],
+        skipKinds: data.job === 'build_outfits' && data.skipKinds?.length ? [...new Set(data.skipKinds)] : [],
+        wearKinds: data.job === 'build_outfits' ? (data.wearKinds ?? null) : null,
         count: data.count ?? null,
         autoTryon: data.autoTryon ?? false,
         note: data.note?.trim() ?? '',

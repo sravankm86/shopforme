@@ -132,6 +132,10 @@ export interface OutfitContextInput {
   targetScenarioId?: string | null;
   weather?: 'Hot' | 'Cold' | null;
   anchorItemId?: string | null;
+  /** Dec 25 (Add outfits): items every outfit must include, beside the anchor. */
+  keepItemIds?: string[];
+  /** Dec 25 (Add outfits): kinds the person set to None. */
+  skipKinds?: SkipKind[];
   note?: string | null;
   repeatCapOverall: number;
   repeatExemptCats: string[];
@@ -139,6 +143,13 @@ export interface OutfitContextInput {
   tasteLines?: string[];
   recentKeptExamples?: string[];
   recentHiddenExamples?: string[];
+}
+
+export type SkipKind = 'warm' | 'shoes' | 'accessory';
+/** The piece kinds each skipped slot covers: the Layer slot holds warm layers and dress jackets. */
+export const SKIP_PIECE_KINDS: Record<SkipKind, string[]> = { warm: ['warm', 'jacket'], shoes: ['shoes'], accessory: ['accessory'] };
+export function skippedPieceKinds(skip: SkipKind[] | undefined | null): Set<string> {
+  return new Set((skip ?? []).flatMap((k) => SKIP_PIECE_KINDS[k] ?? []));
 }
 
 export function outfitContext(input: OutfitContextInput) {
@@ -396,12 +407,16 @@ export function outfitPromptV2(
     count?: number;
     weather?: 'Hot' | 'Cold' | null;
     anchorItemId?: string | null;
+    keepItemIds?: string[];
+    skipKinds?: SkipKind[];
     note?: string | null;
   } = {},
 ): OutfitPromptV2 {
   const c = outfitContext(input);
   const effectiveWeather = opts.weather ?? input.weather ?? null;
   const effectiveAnchorId = opts.anchorItemId ?? input.anchorItemId ?? null;
+  const anchors = [...new Set([effectiveAnchorId, ...(opts.keepItemIds ?? input.keepItemIds ?? [])].filter((x): x is string => !!x))];
+  const skip = skippedPieceKinds(opts.skipKinds ?? input.skipKinds);
   const effectiveNote = (opts.note ?? input.note ?? '').trim();
   const nameById = (id: string) => input.shortNameById.get(id) || input.guardItems.find((i) => i.id === id)?.name || id;
   const itemAlias = new Map<string, string>();
@@ -428,6 +443,7 @@ export function outfitPromptV2(
     if (!want) return;
     const band = effectiveWeather ?? s.weatherBand;
     const pieces = c.ownedEligible.filter((i) => {
+      if (skip.has(pieceKind(i.category, i.layer)) && !anchors.includes(i.id)) return false;
       if (i.scenarioIds.length > 0 && !i.scenarioIds.includes(s.id)) return false; // empty occasion preference = OK with any occasion
       if (band === 'Hot' && i.weatherMode === 'Cold') return false;
       if (band === 'Cold' && i.weatherMode === 'Hot') return false;
@@ -438,8 +454,9 @@ export function outfitPromptV2(
       const scLeft = s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0);
       return overallLeft > 0 && scLeft > 0;
     });
-    if (effectiveAnchorId && !pieces.some((p) => p.id === effectiveAnchorId)) {
-      const anchorItem = input.guardItems.find((i) => i.id === effectiveAnchorId);
+    const missingAnchor = anchors.find((id) => !pieces.some((p) => p.id === id));
+    if (missingAnchor) {
+      const anchorItem = input.guardItems.find((i) => i.id === missingAnchor);
       if (!anchorItem) {
         anchorBlockedReason = 'Anchor piece was not found.';
       } else if (!c.exemptSet.has(anchorItem.category.toLowerCase())) {
@@ -467,11 +484,11 @@ export function outfitPromptV2(
       }
       const k = pieceKind(i.category, i.layer);
       const left = c.exemptSet.has(i.category.toLowerCase()) ? '' : ` (uses left ${Math.min(c.caps.overall - (c.liveUsage.get(i.id) ?? 0), s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0))})`;
-      const anchorTag = effectiveAnchorId && i.id === effectiveAnchorId ? ' [REQUIRED ANCHOR]' : '';
+      const anchorTag = anchors.includes(i.id) ? ' [REQUIRED ANCHOR]' : '';
       const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}${anchorTag}`;
       groups.set(k, [...(groups.get(k) ?? []), line]);
     }
-    const anchorAlias = effectiveAnchorId ? aliasOf.get(effectiveAnchorId) : undefined;
+    const anchorAliases = anchors.map((id) => `${aliasOf.get(id)} (${nameById(id)})`);
     const existing = input.guardOutfits
       .filter((o) => o.scenarioId === s.id && !o.isRetired)
       .map((o) => `${o.isRejected ? 'REJECTED' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
@@ -481,7 +498,9 @@ export function outfitPromptV2(
       [
         `## ${sAlias}: ${s.name} (${s.slug === 'home' ? 'home look' : 'non-home look'}; weather: ${band === 'Both' ? 'any' : band.toLowerCase()})`,
         s.brief ? `Brief: ${s.brief}` : '',
-        anchorAlias ? `REQUIRED ANCHOR: every outfit MUST include ${anchorAlias} (${nameById(effectiveAnchorId!)}).` : '',
+        anchorAliases.length === 1 ? `REQUIRED ANCHOR: every outfit MUST include ${anchorAliases[0]}.` : '',
+        anchorAliases.length > 1 ? `REQUIRED ANCHORS: every outfit MUST include all of ${anchorAliases.join(', ')}.` : '',
+        skip.size ? `LEAVE OUT (the user's choice, overrides the formula): ${[skip.has('shoes') ? 'no shoes' : '', skip.has('warm') ? 'no warm layer or jacket' : '', skip.has('accessory') ? 'no accessories' : ''].filter(Boolean).join(', ')}.` : '',
         effectiveNote
           ? `USER NOTE (REQUIRED): The user's note overrides style preferences — follow it in every outfit unless it breaks a must policy: ${effectiveNote}`
           : '',

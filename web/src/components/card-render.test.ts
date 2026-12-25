@@ -69,15 +69,16 @@ test('Easy Add correction PATCH contains only changed item fields',()=>{
  assert.deepEqual(changedItemFields({...d,color:shirt.color,category:'Shoes'},shirt),{category:'Shoes',layer:'Shoes'});
 });
 
-test('four ranked chips remain visible, and a weather-restricted occasion preselects its band',()=>{
- const {GenerateSheet,occasionWeather}=require('./StylistForms.tsx');
+test('Add outfits opens on the sketch intro with one Generate button; weather of an occasion is still known',()=>{
+ const {occasionWeather}=require('./StylistForms.tsx');const {AddOutfits}=require('./AddOutfits.tsx');
  const scenarios=[{...scenario,weatherBand:'Hot' as const},{...scenario,id:'cold',name:'Cold outing',weatherBand:'Cold' as const}];
  assert.equal(occasionWeather(scenarios,'sc'),'Hot');assert.equal(occasionWeather([scenario],'sc'),undefined);
- const markup=render(GenerateSheet,{scenarios,items,initialScenario:'sc',initialWeather:'Cold',onClose:noop,trigger:asyncNoop});
- assert.match(markup,/aria-pressed="true"[^>]*>[^<]*<svg/);
- assert.match(markup,/aria-pressed="false" disabled=""/);
- assert.match(markup,/type="range" min="1" max="5"[^>]*value="2"/);
- assert.match(markup,/>Note</);assert.doesNotMatch(markup,/Styling context/);
+ const markup=render(AddOutfits,{member:{id:'qa'},scenarios,items,outfits:[],onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop,onSaved:noop});
+ assert.match(markup,/class="gdemo2"/);assert.match(markup,/Add a look you like/);
+ assert.match(markup,/class="send gpill"[^>]*>.*Generate 3</);
+ assert.match(markup,/aria-label="For: Any"/);assert.match(markup,/aria-label="Weather: Any"/);
+ assert.match(markup,/aria-label="Inspire: add a photo of a look you like"/);
+ assert.doesNotMatch(markup,/¢/);
  const opts=Array.from({length:5},(_,i)=>({id:String(i),label:'Category'+i,count:10-i}));
  const chips=render(FilterChips,{options:opts,selected:'',onChange:noop});
  assert.match(chips,/Category3/);assert.doesNotMatch(chips,/Category4/);assert.match(chips,/More/);
@@ -118,12 +119,15 @@ test('generated outfits show the fullest try-on first, even when base is primary
  assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/base/);
  assert.deepEqual(sortedTryonCandidates([{label:'A',layer:'Base'},{label:'B',layer:'Warm'},{label:'C',layer:'Base'},{label:'D',layer:'Warm'}]).map((c:{label:string})=>c.label),['B','D','A','C']);
 });
-test('Generate starts with try-ons on, shows the cost on its bottom button; item carousel can omit thumbnails',()=>{
- const {GenerateSheet}=require('./StylistForms.tsx');
- const markup=render(GenerateSheet,{scenarios:[scenario],items,initialScenario:'sc',initialWeather:'Hot',onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop});
- assert.match(markup,/Try on each outfit<small>[^<]*<\/small><\/span><input[^>]*type="checkbox"[^>]*checked/);
- assert.match(markup,/class="ft"><button class="btn"[^>]*>.*Generate · 2¢/);
- assert.doesNotMatch(markup,/Generate outfits/);
+test('Add outfits from an item shows six tiles, try-on on, and nothing drawn over photos; item carousel can omit thumbnails',()=>{
+ const {AddOutfits}=require('./AddOutfits.tsx');
+ const markup=render(AddOutfits,{member:{id:'qa'},scenarios:[scenario],items,outfits:[],initialAnchor:shirt,onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop,onSaved:noop});
+ assert.equal((markup.match(/class="gtile/g)??[]).length,6);
+ assert.match(markup,/aria-label="Top: shirt"/);
+ assert.equal((markup.match(/Stylist picks/g)??[]).length,4);
+ assert.match(markup,/class="gtry">Try on<input[^>]*checked/);
+ assert.match(markup,/The stylist picks 4 items/);
+ assert.doesNotMatch(markup,/class="gim"><img[^>]*\/><(button|span class="x)/);
  const slides=[{key:'a',title:'Item',content:'A',thumb:'A'},{key:'b',title:'Item',content:'B',thumb:'B'}];
  assert.doesNotMatch(render(Viewer,{slides,title:'Item',hideThumbs:true,onClose:noop,actions:null}),/class="strip"/);
 });
