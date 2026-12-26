@@ -8,17 +8,18 @@ import {Icon,type IconName} from './StylistIcons';
 import {Chip,FieldMessage,Overlay,Photo,Price,itemLabel,itemMedia,itemText,matchText,request,shopVisible,wardrobeVisible} from './StylistUI';
 import {groupOccasions} from './occasion-groups';
 import type {GenerationTarget,GenerationWeather} from './generation-plan';
-import type {ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
-import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,keptIds,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
+import type {InspirationRecord,ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
+import {inspirationNotesFor} from '../lib/stylist-prefs';
+import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,intentLine,keptIds,nextOpenSlot,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
 import {prefillWear,sanitizeWear,wearFromKinds} from '../lib/wear';
 
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
-export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;suggestToBuy?:boolean};
+export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;suggestToBuy?:boolean;inspired?:boolean;preferUnused?:boolean};
 type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[]};
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
 
-export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnchor,fromOutfit,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;fromOutfit?:OutfitRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
+export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,outfits,initialAnchor,fromOutfit,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{inspirations?:InspirationRecord[];wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;fromOutfit?:OutfitRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
  const map=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items]);
  const owned=useMemo(()=>items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'),[items]);
  // Dec 24 (his words): to-buy items join only when he adds them, from the To buy group on the Items page.
@@ -45,7 +46,7 @@ export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnc
  useEffect(()=>{if(!lit.length)return;const l=lit;const t=setTimeout(()=>setLit(cur=>cur===l?[]:cur),1200);return()=>clearTimeout(t)},[lit]);
 
  const glow=(keys:string[])=>{if(keys.length)setLit(keys)};
- const userSet=(slot:Slot,next:SlotState)=>{touched.current.add(slot);fromWords.current.delete(slot);fromPhotos.current.delete(slot);const n=setSlot(slots,slot,next);setSlots(n);if(n[slot].m==='keep')glow([slot])};
+ const userSet=(slot:Slot,next:SlotState)=>{touched.current.add(slot);fromWords.current.delete(slot);fromPhotos.current.delete(slot);const n=setSlot(slots,slot,next);setSlots(n);if(n[slot].m==='keep')glow([slot]);return n};
 
  // The words box: read it as he types. What the words set is undone when the words no longer say it; his own taps always win.
  const readWords=(text:string)=>{
@@ -109,13 +110,21 @@ export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnc
  const blank=!photos.length&&SLOTS.every(([k])=>slots[k].m==='pick');
  const reading=photos.some(p=>p.status==='reading');
  const occLabel=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.label??'Any':'Any';
+ // Dec 26: Settings > How the stylist picks, and words that turn a switch on for this one Generate.
+ const prefs=member.stylist??{preferUnused:false,suggestToBuy:false};
+ const hasLook=looks.length>0;
+ // His words: items to buy "should only be available when inspiration pictures are available".
+ const buyOn=hasLook&&(prefs.suggestToBuy||!!parsed?.toBuy);
+ const rareOn=prefs.preferUnused||!!parsed?.rare;
+ const saved=hasLook?0:new Set(targets.flatMap(t=>inspirationNotesFor(inspirations,t.scenarioId))).size;
+ const intent=intentLine({look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),toBuyAsked:!!parsed?.toBuy,buyOn,rareOn,saved,occasion:occ?occLabel:''});
 
- const go=async()=>{
+ const go=async(asIs=false)=>{
   if(busy)return;setBusy(true);setError('');
   try{
-   if(open){
+   if(open&&!asIs){
     if(!targets.length)throw new Error(!weather.length?'These items need different weather. Change Weather or an item.':'No occasion fits this weather. Change For or Weather.');
-    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(parsed?.toBuy?{suggestToBuy:true}:{})});
+    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{}),...(buyOn?{suggestToBuy:true}:{}),...(parsed?.rare?{preferUnused:true}:{})});
     onClose();
    }else{
     if(!canSave(slots))throw new Error('Pick a top and a bottom to save this outfit, or leave one to the stylist.');
@@ -142,7 +151,9 @@ export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnc
   ?<button className={'gtile'+(lit.includes('Look')?' lit':'')} onClick={()=>setSheet(looks.length>1?'looks':{photo:looks[0].key})} aria-label={'Looks you like: '+looks.length}><span className="gim" style={{position:'relative'}}><img src={looks[0].url} alt=""/>{reading&&<span className="scan"/>}</span><small>{looks.length>1?'Looks · '+looks.length:'Look'}</small></button>
   :<button className="gtile gph" onClick={()=>fileRef.current?.click()} aria-label="Add a look you like"><span className="gim"><span className="gin"><Icon name="image" size={18}/>A look you like</span></span><small>Inspiration</small></button>;
 
- const ruleLine=blank?null:<div className="secs gline grule"><span>{open?`The stylist picks ${open===5?'every item':open===1?'1 item':open+' items'}. Set them all to save as is.`:'Every tile is set. Save keeps this outfit as it is.'}</span></div>;
+ // Dec 26 (his pick "Prototype 1 + 2"): the page reads what he gave it and says what the stylist will do, in one line.
+ // Save as is shows once a top and a bottom are set; kinds still left to the stylist are left out.
+ const ruleLine=intent?<div className="secs gline grule gint"><span>{intent.text}</span>{intent.saveAsIs&&<button className="chip xs gsa" disabled={busy||reading} onClick={()=>void go(true)}><Icon name="check" size={13} width={2}/>Save as is</button>}</div>:blank?null:<div className="secs gline grule"><span>{open?`The stylist picks ${open===5?'every item':open===1?'1 item':open+' items'}.`:'Every tile is set. Save keeps this outfit as it is.'}</span></div>;
  const worn=wearSummary(wearKinds);
  const label=(a:string,icon:IconName,text:string,onClick:()=>void,aria?:string)=><span className="lb on" key={a}><button className="ib" onClick={onClick} aria-label={aria??text}><Icon name={icon} size={21}/></button>{text}</span>;
 
@@ -150,7 +161,7 @@ export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnc
   const x=slots[tab];
   const pool=owned.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
   const buy=toBuy.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
-  const cell=(i:ItemRecord)=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(i.stage==='watchlist'?', to buy':'')} onClick={()=>userSet(tab,{m:'keep',id:i.id})}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span>{i.stage==='watchlist'&&<span className="cap"><span className="wn"><Price item={i}/></span></span>}</div>;
+  const cell=(i:ItemRecord)=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(i.stage==='watchlist'?', to buy':'')} onClick={()=>{const n=userSet(tab,{m:'keep',id:i.id});const nx=n[tab].m==='keep'?nextOpenSlot(n,tab):undefined;if(nx){setTab(nx);setQuery('')}}}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span>{i.stage==='watchlist'&&<span className="cap"><span className="wn"><Price item={i}/></span></span>}</div>;
   return <Overlay full title="Items" onClose={onClose} onBack={()=>setView('main')} footer={<button className="btn" onClick={()=>setView('main')}>Done</button>}>
    <div className="wrap" style={{margin:'2px 0 12px'}} role="tablist">{SLOTS.map(([k,l])=><Chip key={k} on={tab===k} onClick={()=>{setTab(k);setQuery('')}}>{slots[k].m==='keep'&&<Icon name="check" size={14} width={2}/>}{l}</Chip>)}</div>
    <div className="wrap" style={{marginBottom:12}}><Chip on={x.m==='pick'} onClick={()=>userSet(tab,{m:'pick'})}><Icon name="spark" size={16}/>Stylist picks</Chip>{OPTIONAL.has(tab)&&<Chip on={x.m==='out'} onClick={()=>userSet(tab,{m:'out'})}><Icon name="x" size={16}/>None</Chip>}</div>

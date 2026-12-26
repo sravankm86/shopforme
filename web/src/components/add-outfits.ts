@@ -88,7 +88,7 @@ export function saveScenarioId(scenarios:ScenarioRecord[],occasionId:string,weat
  return fromItem??active[0]?.id;
 }
 
-export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number;toBuy?:boolean}
+export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number;toBuy?:boolean;rare?:boolean}
 const WORD_N:Record<string,number>={one:1,two:2,three:3,four:4,five:5};
 const OCC_HINTS:[RegExp,string[]][]=[[/\b(party|event|wedding|birthday|dinner|dressy)\b/,['events','event','dressy']],[/\b(home|indoors|lounge)\b/,['home']],[/\b(outing|park|play|errand|mall|weekend)\b/,['outings','outing','casual outing']]];
 const KIND_WORDS:[Slot,RegExp][]=[['Extras',/accessor|belt|hat|cap|socks?/],['Shoes',/shoe|sneaker|sandal|boot|loafer|wingtip/],['Layer',/layer|jacket|cardigan|vest|sweater|coat/],['Top',/\btop\b|shirt|tee|polo/],['Bottom',/bottom|pants|shorts|jeans|chinos|cords/]];
@@ -125,6 +125,8 @@ export function parseWords(text:string,scenarios:ScenarioRecord[],items:ItemReco
  for(const m of t.matchAll(/\bno\s+(layers?|jackets?|shoes|accessor(?:y|ies)|belts?)\b/g)){const s:Slot=/layer|jacket/.test(m[1])?'Layer':/shoe/.test(m[1])?'Shoes':'Extras';if(!res.out.includes(s))res.out.push(s)}
  // Words like "to buy" or "shop": if nothing he owns fits, suggest items to buy without asking.
  if(/\b(to buy|buy|shop|store|new piece)\b/.test(t))res.toBuy=true;
+ // Dec 26: words like "rarely worn" turn on Use unused items first for this one Generate.
+ if(/(rarely|haven'?t worn|never worn|not worn|unused|forgotten|neglected)/.test(t))res.rare=true;
  const nm=t.match(/\b([1-5]|one|two|three|four|five)\s*(outfits?|looks?|options?|ideas?)\b/);if(nm)res.count=Number(nm[1])||WORD_N[nm[1]];
  return res;
 }
@@ -143,4 +145,33 @@ export function wearSummary(w:WearKinds|null):string{
  if(!w)return '';
  const kind:Record<string,string>={Shirts:'shirt',Layers:'layer',Pants:'pants'};
  return Object.entries(w).map(([k,g])=>kind[k]+' '+Object.values(g??{}).map(v=>String(v).toLowerCase()).join(', ')).join(' · ');
+}
+
+/** Dec 26: after he picks an item in Items, move to the next kind still left to the stylist, so a whole outfit takes
+ *  one tap per item. Stays put when every later kind is already set. */
+export function nextOpenSlot(s:Slots,after:Slot):Slot|undefined{
+ const i=SLOTS.findIndex(([k])=>k===after);
+ return SLOTS.slice(i+1).find(([k])=>s[k].m==='pick')?.[0];
+}
+/** Dec 26: Save as is. Kinds still left to the stylist are left out, so he never has to set None by hand. */
+export const saveAsIsSlots=(s:Slots):Slots=>Object.fromEntries(SLOTS.map(([k])=>[k,s[k].m==='pick'?(OPTIONAL.has(k)?{m:'out'}:s[k]):s[k]])) as Slots;
+
+/** Dec 26 (his pick "Prototype 1 + 2"): one line above the words box says what the stylist will do with what he gave,
+ *  so the one page reads the same whether he started from a photo, an item or nothing. Null when there's nothing to say. */
+export interface IntentInput{look:boolean;kept:string[];open:number;canSave:boolean;toBuyAsked:boolean;buyOn:boolean;rareOn:boolean;saved:number;occasion:string}
+export function intentLine(o:IntentInput):{text:string;saveAsIs:boolean}|null{
+ const savedT=o.saved&&!o.look?`Following your ${o.saved===1?'saved inspiration':o.saved+' saved inspirations'}${o.occasion?' for '+o.occasion:''}.`:'';
+ const join=(...p:string[])=>p.filter(Boolean).join(' ');
+ if(!o.look&&!o.kept.length){
+  if(o.toBuyAsked)return {text:join(savedT,'Items to buy need an inspiration photo. Tap Inspire to add one.'),saveAsIs:false};
+  return savedT?{text:savedT,saveAsIs:false}:null;
+ }
+ const names=o.kept.length>2?o.kept.slice(0,2).join(', ')+' and '+(o.kept.length-2)+' more':o.kept.join(' and ');
+ let t=!o.open?'Every tile is set. Save keeps this outfit as it is.'
+  :o.look&&!o.kept.length?(o.buyOn?'Recreating this look. If nothing you own fits, the stylist finds items to buy.':'Recreating this look with what you own.')
+  :o.look?`Recreating this look around your ${names}.`
+  :`Building around your ${names}. The stylist fills the rest.`;
+ if(o.open&&o.rareOn)t+=' Unused items go first.';
+ else if(o.open&&o.toBuyAsked&&!o.look)t+=' Items to buy need an inspiration photo.';
+ return {text:join(savedT,t),saveAsIs:o.open>0&&o.canSave};
 }

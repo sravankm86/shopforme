@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 let _client: S3Client | null = null;
@@ -86,4 +86,9 @@ export async function objectExists(objectKey: string): Promise<boolean> {
     if (status === 404 || (e as { name?: string })?.name === 'NotFound') return false;
     throw e;
   }
+}
+
+/** Removes a private R2 object. Missing objects are fine (R2 answers 204 either way). */
+export async function deleteObject(objectKey: string): Promise<void> {
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: getBucket(), Key: objectKey }));
 }
