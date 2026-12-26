@@ -1121,3 +1121,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .stp,.stylist .chip.xs.gsave{box-shadow:inset 0 0 0 1px var(--line2)}
 /* Dark mode: the switch knob stays visible on the light track. */
 .sw2:checked::after{background:var(--paper)}
+/* Dec 26: No outfits made sheet and the closest outfit's line (his words: "we need explain why"). */
+.stylist .emw{font-size:15px;line-height:1.4;color:var(--ink);margin:-2px 0 10px}
+.stylist .nearl{font-size:13px;line-height:1.35;color:var(--mute);text-align:center;padding:2px 20px 8px}

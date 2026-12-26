@@ -1,0 +1,138 @@
+// Dec 26 (his words): "When an outfit are not generated, we need explain why and we need a clear workflow for
+// suggest an outfit". When a Generate makes nothing, the app says in one plain line what stopped it, naming the
+// item or rule, and offers next steps. The reason comes from the reasons the gate already records for each
+// outfit it turned down. The closest outfit is the turned-down one that breaks exactly one soft rule, so showing
+// it costs no new model call. Hard faults (a missing or unavailable item, a broken shape, an outfit he hid or
+// already has) never make it the closest, because those aren't outfits to keep anyway.
+
+export interface EmptyItem { id: string; label: string; weatherMode?: string | null }
+export interface EmptyCandidate { scenarioId: string; weatherMode?: string | null; items: { itemId: string; role: 'base' | 'warm' }[] }
+export type EmptyFix =
+  | { kind: 'weather'; weather: 'Hot' | 'Cold'; label: string }
+  | { kind: 'item'; itemId: string; label: string }
+  | { kind: 'limits'; label: string };
+export interface EmptyWhy { text: string; fix?: EmptyFix }
+export interface ClosestOutfit { scenarioId: string; weatherMode: string | null; items: { itemId: string; role: 'base' | 'warm' }[]; rule: string }
+
+type Kind = 'weather' | 'occasion' | 'cap' | 'shoes' | 'duplicate' | 'shape' | 'other';
+interface Parsed { kind: Kind; itemId?: string; detail?: string }
+
+export function parseReason(r: string): Parsed {
+  const [code, a, b] = r.split(':');
+  if (code === 'weather_conflict' && a && a !== 'Hot+Cold') return { kind: 'weather', itemId: a, detail: (b ?? '').split('!=')[0] };
+  if (code === 'weather_conflict') return { kind: 'shape', detail: 'mixed' };
+  if (code === 'scenario_violation') return { kind: 'occasion', itemId: a };
+  if (code === 'overall_cap' || code === 'scenario_cap') return { kind: 'cap', itemId: a, detail: (b ?? '').split('>')[1] };
+  if (code === 'missing_shoes') return { kind: 'shoes' };
+  if (code === 'duplicate_composition' || code === 'rejected_exact') return { kind: 'duplicate' };
+  if (code === 'missing_base' || code.startsWith('shape') || code === 'wrong_role' || code === 'empty_outfit') return { kind: 'shape' };
+  return { kind: 'other' };
+}
+
+const SOFT: Kind[] = ['weather', 'occasion', 'cap', 'shoes'];
+// "The Navy Sandals are", "The Pony Tee is": names that end in a plain s read as plural.
+const plural = (label: string) => /[^s]s$/i.test(label.trim());
+const is = (label: string) => (plural(label) ? 'are' : 'is');
+const isnt = (label: string) => (plural(label) ? "aren't" : "isn't");
+const key = (p: Parsed) => p.kind + ':' + (p.itemId ?? '');
+
+function ruleLine(p: Parsed, label: (id: string) => string, occasion: string): string {
+  const it = p.itemId ? label(p.itemId) : '';
+  if (p.kind === 'weather') return `The ${it} ${is(it)} for ${(p.detail || 'other').toLowerCase()} weather`;
+  if (p.kind === 'occasion') return `The ${it} ${isnt(it)} tagged for ${occasion}`;
+  if (p.kind === 'cap') return `The ${it} ${is(it)} already in ${p.detail ?? 'the most'} outfits, your limit`;
+  if (p.kind === 'shoes') return `It has no shoes for ${occasion}`;
+  return 'It breaks one of your wardrobe rules';
+}
+
+/** The one main reason, in a plain line, and the fix that matches it. */
+export function explainEmpty(input: {
+  rejectedReasons: string[][];
+  items: EmptyItem[];
+  occasion: string;
+  weather?: 'Hot' | 'Cold' | null;
+  requiredIds: string[];
+  filteredBeforeGate?: number;
+}): EmptyWhy {
+  const byId = new Map(input.items.map((i) => [i.id, i]));
+  const label = (id: string) => byId.get(id)?.label || 'item';
+  const occ = input.occasion || 'this occasion';
+  if (!input.rejectedReasons.length) {
+    return { text: input.requiredIds.length ? "The stylist couldn't make an outfit that keeps every item you picked." : "The stylist couldn't put an outfit together this time." };
+  }
+  // Count each cause once per outfit, then take the most common one. Kept items win ties, since he chose them.
+  const counts = new Map<string, { p: Parsed; n: number }>();
+  for (const reasons of input.rejectedReasons) {
+    const seen = new Set<string>();
+    for (const r of reasons) {
+      const p = parseReason(r);
+      const k = key(p);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const c = counts.get(k) ?? { p, n: 0 };
+      c.n += p.itemId && input.requiredIds.includes(p.itemId) ? 1.5 : 1;
+      counts.set(k, c);
+    }
+  }
+  const rank = (k: Kind) => (SOFT.includes(k) ? 0 : k === 'duplicate' ? 1 : 2);
+  const top = [...counts.values()].sort((x, y) => rank(x.p.kind) - rank(y.p.kind) || y.n - x.n)[0].p;
+  const it = top.itemId ? label(top.itemId) : '';
+  switch (top.kind) {
+    case 'weather': {
+      const w = (top.detail === 'Hot' ? 'Hot' : 'Cold') as 'Hot' | 'Cold';
+      const picked = input.weather ? `, and you picked ${input.weather}` : `, and these outfits are for ${w === 'Hot' ? 'cold' : 'hot'} weather`;
+      const kept = !!top.itemId && input.requiredIds.includes(top.itemId);
+      return { text: `The ${it} ${is(it)} for ${w.toLowerCase()} weather${picked}.`, ...(kept ? { fix: { kind: 'weather', weather: w, label: `Generate for ${w} weather` } } : {}) };
+    }
+    case 'occasion':
+      return { text: `The ${it} ${isnt(it)} tagged for ${occ}.`, fix: { kind: 'item', itemId: top.itemId!, label: `Edit the ${it}` } };
+    case 'cap':
+      return { text: `The ${it} ${is(it)} already in ${top.detail ?? 'the most'} outfits, your limit for one item.`, fix: { kind: 'limits', label: 'Change repeat limits' } };
+    case 'shoes':
+      return { text: `None of your shoes fit ${occ}${input.weather ? ' in ' + input.weather.toLowerCase() + ' weather' : ''}.` };
+    case 'duplicate':
+      return { text: 'Every outfit the stylist made is one you already have or hid.' };
+    default:
+      return { text: "The stylist couldn't put a complete outfit together from what fits." };
+  }
+}
+
+/** The turned-down outfit that breaks exactly one soft rule; the first such one wins. */
+export function closestOutfit(input: {
+  candidates: EmptyCandidate[];
+  rejected: { index: number; reasons: string[] }[];
+  items: EmptyItem[];
+  occasion: string;
+}): ClosestOutfit | null {
+  const byId = new Map(input.items.map((i) => [i.id, i]));
+  const label = (id: string) => byId.get(id)?.label || 'item';
+  for (const r of input.rejected) {
+    const parsed = r.reasons.map(parseReason);
+    if (parsed.some((p) => !SOFT.includes(p.kind))) continue;
+    const keys = new Set(parsed.map(key));
+    if (keys.size !== 1) continue;
+    const c = input.candidates[r.index];
+    if (!c || !c.items.length) continue;
+    return { scenarioId: c.scenarioId, weatherMode: c.weatherMode ?? null, items: c.items, rule: ruleLine(parsed[0], label, input.occasion || 'this occasion') };
+  }
+  return null;
+}
+
+/** Order-free key for an outfit's items, to find the saved closest outfit again on the client. */
+export const itemsKey = (items: { itemId: string }[]) => items.map((e) => e.itemId).sort().join('|');
+
+interface BuildRun {
+  id: string; jobName: string | null; status: string; createdAt: string; finishedAt: string | null;
+  payload?: { batchId?: string; count?: number; createdOutfitIds?: string[]; emptyWhy?: EmptyWhy; closest?: ClosestOutfit };
+}
+/** A Generate is one batch of runs, one per occasion. It counts as empty once every run finished and none made an
+ * outfit, within ten minutes of the last one finishing. The run with a fix (else with a reason) speaks for it. */
+export function emptyBatch<R extends BuildRun>(runs: R[], last: R, now: number): { run: R; closest?: ClosestOutfit; count: number } | null {
+  const batch = runs.filter((r) => r.jobName === 'build_outfits' && (last.payload?.batchId ? r.payload?.batchId === last.payload.batchId : r.id === last.id));
+  if (!batch.length || !batch.every((r) => r.status === 'partial' && !r.payload?.createdOutfitIds?.length)) return null;
+  const done = Math.max(...batch.map((r) => Date.parse(r.finishedAt ?? r.createdAt)));
+  if (!(now - done < 10 * 60e3)) return null;
+  const run = batch.find((r) => r.payload?.emptyWhy?.fix) ?? batch.find((r) => r.payload?.emptyWhy) ?? last;
+  const closest = batch.find((r) => r.payload?.closest)?.payload?.closest;
+  return { run, ...(closest ? { closest } : {}), count: batch.reduce((a, r) => a + (r.payload?.count ?? 0), 0) };
+}

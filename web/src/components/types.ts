@@ -228,6 +228,12 @@ export interface ActivityRecord {
     tryonMode?: 'classic' | 'grading';
     layers?: ('Base' | 'Warm')[];
     wear?: import('../lib/wear').WearChoice;
+    keepItemIds?: string[];
+    skipKinds?: string[];
+    wearKinds?: Record<string, unknown>;
+    note?: string;
+    emptyWhy?: import('../lib/empty-generate').EmptyWhy;
+    closest?: import('../lib/empty-generate').ClosestOutfit;
   };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
