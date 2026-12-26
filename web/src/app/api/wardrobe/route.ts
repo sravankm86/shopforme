@@ -311,6 +311,13 @@ export async function GET(req: NextRequest) {
           gradingSetId?: string;
           layers?: string[];
           wear?: unknown;
+          scenarioId?: string | null;
+          keepItemIds?: string[];
+          skipKinds?: string[];
+          wearKinds?: Record<string, unknown>;
+          note?: string;
+          emptyWhy?: unknown;
+          closest?: unknown;
         };
         return {
           ...a,
@@ -332,6 +339,17 @@ export async function GET(req: NextRequest) {
             ...(p.gradingSetId ? { gradingSetId: p.gradingSetId } : {}),
             ...(Array.isArray(p.layers) ? { layers: p.layers.filter((l): l is 'Base'|'Warm' => l === 'Base' || l === 'Warm') } : {}),
             ...(p.wear && typeof p.wear === 'object' ? { wear: p.wear } : {}),
+            // Dec 26: a Generate that made nothing carries why, the closest outfit, and what it asked for, so the
+            // app can explain it and offer the fix (same items and words, other weather).
+            ...(a.jobName === 'build_outfits' ? {
+              ...(typeof p.scenarioId === 'string' ? { scenarioId: p.scenarioId } : {}),
+              ...(Array.isArray(p.keepItemIds) ? { keepItemIds: p.keepItemIds.filter((id) => typeof id === 'string') } : {}),
+              ...(Array.isArray(p.skipKinds) ? { skipKinds: p.skipKinds.filter((k) => typeof k === 'string') } : {}),
+              ...(p.wearKinds && typeof p.wearKinds === 'object' ? { wearKinds: p.wearKinds } : {}),
+              ...(typeof p.note === 'string' ? { note: p.note } : {}),
+              ...(p.emptyWhy && typeof p.emptyWhy === 'object' ? { emptyWhy: p.emptyWhy } : {}),
+              ...(p.closest && typeof p.closest === 'object' ? { closest: p.closest } : {}),
+            } : {}),
           },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),
           ...(p.needsClarification !== undefined ? { needsClarification: p.needsClarification } : {}),

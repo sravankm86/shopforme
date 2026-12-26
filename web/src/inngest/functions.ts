@@ -1,3 +1,4 @@
+import { explainEmpty, closestOutfit } from '../lib/empty-generate';
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { NonRetriableError } from 'inngest';
@@ -1429,7 +1430,7 @@ export const buildOutfitsJob = inngest.createFunction(
           const msg = p.anchorBlockedReason || 'Every occasion already has its target number of looks.';
           await markRunStatus(runId, 'partial', {
             body: msg,
-            payload: { createdOutfitIds: [], rejectedCount: 0, ...(anchorItemId ? { anchorItemId } : {}) },
+            payload: { createdOutfitIds: [], rejectedCount: 0, emptyWhy: { text: msg }, ...(anchorItemId ? { anchorItemId } : {}) },
           });
           return { createdCount: 0, rejectedCount: 0 };
         }
@@ -1530,18 +1531,19 @@ export const buildOutfitsJob = inngest.createFunction(
         }
 
         // Deterministic gate
+        const gateCandidates: GuardOutfit[] = candidateMeta.map((c) => {
+          const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
+          return {
+            scenarioId: c.scenarioId,
+            scenarioSlug: scById.get(c.scenarioId)?.slug,
+            weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
+            items: c.items,
+          };
+        });
         const gate = preflightCandidates(
           withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
           ctx.guardOutfits,
-          candidateMeta.map((c) => {
-            const band = weather ?? scById.get(c.scenarioId)?.weatherBand;
-            return {
-              scenarioId: c.scenarioId,
-              scenarioSlug: scById.get(c.scenarioId)?.slug,
-              weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
-              items: c.items,
-            };
-          }),
+          gateCandidates,
           caps,
           undefined,
           { allowNoShoes },
@@ -1665,6 +1667,17 @@ export const buildOutfitsJob = inngest.createFunction(
           ? `${baseBodyMsg} Daily compare cap reached; ran classic mode.`
           : baseBodyMsg;
 
+        // Dec 26: when nothing was made, say why in one plain line and keep the closest outfit to offer.
+        const emptyExtras = insertedIds.length === 0 ? (() => {
+          const emptyItems = ctx.items.map((it) => ({ id: it.id, label: it.shortName || it.name, weatherMode: it.weatherMode }));
+          const occasion = (scenarioId ? scById.get(scenarioId)?.name : undefined) ?? '';
+          const why = p.anchorBlockedReason
+            ? { text: p.anchorBlockedReason }
+            : explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds });
+          const closest = closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: emptyItems, occasion: occasion || (gateCandidates[0] ? scById.get(gateCandidates[0].scenarioId)?.name ?? '' : '') });
+          return { emptyWhy: why, ...(closest ? { closest } : {}) };
+        })() : {};
+
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,
           inputTokens: totalIn,
@@ -1677,6 +1690,7 @@ export const buildOutfitsJob = inngest.createFunction(
             ...(anchorItemId ? { anchorItemId } : {}),
             ...(weather ? { weather } : {}),
             ...(count ? { count } : {}),
+            ...emptyExtras,
           },
         });
 
