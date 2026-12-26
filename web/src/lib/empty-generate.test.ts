@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainEmpty, closestOutfit, emptyBatch, itemsKey, parseReason } from './empty-generate.ts';
+import { explainEmpty, explainAnchorBlock, closestOutfit, emptyBatch, itemsKey, parseReason } from './empty-generate.ts';
 
 const items = [
   { id: 'card', label: 'Moose Cardigan', weatherMode: 'Cold' },
@@ -81,4 +81,13 @@ test('a Generate is empty only when every run in it finished with nothing, withi
   assert.equal(emptyBatch([a, run('c', 'running')], a, t), null);
   assert.equal(emptyBatch([a, run('d', 'succeeded', { createdOutfitIds: ['o1'] })], a, t), null);
   assert.equal(emptyBatch([a], a, t + 11 * 60e3), null);
+});
+
+test('a kept item blocked before the stylist runs is named, with its fix (Dec 26 QA run)', () => {
+  const w = explainAnchorBlock({ itemId: 'card', cause: 'warm', needs: 'Cold' }, 'Navy Cardigan', 'Outings', 'Hot');
+  assert.equal(w.text, 'The Navy Cardigan is a warm layer, and you picked Hot.');
+  assert.deepEqual(w.fix, { kind: 'weather', weather: 'Cold', label: 'Generate for Cold weather' });
+  assert.equal(explainAnchorBlock({ itemId: 'b', cause: 'weather', needs: 'Cold' }, 'Wool Boots', 'Outings', 'Hot').text, 'The Wool Boots are for cold weather, and you picked Hot.');
+  assert.equal(explainAnchorBlock({ itemId: 't', cause: 'occasion', scenarioId: 's' }, 'Pony Tee', 'Events', null).fix?.kind, 'item');
+  assert.match(explainAnchorBlock({ itemId: 't', cause: 'cap', cap: 5 }, 'Pony Tee', 'Events', null).text, /already in 5 outfits/);
 });

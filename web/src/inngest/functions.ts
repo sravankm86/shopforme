@@ -1,4 +1,4 @@
-import { explainEmpty, closestOutfit } from '../lib/empty-generate';
+import { explainEmpty, explainAnchorBlock, closestOutfit } from '../lib/empty-generate';
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { NonRetriableError } from 'inngest';
@@ -1428,9 +1428,14 @@ export const buildOutfitsJob = inngest.createFunction(
         );
         if (!p.requested) {
           const msg = p.anchorBlockedReason || 'Every occasion already has its target number of looks.';
+          // Dec 26: name the kept item that blocked Generate, in plain words, with the fix that fits.
+          const blocked = p.anchorBlock ? ctx.items.find((it) => it.id === p.anchorBlock!.itemId) : undefined;
+          const emptyWhy = p.anchorBlock
+            ? explainAnchorBlock(p.anchorBlock, blocked ? blocked.shortName || blocked.name : '', (scenarioId ? scById.get(scenarioId)?.name : undefined) ?? '', weather === 'Hot' || weather === 'Cold' ? weather : null)
+            : { text: p.anchorBlockedReason ? msg : 'Every occasion already has its number of outfits. Hide a few or raise the number in Settings.' };
           await markRunStatus(runId, 'partial', {
             body: msg,
-            payload: { createdOutfitIds: [], rejectedCount: 0, emptyWhy: { text: msg }, ...(anchorItemId ? { anchorItemId } : {}) },
+            payload: { createdOutfitIds: [], rejectedCount: 0, emptyWhy, ...(anchorItemId ? { anchorItemId } : {}) },
           });
           return { createdCount: 0, rejectedCount: 0 };
         }
@@ -1671,7 +1676,10 @@ export const buildOutfitsJob = inngest.createFunction(
         const emptyExtras = insertedIds.length === 0 ? (() => {
           const emptyItems = ctx.items.map((it) => ({ id: it.id, label: it.shortName || it.name, weatherMode: it.weatherMode }));
           const occasion = (scenarioId ? scById.get(scenarioId)?.name : undefined) ?? '';
-          const why = p.anchorBlockedReason
+          const blockedLabel = p.anchorBlock ? emptyItems.find((i) => i.id === p.anchorBlock!.itemId)?.label ?? '' : '';
+          const why = p.anchorBlock
+            ? explainAnchorBlock(p.anchorBlock, blockedLabel, occasion, weather === 'Hot' || weather === 'Cold' ? weather : null)
+            : p.anchorBlockedReason
             ? { text: p.anchorBlockedReason }
             : explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds });
           const closest = closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: emptyItems, occasion: occasion || (gateCandidates[0] ? scById.get(gateCandidates[0].scenarioId)?.name ?? '' : '') });

@@ -136,3 +136,30 @@ export function emptyBatch<R extends BuildRun>(runs: R[], last: R, now: number):
   const closest = batch.find((r) => r.payload?.closest)?.payload?.closest;
   return { run, ...(closest ? { closest } : {}), count: batch.reduce((a, r) => a + (r.payload?.count ?? 0), 0) };
 }
+
+/** Dec 26: a kept item that no outfit can use, found before the stylist runs (no model call). */
+export type AnchorBlock =
+  | { itemId: string; cause: 'weather' | 'warm'; needs: 'Hot' | 'Cold' }
+  | { itemId: string; cause: 'occasion'; scenarioId: string }
+  | { itemId: string; cause: 'cap'; cap: number }
+  | { itemId: string; cause: 'home' | 'other' };
+
+export function explainAnchorBlock(b: AnchorBlock, label: string, occasion: string, weather?: 'Hot' | 'Cold' | null): EmptyWhy {
+  const it = label || 'item';
+  const occ = occasion || 'this occasion';
+  const picked = weather ? `, and you picked ${weather}` : '';
+  switch (b.cause) {
+    case 'weather':
+      return { text: `The ${it} ${is(it)} for ${b.needs.toLowerCase()} weather${picked}.`, fix: { kind: 'weather', weather: b.needs, label: `Generate for ${b.needs} weather` } };
+    case 'warm':
+      return { text: `The ${it} ${is(it)} a warm layer${picked}.`, fix: { kind: 'weather', weather: 'Cold', label: 'Generate for Cold weather' } };
+    case 'occasion':
+      return { text: `The ${it} ${isnt(it)} tagged for ${occ}.`, fix: { kind: 'item', itemId: b.itemId, label: `Edit the ${it}` } };
+    case 'cap':
+      return { text: `The ${it} ${is(it)} already in ${b.cap} outfits, your limit for one item.`, fix: { kind: 'limits', label: 'Change repeat limits' } };
+    case 'home':
+      return { text: `Home outfits leave out warm layers and shoes, so the ${it} can't be in one.` };
+    default:
+      return { text: `The ${it} can't go in a ${occ} outfit right now.` };
+  }
+}

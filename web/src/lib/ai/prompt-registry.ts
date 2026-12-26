@@ -68,6 +68,7 @@ export function buildOutfitPromptByVersion(
       prompt: p.prompt,
       requested: p.ctx.targetScenarios.length,
       anchorBlockedReason: null as string | null,
+      anchorBlock: null as import('../empty-generate').AnchorBlock | null,
       decode: (raw: { outfits: { scenarioId: string; name: string; items: { itemId: string; role: 'base' | 'warm' }[] }[] }) =>
         raw.outfits,
     };
@@ -80,6 +81,7 @@ export function buildOutfitPromptByVersion(
     prompt: p.prompt,
     requested: p.requested,
     anchorBlockedReason: p.anchorBlockedReason ?? null,
+    anchorBlock: p.anchorBlock ?? null,
     decode: (raw: Parameters<typeof decodeOutfitsV2>[0]) => decodeOutfitsV2(raw, p),
   };
 }
