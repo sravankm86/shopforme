@@ -226,3 +226,9 @@ test('Dec 26: Settings lists Inspirations, and Add outfits says what a look phot
  const page=render(AddOutfits,{inspirations:insp,member,scenarios:[scenario],items,outfits:[],initialAnchor:shirt,onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop,onSaved:noop});
  assert.match(page,/Following your 2 saved inspirations\. Building around your shirt\. The stylist fills the rest\. Unused items go first\./);
 });
+
+test('Dec 26: a big photo in a sheet fits whole (one grid cell the size of the box)',()=>{
+ const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+ assert.match(css,/\.gphv\{[^}]*grid-template:100%\/100%/);
+ assert.match(css,/\.gphv img\{[^}]*object-fit:contain/);
+});
