@@ -115,7 +115,7 @@ const TUCK: Record<string, string> = {
   Untucked: 'the whole hem left out, hanging loose and straight over the waistband all the way around, front, sides and back; no part of it tucked in, not even at the front, so the waistband and fly are covered',
 };
 const HEM: Record<string, string> = {
-  'Full length': 'both legs at full length, falling straight to the shoes, not cuffed or rolled',
+  'Full length': 'both legs at full length, falling straight over the top of the shoes or boots and covering any boot shaft, not cuffed, rolled, cropped or tucked into the boots',
   Cuffed: 'both legs turned up once at the ankle, the same on both legs',
 };
 

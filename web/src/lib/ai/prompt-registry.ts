@@ -164,6 +164,17 @@ export interface TryonPromptInput {
 export const TRYON_POSE_INSTRUCTION =
   'Pose: standing straight and facing the camera, with the head and shoulders turned toward the viewer and the whole face clearly visible, both eyes looking at the camera. Never show the person in profile, from the side, from behind or with the face turned away or hidden.';
 
+/**
+ * Dec 23 (Sravan): "The goal is not to show every outfit. The goal is to make sure the outfit shows as
+ * it is styled in the real world... if the pant length is set to full, then the pant should be full
+ * length, which means it will cover the boots." Muse was cropping or stacking trousers above tall boots
+ * to show them. Every try-on carries this rule; the final check repeats it.
+ */
+export const TRYON_AS_WORN_RULE =
+  'Dress the outfit exactly as it would be worn in real life, not as a display of every item. Keep each garment\'s true length, fit and layering from its photo and the lines below. Never shorten, crop, cuff, tuck, push aside or move a garment so another garment shows more. Full-length trousers and jeans fall over the top of boots and shoes and cover the boot shaft; only the toe or front of the foot shows. A garment that is partly or fully hidden by another, as it would be when worn, is correct.';
+
+const AS_WORN_CHECK = ' Nothing is shortened or moved to show another garment; a garment hidden as it would be when worn is fine.';
+
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
 export function tryonFinalCheck(
   version: string,
@@ -175,10 +186,10 @@ export function tryonFinalCheck(
   const wear =
     (extras.wear || version === 'tryon-v2.3' ? ' Each garment sits exactly as described under "How it is worn", all the way around.' : '') +
     (extras.history ? ' The person\'s notes on earlier attempts are followed, the newest winning.' : '');
-  if (!hasReference) return 'Final check: show the complete outfit on a pale skin-toned retail mannequin, not a living person.' + wear;
+  if (!hasReference) return 'Final check: the complete outfit is worn on a pale skin-toned retail mannequin, not a living person, exactly as it would be worn in real life.' + AS_WORN_CHECK + wear;
   return version === 'tryon-v2' || version === 'tryon-v1'
-    ? 'Final check: the face must match the reference photos.'
-    : 'Final check: the face must match the reference photos and face the camera.' + wear;
+    ? 'Final check: the face must match the reference photos.' + AS_WORN_CHECK
+    : 'Final check: the face must match the reference photos and face the camera.' + AS_WORN_CHECK + wear;
 }
 
 /**
@@ -212,6 +223,7 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
             (hasReference
               ? 'Generate a natural, realistic full-body editorial photograph of the exact person shown in the supplied reference photos wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:\n'
               : mannequinInstruction + '\n') +
+            TRYON_AS_WORN_RULE + '\n' +
             input.pieceDesc +
             (input.layerNote ?? '') +
             (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
@@ -240,7 +252,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
           'Generate a natural, realistic full-body editorial photograph of this exact person wearing all of the following garments accurately in natural daylight against a clean warm neutral studio wall:',
         ] : [mannequinInstruction]),
         'Frame as a vertical 3:4 portrait full-body photograph with the subject filling most of the frame height.',
-        'Copy small construction details exactly: perforations and brogue lines on shoes, embroidery, buttons, collars.',
+        'Copy small construction details exactly where they show: perforations and brogue lines on shoes, embroidery, buttons, collars.',
+        TRYON_AS_WORN_RULE,
         input.pieceDesc +
           (input.layerNote ?? '') +
           (input.stylingDirection ? '\nStyling direction (do not change the listed pieces): ' + input.stylingDirection : '') +
