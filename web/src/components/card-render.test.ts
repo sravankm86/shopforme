@@ -202,3 +202,13 @@ test('viewer starts with cached-size previews and requests only the selected ori
  assert.match(css,/img\.photo-undecoded\{opacity:0;pointer-events:none\}/);
  assert.match(css,/photo-stage\[data-ready="true"\]>.photo-preview\{visibility:hidden\}/);
 });
+
+test('a selected item in any picker gets the same ring on the tile edge (Dec 26)',()=>{
+ const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+ assert.match(css,/\.stylist \.pc\{outline:2px solid transparent;outline-offset:-2px\}/);
+ assert.match(css,/\.stylist \.pc\.on\{outline-color:var\(--ink\)\}/);
+ assert.match(css,/\.stylist \.rph \.rtile\.on\{outline-color:var\(--ink\)\}/);
+ const add=readFileSync(new URL('./AddOutfits.tsx',import.meta.url),'utf8'),edit=readFileSync(new URL('./StylistForms.tsx',import.meta.url),'utf8');
+ assert.match(add,/className=\{'pc'\+\([^)]*\?' on':''\)\} aria-pressed=/);
+ assert.match(edit,/className=\{'pc'\+\(edges\.some\([^}]*\?' on':''\)\} aria-pressed=/);
+});
