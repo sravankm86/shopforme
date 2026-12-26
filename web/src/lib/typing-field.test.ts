@@ -25,3 +25,10 @@ test('the app keeps a focused box in view above the keyboard, and Edit outfit ha
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
   assert.match(css, /\.stylist input,\.stylist textarea\{scroll-margin:16px\}/);
 });
+
+test('Add outfits keeps the sketch intro while only words are typed (Dec 26)', () => {
+  const add = readFileSync(new URL('../components/AddOutfits.tsx', import.meta.url), 'utf8');
+  const line = add.split('\n').find((l) => /const blank=/.test(l)) ?? '';
+  assert.doesNotMatch(line, /words/);
+  assert.match(line, /photos\.length/);
+});
