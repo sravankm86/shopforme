@@ -920,8 +920,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .rph{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:260px}
 .stylist .rph .rtile{display:block;width:100%;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--photo);outline:2px solid transparent;outline-offset:-2px}
 .stylist .rph .rtile.on{outline-color:var(--ink)}
-/* Dec 26 (his words): "When I select an item, it should be highlighted." Every item picker uses the try-on Redo tile's selected ring, drawn on the tile's edge, never over the photo. */
-.stylist .pc{outline:2px solid transparent;outline-offset:-2px}
+/* Dec 26 (his words): "When I select an item, it should be highlighted." Every item picker uses the try-on Redo tile's selected ring, never over the photo.
+   The ring sits just outside the tile, on the page, so it shows in dark mode too (inside the tile, a light ring vanished on the light photo background). */
+.stylist .rph .rtile{outline-offset:2px}
+.stylist .pc{outline:2px solid transparent;outline-offset:2px}
 .stylist .pc.on{outline-color:var(--ink)}
 .stylist .pc:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .stylist .rph .rtile img{width:100%;height:100%;object-fit:cover;display:block}
