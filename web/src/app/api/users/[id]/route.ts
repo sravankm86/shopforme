@@ -1,6 +1,6 @@
 import { plainIssue } from '@/lib/api-errors';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { users } from '@/db/schema';
@@ -26,6 +26,8 @@ const PatchUserSchema = z.object({
   sizes: z.array(z.record(z.unknown())).optional(),
   brands: z.array(z.record(z.unknown())).optional(),
   budgetRules: z.array(z.record(z.unknown())).optional(),
+  // Dec 26: Settings > Profile and limits > How the stylist picks (kept in profile.stylist).
+  stylist: z.object({ preferUnused: z.boolean().optional(), suggestToBuy: z.boolean().optional() }).strict().optional(),
 });
 
 export async function PATCH(
@@ -61,6 +63,10 @@ export async function PATCH(
   if (patch.sizes !== undefined) nextUpdate.sizes = patch.sizes;
   if (patch.brands !== undefined) nextUpdate.brands = patch.brands;
   if (patch.budgetRules !== undefined) nextUpdate.budgetRules = patch.budgetRules;
+  if (patch.stylist && Object.keys(patch.stylist).length) {
+    // Merge into profile.stylist so the rest of the profile (and the other switch) stays as it is.
+    (nextUpdate as Record<string, unknown>).profile = sql`jsonb_set(coalesce(${users.profile}, '{}'::jsonb), '{stylist}', coalesce(${users.profile}->'stylist', '{}'::jsonb) || ${JSON.stringify(patch.stylist)}::jsonb)`;
+  }
 
   try {
   const [updated] = await db

@@ -27,6 +27,8 @@ import {
 // REMOVE WITH OUTFIT_COMPARE_MODELS
 import { isOutfitCompareKillSwitchOn } from '@/lib/ai/outfit-compare';
 import { requireAppSession, unauthorized } from '@/lib/session';
+import { stylistPrefs } from '@/lib/stylist-prefs';
+import { inspirations as inspirationsTable } from '@/db/schema';
 
 export async function GET(req: NextRequest) {
   const session = await requireAppSession();
@@ -269,13 +271,25 @@ export async function GET(req: NextRequest) {
         )
       : [];
 
+  // Dec 26: Settings > Inspirations. Until schema/migrations/inspirations.sql is applied the table is missing; show none.
+  const inspirationRows = await db.select().from(inspirationsTable)
+    .where(and(eq(inspirationsTable.householdId, hhId), eq(inspirationsTable.userId, uid)))
+    .orderBy(desc(inspirationsTable.createdAt))
+    .catch(() => [] as (typeof inspirationsTable.$inferSelect)[]);
+  const inspirationList = inspirationRows.map((r) => ({
+    id: r.id, scenarioIds: r.scenarioIds, note: r.note, createdAt: r.createdAt,
+    mediaId: mediaByEntity.get(`inspiration:${r.id}`)?.[0]?.id ?? null,
+  }));
+
   return NextResponse.json({
     household: { id: hhId, name: session.householdName },
     authEmail: session.email,
     members: session.members.map((m) => ({
       ...m,
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
+      stylist: stylistPrefs(m.profile),
     })),
+    inspirations: inspirationList,
     activeUserId: uid,
     // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
     aiCompareAvailable,
@@ -318,6 +332,8 @@ export async function GET(req: NextRequest) {
           note?: string;
           emptyWhy?: unknown;
           closest?: unknown;
+          inspired?: boolean;
+          suggestToBuy?: boolean;
         };
         return {
           ...a,
@@ -349,6 +365,10 @@ export async function GET(req: NextRequest) {
               ...(typeof p.note === 'string' ? { note: p.note } : {}),
               ...(p.emptyWhy && typeof p.emptyWhy === 'object' ? { emptyWhy: p.emptyWhy } : {}),
               ...(p.closest && typeof p.closest === 'object' ? { closest: p.closest } : {}),
+              // Dec 26: a Generate started from a look photo (its outfits group under "From your look"),
+              // and whether it may suggest items to buy (only ever with a look photo).
+              ...(p.inspired === true ? { inspired: true } : {}),
+              ...(p.suggestToBuy === true ? { suggestToBuy: true } : {}),
             } : {}),
           },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),

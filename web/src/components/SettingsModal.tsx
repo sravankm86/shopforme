@@ -2,21 +2,24 @@
 
 import { useState } from 'react';
 import type { IconName } from './StylistIcons';
-import { FieldMessage, Overlay, SafeImage } from './StylistUI';
+import { AiWorking, Chip, FieldMessage, Overlay, SafeImage } from './StylistUI';
+import { Photo } from './Photo';
 import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
-import { occasionLabel, occasionContext } from './occasion-groups';
+import { groupOccasions, occasionLabel, occasionContext } from './occasion-groups';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
   GARMENT_CATEGORIES,
   type GarmentCategory,
+  type InspirationRecord,
   type MemberRecord,
   type ScenarioRecord,
   type ScenarioWeatherBand,
 } from './types';
 
 export function SettingsModal({
+  inspirations = [],
   authEmail,
   members,
   activeMember,
@@ -30,6 +33,7 @@ export function SettingsModal({
   aiCompareAvailable = false,
   tryonGradingAvailable = false,
 }: {
+  inspirations?: InspirationRecord[];
   authEmail: string;
   members: MemberRecord[];
   activeMember: MemberRecord;
@@ -71,7 +75,12 @@ export function SettingsModal({
   const [newBudgetCat, setNewBudgetCat] = useState('');
   const [newBudgetMax, setNewBudgetMax] = useState('');
 
-  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'people'>(null);
+  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'people'>(null);
+  const prefs = activeMember.stylist ?? { preferUnused: false, suggestToBuy: false };
+  const [inspAdding, setInspAdding] = useState(0);
+  const [inspOpen, setInspOpen] = useState<string | null>(null);
+  const [inspTags, setInspTags] = useState<Record<string, string[]>>({});
+  const occGroups = groupOccasions(scenarios.filter((s) => s.isActive));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +212,54 @@ export function SettingsModal({
     }
   }
 
+  // Dec 26 (his words): "Let's add inspirations in the settings. This is the section where user can add photos of thier
+  // ideal outfits and also tag an occasion that they prefer to wear it for." Each photo is read once when it's added.
+  async function addInspirations(files: FileList | null) {
+    const list = [...(files ?? [])].filter((f) => f.type.startsWith('image/')).slice(0, 6);
+    if (!list.length) return;
+    setError(null); setMsg(null);
+    let lastId: string | null = null;
+    for (const file of list) {
+      setInspAdding((n) => n + 1);
+      try {
+        const form = new FormData(); form.set('file', file); form.set('userId', activeMember.id); form.set('scenarioIds', '[]');
+        const res = await fetch('/api/inspirations', { method: 'POST', body: form });
+        const json = (await res.json().catch(() => ({}))) as { inspiration?: { id: string }; error?: string };
+        if (!res.ok || !json.inspiration) throw new Error(json.error || 'Could not add that photo.');
+        lastId = json.inspiration.id;
+      } catch (err) { setError(err instanceof Error ? err.message : 'Could not add that photo.'); }
+      finally { setInspAdding((n) => n - 1); }
+    }
+    await onRefresh();
+    if (lastId && list.length === 1) setInspOpen(lastId); // one photo: open it to pick its occasions
+  }
+  const tagsOf = (x: InspirationRecord) => inspTags[x.id] ?? x.scenarioIds;
+  const occText = (ids: string[]) => { const labels = occGroups.filter((g) => g.variants.some((v) => ids.includes(v.id))).map((g) => g.label); return labels.length ? labels.join(', ') : 'Any occasion'; };
+  async function setInspOccasion(x: InspirationRecord, groupId: string) {
+    const cur = tagsOf(x);
+    const g = occGroups.find((y) => y.id === groupId);
+    const ids = g ? g.variants.map((v) => v.id) : [];
+    const on = g ? g.variants.some((v) => cur.includes(v.id)) : false;
+    const next = !g ? [] : on ? cur.filter((id) => !ids.includes(id)) : [...new Set([...cur, ...ids])];
+    setInspTags((t) => ({ ...t, [x.id]: next }));
+    try {
+      const res = await fetch('/api/inspirations/' + x.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarioIds: next }) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not save the occasions.');
+      await onRefresh();
+    } catch (err) { setInspTags((t) => ({ ...t, [x.id]: cur })); setError(err instanceof Error ? err.message : 'Could not save the occasions.'); }
+  }
+  async function removeInspiration(x: InspirationRecord) {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch('/api/inspirations/' + x.id, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Could not remove the photo.');
+      setInspOpen(null); await onRefresh(); setMsg('Photo removed');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not remove the photo.'); } finally { setBusy(false); }
+  }
+  const openInsp = inspirations.find((x) => x.id === inspOpen);
+
   return (
+    <>
     <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setError(null); } : undefined}>
       <div className="settings-content">
           {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
@@ -215,6 +271,7 @@ export function SettingsModal({
             <SetRow icon="looks" title="Occasions" sub={count(scenarios.filter((s) => s.isActive).length, 'occasion')} onClick={() => setPage('occ')} />
             <SetRow icon="tag" title="Sizes, brands and budgets" sub={[count(activeMember.sizes.length, 'size'), count(activeMember.brands.length, 'brand'), count(activeMember.budgetRules.length, 'budget')].join(' · ')} onClick={() => setPage('sbb')} />
             <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
+            <SetRow icon="image" title="Inspirations" sub={`${count(inspirations.length, 'photo')} of outfits you love`} onClick={() => setPage('insp')} />
             <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
             <div className="sgrp">Family</div>
             <SetRow icon="hanger" title="People" sub={`${count(members.filter((m) => m.isActive).length, 'profile')}${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
@@ -340,6 +397,13 @@ export function SettingsModal({
                 >
                   Save profile settings
                 </button>
+              </div>
+
+              {/* Dec 26: How the stylist picks. Each switch saves as soon as it's tapped. */}
+              <div>
+                <div className="lbl">How the stylist picks</div>
+                <div className="tcard" style={{ marginTop: 0 }}><label className="th"><Icon name="hanger" size={18} /><span>Use unused items first<small>{prefs.preferUnused ? 'Items not in any outfit go in first' : 'Off: the repeat cap spreads items out'}</small></span><input type="checkbox" role="switch" className="sw2" checked={prefs.preferUnused} disabled={busy} onChange={(e) => void saveMemberSettings({ stylist: { preferUnused: e.target.checked } }, e.target.checked ? 'Unused items go first.' : 'Unused items first is off.')} aria-label="Use unused items first" /></label></div>
+                <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="bag" size={18} /><span>Suggest items to buy<small>{prefs.suggestToBuy ? 'Only with an inspiration photo: when nothing you own fits, the stylist finds items to buy' : 'Off: outfits use only what you own'}</small></span><input type="checkbox" role="switch" className="sw2" checked={prefs.suggestToBuy} disabled={busy} onChange={(e) => void saveMemberSettings({ stylist: { suggestToBuy: e.target.checked } }, e.target.checked ? 'Items to buy can be suggested with an inspiration photo.' : 'Outfits use only what you own.')} aria-label="Suggest items to buy" /></label></div>
               </div>
 
               {members.filter(m=>m.isActive).length>1&&<div className="ui-panel space-y-2">
@@ -576,6 +640,15 @@ export function SettingsModal({
           </div>}
 
           {/* PRIVATE REFERENCE PHOTOS (R2) */}
+          {page === 'insp' && <div>
+            <p className="secs" style={{ margin: '0 0 12px' }}>Outfits you love, each for the occasions you'd wear it to. Every Generate for that occasion follows them.</p>
+            <div className="insg">
+              {inspirations.map((x) => <div className="cell" key={x.id}><button type="button" className="insT" aria-label={'Inspiration: ' + occText(tagsOf(x))} onClick={() => setInspOpen(x.id)}>{x.mediaId ? <Photo id={x.mediaId} w={400} alt="" /> : <Icon name="image" size={22} />}</button><span className="cap"><span>{occText(tagsOf(x))}</span></span></div>)}
+              {Array.from({ length: inspAdding }, (_, i) => <div className="cell" key={'adding-' + i}><AiWorking className="insT" label="Reading the photo" /><span className="cap" aria-hidden="true">&nbsp;</span></div>)}
+              <div className="cell"><label className="insT add" aria-label="Add an inspiration photo"><Icon name="plus" size={22} width={1.5} /><input type="file" accept="image/*" multiple hidden onChange={(e) => { void addInspirations(e.target.files); e.target.value = ''; }} /></label><span className="cap"><span>Add a photo</span></span></div>
+            </div>
+          </div>}
+
           {page === 'ref' && <div>
 
             <div className="ui-panel space-y-3">
@@ -616,10 +689,21 @@ export function SettingsModal({
 
         </div>
     </Overlay>
+    {openInsp && <Overlay title="Inspiration" onClose={() => setInspOpen(null)}>
+      <div className="gphv">{openInsp.mediaId && <Photo id={openInsp.mediaId} w={800} alt="" />}</div>
+      <div className="lbl">Wear it for</div>
+      <div className="wrap">
+        <Chip on={!tagsOf(openInsp).length} onClick={() => void setInspOccasion(openInsp, '')}>Any</Chip>
+        {occGroups.map((g) => <Chip key={g.id} on={g.variants.some((v) => tagsOf(openInsp).includes(v.id))} onClick={() => void setInspOccasion(openInsp, g.id)}>{g.label}</Chip>)}
+      </div>
+      <p className="secs" style={{ margin: '12px 0 0' }}>The stylist reads it as: {openInsp.note}</p>
+      <div className="btns" style={{ paddingBottom: 6 }}><button type="button" className="btn ghost" disabled={busy} onClick={() => void removeInspiration(openInsp)}>Remove photo</button></div>
+    </Overlay>}
+    </>
   );
 }
 
-const PAGE_TITLES = { prof: 'Profile and limits', learn: "What I've learned", occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
+const PAGE_TITLES = { prof: 'Profile and limits', insp: 'Inspirations', learn: "What I've learned", occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
 
 function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
   return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;

@@ -42,7 +42,7 @@ export const activityKindEnum = pgEnum('activity_kind', ['decision', 'question',
 export const activityStatusEnum = pgEnum('activity_status', [
   'logged', 'open', 'answered', 'dismissed', 'queued', 'running', 'succeeded', 'partial', 'failed',
 ]);
-export const mediaEntityTypeEnum = pgEnum('media_entity_type', ['user_reference', 'item', 'outfit_tryon']);
+export const mediaEntityTypeEnum = pgEnum('media_entity_type', ['user_reference', 'item', 'outfit_tryon', 'inspiration']);
 
 export const households = pgTable('households', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -414,3 +414,15 @@ export const learnedTaste = pgTable('learned_taste', {
   overrideAt: timestamp('override_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex('uq_learned_taste_user_feature').on(t.householdId, t.userId, t.featureKey)]);
+
+// Dec 26 (his words): "Let's add inspirations in the settings ... photos of thier ideal outfits and also tag an occasion".
+// Each photo is read once into a short note; Generate sends only the notes (schema/migrations/inspirations.sql).
+export const inspirations = pgTable('inspirations', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  scenarioIds: uuid('scenario_ids').array().default([]).notNull(),
+  note: text('note').default('').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});

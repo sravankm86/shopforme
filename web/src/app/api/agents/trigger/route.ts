@@ -330,6 +330,8 @@ export async function POST(req: NextRequest) {
         count: data.count ?? null,
         autoTryon: data.autoTryon ?? false,
         note: data.note?.trim() ?? '',
+        inspired: data.job === 'build_outfits' && data.inspired === true,
+        preferUnused: data.job === 'build_outfits' && data.preferUnused === true,
         trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
         force: data.job === 'judge_watchlist',
         parentOutputId: isTryonFix ? resolvedParentOutputId : null,

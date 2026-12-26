@@ -24,7 +24,9 @@ import {
   // REMOVE WITH TRYON_BLIND_GRADING
   tryonGradingSets,
   users,
+  inspirations,
 } from '@/db/schema';
+import { stylistPrefs, type InspirationNote } from '@/lib/stylist-prefs';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
@@ -217,6 +219,21 @@ function failRunAfterRetries(jobName: string) {
       inArray(activityLog.status, ['queued', 'running']),
     ));
   };
+}
+
+/** Dec 26: what Settings adds to one Generate. Use unused items first comes from the profile switch or the words box.
+ *  Saved inspirations go in as their notes (never the photos), and not at all when a look photo leads this run. */
+async function generateExtras(householdId: string, userId: string, profile: unknown, o: { inspired: boolean; preferUnused: boolean }) {
+  const prefs = stylistPrefs(profile);
+  let notes: InspirationNote[] = [];
+  if (!o.inspired) {
+    try {
+      notes = await getDb().select({ scenarioIds: inspirations.scenarioIds, note: inspirations.note, createdAt: inspirations.createdAt })
+        .from(inspirations).where(and(eq(inspirations.householdId, householdId), eq(inspirations.userId, userId)))
+        .orderBy(desc(inspirations.createdAt)).limit(60);
+    } catch { notes = []; } // the table arrives with schema/migrations/inspirations.sql
+  }
+  return { preferUnused: o.preferUnused || prefs.preferUnused, inspirations: notes };
 }
 
 async function loadWardrobeContext(householdId: string, userId: string) {
@@ -920,6 +937,8 @@ export const buildOutfitsJob = inngest.createFunction(
       skipKinds = [],
       count = null,
       note = '',
+      inspired = false,
+      preferUnused = false,
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       outfitMode: eventOutfitMode,
       outfitCompareCapHit = false,
@@ -934,6 +953,8 @@ export const buildOutfitsJob = inngest.createFunction(
       skipKinds?: SkipKind[] | null;
       count?: number | null;
       note?: string;
+      inspired?: boolean;
+      preferUnused?: boolean;
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       outfitMode?: OutfitExecutionMode;
       outfitCompareCapHit?: boolean;
@@ -992,6 +1013,7 @@ export const buildOutfitsJob = inngest.createFunction(
               repeatCapOverall: ctx.user.repeatCapOverall,
               repeatExemptCats: ctx.user.repeatExemptCats,
               policies: ctx.policies,
+              ...(await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused })),
             },
             {
               perScenario: scenarioId ? 5 : 3,
@@ -1045,6 +1067,7 @@ export const buildOutfitsJob = inngest.createFunction(
               repeatCapOverall: ctx.user.repeatCapOverall,
               repeatExemptCats: ctx.user.repeatExemptCats,
               policies: ctx.policies,
+              ...(await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused })),
             },
             {
               perScenario: scenarioId ? 5 : 3,
@@ -1408,6 +1431,7 @@ export const buildOutfitsJob = inngest.createFunction(
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
             policies: ctx.policies,
+            ...(await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused })),
             ...(tasteCtx
               ? {
                   tasteLines: tasteCtx.promptLines,

@@ -79,6 +79,17 @@ export interface MemberRecord {
   brands: Record<string, unknown>[];
   budgetRules: Record<string, unknown>[];
   referenceMedia: MediaThumb[];
+  /** Dec 26: Settings > Profile and limits > How the stylist picks. */
+  stylist?: { preferUnused: boolean; suggestToBuy: boolean };
+}
+
+/** Dec 26: Settings > Inspirations. One photo of an outfit he loves, the note read from it, and its occasions. */
+export interface InspirationRecord {
+  id: string;
+  scenarioIds: string[];
+  note: string;
+  mediaId: string | null;
+  createdAt: string;
 }
 
 export interface ScenarioRecord {
@@ -234,6 +245,8 @@ export interface ActivityRecord {
     note?: string;
     emptyWhy?: import('../lib/empty-generate').EmptyWhy;
     closest?: import('../lib/empty-generate').ClosestOutfit;
+    inspired?: boolean;
+    suggestToBuy?: boolean;
   };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
@@ -266,6 +279,7 @@ export interface WardrobePayload {
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
   seenPickIds?: string[];
+  inspirations?: InspirationRecord[];
   // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
   aiCompareAvailable?: boolean;
   tryonGradingAvailable?: boolean;
