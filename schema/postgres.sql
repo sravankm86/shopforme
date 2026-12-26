@@ -136,7 +136,8 @@ CREATE TYPE activity_status AS ENUM (
 CREATE TYPE media_entity_type AS ENUM (
   'user_reference',
   'item',
-  'outfit_tryon'
+  'outfit_tryon',
+  'inspiration'
 );
 
 -- Shared updated_at trigger
@@ -496,3 +497,15 @@ CREATE POLICY rls_scope_items ON items
         AND o.user_id = current_setting('app.user_id', true)::uuid
     )
   );
+
+-- Dec 26: Settings > Inspirations (see schema/migrations/inspirations.sql)
+CREATE TABLE IF NOT EXISTS inspirations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  household_id uuid NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scenario_ids uuid[] NOT NULL DEFAULT '{}',
+  note text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_inspirations_user ON inspirations (household_id, user_id, created_at DESC);

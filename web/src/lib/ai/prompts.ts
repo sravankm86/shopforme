@@ -2,6 +2,7 @@
 // "v1" reproduces the prompts that shipped before the eval work (main @ b534eac).
 import { z } from 'zod';
 import type { GuardItem, GuardOutfit } from '../validation.ts';
+import { inspirationNotesFor } from '../stylist-prefs.ts';
 
 export const CATEGORIES = [
   'Shirts', 'Sweaters', 'Pants', 'Shorts', 'Outerwear',
@@ -143,6 +144,10 @@ export interface OutfitContextInput {
   tasteLines?: string[];
   recentKeptExamples?: string[];
   recentHiddenExamples?: string[];
+  /** Dec 26: Settings > How the stylist picks > Use unused items first (or "rarely worn" in the words box). */
+  preferUnused?: boolean;
+  /** Dec 26: Settings > Inspirations, as the notes read from each photo (never the photos). */
+  inspirations?: import('../stylist-prefs.ts').InspirationNote[];
 }
 
 export type SkipKind = 'warm' | 'shoes' | 'accessory';
@@ -437,6 +442,9 @@ export function outfitPromptV2(
   let requested = 0;
   let anchorBlockedReason: string | null = null;
   let anchorBlock: import('../empty-generate').AnchorBlock | null = null;
+  // Dec 26: "unused" means in no outfit on screen, kept or not (hidden and retired looks don't count), as Not in an outfit.
+  const usedAnywhere = new Set(input.guardOutfits.filter((o) => !o.isRejected && !o.isRetired).flatMap((o) => o.items.map((e) => e.itemId)));
+  const unused = (id: string) => !!input.preferUnused && !usedAnywhere.has(id);
   c.targetScenarios.forEach((s, si) => {
     const sAlias = `s${si + 1}`;
     scenarioAlias.set(sAlias, s.id);
@@ -502,9 +510,14 @@ export function outfitPromptV2(
       const k = pieceKind(i.category, i.layer);
       const left = c.exemptSet.has(i.category.toLowerCase()) ? '' : ` (uses left ${Math.min(c.caps.overall - (c.liveUsage.get(i.id) ?? 0), s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0))})`;
       const anchorTag = anchors.includes(i.id) ? ' [REQUIRED ANCHOR]' : '';
-      const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}${anchorTag}`;
-      groups.set(k, [...(groups.get(k) ?? []), line]);
+      const unusedTag = unused(i.id) ? ' [unused]' : '';
+      const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}${unusedTag}${anchorTag}`;
+      // Unused items are listed first in their kind, so the stylist sees them before the rest.
+      const prev = groups.get(k) ?? [];
+      groups.set(k, unusedTag ? [...prev.filter((l) => l.includes(' [unused]')), line, ...prev.filter((l) => !l.includes(' [unused]'))] : [...prev, line]);
     }
+    const loved = inspirationNotesFor(input.inspirations ?? [], s.id);
+    const anyUnused = pieces.some((i) => unused(i.id));
     const anchorAliases = anchors.map((id) => `${aliasOf.get(id)} (${nameById(id)})`);
     const existing = input.guardOutfits
       .filter((o) => o.scenarioId === s.id && !o.isRetired)
@@ -521,6 +534,8 @@ export function outfitPromptV2(
         effectiveNote
           ? `USER NOTE (REQUIRED): The user's note overrides style preferences — follow it in every outfit unless it breaks a must policy: ${effectiveNote}`
           : '',
+        loved.length ? `LOOKS THEY LOVE for this occasion (follow their style, colours and dressiness with the items listed below; never add items that are not listed):\n${loved.map((l) => `- ${l}`).join('\n')}` : '',
+        anyUnused ? 'USE UNUSED FIRST (their setting): build each look around items marked [unused] whenever they fit the occasion and weather.' : '',
         `Make ${want} new looks.`,
         ...order.filter((k) => groups.has(k)).map((k) => `${label[k]}:\n${groups.get(k)!.join('\n')}`),
         existing.length ? `Already made (do not repeat):\n${existing.join('\n')}` : '',

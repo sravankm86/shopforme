@@ -30,6 +30,11 @@ export const TriggerSchema = z.object({
   skipKinds: z.array(z.enum(['warm', 'shoes', 'accessory'])).max(3).optional(),
   wearKinds: z.record(z.enum(['Shirts', 'Layers', 'Pants']), z.record(z.enum(['Front', 'Sleeves', 'Hem', 'Tuck']), z.string().max(40))).optional(),
   autoTryon: z.boolean().optional(),
+  // Dec 26: started from a look photo on Add outfits; use unused items first for this run (setting or words);
+  // may suggest items to buy (only with a look photo, his words: "only be available when inspiration pictures are available").
+  inspired: z.boolean().optional(),
+  preferUnused: z.boolean().optional(),
+  suggestToBuy: z.boolean().optional(),
   batchId: z.string().uuid().optional(),
   count: z.union([z.number().int().min(1).max(5), z.literal(10)]).optional(),
   // Shared optional free-text note (discover_shopping & build_outfits)
@@ -97,6 +102,9 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.wearKinds && Object.keys(data.wearKinds).length) payload.wearKinds = data.wearKinds;
     if (data.count !== undefined) payload.count = data.count;
     if (data.note !== undefined) payload.note = data.note.trim();
+    if (data.inspired) payload.inspired = true;
+    if (data.preferUnused) payload.preferUnused = true;
+    if (data.inspired && data.suggestToBuy) payload.suggestToBuy = true;
   }
   if(data.job==='generate_tryon'){
     if(data.fixNote!==undefined)payload.fixNote=data.fixNote.trim();
@@ -135,6 +143,9 @@ export function restoreTriggerFromPayload(
     autoTryon: payload.autoTryon ?? undefined,
     batchId: payload.batchId ?? undefined,
     note: payload.note ?? undefined,
+    inspired: payload.inspired ?? undefined,
+    preferUnused: payload.preferUnused ?? undefined,
+    suggestToBuy: payload.suggestToBuy ?? undefined,
     fixNote:payload.fixNote??undefined,
     fixTags:payload.fixTags??undefined,
     parentOutputId:payload.parentOutputId??undefined,
