@@ -1124,3 +1124,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Dec 26: No outfits made sheet and the closest outfit's line (his words: "we need explain why"). */
 .stylist .emw{font-size:15px;line-height:1.4;color:var(--ink);margin:-2px 0 10px}
 .stylist .nearl{font-size:13px;line-height:1.35;color:var(--mute);text-align:center;padding:2px 20px 8px}
+/* Dec 26: the try-on Note on Edit outfit matches the Try on page's Note box. */
+.stylist .tcard .tb2 textarea.inp{height:112px}
+/* Dec 26 (his words): "When i click on the text box, the keyboard is covering the text box". A focused box scrolls into view with room under it. */
+.stylist input,.stylist textarea{scroll-margin:16px}
