@@ -15,6 +15,7 @@ import {estimateGeminiCostUsd,sortedOutfitMedia,sortedTryonCandidates} from './f
 import {isPolicyBlockReason} from '../lib/ai/brief-d-guards';
 import {prefillWear,rememberedWear} from '../lib/wear';
 import {wardrobeSections} from '../lib/usage-groups';
+import {isTypingField} from '../lib/typing-field';
 import {emptyBatch,itemsKey,type ClosestOutfit,type EmptyFix} from '../lib/empty-generate';
 import {GARMENT_CATEGORIES,type ActivityRecord,type ClientGradingSet,type ItemRecord,type OutfitRecord,type WardrobePayload} from './types';
 
@@ -107,7 +108,14 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  useEffect(()=>{const h=hist.current;if(layers>h.depth){for(let n=h.depth;n<layers;n++){try{history.pushState({sfm:h.pushed+1},'');h.pushed++}catch{}}}else if(layers<h.depth&&!h.popping){const back=Math.min(h.pushed,h.depth-layers);if(back>0){h.skip++;h.pushed-=back;try{history.go(-back)}catch{h.skip--;h.pushed+=back}}}h.popping=false;h.depth=layers},[layers]);
  useEffect(()=>{const onPop=()=>{const h=hist.current;if(h.skip>0){h.skip--;return}if(h.pushed>0)h.pushed--;if(h.depth===0)return;h.popping=true;closeTop.current()};addEventListener('popstate',onPop);return()=>removeEventListener('popstate',onPop)},[]);
  // Keep pages above the on-screen keyboard: size the app to the visible part of the screen.
- useEffect(()=>{const vv=window.visualViewport;if(!vv)return;const root=document.documentElement;const set=()=>{root.style.setProperty('--vvh',vv.height+'px');root.style.setProperty('--vvt',vv.offsetTop+'px')};set();vv.addEventListener('resize',set);vv.addEventListener('scroll',set);return()=>{vv.removeEventListener('resize',set);vv.removeEventListener('scroll',set)}},[]);
+ useEffect(()=>{const vv=window.visualViewport;if(!vv)return;const root=document.documentElement;
+  // Dec 26 (his words): "When i click on the text box, the keyboard is covering the text box". Once the page has
+  // shrunk to the space above the keyboard, bring the focused box back into view inside its scrolling page.
+  const keep=()=>{const el=document.activeElement;if(el instanceof HTMLElement&&isTypingField(el)&&el.closest('.stylist'))requestAnimationFrame(()=>el.scrollIntoView({block:'nearest',inline:'nearest'}))};
+  const set=()=>{root.style.setProperty('--vvh',vv.height+'px');root.style.setProperty('--vvt',vv.offsetTop+'px');keep()};
+  const focus=()=>{window.setTimeout(keep,320)};
+  set();vv.addEventListener('resize',set);vv.addEventListener('scroll',set);document.addEventListener('focusin',focus);
+  return()=>{vv.removeEventListener('resize',set);vv.removeEventListener('scroll',set);document.removeEventListener('focusin',focus)}},[]);
  const update=async(kind:'item'|'outfit',id:string,body:Record<string,unknown>)=>{
   const target=user.current;const key=kind+id;if(pending.current.has(key))throw new Error('Update already in progress');pending.current.add(key);
   const original=kind==='item'?items.find(i=>i.id===id):outfits.find(o=>o.id===id);++version.current;

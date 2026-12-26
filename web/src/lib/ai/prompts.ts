@@ -398,6 +398,8 @@ export interface OutfitPromptV2 {
   catalogSize: number;
   requested: number;
   anchorBlockedReason?: string | null;
+  /** Dec 26: which kept item blocked Generate, and why, so the app can name it and offer the fix. */
+  anchorBlock?: import('../empty-generate').AnchorBlock | null;
 }
 
 export function outfitPromptV2(
@@ -434,6 +436,7 @@ export function outfitPromptV2(
   const sections: string[] = [];
   let requested = 0;
   let anchorBlockedReason: string | null = null;
+  let anchorBlock: import('../empty-generate').AnchorBlock | null = null;
   c.targetScenarios.forEach((s, si) => {
     const sAlias = `s${si + 1}`;
     scenarioAlias.set(sAlias, s.id);
@@ -467,11 +470,22 @@ export function outfitPromptV2(
         const scLeft = s.repeatCap - (perScenarioUse.get(`${anchorItem.id}:${s.id}`) ?? 0);
         if (overallLeft <= 0 || scLeft <= 0) {
           anchorBlockedReason = `Anchor piece has 0 uses remaining under repeat caps (overall left: ${Math.max(0, overallLeft)}, occasion left: ${Math.max(0, scLeft)}).`;
+          anchorBlock = { itemId: anchorItem.id, cause: 'cap', cap: overallLeft <= 0 ? c.caps.overall : s.repeatCap };
         } else {
           anchorBlockedReason = 'Anchor piece is not compatible with the selected occasion or weather.';
         }
       } else {
         anchorBlockedReason = 'Anchor piece is not compatible with the selected occasion or weather.';
+      }
+      if (anchorItem && !anchorBlock) {
+        // The same checks as the piece filter above, in its order, to name the one that applied.
+        anchorBlock = anchorItem.scenarioIds.length > 0 && !anchorItem.scenarioIds.includes(s.id)
+          ? { itemId: anchorItem.id, cause: 'occasion', scenarioId: s.id }
+          : band === 'Hot' && anchorItem.weatherMode === 'Cold' ? { itemId: anchorItem.id, cause: 'weather', needs: 'Cold' }
+          : band === 'Cold' && anchorItem.weatherMode === 'Hot' ? { itemId: anchorItem.id, cause: 'weather', needs: 'Hot' }
+          : band === 'Hot' && anchorItem.layer === 'Warm' ? { itemId: anchorItem.id, cause: 'warm', needs: 'Cold' }
+          : s.slug === 'home' ? { itemId: anchorItem.id, cause: 'home' }
+          : { itemId: anchorItem.id, cause: 'other' };
       }
       return;
     }
@@ -541,6 +555,7 @@ export function outfitPromptV2(
     catalogSize: itemAlias.size,
     requested,
     anchorBlockedReason,
+    anchorBlock,
   };
 }
 

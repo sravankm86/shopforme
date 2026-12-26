@@ -104,7 +104,9 @@ export function AddOutfits({wearMemory,member,scenarios,items,outfits,initialAnc
  const lookNotes=looks.filter(p=>p.look).map(p=>'Follow the look in this photo: '+p.look);
  const note=[words.trim(),...lookNotes].filter(Boolean).join('\n').slice(0,1000);
  const wearKinds=parsed?.wear??null;
- const blank=!photos.length&&!words.trim()&&SLOTS.every(([k])=>slots[k].m==='pick');
+ // Dec 26 (his words): "Don't display the images thumbnails when i type. Do it only when i add images." Words alone keep the
+ // sketch intro, as in the prototype; the tile board shows once a photo or an item (or None) is set.
+ const blank=!photos.length&&SLOTS.every(([k])=>slots[k].m==='pick');
  const reading=photos.some(p=>p.status==='reading');
  const occLabel=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.label??'Any':'Any';
 
