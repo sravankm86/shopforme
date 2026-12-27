@@ -4,7 +4,8 @@ import {Icon,type IconName} from './StylistIcons';
 import {Action,AiWorking,Caption,Chip,Collage,FieldMessage,FilterChips,LookPhoto,Loom,Overlay,Photo,SafeImage,Price,Search,Viewer,ItemViewer,WeatherChips,itemLabel,itemLooks,itemMedia,itemText,lookCold,lookLabel,lookText,lookVisible,matchText,matchesLookWeather,ownedLook,toBuyCount,toBuyLook,request,shopVisible,sortedMedia,wardrobeVisible,type Slide} from './StylistUI';
 import {AddComposer,ItemForm,NoteSheet,OutfitEditor,ReasonSheet,TryonSheet,type Trigger} from './StylistForms';
 import {AddOutfits,type BuildExtra} from './AddOutfits';
-import {fellShort} from './add-outfits';
+import {findNote,shortRuns} from './add-outfits';
+import {inspirationNotesFor} from '../lib/stylist-prefs';
 import {ExploreMore} from './ExploreMore';
 import {SettingsModal} from './SettingsModal';
 // REMOVE WITH TRYON_BLIND_GRADING
@@ -171,7 +172,9 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  // Dec 27 (his model): "As long as I meet the bar, an outfit should be attempted to construct with as many wardrobe items
  // as possible." The stylist builds with what he owns; when a run of a Generate with a taste bar comes back short (fewer
  // outfits than asked), the app starts one find for items to buy, about 1.5 cents, and its outfits join "Just made".
- useEffect(()=>{if(!data)return;for(const [batch,runIds] of [...autoBuy.current]){const runs=data.agentRuns.filter(r=>runIds.has(r.id));const short=runs.find(fellShort);if(!short){if(runs.length===runIds.size&&runs.every(r=>!runIsActive(r)))autoBuy.current.delete(batch);continue}autoBuy.current.delete(batch);setOffersSeen(v=>[...v,...runIds]);void trigger('discover_shopping',{...(short.payload?.scenarioId?{scenarioId:short.payload.scenarioId}:{}),...(short.payload?.weather?{weatherMode:short.payload.weather}:{}),batchId:batch,note:'Pieces that make new outfits with what they already own.'},true).then(()=>notify('What you own fell short of your taste bar, so the stylist is finding items to buy. Their outfits will show in Just made.')).catch(()=>undefined)}},[data,trigger,notify]);
+ useEffect(()=>{if(!data)return;for(const [batch,runIds] of [...autoBuy.current]){const runs=data.agentRuns.filter(r=>runIds.has(r.id));if(runs.length<runIds.size||runs.some(r=>runIsActive(r)))continue;autoBuy.current.delete(batch);const short=shortRuns(runs);if(!short.length)continue;setOffersSeen(v=>[...v,...runIds]);
+  // Dec 27 (his pick): one find per occasion that fell short, each told that occasion's saved inspirations and what was missing.
+  Promise.all(short.map(r=>trigger('discover_shopping',{...(r.payload?.scenarioId?{scenarioId:r.payload.scenarioId}:{}),...(r.payload?.weather?{weatherMode:r.payload.weather}:{}),batchId:batch,note:findNote({why:r.payload?.emptyWhy?.text,looks:r.payload?.scenarioId?inspirationNotesFor(data.inspirations??[],r.payload.scenarioId):[]})},true))).then(()=>notify('What you own fell short of your taste bar, so the stylist is finding items to buy. Their outfits will show in Just made.')).catch(()=>undefined)}},[data,trigger,notify]);
  if(!data||!member)return <main className="stylist"><div className="empty">{error?<><FieldMessage>{error}</FieldMessage><button className="btn" style={{width:'auto',padding:'0 22px'}} onClick={()=>load(user.current||undefined)}>Retry</button></>:<div className="loom" style={{width:70}}><i/><i/><i/></div>}</div></main>;
  const current=selection.at(-1);const o=current?.type==='outfit'?outfits.find(x=>x.id===current.id):undefined;const i=current?.type==='item'?items.find(x=>x.id===current.id):undefined;
  const sheetItem=sheet?.id?items.find(x=>x.id===sheet.id):undefined,sheetOutfit=sheet?.id?outfits.find(x=>x.id===sheet.id):undefined;

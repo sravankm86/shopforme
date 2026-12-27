@@ -66,6 +66,7 @@ import {
   dedupeItem,
   preflightCandidates,
   withExplicitAnchorOccasion,
+  withKeptOccasions,
   candidateFitsPicks,
   type GuardItem,
   type GuardOutfit,
@@ -305,7 +306,7 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     edgesByOutfit.set(r.outfitId, arr);
   }
 
-  const guardItems: GuardItem[] = userItems.map((it) => ({
+  const taggedItems: GuardItem[] = userItems.map((it) => ({
     id: it.id,
     stage: it.stage,
     status: it.status,
@@ -333,6 +334,8 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     isRejected: o.isRejected,
     isRetired: o.isRetired,
   }));
+  // Dec 27: items in a kept outfit also count for that outfit's occasion (his pick "Kept outfits widen tags").
+  const guardItems = withKeptOccasions(taggedItems, guardOutfits);
 
   return {
     user: userRow,
