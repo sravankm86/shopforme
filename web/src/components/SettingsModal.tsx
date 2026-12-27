@@ -223,9 +223,10 @@ export function SettingsModal({
       try {
         const form = new FormData(); form.set('file', file); form.set('userId', activeMember.id); form.set('scenarioIds', '[]');
         const res = await fetch('/api/inspirations', { method: 'POST', body: form });
-        const json = (await res.json().catch(() => ({}))) as { inspiration?: { id: string }; error?: string };
+        const json = (await res.json().catch(() => ({}))) as { inspiration?: { id: string }; existing?: boolean; error?: string };
         if (!res.ok || !json.inspiration) throw new Error(json.error || 'Could not add that photo.');
         lastId = json.inspiration.id;
+        if (json.existing) setMsg('That photo is already in Inspirations.');
       } catch (err) { setError(err instanceof Error ? err.message : 'Could not add that photo.'); }
       finally { setInspAdding((n) => n - 1); }
     }

@@ -23,3 +23,10 @@ export function inspirationNotesFor(list: readonly InspirationNote[], scenarioId
   const any = usable.filter((x) => !x.scenarioIds.length).sort((a, b) => time(b) - time(a));
   return [...tagged, ...any].slice(0, max).map((x) => x.note.replace(/\s+/g, ' ').trim().slice(0, 240));
 }
+
+/** Dec 27: a photo saved again keeps one row. Untagged means any occasion, so it stays untagged; a new occasion is
+ *  added to a tagged photo; saving it with no occasion changes nothing. */
+export function mergeInspirationTags(existing: readonly string[], incoming: readonly string[]): string[] {
+  if (!existing.length || !incoming.length) return [...existing];
+  return [...new Set([...existing, ...incoming])];
+}

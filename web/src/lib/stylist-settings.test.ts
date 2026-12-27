@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TriggerSchema, buildTriggerPayload, restoreTriggerFromPayload } from './agent-trigger.ts';
 import { outfitPromptV2 } from './ai/prompts.ts';
-import { inspirationNotesFor, stylistPrefs } from './stylist-prefs.ts';
+import { inspirationNotesFor, mergeInspirationTags, stylistPrefs } from './stylist-prefs.ts';
 import type { GuardItem, GuardOutfit } from './validation.ts';
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
@@ -72,4 +72,11 @@ test('a find started for a Generate that fell short keeps its batch, and old cli
   const old = buildTriggerPayload(TriggerSchema.parse({ userId: USER_ID, job: 'build_outfits', scenarioId: SC, count: 2, inspired: true, suggestToBuy: true })) as Record<string, unknown>;
   assert.equal(old.inspired, true);
   assert.equal(old.suggestToBuy, undefined);
+});
+
+test('a photo saved again keeps one row: a tagged photo gains the new occasion, an untagged one stays any occasion', () => {
+  assert.deepEqual(mergeInspirationTags([SC], [SC2]), [SC, SC2]);
+  assert.deepEqual(mergeInspirationTags([SC], [SC]), [SC]);
+  assert.deepEqual(mergeInspirationTags([], [SC]), []);
+  assert.deepEqual(mergeInspirationTags([SC], []), [SC]);
 });

@@ -15,7 +15,7 @@ import {prefillWear,sanitizeWear,wearFromKinds} from '../lib/wear';
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
 /** barBuy: the Generate has a taste bar, so the app starts a find for items to buy if it falls short (Dec 27). */
 export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;inspired?:boolean;barBuy?:boolean};
-type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[]};
+type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[];file:File};
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
 
@@ -72,7 +72,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
   setError('');
   for(const file of list){
    const key=crypto.randomUUID();const url=URL.createObjectURL(file);urls.current.push(url);
-   setPhotos(p=>[...p,{key,url,status:'reading',look:'',owned:[]}]);
+   setPhotos(p=>[...p,{key,url,status:'reading',look:'',owned:[],file}]);
    const form=new FormData();form.set('file',file);form.set('userId',member.id);
    try{
     const res=await fetch('/api/outfits/inspire',{method:'POST',body:form});
@@ -114,13 +114,18 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
  // Dec 27 (his model): the taste bar is his saved inspirations plus his kept outfits for these occasions.
  const occScope=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.variants.map(v=>v.id)??[occ]:null;
  const bar=tasteBar({scenarioIds:occScope,inspirations,outfits,owned:id=>items.find(x=>x.id===id)?.stage==='owned'});
- const intent=intentLine({look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),bar,occasion:occ?occLabel:''});
+ const intent=intentLine({saveLook:true,look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),bar,occasion:occ?occLabel:''});
 
+ // Dec 27 (his words): "Anything uploaded in inspirations should be stored even when is is uploaded as a part of generate
+ // flow". On Generate each read look photo is saved to Inspirations with the note it already has (no second read),
+ // tagged with this run's occasion, or untagged when For is Any. The same photo is kept once (the server checks).
+ const saveLooks=()=>{for(const ph of looks){if(ph.status!=='done'||!ph.look)continue;const form=new FormData();form.set('file',ph.file);form.set('userId',member.id);form.set('scenarioIds',JSON.stringify(occScope??[]));form.set('note',ph.look);void fetch('/api/inspirations',{method:'POST',body:form}).catch(()=>undefined)}};
  const go=async(asIs=false)=>{
   if(busy)return;setBusy(true);setError('');
   try{
    if(open&&!asIs){
     if(!targets.length)throw new Error(!weather.length?'These items need different weather. Change Weather or an item.':'No occasion fits this weather. Change For or Weather.');
+    saveLooks();
     await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{}),...(hasBar(bar,hasLook)?{barBuy:true}:{})});
     onClose();
    }else{

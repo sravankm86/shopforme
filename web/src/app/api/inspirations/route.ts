@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
@@ -8,6 +9,7 @@ import { INSPIRE_PROMPT_VERSION, InspireSchema, decodeInspire, inspirePrompt } f
 import { readImageDimensions } from '@/lib/ai/image-dimensions';
 import { recordAiRun } from '@/lib/ai/telemetry';
 import { putObjectBuffer } from '@/lib/r2';
+import { mergeInspirationTags } from '@/lib/stylist-prefs';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -15,7 +17,9 @@ const EXT: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png',
 const Ids = z.array(z.string().uuid()).max(20);
 
 /** Dec 26: add one inspiration photo. It is read once (the same read as Inspire, under 0.1¢) into a short note,
- *  then stored privately. Generate later sends only that note, never the photo. */
+ *  then stored privately. Generate later sends only that note, never the photo.
+ *  Dec 27: Add outfits saves its look photos here too, sending the note it already read (no second read). The same
+ *  photo (by SHA-256) is kept once: saving it again only adds the new occasion. */
 export async function POST(req: NextRequest) {
   const session = await requireAppSession();
   if (!session) return unauthorized();
@@ -35,11 +39,26 @@ export async function POST(req: NextRequest) {
   if (!user) return badRequest('Profile not found.');
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  const photoHash = createHash('sha256').update(buffer).digest('hex');
+  try {
+    const [have] = await db.select({ id: inspirations.id, scenarioIds: inspirations.scenarioIds, note: inspirations.note, createdAt: inspirations.createdAt })
+      .from(inspirations).where(and(eq(inspirations.householdId, session.householdId), eq(inspirations.userId, userId), eq(inspirations.photoHash, photoHash))).limit(1);
+    if (have) {
+      const merged = mergeInspirationTags(have.scenarioIds, scenarioIds);
+      if (merged.length !== have.scenarioIds.length) await db.update(inspirations).set({ scenarioIds: merged, updatedAt: new Date() }).where(eq(inspirations.id, have.id));
+      const [m] = await db.select({ id: mediaAssets.id }).from(mediaAssets).where(and(eq(mediaAssets.entityType, 'inspiration'), eq(mediaAssets.entityId, have.id))).limit(1);
+      return NextResponse.json({ inspiration: { id: have.id, scenarioIds: merged, note: have.note, mediaId: m?.id ?? null, createdAt: have.createdAt }, existing: true });
+    }
+  } catch (err) {
+    console.error('[inspirations] duplicate check failed:', err);
+    return NextResponse.json({ error: 'Inspirations are not set up yet. Apply the inspirations update, then try again.' }, { status: 503 });
+  }
+  const given = String(form.get('note') ?? '').trim().slice(0, 400);
   const p = inspirePrompt([]);
   const model = process.env.GEMINI_STYLE_MODEL || 'gemini-3.1-flash-lite';
   const t0 = Date.now();
-  let note = '';
-  try {
+  let note = given;
+  if (!note) try {
     const res = await generateJson({ model, temperature: 0, schema: InspireSchema, system: p.system, prompt: p.prompt, inlineImages: [{ mimeType, data: buffer.toString('base64') }] });
     note = decodeInspire(res.object, []).look;
     await recordAiRun({ job: 'inspire_photo', householdId: session.householdId, userId, trigger: 'user', model, promptVersion: INSPIRE_PROMPT_VERSION, usage: res.usage, costUsd: res.costUsd, latencyMs: Date.now() - t0, status: 'ok', inputSnapshot: { saved: true } });
@@ -58,7 +77,7 @@ export async function POST(req: NextRequest) {
   }
   const dims = readImageDimensions(buffer);
   try {
-    const [row] = await db.insert(inspirations).values({ id, householdId: session.householdId, userId, scenarioIds, note }).returning();
+    const [row] = await db.insert(inspirations).values({ id, householdId: session.householdId, userId, scenarioIds, note, photoHash }).returning();
     await db.insert(mediaAssets).values({ id: mediaId, householdId: session.householdId, userId, entityType: 'inspiration', entityId: id, storageUrl: objectKey, mimeType, width: dims?.width ?? null, height: dims?.height ?? null, sortOrder: 0, isPrimary: true });
     return NextResponse.json({ inspiration: { id: row.id, scenarioIds: row.scenarioIds, note: row.note, mediaId, createdAt: row.createdAt } }, { status: 201 });
   } catch (err) {

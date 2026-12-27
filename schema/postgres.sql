@@ -505,7 +505,10 @@ CREATE TABLE IF NOT EXISTS inspirations (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   scenario_ids uuid[] NOT NULL DEFAULT '{}',
   note text NOT NULL DEFAULT '',
+  photo_hash text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_inspirations_user ON inspirations (household_id, user_id, created_at DESC);
+-- Dec 27: the same photo is saved once (see schema/migrations/inspirations-photo-hash.sql)
+CREATE INDEX IF NOT EXISTS idx_inspirations_photo_hash ON inspirations (household_id, user_id, photo_hash);
