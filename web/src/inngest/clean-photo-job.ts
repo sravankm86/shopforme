@@ -37,12 +37,14 @@ export const cleanItemPhotoJob = inngest.createFunction(
   { id: 'clean-item-photo', retries: 1, concurrency: { limit: 3 } },
   { event: 'wardrobe/item.clean-photo' },
   async ({ event, step }) => {
-    const { householdId, userId, itemId, imageUrls = [], force = false } = event.data as { householdId: string; userId: string; itemId: string; imageUrls?: string[]; force?: boolean };
+    const { householdId, userId, itemId, imageUrls = [], force = false, keepIfNone = false } = event.data as { householdId: string; userId: string; itemId: string; imageUrls?: string[]; force?: boolean; keepIfNone?: boolean };
     return step.run('pick-or-make-clean-photo', async () => {
       const db = getDb();
       const [item] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.householdId, householdId)));
       if (!item) return { skipped: 'no item' };
       if (!force && cleanMediaId(item.collageCutoutUrl)) return { skipped: 'already has one' };
+      // Older items hold an outline from before (not a photo). It isn't used, but it stays until he says otherwise.
+      if ((item.collageCutoutUrl ?? '').trim() && !cleanMediaId(item.collageCutoutUrl)) return { skipped: 'older outline kept' };
       const sharp = (await import('sharp')).default;
       const media = await db.select().from(mediaAssets)
         .where(and(eq(mediaAssets.householdId, householdId), eq(mediaAssets.entityType, 'item'), eq(mediaAssets.entityId, itemId)))
@@ -81,6 +83,7 @@ export const cleanItemPhotoJob = inngest.createFunction(
       let made = false;
       if (chosen?.mediaId) mediaId = chosen.mediaId;
       else if (chosen?.url) mediaId = await downloadProductImageToR2({ imageUrl: chosen.url, refererUrl: item.productUrl || null, householdId, userId, itemId, isPrimary: false });
+      if (!mediaId && keepIfNone && cleanMediaId(item.collageCutoutUrl)) return { kept: 'no clean original; kept the one made before' };
       if (!mediaId) {
         // None is clean: Muse makes one from the photos it has (1 cent).
         const refs = await Promise.all(usable.slice(0, 3).map((c) => sharp(c.buffer, { failOn: 'none' }).rotate().resize(1024, 1024, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer().catch(() => null)));
