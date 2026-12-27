@@ -30,7 +30,7 @@ export async function profileOf(scope: McpScope) {
   if (!u) return null;
   const occ = await getDb().select({ id: scenarios.id, name: scenarios.name, weatherBand: scenarios.weatherBand, brief: scenarios.brief, isActive: scenarios.isActive })
     .from(scenarios).where(and(eq(scenarios.householdId, scope.householdId), eq(scenarios.userId, scope.userId)));
-  return { name: u.displayName, homeLocation: u.homeLocation, currency: u.defaultCurrency, sizes: u.sizes, favouriteBrands: u.brands, budgets: u.budgetRules, occasions: occ.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, weather: s.weatherBand, brief: s.brief ?? '' })) };
+  return { name: u.displayName, homeLocation: u.homeLocation, currency: u.defaultCurrency, sizes: u.sizes, brands: u.brands, budgets: u.budgetRules, occasions: occ.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, weather: s.weatherBand, brief: s.brief ?? '' })) };
 }
 
 async function itemRows(scope: McpScope) {

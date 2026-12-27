@@ -29,9 +29,9 @@ test('sizes and brands save in the stored field names', () => {
   assert.deepEqual(sizeEntry({ ...sizeDraft(), category: 'Shirts', size: ' M ', fit: 'Slim', notes: '' }), { category: 'Shirts', size: 'M', fit_preference: 'Slim' });
   assert.equal(sizeSub({ category: 'Shirts', size: 'M', fit_preference: 'Slim' }), 'M · Slim');
   // a brand the old page saved with role instead of is_favourite
-  assert.deepEqual(brandEntry(brandDraft({ name: 'Zara', role: 'favourite' }), { name: 'Zara', role: 'favourite' }), { name: 'Zara', is_favourite: true });
-  assert.equal(brandOk({ name: 'COS', url: 'cos.com', notes: '' }), false);
-  assert.equal(brandOk({ name: 'COS', url: 'https://www.cos.com', notes: '' }), true);
+  assert.deepEqual(brandEntry(brandDraft({ name: 'Zara', role: 'favourite' }), { name: 'Zara', role: 'favourite' }), { name: 'Zara', is_favourite: true, avoid: false, categories: [] });
+  assert.equal(brandOk({ name: 'COS', url: 'cos.com', notes: '', avoid: false, categories: [] }), false);
+  assert.equal(brandOk({ name: 'COS', url: 'https://www.cos.com', notes: '', avoid: false, categories: [] }), true);
 });
 
 test('Settings pages use rows and full pages, not boxes inside boxes', () => {
@@ -39,4 +39,13 @@ test('Settings pages use rows and full pages, not boxes inside boxes', () => {
     const src = readFileSync(new URL('./' + f, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /ui-panel|ui-button|bg-emerald/, f);
   }
+});
+
+test('a brand to avoid for shoes keeps its type, and the row says so', async () => {
+  const { brandSub } = await import('./settings-entries.ts');
+  const e = brandEntry({ ...brandDraft(), name: 'On Running', avoid: true, categories: ['Shoes'] });
+  assert.deepEqual(e, { name: 'On Running', is_favourite: false, avoid: true, categories: ['Shoes'] });
+  assert.equal(brandSub(e), 'Avoid · Shoes');
+  assert.equal(brandSub({ name: 'Zara', is_favourite: true }), 'Favourite · Any item');
+  assert.deepEqual(brandDraft(e).categories, ['Shoes']);
 });

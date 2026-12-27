@@ -6,6 +6,7 @@ import { clampOutfitName } from '@/lib/outfit-name';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
+import { avoidedPick, brandRules, brandsFor } from '@/lib/brand-rules';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { cleanItemPhotoJob } from './clean-photo-job';
 import { getDb, withTenantContext } from '@/db';
@@ -2095,9 +2096,9 @@ export const discoverShoppingJob = inngest.createFunction(
 
       const result = await step.run('search-and-save-picks', async () => {
         const ctx = await loadWardrobeContext(householdId, userId);
-        const savedBrands = Array.isArray(ctx.user.brands)
-          ? (ctx.user.brands as unknown[]).map((b) => (typeof b === 'string' ? b : (b as { name?: string })?.name ?? '')).filter(Boolean)
-          : [];
+        const rules = brandRules(ctx.user.brands);
+        const brandSet = brandsFor(rules, category);
+        const savedBrands = brandSet.favourite;
         const effectiveBrands = Array.isArray(requestedBrands) && requestedBrands.length
           ? requestedBrands.map((b) => b.trim()).filter(Boolean)
           : savedBrands;
@@ -2140,6 +2141,9 @@ export const discoverShoppingJob = inngest.createFunction(
           maxPriceCents,
           note: note?.trim() || null,
           thinCategories,
+          avoidBrands: brandSet.avoid,
+          favouriteByType: brandSet.favouriteByType,
+          avoidByType: brandSet.avoidByType,
         });
         const prompt = dp.prompt;
         const t0 = Date.now();
@@ -2205,6 +2209,7 @@ export const discoverShoppingJob = inngest.createFunction(
         for (const pk of rawPicks.slice(0, 4)) {
           if (isWrongAudiencePick(pk, audience.gender)) continue;
           if (findMustPolicyConflict(pk, ctx.policies)) continue;
+          if (avoidedPick(rules, pk.brandName, pk.category)) continue;
 
           const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;
           const link = await verifyProductLink(resolved, pk.brandName, pk.name);

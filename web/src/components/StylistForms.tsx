@@ -1,4 +1,5 @@
 'use client';
+import { brandRules } from '../lib/brand-rules';
 import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { Icon } from './StylistIcons';
 import { CardDrawing,Chip,FieldMessage,Overlay,Photo,Price,SafeImage,itemLabel,itemMedia,itemText,matchText,request,shopVisible,sortedMedia,wardrobeVisible } from './StylistUI';
@@ -81,7 +82,7 @@ export function FindSheet({member,scenarios,onClose,trigger}:{member:MemberRecor
  const [category,setCategory]=useState(''),[occasion,setOccasion]=useState(''),[weather,setWeather]=useState(''),[budget,setBudget]=useState('any'),[brands,setBrands]=useState<string[]>([]),[note,setNote]=useState('');
  const {busy,error,run}=useSubmit(onClose);
  const lockedWeather=occasionWeather(scenarios,occasion);const effectiveWeather=lockedWeather??weather;const split=(occasionGroup(scenarios,occasion)?.variants.length??0)>1;const resolved=resolveOccasion(scenarios,occasion,effectiveWeather);
- const saved=[...new Set(member.brands.map(b=>String(b.name??b.brandName??b.brand??'')).filter(Boolean))];
+ const saved=[...new Set(brandRules(member.brands).filter(r=>!r.avoid&&(!r.categories.length||r.categories.includes(category))).map(r=>r.name))];
  return <Overlay title="Find items" onClose={onClose}><label className="fld"><small>Category</small><select aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Choose</option>{GARMENT_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
  <div className="lbl">Occasion</div><Choices values={scOpts(scenarios)} selected={[occasion]} onClick={v=>{const next=occasion===v?'':v;setOccasion(next);const band=occasionWeather(scenarios,next);if(band)setWeather(band)}}/>
  <div className="lbl">Weather</div><Choices values={[{value:'Hot',label:<><Icon name="sun" size={16}/>Hot</>},{value:'Cold',label:<><Icon name="snow" size={16}/>Cold</>},...(split?[]:[{value:'All',label:'All weather'}])]} selected={[effectiveWeather]} locked={lockedWeather} onClick={v=>setWeather(weather===v?'':v)}/>
@@ -114,7 +115,7 @@ export function ItemForm({item,stage,member,scenarios,onClose,onSaved,aiFields=[
  const occasionGroups=groupOccasions(scenarios);
  const selectedGroups=occasionGroups.filter(g=>g.variants.some(v=>draft.scenarioIds.includes(v.id)));
  const sizes=[...new Set(member.sizes.map(r=>String(r.size??r.sizeLabel??r.value??'')).filter(Boolean))];
- const brands=[...new Set(member.brands.map(b=>String(b.name??b.brandName??b.brand??'')).filter(Boolean))];
+ const brands=[...new Set(brandRules(member.brands).filter(r=>!r.avoid).map(r=>r.name))];
  const money=(v:string)=>v.trim()?(SYM[draft.currency]??draft.currency+' ')+v.trim():'';
  const value=(k:RowKey):string=>{switch(k){
   case 'weatherMode':return draft.weatherMode==='All'?'All weather':draft.weatherMode;

@@ -316,6 +316,10 @@ export interface DiscoveryInput {
   note?: string | null;
   thinCategories?: { category: string; count: number }[];
   mustPolicies?: string[];
+  /** Dec 27: brands to avoid for this search, and per item type when the search has none (see lib/brand-rules). */
+  avoidBrands?: string[];
+  favouriteByType?: string[];
+  avoidByType?: string[];
 }
 
 /**
@@ -346,6 +350,7 @@ export function discoveryPromptsV1(input: DiscoveryInput) {
       ? `Max price: $${(input.maxPriceCents / 100).toFixed(2)}`
       : '',
     (input.brands as string[]).length ? `Brands: ${(input.brands as string[]).join(', ')}` : '',
+    input.avoidBrands?.length ? `Never these brands: ${input.avoidBrands.join(', ')}` : '',
   ].filter(Boolean);
   const preferences = [
     input.scenarioName ? `Occasion: ${input.scenarioName}` : '',
@@ -801,11 +806,14 @@ export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; s
       ? `Max price: $${(input.maxPriceCents / 100).toFixed(2)}`
       : '',
     brandList.length ? `Brands: ${brandList.join(', ')}` : '',
+    input.avoidBrands?.length ? `Never these brands: ${input.avoidBrands.join(', ')}` : '',
+    input.avoidByType?.length ? `Never these brands for these item types: ${input.avoidByType.join('; ')}` : '',
   ].filter(Boolean);
   const preferences = [
     input.scenarioName ? `Occasion: ${input.scenarioName}` : '',
     input.weatherMode ? `Weather: ${input.weatherMode}` : '',
     input.note ? `Note: ${input.note}` : '',
+    input.favouriteByType?.length ? `Favourite brands by item type: ${input.favouriteByType.join('; ')}` : '',
   ].filter(Boolean);
   const thin = input.thinCategories?.length
     ? input.thinCategories.map((t) => `${t.category} (${t.count} owned)`).join(', ')

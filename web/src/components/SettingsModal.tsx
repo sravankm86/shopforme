@@ -329,7 +329,7 @@ export function SettingsModal({
             <div className="sgrp" style={{ marginTop: 0 }}>Usual sizes</div>
             {activeMember.sizes.map((e, i) => <EntryRow key={'s' + i} title={sizeTitle(e)} sub={sizeSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'size', index: i, size: sizeDraft(e) })} onRemove={() => void removeEntry('sizes', i, 'Size removed')} />)}
             <AddRow label="Add a size" onClick={() => setEnt({ kind: 'size', index: null, size: sizeDraft() })} />
-            <div className="sgrp">Favourite brands</div>
+            <div className="sgrp">Brands</div>
             {activeMember.brands.map((e, i) => <EntryRow key={'b' + i} title={brandTitle(e)} sub={brandSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'brand', index: i, brand: brandDraft(e) })} onRemove={() => void removeEntry('brands', i, 'Brand removed')} />)}
             <AddRow label="Add a brand" onClick={() => setEnt({ kind: 'brand', index: null, brand: brandDraft() })} />
             <div className="sgrp">Budgets</div>
@@ -426,6 +426,11 @@ function EntryPage({ ent, currency, busy, error, onChange, onSave, onClose }: { 
     </>; })()}
     {ent.kind === 'brand' && (() => { const d = ent.brand!, set = (p: Partial<BrandDraft>) => onChange({ ...ent, brand: { ...d, ...p } }); return <>
       {field('Brand', d.name, (v) => set({ name: v }), 'Uniqlo', { autoFocus: !edit })}
+      <div className="lbl">Use it as</div>
+      <div className="wrap"><Chip on={!d.avoid} onClick={() => set({ avoid: false })}>Favourite</Chip><Chip on={d.avoid} onClick={() => set({ avoid: true })}>Avoid</Chip></div>
+      <div className="lbl">For</div>
+      <div className="wrap"><Chip on={!d.categories.length} onClick={() => set({ categories: [] })}>Any item</Chip>{GARMENT_CATEGORIES.map((c) => <Chip key={c} on={d.categories.includes(c)} onClick={() => set({ categories: d.categories.includes(c) ? d.categories.filter((x) => x !== c) : [...d.categories, c] })}>{c}</Chip>)}</div>
+      <div style={{ height: 14 }} />
       {field('Link', d.url, (v) => set({ url: v }), 'https://www.uniqlo.com', { type: 'url', inputMode: 'url' })}
       {field('Notes', d.notes, (v) => set({ notes: v }), 'Fits true to size')}
     </>; })()}
