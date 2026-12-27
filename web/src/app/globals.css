@@ -587,11 +587,6 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .photo-empty{display:grid;place-items:center;height:100%;width:100%;color:var(--mute)}
 .stylist .running-line{height:4px;border-radius:8px;background:var(--surf);overflow:hidden;position:relative;flex:none;margin:0 16px}
 .stylist .running-line:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:sty-sheen 1.5s linear infinite}
-.stylist .settings-content .ui-panel{background:var(--surf);border:0;border-radius:14px}
-.stylist .settings-content .ui-button,.stylist .settings-content .ui-chip{border:0;border-radius:999px;background:var(--surf2);color:var(--ink)}
-.stylist .settings-content .ui-primary{background:var(--ink);color:var(--paper)}
-.stylist .settings-content input,.stylist .settings-content select,.stylist .settings-content textarea{border-radius:14px;background:var(--surf);color:var(--ink);border:0}
-.stylist .settings-content .form-field input,.stylist .settings-content .form-field select{font-size:15px}
 .stylist .sheet-scroll{max-height:88dvh}
 .stylist .qa .c{background:var(--surf)}
 .stylist .qa.pri .c{background:var(--ink);color:var(--paper)}
@@ -653,7 +648,7 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .info .lnk{max-width:100%;overflow-wrap:anywhere}
 
 /* Brief C: use the shared palette throughout the settings sheet. */
-.stylist .ifm .oc .chip:not(.on),.stylist .settings-content .ui-panel .chip:not(.on){background:var(--surf2);box-shadow:inset 0 0 0 1px var(--line)}
+.stylist .ifm .oc .chip:not(.on){background:var(--surf2);box-shadow:inset 0 0 0 1px var(--line)}
 .stylist .fld.invalid{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .stylist .chip:disabled{opacity:.38;cursor:default}
 .stylist .ifm .r1 .ph img{object-fit:contain}
@@ -666,12 +661,6 @@ textarea.inp{height:84px;padding:12px 16px;resize:none}
 .stylist .settings-section summary{cursor:pointer;list-style:none}
 .stylist .settings-section summary::after{content:"›";margin-left:auto;color:var(--mute)}
 .stylist .settings-section[open] summary::after{transform:rotate(90deg)}
-.stylist .settings-content .ui-panel{padding:12px}
-.stylist .settings-content .fld{background:var(--surf2);margin:0}
-.stylist .settings-content .fld input,.stylist .settings-content .fld select{background:none;padding:2px 0;min-height:26px}
-.stylist .settings-content .btn{background:var(--ink);color:var(--paper)}
-.stylist .settings-content .flex>.btn{width:auto;padding-inline:16px;flex:none}
-.stylist .settings-content .ui-panel .inp{background:var(--surf2)}
 
 .stylist .ifm .r1 .ph{grid-template: minmax(0,1fr) / minmax(0,1fr)}
 .stylist .ifm .r1 .ph img{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain}
@@ -781,7 +770,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .cap .h{color:var(--acc);flex:none;display:inline-flex}
 .stylist .cap .cm{flex:none;color:var(--mute);font-size:11px}
 .stylist .nw{display:inline-flex;align-items:center;gap:3px;color:var(--acc);font-size:11px;font-weight:600;flex:none}
-.stylist .nw.tb{color:light-dark(#a8650f,#e9c27d)}
+.stylist .nw.tbuy{color:light-dark(#a8650f,#e9c27d)}
 .stylist .nw i{width:6px;height:6px;border-radius:50%;background:currentColor;display:block}
 .stylist .cap.skl{height:10px;margin-top:10px;border-radius:5px;background:var(--surf);width:70%}
 .stylist .pr{display:flex;align-items:center;gap:4px;height:18px;padding:2px 0 0;font-size:12px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden}
@@ -867,7 +856,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .ifm2 .fed .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .stylist .ifm2 .fed .sg{margin-top:2px}
 .stylist .ifm2 .fed .lbl{margin:10px 0 6px}
-.stylist .ifm2 .dn{margin-top:6px}
 .stylist .ifm2 .ask{background:var(--surf);border-radius:16px;padding:12px 14px;margin:2px 0 4px}
 .stylist .ifm2 .ask .q{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:600}
 .stylist .ifm2 .ask .q svg{color:var(--acc);flex:none;margin-top:2px}
@@ -1139,3 +1127,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .tcard .tb2 textarea.inp{height:112px}
 /* Dec 26 (his words): "When i click on the text box, the keyboard is covering the text box". A focused box scrolls into view with room under it. */
 .stylist input,.stylist textarea{scroll-margin:16px}
+
+/* Dec 27: under each occasion in Outfits, how close its outfits come to the inspirations (opens How close) */
+.stylist .barln{display:flex;align-items:center;gap:6px;width:100%;margin:-2px 0 8px;padding:0 2px;font-size:13px;color:var(--mute);text-align:left;background:none}
+.stylist .barln>span:not(.chev){flex:1}
+.stylist .barln .chev{transform:scaleX(-1);display:inline-flex}

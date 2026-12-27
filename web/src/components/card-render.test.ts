@@ -44,8 +44,10 @@ test('Dec 24: an item lists owned looks first, then looks with items to buy; hid
  assert.equal(wardrobeVisible({...shirt,stage:'ordered',status:'Unconfirmed'}),true);
 });
 test('a look with items to buy carries the tag cue in its caption',()=>{
- assert.match(render(Caption,{text:'Look',toBuy:2}),/class="nw tb" role="img" aria-label="Has 2 items to buy"/);
+ assert.match(render(Caption,{text:'Look',toBuy:2}),/class="nw tbuy" role="img" aria-label="Has 2 items to buy"/);
  assert.doesNotMatch(render(Caption,{text:'Look'}),/nw tb/);
+ // Dec 27: the badge used the tab bar's class name and drew with its padding and border over the photo.
+ assert.doesNotMatch(render(Caption,{text:'Look',toBuy:2}),/class="nw tb"/);
 });
 test('filter chips rank by count; extra categories get More',()=>{
  const options=[{id:'a',label:'A',count:4},{id:'b',label:'B',count:8},{id:'c',label:'C',count:3},{id:'d',label:'D',count:5},{id:'e',label:'E',count:2}];
@@ -232,4 +234,10 @@ test('Dec 26: a big photo in a sheet fits whole (one grid cell the size of the b
  const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
  assert.match(css,/\.gphv\{[^}]*grid-template:100%\/100%/);
  assert.match(css,/\.gphv img\{[^}]*object-fit:contain/);
+});
+
+test('Dec 27: an open item row has no Done link (it closes like every row), and Return closes a text row',()=>{
+ const src=readFileSync(new URL('./StylistForms.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(src,/className="quiet dn"/);
+ assert.match(src,/enterKeyHint="done" onKeyDown=\{e=>\{if\(e\.key==='Enter'\)\{e\.preventDefault\(\);setOpen\(null\)\}\}\}/);
 });

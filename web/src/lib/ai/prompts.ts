@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import type { GuardItem, GuardOutfit } from '../validation.ts';
 import { inspirationNotesFor } from '../stylist-prefs.ts';
+/** Dec 27: inspiration notes per occasion that reach Generate (was the newest 3). About 120 characters each. */
+export const BAR_NOTES = 8;
 
 export const CATEGORIES = [
   'Shirts', 'Sweaters', 'Pants', 'Shorts', 'Outerwear',
@@ -516,12 +518,15 @@ export function outfitPromptV2(
       const prev = groups.get(k) ?? [];
       groups.set(k, unusedTag ? [...prev.filter((l) => l.includes(' [unused]')), line, ...prev.filter((l) => !l.includes(' [unused]'))] : [...prev, line]);
     }
-    const loved = inspirationNotesFor(input.inspirations ?? [], s.id);
+    // Dec 27 (his words: "I have added enough inspiration images ... Every generate outfit is a way to get there"): every
+    // inspiration for the occasion goes in, not only the newest 3, with the kept outfits, as one bar the looks must reach.
+    const loved = inspirationNotesFor(input.inspirations ?? [], s.id, BAR_NOTES);
     const anyUnused = pieces.some((i) => unused(i.id));
     const anchorAliases = anchors.map((id) => `${aliasOf.get(id)} (${nameById(id)})`);
     const existing = input.guardOutfits
       .filter((o) => o.scenarioId === s.id && !o.isRetired)
-      .map((o) => `${o.isRejected ? 'REJECTED' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
+      .map((o) => `${o.isRejected ? 'REJECTED' : o.isLocked ? 'KEPT' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
+    const keptHere = existing.some((l) => l.startsWith('KEPT:'));
     const order = ['top', 'bottom', 'set', 'onepiece', 'warm', 'shoes', 'jacket', 'accessory'];
     const label: Record<string, string> = { top: 'Tops', bottom: 'Bottoms', set: 'Sets (complete base)', onepiece: 'One-pieces', warm: 'Warm layers', shoes: 'Shoes', jacket: 'Dress jackets', accessory: 'Accessories' };
     sections.push(
@@ -534,8 +539,9 @@ export function outfitPromptV2(
         effectiveNote
           ? `USER NOTE (REQUIRED): The user's note overrides style preferences — follow it in every outfit unless it breaks a must policy: ${effectiveNote}`
           : '',
-        loved.length ? `LOOKS THEY LOVE for this occasion (follow their style, colours and dressiness with the items listed below; never add items that are not listed):\n${loved.map((l) => `- ${l}`).join('\n')}` : '',
-        anyUnused ? 'USE UNUSED FIRST: build each look around items marked [unused] whenever they fit the occasion and weather.' : '',
+        loved.length || keptHere ? `THE BAR for this occasion: the looks they love${loved.length ? ' (below)' : ''}${keptHere ? ' and the outfits marked KEPT under "Already made"' : ''}. Every new look must reach it: the same dressiness, palette, fit and kind of pieces. Use only the items listed below; never add items that are not listed.` : '',
+        loved.length ? `LOOKS THEY LOVE for this occasion:\n${loved.map((l) => `- ${l}`).join('\n')}` : '',
+        anyUnused ? (loved.length || keptHere ? 'UNUSED NEXT: among looks that reach the bar equally well, build around items marked [unused].' : 'USE UNUSED FIRST: build each look around items marked [unused] whenever they fit the occasion and weather.') : '',
         `Make ${want} new looks.`,
         ...order.filter((k) => groups.has(k)).map((k) => `${label[k]}:\n${groups.get(k)!.join('\n')}`),
         existing.length ? `Already made (do not repeat):\n${existing.join('\n')}` : '',

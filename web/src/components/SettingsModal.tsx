@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { IconName } from './StylistIcons';
 import { AiWorking, Chip, FieldMessage, Overlay, SafeImage } from './StylistUI';
 import { Photo } from './Photo';
 import { Icon } from './StylistIcons';
 import { LearnedTasteSection } from './LearnedTasteSection';
 import { normalizeTryonMode } from './ui-model';
+import { BUDGET_SCOPES, brandDraft, brandEntry, brandOk, brandSub, brandTitle, budgetDraft, budgetEntry, budgetOk, budgetSub, budgetTitle, scopeLabel, sizeDraft, sizeEntry, sizeOk, sizeSub, sizeTitle, type BrandDraft, type BudgetDraft, type Entry, type SizeDraft } from './settings-entries';
 import { groupOccasions, occasionLabel, occasionContext } from './occasion-groups';
 import { mediaUrl, scenarioGlyph, uploadMediaFile } from './format';
 import {
@@ -57,23 +58,16 @@ export function SettingsModal({
   );
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
+  const [museEmail, setMuseEmail] = useState(activeMember.externalAuthId || '');
 
   // Add member
   const [archiveConfirm,setArchiveConfirm]=useState(false);
   const [newMemberName, setNewMemberName] = useState('');
-  // Add scenario
-  const [newScName, setNewScName] = useState('');
-  const [newScWeather, setNewScWeather] = useState<ScenarioWeatherBand>('Both');
-  const [newScTarget, setNewScTarget] = useState(15);
-  const [newScCap, setNewScCap] = useState(3);
-  const [newScBrief, setNewScBrief] = useState('');
 
-  // Simple JSON-backed rows for sizes, brands, budgets
-  const [newBrand, setNewBrand] = useState('');
-  const [newSizeCat, setNewSizeCat] = useState('');
-  const [newSizeVal, setNewSizeVal] = useState('');
-  const [newBudgetCat, setNewBudgetCat] = useState('');
-  const [newBudgetMax, setNewBudgetMax] = useState('');
+  // Sizes, brands and budgets: the entry being added or edited on its full page (index null = new)
+  const [ent, setEnt] = useState<EntState | null>(null);
+  const [addingMember, setAddingMember] = useState(false);
+  const [undo, setUndo] = useState<null | (() => void)>(null);
 
   const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'people'>(null);
   const [inspAdding, setInspAdding] = useState(0);
@@ -82,6 +76,8 @@ export function SettingsModal({
   const occGroups = groupOccasions(scenarios.filter((s) => s.isActive));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Saved messages show as the app's toast at the bottom, so nothing pushes the page down.
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => { setMsg(null); setUndo(null); }, 5000); return () => clearTimeout(t); }, [msg]);
   const [error, setError] = useState<string | null>(null);
 
   async function saveMemberSettings(patch: Record<string, unknown>, successText = 'Settings saved!') {
@@ -118,9 +114,10 @@ export function SettingsModal({
       const json = (await res.json()) as { user?: { id: string }; error?: string };
       if (!res.ok || !json.user) throw new Error(json.error || 'Could not add member');
       setNewMemberName('');
+      setAddingMember(false);
       await onRefresh();
       onSelectMember(json.user.id);
-      setMsg('Family member added!');
+      setMsg('Family member added');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add member');
     } finally {
@@ -128,49 +125,61 @@ export function SettingsModal({
     }
   }
 
-  async function handleAddScenario() {
-    if (!newScName.trim()) {setError('Enter an occasion name.');return;}
-    if(!Number.isInteger(newScTarget)||newScTarget<1||newScTarget>200||!Number.isInteger(newScCap)||newScCap<1||newScCap>50){setError('Target must be 1–200 and repeat cap must be 1–50.');return;}
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/scenarios', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: activeMember.id,
-          name: newScName.trim(),
-          weatherBand: newScWeather,
-          targetOutfits: newScTarget,
-          repeatCap: newScCap,
-          brief: newScBrief.trim(),
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error || 'Could not add scenario');
-      setNewScName('');
-      setNewScBrief('');
-      await onRefresh();
-      setMsg('Scenario added!');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add scenario');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const [editSc,setEditSc]=useState<{id:string;name:string;weatherBand:ScenarioWeatherBand;targetOutfits:number;repeatCap:number;brief:string}|null>(null);
+  const [editSc,setEditSc]=useState<{id:string|null;name:string;weatherBand:ScenarioWeatherBand;targetOutfits:number;repeatCap:number;brief:string}|null>(null);
+  const [scError,setScError]=useState<string|null>(null);
+  // One full page for adding and editing an occasion.
   async function saveScenario() {
     if(!editSc)return;
-    if(!editSc.name.trim()){setError('Enter an occasion name.');return;}
-    if(!Number.isInteger(editSc.targetOutfits)||editSc.targetOutfits<1||editSc.targetOutfits>200||!Number.isInteger(editSc.repeatCap)||editSc.repeatCap<1||editSc.repeatCap>50){setError('Outfits to keep ready must be 1–200 and times an item can repeat 1–50.');return;}
-    setBusy(true);setError(null);
+    if(!editSc.name.trim()){setScError('Enter an occasion name.');return;}
+    if(!Number.isInteger(editSc.targetOutfits)||editSc.targetOutfits<1||editSc.targetOutfits>200||!Number.isInteger(editSc.repeatCap)||editSc.repeatCap<1||editSc.repeatCap>50){setScError('Outfits to keep ready must be 1 to 200, and times an item can repeat 1 to 50.');return;}
+    setBusy(true);setScError(null);
     try{
-      const res=await fetch(`/api/scenarios/${editSc.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:editSc.name.trim(),weatherBand:editSc.weatherBand,targetOutfits:editSc.targetOutfits,repeatCap:editSc.repeatCap,brief:editSc.brief.trim()})});
+      const body={name:editSc.name.trim(),weatherBand:editSc.weatherBand,targetOutfits:editSc.targetOutfits,repeatCap:editSc.repeatCap,brief:editSc.brief.trim()};
+      const res=editSc.id?await fetch(`/api/scenarios/${editSc.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):await fetch('/api/scenarios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:activeMember.id,...body})});
       const json=(await res.json().catch(()=>({}))) as {error?:string};
-      if(!res.ok)throw new Error(json.error||'Could not save occasion');
-      setEditSc(null);await onRefresh();setMsg('Occasion saved');
-    }catch(err){setError(err instanceof Error?err.message:'Could not save occasion')}finally{setBusy(false)}
+      if(!res.ok)throw new Error(json.error||'Could not save the occasion.');
+      const added=!editSc.id;setEditSc(null);await onRefresh();setMsg(added?'Occasion added':'Occasion saved');
+    }catch(err){setScError(err instanceof Error?err.message:'Could not save the occasion.')}finally{setBusy(false)}
+  }
+
+  // Sizes, brands and budgets save the whole list, in the shape the stylist reads.
+  const LIST = { size: 'sizes', brand: 'brands', budget: 'budgetRules' } as const;
+  const [entError, setEntError] = useState<string | null>(null);
+  async function saveEntry() {
+    if (!ent) return;
+    const key = LIST[ent.kind];
+    const list = [...(activeMember[key] as Entry[])];
+    const old = ent.index === null ? {} : list[ent.index] ?? {};
+    const next = ent.kind === 'size' ? sizeEntry(ent.size!, old) : ent.kind === 'brand' ? brandEntry(ent.brand!, old) : budgetEntry(ent.budget!, activeMember.defaultCurrency || 'USD', old);
+    if (ent.index === null) list.push(next); else list[ent.index] = next;
+    setEntError(null);
+    const ok = await saveList(key, list, ent.index === null ? { size: 'Size added', brand: 'Brand added', budget: 'Budget added' }[ent.kind] : 'Saved', setEntError);
+    if (ok) setEnt(null);
+  }
+  async function removeEntry(key: 'sizes' | 'brands' | 'budgetRules', index: number, text: string) {
+    const before = activeMember[key] as Entry[];
+    const ok = await saveList(key, before.filter((_, i) => i !== index), text, setError);
+    if (ok) setUndo(() => () => { setUndo(null); setMsg(null); void saveList(key, before, 'Restored', setError); });
+  }
+  async function saveList(key: 'sizes' | 'brands' | 'budgetRules', list: Entry[], text: string, fail: (m: string | null) => void) {
+    setBusy(true); setMsg(null); setUndo(null);
+    try {
+      const res = await fetch(`/api/users/${activeMember.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: list }) });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not save that.');
+      await onRefresh(); setMsg(text); return true;
+    } catch (err) { fail(err instanceof Error ? err.message : 'Could not save that.'); return false; } finally { setBusy(false); }
+  }
+  async function restoreMember(m: MemberRecord) {
+    setBusy(true); setError(null);
+    try { const r = await fetch('/api/users/' + m.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: true }) }); if (!r.ok) throw new Error('Could not restore the profile.'); await onRefresh(); setMsg('Profile restored'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not restore the profile.'); } finally { setBusy(false); }
+  }
+  function saveProfile() {
+    if (!Number.isInteger(repeatCapOverall) || repeatCapOverall < 1 || repeatCapOverall > 30) { setError('Overall repeat cap must be between 1 and 30.'); return; }
+    if (!/^[A-Z]{3}$/.test(defaultCurrency)) { setError('Enter a three-letter currency code, like USD.'); return; }
+    if (museEmail.trim() && !/^\S+@\S+\.\S+$/.test(museEmail.trim())) { setError('Enter an email address for Muse, like name@gmail.com.'); return; }
+    void saveMemberSettings({ repeatCapOverall, repeatExemptCats: exemptCats, tryonMode, homeLocation, defaultCurrency, museEmail: museEmail.trim() }, 'Saved');
   }
 
   async function toggleScenarioActive(sc: ScenarioRecord) {
@@ -260,9 +269,8 @@ export function SettingsModal({
 
   return (
     <>
-    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setError(null); } : undefined}>
+    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setUndo(null); setError(null); } : undefined} footer={page === 'prof' ? <button type="button" className="btn" disabled={busy} onClick={saveProfile}>Save</button> : undefined}>
       <div className="settings-content">
-          {msg && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{msg}</p>}
           <FieldMessage>{error}</FieldMessage>
           {/* Dec 22: one list of rows; each opens its own page. */}
           {!page && <>
@@ -278,362 +286,58 @@ export function SettingsModal({
             {onOpenTasks && <SetRow icon="check" title="Tasks" sub="What's running and what failed" onClick={onOpenTasks} />}
             <button type="button" onClick={onSignOut} className="srw signout"><span className="t">Sign out<small>{authEmail}</small></span></button>
           </>}
-          {/* CAPS & PROFILE */}
+          {/* PROFILE AND LIMITS: one field per line, Save at the bottom (Dec 27 clean pass) */}
           {page === 'prof' && <div>
-
-            <div className="space-y-4">
-              <div className="ui-panel space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="fld">
-                    <small>Overall repeat cap</small>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={repeatCapOverall}
-                      onChange={(e) => setRepeatCapOverall(Number(e.target.value))}
-                      className="inp"
-                    />
-                  </label>
-                  <label className="fld">
-                    <small>Currency</small>
-                    <input
-                      maxLength={3}
-                      value={defaultCurrency}
-                      onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())}
-                      className="inp"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="fld">
-                    <small>AI try-on mode</small>
-                    <select
-                      value={tryonMode}
-                      onChange={(e) => setTryonMode(e.target.value)}
-                      className="inp"
-                    >
-                      <option value="ai">On · refresh after edits</option>
-                      <option value="off">Off</option>
-                    </select>
-                  </label>
-                  <label className="fld">
-                    <small>Home location</small>
-                    <input
-                      value={homeLocation}
-                      onChange={(e) => setHomeLocation(e.target.value)}
-                      placeholder="City / Climate"
-                      className="inp"
-                    />
-                  </label>
-                </div>
-
-                <div className="space-y-1.5">
-                  <p className="text-xs opacity-70">Repeat-exempt categories</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {GARMENT_CATEGORIES.map((cat) => {
-                      const on = exemptCats.includes(cat);
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() =>
-                            setExemptCats((prev) =>
-                              on ? prev.filter((c) => c !== cat) : [...prev, cat],
-                            )
-                          }
-                          className={`chip${on?' on':''}`} aria-pressed={on}
-                        >
-                          {cat}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
-                {(aiCompareAvailable || tryonGradingAvailable) && (
-                  <label
-                    className="flex items-start justify-between gap-3 rounded-lg border border-[var(--line)] p-3"
-                    style={{ cursor: busy ? 'not-allowed' : 'pointer' }}
-                  >
-                    <div>
-                      <div className="text-sm font-semibold">Compare models</div>
-                      <div className="text-xs opacity-70">Try on makes 4 images to grade. Generate outfits makes twice the looks.</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={aiCompareEnabled}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setAiCompareEnabled(next);
-                        void saveMemberSettings(
-                          { aiCompareEnabled: next },
-                          next ? 'Model comparison turned on.' : 'Classic mode restored.',
-                        );
-                      }}
-                      style={{ marginTop: 2, width: 18, height: 18 }}
-                    />
-                  </label>
-                )}
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!Number.isInteger(repeatCapOverall) || repeatCapOverall < 1 || repeatCapOverall > 30) {setError('Overall repeat cap must be between 1 and 30.');return;}
-                    if (!/^[A-Z]{3}$/.test(defaultCurrency)) {setError('Enter a three-letter currency code.');return;}
-                    return saveMemberSettings({
-                      repeatCapOverall,
-                      repeatExemptCats: exemptCats,
-                      tryonMode,
-                      homeLocation,
-                      defaultCurrency,
-                    })
-                  }}
-                  className="btn"
-                >
-                  Save profile settings
-                </button>
-              </div>
-
-
-              {members.filter(m=>m.isActive).length>1&&<div className="ui-panel space-y-2">
-                <button type="button" className="ui-button" onClick={()=>setArchiveConfirm(!archiveConfirm)}>Archive profile</button>
-                {archiveConfirm&&<><p className="text-xs">Hide {activeMember.displayName} from the active profile picker? Their wardrobe and history are preserved.</p><div className="toolbar"><button type="button" className="ui-button" onClick={()=>setArchiveConfirm(false)}>Cancel</button><button type="button" className="ui-button ui-primary" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+activeMember.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:false})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not archive profile');onSelectMember(members.find(m=>m.isActive&&m.id!==activeMember.id)!.id)}catch(e){setError(e instanceof Error?e.message:'Archive failed')}finally{setBusy(false)}}}>Confirm archive</button></div></>}
-              </div>}
-            </div>
+            <label className="fld"><small>Home location</small><input value={homeLocation} onChange={(e) => setHomeLocation(e.target.value)} placeholder="City or climate" autoComplete="off" /></label>
+            <label className="fld"><small>Currency</small><input maxLength={3} value={defaultCurrency} onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())} placeholder="USD" autoComplete="off" /></label>
+            <label className="fld"><small>Overall repeat cap</small><input type="number" inputMode="numeric" min={1} max={30} value={repeatCapOverall} onChange={(e) => setRepeatCapOverall(Number(e.target.value))} /></label>
+            <div className="tcard"><label className="th"><Icon name="spark" size={18} /><span>Try on new looks<small>{tryonMode === 'ai' ? 'On: try-ons refresh after edits' : 'Off'}</small></span><input type="checkbox" role="switch" className="sw2" checked={tryonMode === 'ai'} onChange={(e) => setTryonMode(e.target.checked ? 'ai' : 'off')} aria-label="Try on new looks" /></label></div>
+            {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
+            {(aiCompareAvailable || tryonGradingAvailable) && <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="looks" size={18} /><span>Compare models<small>Try on makes 4 images to grade. Generate makes twice the looks.</small></span><input type="checkbox" role="switch" className="sw2" checked={aiCompareEnabled} disabled={busy} onChange={(e) => { const next = e.target.checked; setAiCompareEnabled(next); void saveMemberSettings({ aiCompareEnabled: next }, next ? 'Model comparison on' : 'Model comparison off'); }} aria-label="Compare models" /></label></div>}
+            <label className="fld" style={{ marginTop: 14 }}><small>Muse sign-in email</small><input type="email" inputMode="email" autoComplete="off" value={museEmail} placeholder="The Google email used with Muse" onChange={(e) => setMuseEmail(e.target.value)} /></label>
+            <p className="secs" style={{ margin: '2px 2px 0' }}>{museEmail.trim() ? `Muse can read ${activeMember.displayName}'s outfits, wardrobe and inspirations when signed in with this email, and can't change anything. In Muse, add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp.` : `Add the Google email ${activeMember.displayName} uses with Muse to let Muse read this profile.`}</p>
+            <div className="lbl">Can repeat without limit</div>
+            <div className="wrap">{GARMENT_CATEGORIES.map((cat) => { const on = exemptCats.includes(cat); return <Chip key={cat} on={on} onClick={() => setExemptCats((prev) => on ? prev.filter((c) => c !== cat) : [...prev, cat])}>{cat}</Chip>; })}</div>
+            {members.filter((m) => m.isActive).length > 1 && <div className="danger"><button type="button" onClick={() => setArchiveConfirm(true)}>Archive {activeMember.displayName}&apos;s profile</button></div>}
           </div>}
 
-          {page === 'people' && <div className="space-y-4">
-            <div className="ui-panel space-y-1">{members.filter((m) => m.isActive).map((m) => <button key={m.id} type="button" className="mrow" onClick={() => onSelectMember(m.id)}>{m.displayName}{m.id === activeMember.id && <span className="r">Current</span>}</button>)}</div>
-          {members.some(m=>!m.isActive)&&<details className="ui-panel text-xs"><summary>Archived profiles</summary>{members.filter(m=>!m.isActive).map(m=><div key={m.id} className="toolbar justify-between mt-2"><span>{m.displayName}</span><button type="button" className="ui-button" disabled={busy} onClick={async()=>{setBusy(true);setError(null);try{const r=await fetch('/api/users/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:true})});if(!r.ok)throw new Error('Could not restore profile');await onRefresh();setMsg('Profile restored')}catch(e){setError(e instanceof Error?e.message:'Restore failed')}finally{setBusy(false)}}}>Restore</button></div>)}</details>}
-              <div className="ui-panel space-y-2">
-                <p className="text-xs font-semibold">Add family member</p>
-                <div className="flex gap-2">
-                  <input
-                    value={newMemberName}
-                    onChange={(e) => setNewMemberName(e.target.value)}
-                    placeholder="Their name"
-                    className="inp"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleAddMember}
-                    className="btn"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
+          {page === 'people' && <div>
+            {members.filter((m) => m.isActive).map((m) => <button key={m.id} type="button" className="mrow" onClick={() => onSelectMember(m.id)}>{m.displayName}{m.id === activeMember.id && <span className="r"><Icon name="check" size={18} width={2} /></span>}</button>)}
+            <AddRow label="Add family member" onClick={() => { setNewMemberName(''); setAddingMember(true); }} />
+            {members.some((m) => !m.isActive) && <><div className="sgrp">Archived</div>{members.filter((m) => !m.isActive).map((m) => <div key={m.id} className="orw"><div><b>{m.displayName}</b></div><span className="ras"><button type="button" className="ra" disabled={busy} aria-label={'Restore ' + m.displayName} onClick={() => void restoreMember(m)}><Icon name="back" size={17} /><small>Restore</small></button></span></div>)}</>}
           </div>}
 
           {page === 'learn' && <LearnedTasteSection userId={activeMember.id} />}
 
-          {/* SCENARIOS */}
+          {/* OCCASIONS: rows with Edit and Remove; Add and Edit open one full page */}
           {page === 'occ' && <div>
-
-            <div className="space-y-3">
-              <div className="space-y-2">
-                {scenarios.map((sc) => editSc?.id===sc.id ? (
-                  <div key={sc.id} className="ui-panel space-y-2.5">
-                    <label className="fld"><small>Name</small><input value={editSc.name} autoFocus onChange={e=>setEditSc({...editSc,name:e.target.value})}/></label>
-                    <div className="lbl" style={{margin:'4px 0'}}>Weather</div>
-                    <div className="wrap">{(['Hot','Cold','Both'] as ScenarioWeatherBand[]).map(w=><button key={w} type="button" className={'chip'+(editSc.weatherBand===w?' on':'')} aria-pressed={editSc.weatherBand===w} onClick={()=>setEditSc({...editSc,weatherBand:w})}>{w==='Both'?'Hot and cold':w}</button>)}</div>
-                    <div className="grid grid-cols-2 gap-2"><label className="fld"><small>Outfits to keep ready</small><input type="number" inputMode="numeric" value={editSc.targetOutfits} onChange={e=>setEditSc({...editSc,targetOutfits:Number(e.target.value)})}/></label><label className="fld"><small>Times an item can repeat</small><input type="number" inputMode="numeric" value={editSc.repeatCap} onChange={e=>setEditSc({...editSc,repeatCap:Number(e.target.value)})}/></label></div>
-                    <label className="fld"><small>What it's for</small><input value={editSc.brief} onChange={e=>setEditSc({...editSc,brief:e.target.value})}/></label>
-                    <div className="btns" style={{marginTop:4}}><button type="button" className="btn ghost" onClick={()=>setEditSc(null)}>Cancel</button><button type="button" className="btn" disabled={busy} onClick={()=>void saveScenario()}>Save</button></div>
-                  </div>
-                ) : (
-                  <div key={sc.id} className="orw">
-                    <div>
-                      <b>{scenarioGlyph(sc)} {occasionLabel(sc)}</b>
-                      <small>{sc.weatherBand==='Both'?'Hot and cold':sc.weatherBand==='Hot'?'Hot only':'Cold only'}{scenarios.filter(other=>other.userId===sc.userId&&other.weatherBand===sc.weatherBand&&occasionLabel(other)===occasionLabel(sc)).length>1?' · '+occasionContext(sc):''} · {sc.targetOutfits} ready · repeat {sc.repeatCap}{sc.isActive?'':' · removed'}</small>
-                    </div>
-                    <span className="ras">
-                      <button type="button" className="ra" disabled={busy} aria-label={'Edit '+occasionLabel(sc)} onClick={()=>setEditSc({id:sc.id,name:sc.name,weatherBand:sc.weatherBand,targetOutfits:sc.targetOutfits,repeatCap:sc.repeatCap,brief:sc.brief??''})}><Icon name="pen" size={17}/><small>Edit</small></button>
-                      <button type="button" className="ra" disabled={busy} aria-label={(sc.isActive?'Remove ':'Restore ')+occasionLabel(sc)} onClick={() => toggleScenarioActive(sc)}><Icon name={sc.isActive?'x':'back'} size={17}/><small>{sc.isActive?'Remove':'Restore'}</small></button>
-                    </span>
-                  </div>
-                ))}
+            {scenarios.map((sc) => <div key={sc.id} className="orw">
+              <div>
+                <b>{scenarioGlyph(sc)} {occasionLabel(sc)}</b>
+                <small>{sc.weatherBand === 'Both' ? 'Hot and cold' : sc.weatherBand === 'Hot' ? 'Hot only' : 'Cold only'}{scenarios.filter((other) => other.userId === sc.userId && other.weatherBand === sc.weatherBand && occasionLabel(other) === occasionLabel(sc)).length > 1 ? ' · ' + occasionContext(sc) : ''} · {sc.targetOutfits} ready · repeat {sc.repeatCap}{!sc.isActive ? ' · removed' : ''}</small>
               </div>
-
-              <div className="ui-panel space-y-2.5">
-                <p className="text-xs font-semibold">Add occasion / trip</p>
-                <input
-                  value={newScName}
-                  onChange={(e) => setNewScName(e.target.value)}
-                  placeholder="Scenario name (e.g. Italy Summer Trip)"
-                  className="inp"
-                />
-                <div className="grid grid-cols-3 gap-2">
-                  <select
-                    value={newScWeather}
-                    onChange={(e) => setNewScWeather(e.target.value as ScenarioWeatherBand)}
-                    className="inp"
-                  >
-                    <option value="Both">Both</option>
-                    <option value="Hot">Hot</option>
-                    <option value="Cold">Cold</option>
-                  </select>
-                  <input
-                    type="number"
-                    value={newScTarget}
-                    onChange={(e) => setNewScTarget(Number(e.target.value))}
-                    placeholder="Target"
-                    className="inp"
-                  />
-                  <input
-                    type="number"
-                    value={newScCap}
-                    onChange={(e) => setNewScCap(Number(e.target.value))}
-                    placeholder="Cap"
-                    className="inp"
-                  />
-                </div>
-                <input
-                  value={newScBrief}
-                  onChange={(e) => setNewScBrief(e.target.value)}
-                  placeholder="Dress code / styling brief (optional)"
-                  className="inp"
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleAddScenario}
-                  className="btn"
-                >
-                  Add occasion
-                </button>
-              </div>
-            </div>
+              <span className="ras">
+                <button type="button" className="ra" disabled={busy} aria-label={'Edit ' + occasionLabel(sc)} onClick={() => setEditSc({ id: sc.id, name: sc.name, weatherBand: sc.weatherBand, targetOutfits: sc.targetOutfits, repeatCap: sc.repeatCap, brief: sc.brief ?? '' })}><Icon name="pen" size={17} /><small>Edit</small></button>
+                <button type="button" className="ra" disabled={busy} aria-label={(sc.isActive ? 'Remove ' : 'Restore ') + occasionLabel(sc)} onClick={() => toggleScenarioActive(sc)}><Icon name={sc.isActive ? 'x' : 'back'} size={17} /><small>{sc.isActive ? 'Remove' : 'Restore'}</small></button>
+              </span>
+            </div>)}
+            <AddRow label="Add occasion" onClick={() => setEditSc({ id: null, name: '', weatherBand: 'Both', targetOutfits: 15, repeatCap: 3, brief: '' })} />
           </div>}
 
-          {/* SIZES, BRANDS & BUDGETS */}
+          {/* SIZES, BRANDS AND BUDGETS: rows that show their values, Edit and Remove, an Add row per group */}
           {page === 'sbb' && <div>
-
-            <div className="space-y-3">
-              {/* Brands */}
-              <div className="ui-panel space-y-2">
-                <p className="text-xs font-semibold">Favourite brands ({activeMember.brands.length})</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeMember.brands.map((b, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs dark:bg-[var(--border)]"
-                    >
-                      {String(b.name ?? b.brand ?? JSON.stringify(b))}
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={newBrand}
-                    onChange={(e) => setNewBrand(e.target.value)}
-                    placeholder="Add brand (e.g. COS, Uniqlo)"
-                    className="inp"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || !newBrand.trim()}
-                    onClick={() => {
-                      const next = [...activeMember.brands, { name: newBrand.trim(), role: 'favourite' }];
-                      setNewBrand('');
-                      saveMemberSettings({ brands: next }, 'Brand added!');
-                    }}
-                    className="btn"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              {/* Sizes */}
-              <div className="ui-panel space-y-2">
-                <p className="text-xs font-semibold">Sizes ({activeMember.sizes.length})</p>
-                <div className="fld">
-                  {activeMember.sizes.map((s, idx) => (
-                    <div key={idx} className="flex justify-between rounded-lg bg-[var(--surface)] px-2.5 py-1.5 dark:bg-[var(--border)]">
-                      <span>{String(s.category ?? s.brand ?? 'Item')}</span>
-                      <span className="font-semibold">{String(s.size ?? '')}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={newSizeCat}
-                    onChange={(e) => setNewSizeCat(e.target.value)}
-                    placeholder="Category (e.g. Shirts)"
-                    className="inp"
-                  />
-                  <input
-                    value={newSizeVal}
-                    onChange={(e) => setNewSizeVal(e.target.value)}
-                    placeholder="Size"
-                    className="inp"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || !newSizeCat.trim() || !newSizeVal.trim()}
-                    onClick={() => {
-                      const next = [...activeMember.sizes, { category: newSizeCat.trim(), size: newSizeVal.trim() }];
-                      setNewSizeCat('');
-                      setNewSizeVal('');
-                      saveMemberSettings({ sizes: next }, 'Size saved!');
-                    }}
-                    className="btn"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              {/* Budgets */}
-              <div className="ui-panel space-y-2">
-                <p className="text-xs font-semibold">Budget rules ({activeMember.budgetRules.length})</p>
-                <div className="fld">
-                  {activeMember.budgetRules.map((b, idx) => (
-                    <div key={idx} className="flex justify-between rounded-lg bg-[var(--surface)] px-2.5 py-1.5 dark:bg-[var(--border)]">
-                      <span>{String(b.category ?? b.scope ?? 'Rule')}</span>
-                      <span className="font-semibold">{String(b.max ?? b.limit ?? '')}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={newBudgetCat}
-                    onChange={(e) => setNewBudgetCat(e.target.value)}
-                    placeholder="Category"
-                    className="inp"
-                  />
-                  <input
-                    value={newBudgetMax}
-                    onChange={(e) => setNewBudgetMax(e.target.value)}
-                    placeholder="Max $"
-                    className="inp"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || !newBudgetCat.trim() || !newBudgetMax.trim()}
-                    onClick={() => {
-                      const next = [...activeMember.budgetRules, { category: newBudgetCat.trim(), max: newBudgetMax.trim() }];
-                      setNewBudgetCat('');
-                      setNewBudgetMax('');
-                      saveMemberSettings({ budgetRules: next }, 'Budget rule saved!');
-                    }}
-                    className="btn"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-            </div>
+            <div className="sgrp" style={{ marginTop: 0 }}>Usual sizes</div>
+            {activeMember.sizes.map((e, i) => <EntryRow key={'s' + i} title={sizeTitle(e)} sub={sizeSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'size', index: i, size: sizeDraft(e) })} onRemove={() => void removeEntry('sizes', i, 'Size removed')} />)}
+            <AddRow label="Add a size" onClick={() => setEnt({ kind: 'size', index: null, size: sizeDraft() })} />
+            <div className="sgrp">Favourite brands</div>
+            {activeMember.brands.map((e, i) => <EntryRow key={'b' + i} title={brandTitle(e)} sub={brandSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'brand', index: i, brand: brandDraft(e) })} onRemove={() => void removeEntry('brands', i, 'Brand removed')} />)}
+            <AddRow label="Add a brand" onClick={() => setEnt({ kind: 'brand', index: null, brand: brandDraft() })} />
+            <div className="sgrp">Budgets</div>
+            {activeMember.budgetRules.map((e, i) => <EntryRow key={'u' + i} title={budgetTitle(e)} sub={budgetSub(e, activeMember.defaultCurrency || 'USD')} disabled={busy} onEdit={() => setEnt({ kind: 'budget', index: i, budget: budgetDraft(e) })} onRemove={() => void removeEntry('budgetRules', i, 'Budget removed')} />)}
+            <AddRow label="Add a budget" onClick={() => setEnt({ kind: 'budget', index: null, budget: budgetDraft() })} />
           </div>}
 
-          {/* PRIVATE REFERENCE PHOTOS (R2) */}
+          {/* INSPIRATIONS */}
           {page === 'insp' && <div>
             <p className="secs" style={{ margin: '0 0 12px' }}>Outfits you love, each for the occasions you'd wear it to. Every Generate for that occasion follows them.</p>
             <div className="insg">
@@ -643,46 +347,38 @@ export function SettingsModal({
             </div>
           </div>}
 
+          {/* REFERENCE PHOTOS: no box, the same grid and add tile as Inspirations */}
           {page === 'ref' && <div>
-
-            <div className="ui-panel space-y-3">
-              <p className="text-xs leading-relaxed opacity-75">
-                Try-ons use photos of <strong>{activeMember.displayName}</strong> whenever available. Without reference photos, try-ons use a mannequin. Upload up to three clear photos for better likeness. Photos are stored privately.
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {activeMember.referenceMedia.map((m) => (
-                  <div
-                    key={m.id}
-                    className="aspect-[3/4] overflow-hidden rounded-xl bg-[var(--surface)] dark:bg-[var(--border)]"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <SafeImage
-                      src={mediaUrl(m.id,400)}
-                      lazy
-                      alt="Reference photo"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                ))}
-              </div>
-              <label className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#D6D3CD] text-xs font-semibold dark:border-[var(--line-strong)]">
-                <span>{busy ? 'Uploading...' : '📷 Upload reference photo'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={busy}
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleUploadRefPhoto(f);
-                  }}
-                />
-              </label>
+            <p className="secs" style={{ margin: '0 0 12px' }}>Try-ons use these to keep {activeMember.displayName}&apos;s face the same. Without one, try-ons use a mannequin. Clear, front-facing photos work best, up to three. Photos are stored privately.</p>
+            <div className="insg">
+              {activeMember.referenceMedia.map((m) => <div className="cell" key={m.id}><span className="insT"><SafeImage src={mediaUrl(m.id, 400)} lazy alt="Reference photo" /></span></div>)}
+              {busy && <div className="cell"><AiWorking className="insT" label="Uploading the photo" /></div>}
+              <div className="cell"><label className="insT add" aria-label="Add a reference photo"><Icon name="plus" size={22} width={1.5} /><input type="file" accept="image/*" disabled={busy} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUploadRefPhoto(f); e.target.value = ''; }} /></label><span className="cap"><span>Add a photo</span></span></div>
             </div>
           </div>}
 
         </div>
     </Overlay>
+    {editSc && <Overlay full title={editSc.id ? 'Edit occasion' : 'Add occasion'} onClose={() => { setEditSc(null); setScError(null); }} save={() => void saveScenario()} saveLabel={editSc.id ? 'Save' : 'Add'} disabled={busy || !editSc.name.trim()}>
+      <label className="fld"><small>Name</small><input value={editSc.name} autoFocus={!editSc.id} placeholder="Italy summer trip" autoComplete="off" onChange={(e) => setEditSc({ ...editSc, name: e.target.value })} /></label>
+      <div className="lbl">Weather</div>
+      <div className="wrap">{(['Hot', 'Cold', 'Both'] as ScenarioWeatherBand[]).map((w) => <Chip key={w} on={editSc.weatherBand === w} onClick={() => setEditSc({ ...editSc, weatherBand: w })}>{w === 'Both' ? 'Hot and cold' : w}</Chip>)}</div>
+      <div style={{ height: 14 }} />
+      <label className="fld"><small>Outfits to keep ready</small><input type="number" inputMode="numeric" value={editSc.targetOutfits} onChange={(e) => setEditSc({ ...editSc, targetOutfits: Number(e.target.value) })} /></label>
+      <label className="fld"><small>Times an item can repeat</small><input type="number" inputMode="numeric" value={editSc.repeatCap} onChange={(e) => setEditSc({ ...editSc, repeatCap: Number(e.target.value) })} /></label>
+      <label className="fld"><small>What it&apos;s for</small><input value={editSc.brief} placeholder="Dress code, or who it's with" autoComplete="off" onChange={(e) => setEditSc({ ...editSc, brief: e.target.value })} /></label>
+      <FieldMessage>{scError}</FieldMessage>
+    </Overlay>}
+    {ent && <EntryPage ent={ent} currency={activeMember.defaultCurrency || 'USD'} busy={busy} error={entError} onChange={setEnt} onSave={() => void saveEntry()} onClose={() => { setEnt(null); setEntError(null); }} />}
+    {addingMember && <Overlay full title="Add family member" onClose={() => setAddingMember(false)} save={() => void handleAddMember()} saveLabel="Add" disabled={busy || !newMemberName.trim()}>
+      <label className="fld"><small>Name</small><input value={newMemberName} autoFocus placeholder="Their name" autoComplete="off" onChange={(e) => setNewMemberName(e.target.value)} /></label>
+      <FieldMessage>{error}</FieldMessage>
+    </Overlay>}
+    {archiveConfirm && <Overlay title={'Archive ' + activeMember.displayName + "'s profile?"} onClose={() => setArchiveConfirm(false)}>
+      <p className="secs" style={{ margin: '0 0 12px' }}>{activeMember.displayName} leaves the profile picker. Their wardrobe and history stay, and you can restore them from People.</p>
+      <div className="btns"><button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); setError(null); try { const r = await fetch('/api/users/' + activeMember.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: false }) }); const j = (await r.json().catch(() => ({}))) as { error?: string }; if (!r.ok) throw new Error(j.error || 'Could not archive the profile.'); setArchiveConfirm(false); onSelectMember(members.find((m) => m.isActive && m.id !== activeMember.id)!.id); } catch (e) { setError(e instanceof Error ? e.message : 'Could not archive the profile.'); } finally { setBusy(false); } }}>Archive</button></div>
+    </Overlay>}
+    {msg && <div className={'toast' + (undo ? '' : ' solo')} role="status">{msg}{undo && <button type="button" onClick={undo}>Undo</button>}</div>}
     {openInsp && <Overlay title="Inspiration" onClose={() => setInspOpen(null)}>
       <div className="gphv">{openInsp.mediaId && <Photo id={openInsp.mediaId} w={800} alt="" />}</div>
       <div className="lbl">Wear it for</div>
@@ -701,6 +397,48 @@ const PAGE_TITLES = { prof: 'Profile and limits', insp: 'Inspirations', learn: "
 
 function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
   return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;
+}
+
+function EntryRow({ title, sub, disabled, onEdit, onRemove }: { title: string; sub: string; disabled?: boolean; onEdit: () => void; onRemove: () => void }) {
+  return <div className="orw"><div><b>{title}</b>{sub && <small>{sub}</small>}</div><span className="ras">
+    <button type="button" className="ra" disabled={disabled} aria-label={'Edit ' + title} onClick={onEdit}><Icon name="pen" size={17} /><small>Edit</small></button>
+    <button type="button" className="ra" disabled={disabled} aria-label={'Remove ' + title} onClick={onRemove}><Icon name="x" size={17} /><small>Remove</small></button>
+  </span></div>;
+}
+function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="mrow add" onClick={onClick}><Icon name="plus" size={20} />{label}</button>;
+}
+type EntState = { kind: 'size' | 'brand' | 'budget'; index: number | null; size?: SizeDraft; brand?: BrandDraft; budget?: BudgetDraft };
+/** Add or edit one size, brand or budget on a full page: chips for the finite lists, one field per line for the rest. */
+function EntryPage({ ent, currency, busy, error, onChange, onSave, onClose }: { ent: EntState; currency: string; busy: boolean; error: string | null; onChange: (e: EntState) => void; onSave: () => void; onClose: () => void }) {
+  const edit = ent.index !== null;
+  const title = { size: edit ? 'Edit size' : 'Add a size', brand: edit ? 'Edit brand' : 'Add a brand', budget: edit ? 'Edit budget' : 'Add a budget' }[ent.kind];
+  const ok = ent.kind === 'size' ? sizeOk(ent.size!) : ent.kind === 'brand' ? brandOk(ent.brand!) : budgetOk(ent.budget!);
+  const field = (label: string, value: string, set: (v: string) => void, placeholder: string, extra: { type?: string; inputMode?: 'decimal' | 'url'; autoFocus?: boolean } = {}) => <label className="fld"><small>{label}</small><input value={value} placeholder={placeholder} autoComplete="off" {...extra} onChange={(e) => set(e.target.value)} /></label>;
+  return <Overlay full title={title} onClose={onClose} save={onSave} saveLabel={edit ? 'Save' : 'Add'} disabled={busy || !ok}>
+    {ent.kind === 'size' && (() => { const d = ent.size!, set = (p: Partial<SizeDraft>) => onChange({ ...ent, size: { ...d, ...p } }); return <>
+      <div className="lbl" style={{ marginTop: 0 }}>Category</div>
+      <div className="wrap">{GARMENT_CATEGORIES.map((c) => <Chip key={c} on={d.category === c} onClick={() => set({ category: c })}>{c}</Chip>)}</div>
+      <div style={{ height: 14 }} />
+      {field('Size', d.size, (v) => set({ size: v }), '3T, 10 W or M')}
+      {field('Fit', d.fit, (v) => set({ fit: v }), 'Slim, regular or relaxed')}
+      {field('Notes', d.notes, (v) => set({ notes: v }), 'Runs big, size down')}
+    </>; })()}
+    {ent.kind === 'brand' && (() => { const d = ent.brand!, set = (p: Partial<BrandDraft>) => onChange({ ...ent, brand: { ...d, ...p } }); return <>
+      {field('Brand', d.name, (v) => set({ name: v }), 'Uniqlo', { autoFocus: !edit })}
+      {field('Link', d.url, (v) => set({ url: v }), 'https://www.uniqlo.com', { type: 'url', inputMode: 'url' })}
+      {field('Notes', d.notes, (v) => set({ notes: v }), 'Fits true to size')}
+    </>; })()}
+    {ent.kind === 'budget' && (() => { const d = ent.budget!, set = (p: Partial<BudgetDraft>) => onChange({ ...ent, budget: { ...d, ...p } }); return <>
+      <div className="lbl" style={{ marginTop: 0 }}>Applies to</div>
+      <div className="wrap">{BUDGET_SCOPES.map((sc) => <Chip key={sc} on={d.scope === sc} onClick={() => set({ scope: sc })}>{scopeLabel(sc)}</Chip>)}</div>
+      {d.scope === 'Per category' && <><div className="lbl">Category</div><div className="wrap">{GARMENT_CATEGORIES.map((c) => <Chip key={c} on={d.category === c} onClick={() => set({ category: d.category === c ? '' : c })}>{c}</Chip>)}</div></>}
+      <div style={{ height: 14 }} />
+      {field(`Most to spend (${currency})`, d.max, (v) => set({ max: v }), '200', { inputMode: 'decimal' })}
+      {field('Notes', d.notes, (v) => set({ notes: v }), 'Counts kept items only')}
+    </>; })()}
+    <FieldMessage>{error}</FieldMessage>
+  </Overlay>;
 }
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

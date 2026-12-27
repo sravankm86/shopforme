@@ -6,6 +6,7 @@ import { formatMoney, primaryMediaId, outfitMatchesWeather, sortedMedia, outfitC
 import { occasionLabel } from './occasion-groups';
 import { Photo,PhotoPriorityContext,SafeImage } from './Photo';
 import { slidePriority } from './image-loading';
+import { cleanMediaId } from '../lib/ai/clean-photo';
 export { Photo,SafeImage } from './Photo';
 import type { ItemRecord, OutfitRecord, MediaThumb, ScenarioRecord } from './types';
 
@@ -40,9 +41,11 @@ export const lookCold=(o:OutfitRecord,items:Map<string,ItemRecord>)=>o.items.som
 export function matchesLookWeather(o:OutfitRecord,items:Map<string,ItemRecord>,weather:'All'|'Hot'|'Cold'){return outfitMatchesWeather(o,items,weather)}
 export { sortedMedia };
 export function itemMedia(item?:ItemRecord){return item?primaryMediaId(item.media):null}
+/** Dec 27 (his words): "This clean image is used in the collages." Falls back to the main photo until it's ready. */
+export function collageMedia(item:ItemRecord){return cleanMediaId(item.collageCutoutUrl)??itemMedia(item)}
 export function Collage({outfit,items}:{outfit:OutfitRecord;items:Map<string,ItemRecord>}){
   const ids=outfit.items.map(e=>items.get(e.itemId)).filter((i):i is ItemRecord=>!!i);
-  return <div className={'col n'+Math.min(ids.length,6)+(ids.length<2?' one':'')}>{ids.map(i=><Photo key={i.id} id={itemMedia(i)} alt={itemLabel(i)} w={400}/>)}</div>
+  return <div className={'col n'+Math.min(ids.length,6)+(ids.length<2?' one':'')}>{ids.map(i=><Photo key={i.id} id={collageMedia(i)} alt={itemLabel(i)} w={400}/>)}</div>
 }
 export function LookPhoto({outfit,items,full=false}:{outfit:OutfitRecord;items:Map<string,ItemRecord>;full?:boolean}){
   const id=outfitCoverMediaId(outfit);
@@ -124,5 +127,5 @@ export function ItemViewer({item,slides,onClose,actions,below}:{item:ItemRecord;
 
 /** One caption under every tile: the name, then markers (New, Check, heart). Fixed height so rows never shift. */
 export function Caption({text,kept=false,fresh=false,check=false,meta,toBuy=0}:{text:string;kept?:boolean;fresh?:boolean;check?:boolean;meta?:string;toBuy?:number}){
- return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{toBuy>0&&<span className="nw tb" role="img" aria-label={'Has '+toBuy+' item'+(toBuy>1?'s':'')+' to buy'}><Icon name="tag" size={14}/></span>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
+ return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{toBuy>0&&<span className="nw tbuy" role="img" aria-label={'Has '+toBuy+' item'+(toBuy>1?'s':'')+' to buy'}><Icon name="tag" size={14}/></span>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
 }

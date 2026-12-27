@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './StylistIcons';
-import { FieldMessage } from './StylistUI';
+import { FieldMessage, Overlay } from './StylistUI';
 
 interface TasteLineRow {
   id: string;
@@ -67,26 +67,17 @@ export function LearnedTasteSection({ userId }: { userId: string }) {
     return [parts.length ? 'From ' + parts.join(' and ') + ' looks' : 'From what you keep and hide', line.status === 'fading' ? 'fading' : '', line.lowConfidence ? 'not sure yet' : '', line.override === 'confirmed' ? "you said it's right" : ''].filter(Boolean).join(' · ');
   };
 
+  const editLine = editing ? lines.find((l) => l.id === editing.id) : undefined;
   // Each line has labeled Edit and Remove buttons. Remove means "Not true". Edit lets you reword it and make it a rule, or say it's right.
   return (
-    <div className="space-y-2">
-        <p className="text-xs opacity-70">From what you keep, hide and write in notes. It fades if your taste changes.</p>
-        {loading && <p className="text-xs opacity-70">Loading…</p>}
+    <div>
+        <p className="secs" style={{ margin: '0 0 4px' }}>From what you keep, hide and write in notes. It fades if your taste changes.</p>
+        
         <FieldMessage>{error}</FieldMessage>
         {!loading && !lines.some((l) => l.override !== 'rejected') && (
-          <p className="text-xs opacity-70">Nothing learned yet. Keep or hide outfits with a reason or a note, and what the app learns shows up here.</p>
+          <p className="secs">Nothing learned yet. Keep or hide outfits with a reason or a note, and what the app learns shows up here.</p>
         )}
-        {lines.filter((l) => l.override !== 'rejected').map((line) => editing?.id === line.id ? (
-          <div key={line.id} className="ui-panel space-y-2.5">
-            <p className="text-xs opacity-70">{evidence(line)}. Put it in your words to make it a rule the stylist always follows.</p>
-            <label className="fld"><small>In your words</small><textarea rows={2} autoFocus value={editing.text} maxLength={300} onChange={(e) => setEditing({ id: line.id, text: e.target.value })} /></label>
-            <div className="btns" style={{ marginTop: 4 }}>
-              <button type="button" className="btn ghost" disabled={busyId === line.id || line.override === 'confirmed'} onClick={() => void act(line.id, 'confirm')}>{line.override === 'confirmed' ? 'Marked right' : "That's right"}</button>
-              <button type="button" className="btn" disabled={busyId === line.id || !editing.text.trim()} onClick={() => void act(line.id, 'make_rule', editing.text.trim())}>Make it a rule</button>
-            </div>
-            <button type="button" className="quiet" onClick={() => setEditing(null)}>Cancel</button>
-          </div>
-        ) : (
+        {lines.filter((l) => l.override !== 'rejected').map((line) => (
           <div key={line.id} className="orw">
             <div><b>{label(line)}</b><small>{evidence(line)}</small></div>
             <span className="ras">
@@ -95,6 +86,15 @@ export function LearnedTasteSection({ userId }: { userId: string }) {
             </span>
           </div>
         ))}
+        {/* Dec 27 clean pass: editing opens a full page, like every other typing step, instead of a box in the list. */}
+        {editLine && editing && <Overlay full title="Edit what I learned" onClose={() => setEditing(null)} footer={<>
+          <button type="button" className="btn ghost" disabled={busyId === editLine.id || editLine.override === 'confirmed'} onClick={() => void act(editLine.id, 'confirm')}>{editLine.override === 'confirmed' ? 'Marked right' : "That's right"}</button>
+          <button type="button" className="btn" disabled={busyId === editLine.id || !editing.text.trim()} onClick={() => void act(editLine.id, 'make_rule', editing.text.trim())}>Make it a rule</button>
+        </>}>
+          <p className="secs" style={{ margin: '0 0 12px' }}>{evidence(editLine)}. Put it in your words to make it a rule the stylist always follows.</p>
+          <label className="fld"><small>In your words</small><textarea rows={3} autoFocus value={editing.text} maxLength={300} onChange={(e) => setEditing({ id: editLine.id, text: e.target.value })} /></label>
+          <FieldMessage>{error}</FieldMessage>
+        </Overlay>}
     </div>
   );
 }

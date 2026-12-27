@@ -75,6 +75,8 @@ export interface MemberRecord {
   aiCompareEnabled?: boolean;
   tryonGradingEnabled?: boolean;
   homeLocation: string;
+  /** Dec 27: the Google email that may connect Muse to this profile (users.external_auth_id). */
+  externalAuthId?: string | null;
   sizes: Record<string, unknown>[];
   brands: Record<string, unknown>[];
   budgetRules: Record<string, unknown>[];
@@ -111,6 +113,8 @@ export interface ScenarioRecord {
 }
 
 export interface ItemRecord {
+  /** Dec 27: "/api/media/<id>" of the item's clean single-item photo, which collages use. */
+  collageCutoutUrl?: string | null;
   id: string;
   userId: string | null;
   stage: ItemStage;
@@ -246,6 +250,9 @@ export interface ActivityRecord {
     emptyWhy?: import('../lib/empty-generate').EmptyWhy;
     closest?: import('../lib/empty-generate').ClosestOutfit;
     inspired?: boolean;
+    /** Dec 27: each new outfit's score against the bar (1 to 5) and what would close the gap. */
+    barScores?: Record<string, { s: number; g: string }>;
+    barRetired?: string[];
   };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';
