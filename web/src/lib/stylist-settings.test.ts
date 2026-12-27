@@ -95,3 +95,13 @@ test('an item in a kept outfit counts for that outfit occasion; untagged items a
   assert.match(p.prompt, /White Sneakers/);
   assert.doesNotMatch(outfitPromptV2(ctx({ guardItems: tagged, guardOutfits: [] }), { count: 2 }).prompt, /White Sneakers/);
 });
+
+test('the bar: all inspirations for the occasion and the kept outfits lead, unused items come next', async () => {
+  const { BAR_NOTES } = await import('./ai/prompts.ts');
+  const inspirations = Array.from({ length: 10 }, (_, i) => ({ scenarioIds: [SC], note: 'look ' + i, createdAt: '2026-12-2' + (i % 10) }));
+  const p = outfitPromptV2(ctx({ inspirations, preferUnused: true }), { count: 2 });
+  assert.match(p.prompt, /THE BAR for this occasion/);
+  assert.equal((p.prompt.match(/^- look \d/gm) ?? []).length, BAR_NOTES);
+  assert.match(p.prompt, /UNUSED NEXT/);
+  assert.doesNotMatch(p.prompt, /USE UNUSED FIRST/);
+});

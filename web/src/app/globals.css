@@ -1127,3 +1127,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .tcard .tb2 textarea.inp{height:112px}
 /* Dec 26 (his words): "When i click on the text box, the keyboard is covering the text box". A focused box scrolls into view with room under it. */
 .stylist input,.stylist textarea{scroll-margin:16px}
+
+/* Dec 27: under each occasion in Outfits, how close its outfits come to the inspirations (opens How close) */
+.stylist .barln{display:flex;align-items:center;gap:6px;width:100%;margin:-2px 0 8px;padding:0 2px;font-size:13px;color:var(--mute);text-align:left;background:none}
+.stylist .barln>span:not(.chev){flex:1}
+.stylist .barln .chev{transform:scaleX(-1);display:inline-flex}

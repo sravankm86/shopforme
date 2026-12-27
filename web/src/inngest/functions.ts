@@ -26,7 +26,9 @@ import {
   users,
   inspirations,
 } from '@/db/schema';
-import { type InspirationNote } from '@/lib/stylist-prefs';
+import { inspirationNotesFor, type InspirationNote } from '@/lib/stylist-prefs';
+import { BAR_SCORE_VERSION, BarScoreSchema, barScorePrompt, toBarScores, weakOutfits, type BarOccasion, type BarOutfit, type BarScores } from '@/lib/ai/bar-score';
+import { BAR_NOTES } from '@/lib/ai/prompts';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
@@ -236,6 +238,65 @@ async function generateExtras(householdId: string, userId: string, _profile: unk
   // Dec 27 (his model): the taste bar is inspirations plus kept outfits, and an outfit "should be attempted to construct
   // with as many wardrobe items as possible". Unused items always go first; the old switch is no longer read.
   return { preferUnused: true, inspirations: notes };
+}
+
+/** Dec 27: score each new outfit against the bar for its occasion (inspirations and kept outfits), keep the score and the
+ *  gap on the run, and retire the weak ones before he sees them, keeping at least the best one. One small call a run. */
+async function scoreAgainstBar(o: {
+  householdId: string; userId: string; ids: string[]; photos: { mimeType: string; data: string }[]; notes: InspirationNote[];
+  outfitsById: Map<string, { scenarioId: string; items: { itemId: string }[] }>;
+  ctx: { items: { id: string; name: string; shortName?: string | null; color?: string | null }[]; guardOutfits: { scenarioId: string; isLocked?: boolean; isRetired?: boolean; items: { itemId: string }[] }[] };
+  scById: Map<string, { name: string }>; trigger: AiTrigger;
+}): Promise<{ scores: BarScores; retired: string[] } | null> {
+  try {
+    const label = (id: string) => { const it = o.ctx.items.find((x) => x.id === id); return it ? `${it.shortName || it.name}${it.color ? ` (${it.color})` : ''}` : ''; };
+    const occIds = [...new Set(o.ids.map((id) => o.outfitsById.get(id)?.scenarioId).filter((x): x is string => !!x))];
+    const bars: BarOccasion[] = occIds.map((sid) => ({
+      occasion: o.scById.get(sid)?.name ?? 'this occasion',
+      loved: inspirationNotesFor(o.notes, sid, BAR_NOTES),
+      kept: o.ctx.guardOutfits.filter((g) => g.scenarioId === sid && g.isLocked && !g.isRetired).map((g) => g.items.map((e) => label(e.itemId)).filter(Boolean)),
+    })).filter((b) => b.loved.length || b.kept.length);
+    if (!bars.length) return null; // no bar for these occasions yet: nothing to score against
+    const outs: BarOutfit[] = o.ids.flatMap((id) => { const g = o.outfitsById.get(id); return g && bars.some((b) => b.occasion === (o.scById.get(g.scenarioId)?.name ?? 'this occasion')) ? [{ id, occasion: o.scById.get(g.scenarioId)?.name ?? 'this occasion', items: g.items.map((e) => label(e.itemId)).filter(Boolean) }] : []; });
+    if (!outs.length) return null;
+    const { system, prompt } = barScorePrompt(outs, bars, o.photos.length);
+    const model = getModelName('style');
+    const t0 = Date.now();
+    const res = await generateJson({ model, temperature: 0, schema: BarScoreSchema, system, prompt, ...(o.photos.length ? { inlineImages: o.photos } : {}) });
+    await recordAiRun({ job: 'bar_score', householdId: o.householdId, userId: o.userId, trigger: o.trigger, model, promptVersion: BAR_SCORE_VERSION, usage: res.usage, costUsd: res.costUsd, latencyMs: Date.now() - t0, status: 'ok' });
+    const scores = toBarScores(res.object as z.infer<typeof BarScoreSchema>, outs.map((x) => x.id));
+    const retired = weakOutfits(scores, outs.map((x) => x.id));
+    if (retired.length) await getDb().update(outfits).set({ isRetired: true, lastUpdatedBy: 'bar', updatedAt: new Date() }).where(and(eq(outfits.householdId, o.householdId), eq(outfits.userId, o.userId), inArray(outfits.id, retired)));
+    return { scores, retired };
+  } catch (err) {
+    console.error('bar score failed', err);
+    return null;
+  }
+}
+
+/** Dec 27: the inspiration photos themselves go to Generate and to the bar score, up to 4, newest first: those tagged
+ *  with the run's occasions, then untagged ones. Each is shrunk to 512 px so it costs a few hundred tokens. */
+async function barPhotos(householdId: string, userId: string, scenarioIds: string[], max = 4): Promise<{ mimeType: string; data: string }[]> {
+  try {
+    const rows = await getDb().select({ id: inspirations.id, scenarioIds: inspirations.scenarioIds })
+      .from(inspirations).where(and(eq(inspirations.householdId, householdId), eq(inspirations.userId, userId)))
+      .orderBy(desc(inspirations.createdAt)).limit(60);
+    const pick = [...rows.filter((r) => r.scenarioIds.some((id) => scenarioIds.includes(id))), ...rows.filter((r) => !r.scenarioIds.length)].slice(0, max);
+    if (!pick.length) return [];
+    const assets = await getDb().select({ entityId: mediaAssets.entityId, storageUrl: mediaAssets.storageUrl })
+      .from(mediaAssets).where(and(eq(mediaAssets.householdId, householdId), eq(mediaAssets.entityType, 'inspiration'), inArray(mediaAssets.entityId, pick.map((r) => r.id))));
+    const sharp = (await import('sharp')).default;
+    const out: { mimeType: string; data: string }[] = [];
+    for (const r of pick) {
+      const a = assets.find((x) => x.entityId === r.id);
+      if (!a || a.storageUrl.startsWith('http')) continue;
+      const obj = await getObjectBuffer(a.storageUrl).catch(() => null);
+      if (!obj) continue;
+      const small = await sharp(obj.buffer, { failOn: 'none' }).rotate().resize(512, 512, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer().catch(() => null);
+      if (small) out.push({ mimeType: 'image/jpeg', data: small.toString('base64') });
+    }
+    return out;
+  } catch { return []; }
 }
 
 async function loadWardrobeContext(householdId: string, userId: string) {
@@ -1421,6 +1482,8 @@ export const buildOutfitsJob = inngest.createFunction(
               })
             : null;
         const promptCount = count ? (tasteArm === 'on' ? count + 2 : count) : undefined;
+        const extras = await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused });
+        const photos = inspired ? [] : await barPhotos(householdId, userId, targetScenarios.map((s) => s.id));
         const p = buildOutfitPromptByVersion(
           rollout.promptVersion,
           {
@@ -1435,7 +1498,7 @@ export const buildOutfitsJob = inngest.createFunction(
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
             policies: ctx.policies,
-            ...(await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused })),
+            ...extras,
             ...(tasteCtx
               ? {
                   tasteLines: tasteCtx.promptLines,
@@ -1469,7 +1532,7 @@ export const buildOutfitsJob = inngest.createFunction(
         }
 
         const t0 = Date.now();
-        const gen = await generateJson({ model: rollout.model, schema: p.schema, system: p.system, prompt: p.prompt });
+        const gen = await generateJson({ model: rollout.model, schema: p.schema, system: p.system, prompt: photos.length ? `${p.prompt}\n\nThe ${photos.length} attached photo${photos.length === 1 ? ' is a look' : 's are looks'} they love for these occasions: match their style with the listed items.` : p.prompt, ...(photos.length ? { inlineImages: photos } : {}) });
         const latencyMs = Date.now() - t0;
         const aiRunId = await recordAiRun({
           job: 'build_outfits',
@@ -1714,11 +1777,17 @@ export const buildOutfitsJob = inngest.createFunction(
           return { emptyWhy: why, ...(closest ? { closest } : {}) };
         })() : {};
 
+        const bar = insertedIds.length ? await scoreAgainstBar({
+          householdId, userId, ids: insertedIds, photos, notes: extras.inspirations,
+          outfitsById: new Map(reranked.map((e, i) => [insertedIds[i], e.candidate.outfit])),
+          ctx, scById, trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'user'),
+        }) : null;
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,
           inputTokens: totalIn,
           outputTokens: totalOut,
           payload: {
+            ...(bar && Object.keys(bar.scores).length ? { barScores: bar.scores, ...(bar.retired.length ? { barRetired: bar.retired } : {}) } : {}),
             createdOutfitIds: insertedIds,
             createdCount: insertedIds.length,
             requestedCount,
