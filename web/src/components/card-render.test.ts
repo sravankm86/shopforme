@@ -233,3 +233,9 @@ test('Dec 26: a big photo in a sheet fits whole (one grid cell the size of the b
  assert.match(css,/\.gphv\{[^}]*grid-template:100%\/100%/);
  assert.match(css,/\.gphv img\{[^}]*object-fit:contain/);
 });
+
+test('Dec 27: an open item row has no Done link (it closes like every row), and Return closes a text row',()=>{
+ const src=readFileSync(new URL('./StylistForms.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(src,/className="quiet dn"/);
+ assert.match(src,/enterKeyHint="done" onKeyDown=\{e=>\{if\(e\.key==='Enter'\)\{e\.preventDefault\(\);setOpen\(null\)\}\}\}/);
+});

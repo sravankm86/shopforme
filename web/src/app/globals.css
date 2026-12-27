@@ -867,7 +867,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .ifm2 .fed .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .stylist .ifm2 .fed .sg{margin-top:2px}
 .stylist .ifm2 .fed .lbl{margin:10px 0 6px}
-.stylist .ifm2 .dn{margin-top:6px}
 .stylist .ifm2 .ask{background:var(--surf);border-radius:16px;padding:12px 14px;margin:2px 0 4px}
 .stylist .ifm2 .ask .q{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:600}
 .stylist .ifm2 .ask .q svg{color:var(--acc);flex:none;margin-top:2px}
