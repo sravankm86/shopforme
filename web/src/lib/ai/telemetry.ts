@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { inAssistantCall } from '@/lib/mcp/context';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
 import { activityLog, aiOutputs, aiRuns, feedbackEvents, jobRolloutConfigs } from '@/db/schema';
@@ -460,6 +461,8 @@ export async function enqueueWatchlistJudge(input: {
   scenarioId?: string | null;
   batchId?: string;
 }): Promise<{ enqueued: boolean; runId?: string; reason?: string }> {
+  // Dec 27: an assistant's call never starts the stylist's own AI (his rule); the assistant styles on its own budget.
+  if (inAssistantCall()) return { enqueued: false, reason: 'assistant_call' };
   try {
     const db = getDb();
     if (!input.force && !input.scenarioId) {

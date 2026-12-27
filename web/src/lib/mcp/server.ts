@@ -13,6 +13,8 @@ export interface McpData {
   addItem?: (o: ItemFields) => Promise<unknown>;
   styleGuide?: () => Promise<unknown>;
   photoFixes?: () => Promise<unknown>;
+  appRoutes?: () => Promise<unknown>;
+  callApp?: (o: { method: string; path: string; query?: Record<string, string>; body?: Record<string, unknown> }) => Promise<unknown>;
   setCollagePhoto?: (o: { itemId: string; photoId?: string; imageUrl?: string }) => Promise<unknown>;
   addOutfit?: (o: { itemIds: string[]; occasion: string; name?: string; note?: string }) => Promise<unknown>;
 }
@@ -31,6 +33,8 @@ export const TOOLS: { name: string; title: string; description: string; inputSch
   { name: 'add_outfit', title: 'Add an outfit', description: 'Save an outfit for one occasion from item ids in list_wardrobe or list_shop, styled by you using get_style_guide. It is saved, not kept; they keep it in the app.', inputSchema: { type: 'object', properties: { item_ids: { type: 'array', items: str, description: 'Item ids, 2 to 8' }, occasion: { ...str, description: 'Occasion name from get_profile' }, name: str, note: str }, required: ['item_ids', 'occasion'] }, annotations: addOnly },
   { name: 'list_photo_fixes', title: 'Photos to fix', description: 'Items whose collage photo needs work (none chosen, an old outline, or one the stylist made), with their photos and catalog links. Follow the steps in docs/assistant/clean-photos.md.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
   { name: 'set_collage_photo', title: 'Set collage photo', description: 'Choose the photo collages use for one item: photo_id of one of its photos, or image_url of a clean single-item image you found or made (public https). The old photo stays with the item.', inputSchema: { type: 'object', properties: { item_id: str, photo_id: str, image_url: str }, required: ['item_id'] }, annotations: { ...addOnly, idempotentHint: true } },
+  { name: 'list_app_actions', title: 'App actions', description: 'Every app action open to you, with what it does and its fields: edit, hide, keep, show again, settings, brands, occasions, learnings. Nothing can be deleted.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
+  { name: 'use_app', title: 'Use the app', description: 'Run one app action from list_app_actions, as this profile. Hiding is the way to remove (isRejected true); it can be undone. No try-on or other stylist AI starts. Ask the person before you hide or change something they did not ask about.', inputSchema: { type: 'object', properties: { method: { ...str, description: 'GET, POST or PATCH' }, path: { ...str, description: 'Like /api/outfits/<id>' }, query: { type: 'object', description: 'Query values for a GET' }, body: { type: 'object', description: 'JSON fields for POST or PATCH' } }, required: ['method', 'path'] }, annotations: { ...addOnly, destructiveHint: false } },
   { name: 'list_inspirations', title: 'Inspirations', description: 'Photos of outfits they love, each with what the stylist reads from it and the occasions it is for.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
 ];
 
@@ -46,7 +50,7 @@ export async function handleRpc(msg: Rpc, data: McpData): Promise<object | null>
   if (id === undefined || id === null) return null; // notifications (e.g. notifications/initialized) get no reply
   if (method === 'initialize') {
     const asked = String(msg.params?.protocolVersion ?? '');
-    return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: 'One person\'s stylist, as a context source and system of record. Read their profile, style guide, outfits, wardrobe, items to buy and inspirations; you do the styling and reading of product pages, then save an item or an outfit. This server makes no AI calls. Nothing can be edited, hidden or deleted from here.' });
+    return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: 'One person\'s stylist, as a context source and system of record. Read their profile, style guide, outfits, wardrobe, items to buy and inspirations; you do the styling and reading of product pages, then save an item or an outfit. This server makes no AI calls. Use list_app_actions and use_app to edit, hide, keep and change settings like the app. Nothing can be deleted from here.' });
   }
   if (method === 'ping') return ok(id, {});
   if (method === 'tools/list') return ok(id, { tools: TOOLS });
@@ -61,6 +65,8 @@ export async function handleRpc(msg: Rpc, data: McpData): Promise<object | null>
       if (name === 'list_wardrobe') return ok(id, text(await data.wardrobe({ category: s('category'), query: s('query'), stage: 'owned' })));
       if (name === 'list_shop') return ok(id, text(await data.wardrobe({ query: s('query'), stage: 'watchlist' })));
       if (name === 'list_inspirations') return ok(id, text(await data.inspirations()));
+      if (name === 'list_app_actions' && data.appRoutes) return ok(id, text(await data.appRoutes()));
+      if (name === 'use_app' && data.callApp) { const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : undefined); const r = await data.callApp({ method: s('method') ?? '', path: s('path') ?? '', query: obj(a.query) as Record<string, string> | undefined, body: obj(a.body) }) as { error?: string }; return ok(id, r && typeof r === 'object' && 'error' in r && r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
       if (name === 'list_photo_fixes' && data.photoFixes) return ok(id, text(await data.photoFixes()));
       if (name === 'set_collage_photo' && data.setCollagePhoto) { const r = await data.setCollagePhoto({ itemId: s('item_id') ?? '', photoId: s('photo_id'), imageUrl: s('image_url') }) as { error?: string }; return ok(id, r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
       if (name === 'get_style_guide' && data.styleGuide) return ok(id, text(await data.styleGuide()));

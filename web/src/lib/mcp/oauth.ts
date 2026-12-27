@@ -37,7 +37,7 @@ export const authServerMetadata = (origin: string) => ({
 export interface AccessBody extends TokenBody { u: string; h: string; e: string; c: string }
 
 /** The profile a request may read, or null when the token is missing, expired, or the profile's link was removed. */
-export async function scopeFromBearer(req: Request): Promise<{ householdId: string; userId: string } | null> {
+export async function scopeFromBearer(req: Request): Promise<{ householdId: string; userId: string; email: string } | null> {
   const m = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '');
   const t = verifyToken<AccessBody>(m?.[1]?.trim(), 'access');
   if (!t) return null;
@@ -46,7 +46,7 @@ export async function scopeFromBearer(req: Request): Promise<{ householdId: stri
 
 export async function stillLinked(householdId: string, userId: string, email: string) {
   const [u] = await getDb().select({ id: users.id, isActive: users.isActive, link: users.externalAuthId }).from(users).where(and(eq(users.id, userId), eq(users.householdId, householdId)));
-  return u && u.isActive && (u.link ?? '').trim().toLowerCase() === email ? { householdId, userId } : null;
+  return u && u.isActive && (u.link ?? '').trim().toLowerCase() === email ? { householdId, userId, email } : null;
 }
 
 export const isLoopbackOrHttps = (uri: string) => { try { const u = new URL(uri); return u.protocol === 'https:' || ((u.protocol === 'http:') && ['localhost', '127.0.0.1'].includes(u.hostname)); } catch { return false; } };
