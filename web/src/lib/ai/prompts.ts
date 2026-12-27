@@ -535,7 +535,7 @@ export function outfitPromptV2(
           ? `USER NOTE (REQUIRED): The user's note overrides style preferences — follow it in every outfit unless it breaks a must policy: ${effectiveNote}`
           : '',
         loved.length ? `LOOKS THEY LOVE for this occasion (follow their style, colours and dressiness with the items listed below; never add items that are not listed):\n${loved.map((l) => `- ${l}`).join('\n')}` : '',
-        anyUnused ? 'USE UNUSED FIRST (their setting): build each look around items marked [unused] whenever they fit the occasion and weather.' : '',
+        anyUnused ? 'USE UNUSED FIRST: build each look around items marked [unused] whenever they fit the occasion and weather.' : '',
         `Make ${want} new looks.`,
         ...order.filter((k) => groups.has(k)).map((k) => `${label[k]}:\n${groups.get(k)!.join('\n')}`),
         existing.length ? `Already made (do not repeat):\n${existing.join('\n')}` : '',

@@ -76,7 +76,6 @@ export function SettingsModal({
   const [newBudgetMax, setNewBudgetMax] = useState('');
 
   const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'people'>(null);
-  const prefs = activeMember.stylist ?? { preferUnused: false, suggestToBuy: false };
   const [inspAdding, setInspAdding] = useState(0);
   const [inspOpen, setInspOpen] = useState<string | null>(null);
   const [inspTags, setInspTags] = useState<Record<string, string[]>>({});
@@ -271,7 +270,7 @@ export function SettingsModal({
             <SetRow icon="looks" title="Occasions" sub={count(scenarios.filter((s) => s.isActive).length, 'occasion')} onClick={() => setPage('occ')} />
             <SetRow icon="tag" title="Sizes, brands and budgets" sub={[count(activeMember.sizes.length, 'size'), count(activeMember.brands.length, 'brand'), count(activeMember.budgetRules.length, 'budget')].join(' · ')} onClick={() => setPage('sbb')} />
             <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
-            <SetRow icon="image" title="Inspirations" sub={`${count(inspirations.length, 'photo')} of outfits you love`} onClick={() => setPage('insp')} />
+            <SetRow icon="image" title="Inspirations" sub={`${count(inspirations.length, 'photo')} · with kept outfits, your taste bar`} onClick={() => setPage('insp')} />
             <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
             <div className="sgrp">Family</div>
             <SetRow icon="hanger" title="People" sub={`${count(members.filter((m) => m.isActive).length, 'profile')}${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
@@ -399,12 +398,6 @@ export function SettingsModal({
                 </button>
               </div>
 
-              {/* Dec 26: How the stylist picks. Each switch saves as soon as it's tapped. */}
-              <div>
-                <div className="lbl">How the stylist picks</div>
-                <div className="tcard" style={{ marginTop: 0 }}><label className="th"><Icon name="hanger" size={18} /><span>Use unused items first<small>{prefs.preferUnused ? 'Items not in any outfit go in first' : 'Off: the repeat cap spreads items out'}</small></span><input type="checkbox" role="switch" className="sw2" checked={prefs.preferUnused} disabled={busy} onChange={(e) => void saveMemberSettings({ stylist: { preferUnused: e.target.checked } }, e.target.checked ? 'Unused items go first.' : 'Unused items first is off.')} aria-label="Use unused items first" /></label></div>
-                <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="bag" size={18} /><span>Suggest items to buy<small>{prefs.suggestToBuy ? 'Only with an inspiration photo: when nothing you own fits, the stylist finds items to buy' : 'Off: outfits use only what you own'}</small></span><input type="checkbox" role="switch" className="sw2" checked={prefs.suggestToBuy} disabled={busy} onChange={(e) => void saveMemberSettings({ stylist: { suggestToBuy: e.target.checked } }, e.target.checked ? 'Items to buy can be suggested with an inspiration photo.' : 'Outfits use only what you own.')} aria-label="Suggest items to buy" /></label></div>
-              </div>
 
               {members.filter(m=>m.isActive).length>1&&<div className="ui-panel space-y-2">
                 <button type="button" className="ui-button" onClick={()=>setArchiveConfirm(!archiveConfirm)}>Archive profile</button>

@@ -4,6 +4,7 @@ import {Icon,type IconName} from './StylistIcons';
 import {Action,AiWorking,Caption,Chip,Collage,FieldMessage,FilterChips,LookPhoto,Loom,Overlay,Photo,SafeImage,Price,Search,Viewer,ItemViewer,WeatherChips,itemLabel,itemLooks,itemMedia,itemText,lookCold,lookLabel,lookText,lookVisible,matchText,matchesLookWeather,ownedLook,toBuyCount,toBuyLook,request,shopVisible,sortedMedia,wardrobeVisible,type Slide} from './StylistUI';
 import {AddComposer,ItemForm,NoteSheet,OutfitEditor,ReasonSheet,TryonSheet,type Trigger} from './StylistForms';
 import {AddOutfits,type BuildExtra} from './AddOutfits';
+import {fellShort} from './add-outfits';
 import {ExploreMore} from './ExploreMore';
 import {SettingsModal} from './SettingsModal';
 // REMOVE WITH TRYON_BLIND_GRADING
@@ -52,12 +53,14 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  const trigger:Trigger=useCallback(async(job,extra={},quiet=false)=>{const target=user.current;const key=JSON.stringify([target,job,extra]);if(pending.current.has(key))throw new Error('Task already starting');pending.current.add(key);const tryonId=job==='generate_tryon'&&typeof extra.outfitId==='string'?extra.outfitId:undefined;if(tryonId)setStartingTryons(p=>({...p,[tryonId]:true}));try{const r=await request<{runId:string}>('/api/agents/trigger','POST',{userId:target,job,...extra});if(user.current===target){setPendingRunIds(p=>({...p,[r.runId]:{job,count:Number(extra.count??(job==='discover_shopping'?2:5)),outfitId:tryonId}}));await load(target)}return r.runId}finally{pending.current.delete(key);if(tryonId&&user.current===target)setStartingTryons(p=>{const n={...p};delete n[tryonId];return n})}},[load]);
  const triggerBuild=async(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon=true,extra:BuildExtra={})=>{
   const target=user.current;const ids:string[]=[];const batchId=crypto.randomUUID();let failure:unknown;
-  for(const t of targets){if(user.current!==target)return;try{ids.push(await trigger('build_outfits',{...t,anchorItemId:anchor?.id,autoTryon,batchId,...(note?{note}:{}),...(extra.keepItemIds?.length?{keepItemIds:extra.keepItemIds}:{}),...(extra.skipKinds?.length?{skipKinds:extra.skipKinds}:{}),...(extra.wearKinds?{wearKinds:extra.wearKinds}:{}),...(extra.inspired?{inspired:true}:{}),...(extra.preferUnused?{preferUnused:true}:{}),...(extra.inspired&&extra.suggestToBuy?{suggestToBuy:true}:{})},true))}catch(e){failure=e;break}}
+  for(const t of targets){if(user.current!==target)return;try{ids.push(await trigger('build_outfits',{...t,anchorItemId:anchor?.id,autoTryon,batchId,...(note?{note}:{}),...(extra.keepItemIds?.length?{keepItemIds:extra.keepItemIds}:{}),...(extra.skipKinds?.length?{skipKinds:extra.skipKinds}:{}),...(extra.wearKinds?{wearKinds:extra.wearKinds}:{}),...(extra.inspired?{inspired:true}:{})},true))}catch(e){failure=e;break}}
   if(user.current!==target)return;
   if(!ids.length){if(failure)throw failure;return}
-  if(extra.inspired&&extra.suggestToBuy)for(const id of ids)autoBuy.current.add(id);
-  // Dec 26: outfits from a look photo group under "From your look" at the top of Outfits until he leaves Outfits.
-  setFromLook(extra.inspired?batchId:null);
+  // Dec 27 (his model): with a taste bar, a Generate that falls short starts one find for items to buy.
+  if(extra.barBuy)autoBuy.current.set(batchId,new Set(ids));
+  // Dec 27 (his "Build as mocked"): every Generate groups under "Just made" at the top of Outfits until he leaves Outfits,
+  // split into Ready to wear and Needs items to buy.
+  setFromLook(batchId);
   // Dec 23 (his words): with or without an item, Generate "should similar show loaders in placeholder
   // thumbnails in outfits page". No waiting screen; Outfits opens at the top with lit tiles.
   // Looks with a to-buy item he added only show with Owned off, so turn it off for them.
@@ -84,7 +87,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  const items=data?.items??[],outfits=data?.outfits??[],scenarios=data?.scenarios??[];
  const itemMap=useMemo(()=>new Map(items.map(i=>[i.id,i])),[data?.items]);
  // Dec 24 (his words): looks with items to buy show on Outfits too, "with a filter to just see owned items. This should be selected by default."
- const autoBuy=useRef(new Set<string>());
+ const autoBuy=useRef(new Map<string,Set<string>>());
  const [ownedOnly,setOwnedOnly]=useState(true),[offersSeen,setOffersSeen]=useState<string[]>([]);
  const [fromLook,setFromLook]=useState<string|null>(null);
  const visibleOutfits=outfits.filter(o=>ownedLook(o,itemMap)||(!ownedOnly&&toBuyLook(o,itemMap))).sort((a,b)=>b.outfitNumber-a.outfitNumber);
@@ -165,8 +168,10 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  const retire=async(i:ItemRecord,reason:string)=>{const linked=itemLooks(i,outfits,itemMap);await update('item',i.id,{stage:'archived',status:reason});closeView();notify('Item retired','Undo',async()=>{await update('item',i.id,{stage:i.stage,status:i.status,isRejected:i.isRejected,rejectionReasons:i.rejectionReasons});for(const l of linked){await request('/api/outfits/'+l.id,'PATCH',{isRetired:false});if(l.isLocked)await request('/api/outfits/'+l.id,'PATCH',{isLocked:true})}if(linked.length)await refresh()})};
  useEffect(()=>{if(!data||deepLinkHandled.current)return;deepLinkHandled.current=true;const id=new URLSearchParams(location.search).get('outfit');if(id&&data.outfits.some(o=>o.id===id&&lookVisible(o)&&!o.isTentative))setSelection([{type:'outfit',id}])},[data]);
  const member=data?.members.find(m=>m.id===uid);
- // Words like "to buy" on Add outfits: when that Generate finds nothing he owns, run the find for items to buy without asking.
- useEffect(()=>{if(!data)return;for(const r of data.agentRuns){if(!autoBuy.current.has(r.id)||r.status==='queued'||r.status==='running')continue;autoBuy.current.delete(r.id);if(r.status==='partial'&&!r.payload?.createdOutfitIds?.length){setOffersSeen(v=>[...v,r.id]);void trigger('discover_shopping',{...(r.payload?.scenarioId?{scenarioId:r.payload.scenarioId}:{}),...(r.payload?.weather?{weatherMode:r.payload.weather}:{}),note:'Pieces that make new outfits with what they already own.'},true).then(()=>{setOwnedOnly(false);notify('Nothing you own fits, so the stylist is finding items to buy. Their outfits will show here.')}).catch(()=>undefined)}}},[data,trigger,notify]);
+ // Dec 27 (his model): "As long as I meet the bar, an outfit should be attempted to construct with as many wardrobe items
+ // as possible." The stylist builds with what he owns; when a run of a Generate with a taste bar comes back short (fewer
+ // outfits than asked), the app starts one find for items to buy, about 1.5 cents, and its outfits join "Just made".
+ useEffect(()=>{if(!data)return;for(const [batch,runIds] of [...autoBuy.current]){const runs=data.agentRuns.filter(r=>runIds.has(r.id));const short=runs.find(fellShort);if(!short){if(runs.length===runIds.size&&runs.every(r=>!runIsActive(r)))autoBuy.current.delete(batch);continue}autoBuy.current.delete(batch);setOffersSeen(v=>[...v,...runIds]);void trigger('discover_shopping',{...(short.payload?.scenarioId?{scenarioId:short.payload.scenarioId}:{}),...(short.payload?.weather?{weatherMode:short.payload.weather}:{}),batchId:batch,note:'Pieces that make new outfits with what they already own.'},true).then(()=>notify('What you own fell short of your taste bar, so the stylist is finding items to buy. Their outfits will show in Just made.')).catch(()=>undefined)}},[data,trigger,notify]);
  if(!data||!member)return <main className="stylist"><div className="empty">{error?<><FieldMessage>{error}</FieldMessage><button className="btn" style={{width:'auto',padding:'0 22px'}} onClick={()=>load(user.current||undefined)}>Retry</button></>:<div className="loom" style={{width:70}}><i/><i/><i/></div>}</div></main>;
  const current=selection.at(-1);const o=current?.type==='outfit'?outfits.find(x=>x.id===current.id):undefined;const i=current?.type==='item'?items.find(x=>x.id===current.id):undefined;
  const sheetItem=sheet?.id?items.find(x=>x.id===sheet.id):undefined,sheetOutfit=sheet?.id?outfits.find(x=>x.id===sheet.id):undefined;
@@ -181,7 +186,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  // Dec 26 (his words): "When an outfit are not generated, we need explain why and we need a clear workflow for suggest an outfit".
  // One Generate can be several runs (one per occasion). When the whole Generate finished and made nothing, a sheet says why
  // and offers a fix, the closest outfit the stylist made, and items to buy. It replaces the "Nothing you own fits" banner.
- const emptyGen=lastBuild&&!offersSeen.includes(lastBuild.id)?emptyBatch(data.agentRuns,lastBuild,Date.now()):null;
+ const emptyGen=lastBuild&&!offersSeen.includes(lastBuild.id)&&![...autoBuy.current.values()].some(v=>v.has(lastBuild.id))?emptyBatch(data.agentRuns,lastBuild,Date.now()):null;
  const closestRules=new Map(data.agentRuns.filter(r=>r.jobName==='build_outfits'&&r.payload?.closest&&Date.now()-Date.parse(r.createdAt)<7*864e5).map(r=>[itemsKey(r.payload!.closest!.items),r.payload!.closest!.rule]));
  const closestRule=(o:OutfitRecord)=>o.isLocked?undefined:closestRules.get(itemsKey(o.items));
  const dismissEmpty=()=>{if(lastBuild)setOffersSeen(v=>[...v,lastBuild.id])};
@@ -193,7 +198,6 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
   if(!targets.length){notify('Open Add outfits to try again with '+fix.weather.toLowerCase()+' weather.');return}
   try{await triggerBuild(targets,anchor,r.payload?.note,r.payload?.autoTryon??true,{keepItemIds:r.payload?.keepItemIds,skipKinds:r.payload?.skipKinds,wearKinds:r.payload?.wearKinds})}catch(e){notify(e instanceof Error?e.message:'Could not start Generate.')}};
  const suggestClosest=async(cl:ClosestOutfit)=>{dismissEmpty();try{const r=await request<{outfit:{id:string}}>('/api/outfits','POST',{userId:uid,scenarioId:cl.scenarioId,items:cl.items});await refresh();if(cl.items.some(e=>itemMap.get(e.itemId)?.stage==='watchlist'))setOwnedOnly(false);scroll.current.outfits=0;if(tab!=='outfits')changeTab('outfits');if(r.outfit?.id)setSelection([{type:'outfit',id:r.outfit.id}])}catch(e){notify(e instanceof Error?e.message:'Could not save the outfit.')}};
- const suggestToBuy=async(r:ActivityRecord)=>{setOffersSeen(v=>[...v,r.id]);try{await trigger('discover_shopping',{...(r.payload?.scenarioId?{scenarioId:r.payload.scenarioId}:{}),...(r.payload?.weather?{weatherMode:r.payload.weather}:{}),note:'Pieces that make new outfits with what they already own.'},true);setOwnedOnly(false);notify('Finding items to buy. Their outfits will show here.')}catch(e){notify(e instanceof Error?e.message:'Could not start the find.')}};
  const freshIds=new Set(data.agentRuns.filter(r=>['build_outfits','judge_watchlist'].includes(r.jobName??'')&&['succeeded','partial'].includes(r.status)&&Date.now()-Date.parse(r.createdAt)<3*864e5).flatMap(r=>r.payload?.createdOutfitIds??[]).filter(id=>!reviewedLooks.has(id)));
  const clearFilters=()=>{setQueries(v=>({...v,[tab]:''}));setWeather('All');setCategory('');setShopFilter('');if(tab==='outfits')setOwnedOnly(false)};
  const empty=(text:string,filtered:boolean,cta?:{label:string;go:()=>void})=><div className="es"><Icon name={filtered?'search':tab==='shop'?'bag':tab==='wardrobe'?'hanger':'looks'} size={30}/><p>{text}</p>{filtered?<button className="btn ghost" onClick={clearFilters}>Clear filters</button>:cta&&<button className="btn" onClick={cta.go}><Icon name="plus" size={18} width={2}/>{cta.label}</button>}</div>;
@@ -266,15 +270,16 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  {tab==='outfits'?<>{(()=>{
   // Dec 22: outfits grouped by occasion (the groups replace occasion chips); a plain grid when searching or with 3 or fewer.
   if(queries.outfits.trim()||shownLooks.length<=3)return <div className="g3"><Loom count={loomCount}/>{shownLooks.map(outfitTile)}</div>;
-  // Dec 26: outfits from a look photo sit together at the top (whatever the chips say), until he leaves Outfits.
-  const lookIds=new Set(fromLook&&!openSec?data.agentRuns.filter(r=>r.jobName==='build_outfits'&&r.payload?.batchId===fromLook).flatMap(r=>r.payload?.createdOutfitIds??[]):[]);
+  // Dec 27: every Generate's outfits sit together at the top (whatever the chips say), until he leaves Outfits.
+  // Outfits from a find that run started (same batch) join them under Needs items to buy.
+  const lookIds=new Set(fromLook&&!openSec?data.agentRuns.filter(r=>(r.jobName==='build_outfits'||r.jobName==='judge_watchlist')&&r.payload?.batchId===fromLook).flatMap(r=>r.payload?.createdOutfitIds??[]):[]);
   const fromLookLooks=outfits.filter(o=>lookIds.has(o.id)&&(ownedLook(o,itemMap)||toBuyLook(o,itemMap)));
   const rest0=shownLooks.filter(o=>!lookIds.has(o.id));
   const groups=groupOccasions(scenarios);
   const secs=groups.map(g=>({id:g.id,name:g.label,items:rest0.filter(o=>g.variants.some(v=>v.id===o.scenarioId)),action:false})).filter(x=>x.items.length).sort((a,b)=>b.items.length-a.items.length);
   const rest=rest0.filter(o=>!secs.some(x=>x.items.includes(o)));if(rest.length)secs.push({id:'other',name:'Other',items:rest,action:false});
   const ready=fromLookLooks.filter(o=>!toBuyLook(o,itemMap)),needs=fromLookLooks.filter(o=>toBuyLook(o,itemMap));
-  const lookSec=fromLookLooks.length?<section className="sec"><button className="sech" disabled aria-label={'From your look, '+fromLookLooks.length}><b>From your look</b><span className="n">{fromLookLooks.length}</span></button>{needs.length?<><div className="flh">Ready to wear<span className="n">{ready.length}</span></div><div className="g3">{ready.map(outfitTile)}</div><div className="flh">Needs items to buy<span className="n">{needs.length}</span></div><div className="g3">{needs.map(outfitTile)}</div></>:<div className="g3">{fromLookLooks.map(outfitTile)}</div>}</section>:null;
+  const lookSec=fromLookLooks.length?<section className="sec"><button className="sech" disabled aria-label={'Just made, '+fromLookLooks.length}><b>Just made</b><span className="n">{fromLookLooks.length}</span></button>{needs.length?<><div className="flh">Ready to wear<span className="n">{ready.length}</span></div><div className="g3">{ready.map(outfitTile)}</div><div className="flh">Needs items to buy<span className="n">{needs.length}</span></div><div className="g3">{needs.map(outfitTile)}</div></>:<div className="g3">{fromLookLooks.map(outfitTile)}</div>}</section>:null;
   return <>{loomCount>0&&<div className="g3"><Loom count={loomCount}/></div>}{lookSec}<SectionList tab="outfits" secs={secs} cls="g3" tile={outfitTile} open={openSec} setOpen={setOpenSec}/></>})()}{!shownLooks.length&&!loomCount&&(filtersOn('outfits')?empty('No outfits match these filters.',true):empty('No outfits yet. Generate a few from what you own.',false,{label:'Generate',go:()=>selectSheet('generate')}))}{repairOutfits.length>0&&<details className="lbl"><summary>Outfits with unavailable items ({repairOutfits.length})</summary>{repairOutfits.map(l=><button key={l.id} className="mrow" onClick={()=>selectSheet('edit-outfit',l.id)}>{lookLabel(l,itemMap)}<Icon name="pen" size={16}/></button>)}</details>}</>:tab==='wardrobe'?<>{(()=>{const itemTile=(it:ItemRecord)=><div className="grid-cell cell" key={it.id}><button className="pc" aria-label={itemLabel(it)} onClick={()=>open('item',it.id)}>{itemMedia(it)?<Photo id={itemMedia(it)} lazy w={400}/>:<span className="no-photo-name"><Icon name="camera" size={20}/><small>No photo yet</small></span>}</button><Caption text={itemLabel(it)} check={!!openQuestion(it)} meta={it.stage==='ordered'?'Ordered':it.status==='Unconfirmed'?'Unconfirmed':undefined}/></div>;
   // Dec 23: grouped by category after "Not in an outfit", unless searching or only a few items show.
   // Dec 26: any look on screen counts, kept or not, and to-buy looks count whatever the Owned chip shows.
@@ -289,8 +294,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
   return <Overlay title="No outfits made" onClose={dismissEmpty}><p className="emw">{r.payload?.emptyWhy?.text??r.body}</p>
   {fix&&row(fix.kind==='weather'?(fix.weather==='Hot'?'sun':'snow'):fix.kind==='item'?'pen':'gear',fix.label,fix.kind==='weather'?'Same items and words':fix.kind==='item'?'Change its occasions or weather':'In Settings',()=>void fixEmpty(r,fix))}
   {emptyGen.closest&&row('looks','Suggest an outfit','The closest the stylist got, and the one rule it breaks',()=>void suggestClosest(emptyGen.closest!))}
-  {/* Dec 26 (his words): items to buy "should only be available when inspiration pictures are available". */}
-  {r.payload?.inspired&&row('bag','Suggest items to buy','Finds that go with what you own',()=>{dismissEmpty();void suggestToBuy(r)})}</Overlay>})()}
+</Overlay>})()}
  {sheet?.type==='people'&&<Overlay title="People" onClose={closeSheet}>{data.members.filter(m=>m.isActive).map(m=><button key={m.id} className="mrow" onClick={()=>m.id===uid?closeSheet():switchMember(m.id)}><span className="av">{m.referenceMedia.length?<Photo id={m.referenceMedia[0].id} w={400}/>:m.displayName[0]}</span>{m.displayName}{m.id===uid&&<span className="r"><Icon name="check"/></span>}</button>)}<button className="mrow" onClick={()=>selectSheet('settings')}><Icon name="gear"/>Settings</button></Overlay>}
  {sheet?.type==='new'&&<Overlay title="New" onClose={closeSheet}>{([['looks','Add outfits','Let the stylist fill them, or pick every item',()=>selectSheet('generate')],['hanger','Add items','A photo or a product link',()=>setSheet({type:'add',stage:tab==='shop'?'watchlist':'owned'})]] as [IconName,string,string,()=>void][]).map(([icon,t,sub,go])=><button key={t} className="mrow pm" onClick={go}><Icon name={icon} size={22}/><span className="t">{t}<small>{sub}</small></span></button>)}</Overlay>}
  {sheet?.type==='settings'&&<SettingsModal inspirations={data.inspirations??[]} authEmail={data.authEmail} members={data.members} activeMember={member} scenarios={scenarios} onSelectMember={switchMember} onClose={closeSheet} onRefresh={refresh} onSignOut={onSignOut} onOpenTasks={()=>selectSheet('tasks')} aiCompareAvailable={data.aiCompareAvailable} tryonGradingAvailable={data.tryonGradingAvailable}/>}

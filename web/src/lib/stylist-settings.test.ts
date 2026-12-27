@@ -63,15 +63,13 @@ test('use unused items first marks items in no outfit and lists them first', () 
   assert.doesNotMatch(outfitPromptV2(ctx(), { count: 2 }).prompt, /\[unused\]|USE UNUSED FIRST/);
 });
 
-test('items to buy ride along only on a Generate started from a look photo', () => {
-  const base = { userId: USER_ID, job: 'build_outfits' as const, scenarioId: SC, count: 2 };
-  const noPhoto = buildTriggerPayload(TriggerSchema.parse({ ...base, suggestToBuy: true })) as Record<string, unknown>;
-  assert.equal(noPhoto.suggestToBuy, undefined);
-  const photo = buildTriggerPayload(TriggerSchema.parse({ ...base, inspired: true, suggestToBuy: true, preferUnused: true })) as Record<string, unknown>;
-  assert.equal(photo.inspired, true);
-  assert.equal(photo.suggestToBuy, true);
-  assert.equal(photo.preferUnused, true);
-  const back = restoreTriggerFromPayload({ userId: USER_ID, job: 'build_outfits', retryRunId: '00000000-0000-4000-8000-000000000999' }, photo);
-  assert.equal(back.data?.inspired, true);
-  assert.equal(back.data?.suggestToBuy, true);
+test('a find started for a Generate that fell short keeps its batch, and old clients may still send the switches', () => {
+  const batchId = '00000000-0000-4000-8000-000000000777';
+  const find = buildTriggerPayload(TriggerSchema.parse({ userId: USER_ID, job: 'discover_shopping', scenarioId: SC, batchId, note: 'x' })) as Record<string, unknown>;
+  assert.equal(find.batchId, batchId);
+  const back = restoreTriggerFromPayload({ userId: USER_ID, job: 'discover_shopping', retryRunId: '00000000-0000-4000-8000-000000000999' }, find);
+  assert.equal(back.data?.batchId, batchId);
+  const old = buildTriggerPayload(TriggerSchema.parse({ userId: USER_ID, job: 'build_outfits', scenarioId: SC, count: 2, inspired: true, suggestToBuy: true })) as Record<string, unknown>;
+  assert.equal(old.inspired, true);
+  assert.equal(old.suggestToBuy, undefined);
 });

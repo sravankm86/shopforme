@@ -330,6 +330,7 @@ export async function POST(req: NextRequest) {
         count: data.count ?? null,
         autoTryon: data.autoTryon ?? false,
         note: data.note?.trim() ?? '',
+        batchId: data.job === 'discover_shopping' ? (data.batchId ?? null) : null,
         inspired: data.job === 'build_outfits' && data.inspired === true,
         preferUnused: data.job === 'build_outfits' && data.preferUnused === true,
         trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
