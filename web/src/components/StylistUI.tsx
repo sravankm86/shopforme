@@ -124,5 +124,5 @@ export function ItemViewer({item,slides,onClose,actions,below}:{item:ItemRecord;
 
 /** One caption under every tile: the name, then markers (New, Check, heart). Fixed height so rows never shift. */
 export function Caption({text,kept=false,fresh=false,check=false,meta,toBuy=0}:{text:string;kept?:boolean;fresh?:boolean;check?:boolean;meta?:string;toBuy?:number}){
- return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{toBuy>0&&<span className="nw tb" role="img" aria-label={'Has '+toBuy+' item'+(toBuy>1?'s':'')+' to buy'}><Icon name="tag" size={14}/></span>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
+ return <span className="cap"><span>{text}</span>{meta&&<small className="cm">{meta}</small>}{toBuy>0&&<span className="nw tbuy" role="img" aria-label={'Has '+toBuy+' item'+(toBuy>1?'s':'')+' to buy'}><Icon name="tag" size={14}/></span>}{check&&<span className="nw"><i/>Check</span>}{fresh&&<span className="nw"><i/>New</span>}{kept&&<span className="h" role="img" aria-label="Kept"><Icon name="heart" filled size={13}/></span>}</span>;
 }
