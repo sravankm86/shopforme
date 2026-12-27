@@ -57,6 +57,9 @@ export function brandRuleSub(e: Record<string, unknown>) {
 
 type Entry = Record<string, unknown>;
 const same = (a: string, b: string) => !!low(a) && low(a) === low(b);
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** Same brand when one name's words start the other's: "On" and "On running", not "On" and "Onia". */
+const related = (a: string, b: string) => { const x = words(a), y = words(b); const [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.length > 0 && s.every((w, i) => l[i] === w); };
 const nameOf = (e: unknown) => (typeof e === 'string' ? e.trim() : e && typeof e === 'object' ? str((e as Entry).name ?? (e as Entry).brand) : '');
 
 /** The saved brands after noting owned items (brand + item type). Returns the same array when nothing changes. */
@@ -72,7 +75,8 @@ export function withOwnedBrands(saved: unknown, owned: { brand: string; category
     byBrand.get(k)!.cats.add(o.category);
   }
   for (const { name, cats } of byBrand.values()) {
-    const rules = brandRules(list.filter((e) => same(nameOf(e), name)));
+    // A brand to avoid also covers the short and long forms of its name ("On" and "On running").
+    const rules = brandRules(list.filter((e) => same(nameOf(e), name) || (e && typeof e === 'object' && (e as Entry).avoid === true && related(nameOf(e), name))));
     const avoided = (c: string) => rules.some((r) => r.avoid && (!r.categories.length || r.categories.includes(c)));
     const want = [...cats].filter((c) => !avoided(c));
     if (!want.length) continue;
