@@ -23,6 +23,8 @@ const PatchUserSchema = z.object({
   aiCompareEnabled: z.boolean().optional(),
   tryonGradingEnabled: z.boolean().optional(),
   homeLocation: z.string().max(120).optional(),
+  // Dec 27: the Google email that may connect Muse to this profile (read only). Empty removes the link.
+  museEmail: z.union([z.string().trim().email('Enter an email address, like name@gmail.com.').max(200), z.literal('')]).optional(),
   sizes: z.array(z.record(z.unknown())).optional(),
   brands: z.array(z.record(z.unknown())).optional(),
   budgetRules: z.array(z.record(z.unknown())).optional(),
@@ -60,6 +62,12 @@ export async function PATCH(
   if (patch.aiCompareEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.aiCompareEnabled;
   else if (patch.tryonGradingEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.tryonGradingEnabled;
   if (patch.homeLocation !== undefined) nextUpdate.homeLocation = patch.homeLocation.trim();
+  if (patch.museEmail !== undefined) {
+    const email = patch.museEmail.trim().toLowerCase();
+    const taken = email ? session.members.find((m) => m.id !== id && (m.externalAuthId ?? '').toLowerCase() === email) : undefined;
+    if (taken) return badRequest(`That email is already linked to ${taken.displayName}.`);
+    nextUpdate.externalAuthId = email || null;
+  }
   if (patch.sizes !== undefined) nextUpdate.sizes = patch.sizes;
   if (patch.brands !== undefined) nextUpdate.brands = patch.brands;
   if (patch.budgetRules !== undefined) nextUpdate.budgetRules = patch.budgetRules;

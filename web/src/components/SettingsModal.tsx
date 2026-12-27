@@ -58,6 +58,7 @@ export function SettingsModal({
   );
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
+  const [museEmail, setMuseEmail] = useState(activeMember.externalAuthId || '');
 
   // Add member
   const [archiveConfirm,setArchiveConfirm]=useState(false);
@@ -177,7 +178,8 @@ export function SettingsModal({
   function saveProfile() {
     if (!Number.isInteger(repeatCapOverall) || repeatCapOverall < 1 || repeatCapOverall > 30) { setError('Overall repeat cap must be between 1 and 30.'); return; }
     if (!/^[A-Z]{3}$/.test(defaultCurrency)) { setError('Enter a three-letter currency code, like USD.'); return; }
-    void saveMemberSettings({ repeatCapOverall, repeatExemptCats: exemptCats, tryonMode, homeLocation, defaultCurrency }, 'Saved');
+    if (museEmail.trim() && !/^\S+@\S+\.\S+$/.test(museEmail.trim())) { setError('Enter an email address for Muse, like name@gmail.com.'); return; }
+    void saveMemberSettings({ repeatCapOverall, repeatExemptCats: exemptCats, tryonMode, homeLocation, defaultCurrency, museEmail: museEmail.trim() }, 'Saved');
   }
 
   async function toggleScenarioActive(sc: ScenarioRecord) {
@@ -292,6 +294,8 @@ export function SettingsModal({
             <div className="tcard"><label className="th"><Icon name="spark" size={18} /><span>Try on new looks<small>{tryonMode === 'ai' ? 'On: try-ons refresh after edits' : 'Off'}</small></span><input type="checkbox" role="switch" className="sw2" checked={tryonMode === 'ai'} onChange={(e) => setTryonMode(e.target.checked ? 'ai' : 'off')} aria-label="Try on new looks" /></label></div>
             {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
             {(aiCompareAvailable || tryonGradingAvailable) && <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="looks" size={18} /><span>Compare models<small>Try on makes 4 images to grade. Generate makes twice the looks.</small></span><input type="checkbox" role="switch" className="sw2" checked={aiCompareEnabled} disabled={busy} onChange={(e) => { const next = e.target.checked; setAiCompareEnabled(next); void saveMemberSettings({ aiCompareEnabled: next }, next ? 'Model comparison on' : 'Model comparison off'); }} aria-label="Compare models" /></label></div>}
+            <label className="fld" style={{ marginTop: 14 }}><small>Muse sign-in email</small><input type="email" inputMode="email" autoComplete="off" value={museEmail} placeholder="The Google email used with Muse" onChange={(e) => setMuseEmail(e.target.value)} /></label>
+            <p className="secs" style={{ margin: '2px 2px 0' }}>{museEmail.trim() ? `Muse can read ${activeMember.displayName}'s outfits, wardrobe and inspirations when signed in with this email, and can't change anything. In Muse, add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp.` : `Add the Google email ${activeMember.displayName} uses with Muse to let Muse read this profile.`}</p>
             <div className="lbl">Can repeat without limit</div>
             <div className="wrap">{GARMENT_CATEGORIES.map((cat) => { const on = exemptCats.includes(cat); return <Chip key={cat} on={on} onClick={() => setExemptCats((prev) => on ? prev.filter((c) => c !== cat) : [...prev, cat])}>{cat}</Chip>; })}</div>
             {members.filter((m) => m.isActive).length > 1 && <div className="danger"><button type="button" onClick={() => setArchiveConfirm(true)}>Archive {activeMember.displayName}&apos;s profile</button></div>}

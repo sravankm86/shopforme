@@ -75,6 +75,8 @@ export interface MemberRecord {
   aiCompareEnabled?: boolean;
   tryonGradingEnabled?: boolean;
   homeLocation: string;
+  /** Dec 27: the Google email that may connect Muse to this profile (users.external_auth_id). */
+  externalAuthId?: string | null;
   sizes: Record<string, unknown>[];
   brands: Record<string, unknown>[];
   budgetRules: Record<string, unknown>[];
