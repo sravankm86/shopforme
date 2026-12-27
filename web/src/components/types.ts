@@ -111,6 +111,8 @@ export interface ScenarioRecord {
 }
 
 export interface ItemRecord {
+  /** Dec 27: "/api/media/<id>" of the item's clean single-item photo, which collages use. */
+  collageCutoutUrl?: string | null;
   id: string;
   userId: string | null;
   stage: ItemStage;

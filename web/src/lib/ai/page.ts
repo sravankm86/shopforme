@@ -15,6 +15,8 @@ export interface ProductPageFacts {
   currency: string;
   availability: StockAvailability;
   imageUrl: string | null;
+  /** Dec 27: every product photo the page lists (JSON-LD images, then og:image), up to 8, for picking a clean one. */
+  imageUrls: string[];
   sizes: string[];
   isBlocked: boolean;
   summary: string;
@@ -57,6 +59,13 @@ function parsePriceToCents(raw: unknown): number | null {
   const val = Number.parseFloat(normalized);
   if (!Number.isFinite(val) || val <= 0) return null;
   return Math.round(val * 100);
+}
+
+function allImageUrls(raw: unknown, pageUrl: string | undefined, out: string[]): void {
+  if (!raw) return;
+  if (Array.isArray(raw)) { for (const x of raw) allImageUrls(x, pageUrl, out); return; }
+  const one = resolveImageUrl(raw, pageUrl);
+  if (one && !out.includes(one)) out.push(one);
 }
 
 function resolveImageUrl(raw: unknown, pageUrl?: string): string | null {
@@ -143,6 +152,7 @@ export function extractProductFacts(html: string, pageUrl?: string): ProductPage
   let currency = ogCur ? ogCur.trim().toUpperCase() : '';
   let availability: StockAvailability = parseAvailability(ogAvail);
   let jsonLdImage: string | null = null;
+  const gallery: string[] = [];
   const sizesSet = new Set<string>();
   const facts: string[] = [];
 
@@ -164,6 +174,7 @@ export function extractProductFacts(html: string, pageUrl?: string): ProductPage
         }
         if (!color && typeof node.color === 'string') color = decodeEntities(node.color);
         if (!jsonLdImage) jsonLdImage = resolveImageUrl(node.image, pageUrl);
+        allImageUrls(node.image, pageUrl, gallery);
         if (typeof node.size === 'string' && node.size.trim()) sizesSet.add(node.size.trim());
 
         const rawOffers = node.offers;
@@ -229,6 +240,7 @@ export function extractProductFacts(html: string, pageUrl?: string): ProductPage
           for (const v of node.hasVariant as Record<string, unknown>[]) {
             if (typeof v?.size === 'string' && v.size.trim()) sizesSet.add(v.size.trim());
             if (!jsonLdImage && v?.image) jsonLdImage = resolveImageUrl(v.image, pageUrl);
+            if (v?.image && gallery.length < 8) allImageUrls(v.image, pageUrl, gallery);
           }
         }
 
@@ -273,6 +285,7 @@ export function extractProductFacts(html: string, pageUrl?: string): ProductPage
   }
 
   const imageUrl = jsonLdImage ?? ogImage;
+  if (ogImage && !gallery.includes(ogImage)) gallery.push(ogImage);
   const isBlocked = !facts.length && !priceCents && !imageUrl && looksLikeBotBlock(html);
   const effectiveCurrency = /^[A-Z]{3}$/.test(currency) ? currency : 'USD';
 
@@ -304,6 +317,7 @@ export function extractProductFacts(html: string, pageUrl?: string): ProductPage
     currency: effectiveCurrency,
     availability,
     imageUrl,
+    imageUrls: gallery.slice(0, 8),
     sizes: [...sizesSet].slice(0, 20),
     isBlocked,
     summary,

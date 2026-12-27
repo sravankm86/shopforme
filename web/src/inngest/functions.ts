@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
 import { evalLoopFunctions } from './eval-loop-jobs';
+import { cleanItemPhotoJob } from './clean-photo-job';
 import { getDb, withTenantContext } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
@@ -272,6 +273,11 @@ async function scoreAgainstBar(o: {
     console.error('bar score failed', err);
     return null;
   }
+}
+
+/** Dec 27: ask for the item's clean collage photo in the background; never fails the add. */
+async function queueCleanPhoto(householdId: string, userId: string, itemId: string, imageUrls: string[]) {
+  try { await inngest.send({ name: 'wardrobe/item.clean-photo', data: { householdId, userId, itemId, imageUrls: imageUrls.slice(0, 8) } }); } catch (err) { console.error('clean photo not queued', err); }
 }
 
 /** Dec 27: the inspiration photos themselves go to Generate and to the bar score, up to 4, newest first: those tagged
@@ -563,6 +569,7 @@ export const easyIntakeJob = inngest.createFunction(
             originalPriceCents: null as number | null,
             currency: 'USD',
             imageUrl: null as string | null,
+            imageUrls: [] as string[],
             availableSizes: [] as string[],
             availability: 'unknown' as StockAvailability,
             usedFallback: false,
@@ -574,6 +581,7 @@ export const easyIntakeJob = inngest.createFunction(
         let originalPriceCents: number | null = null;
         let currency = 'USD';
         let imageUrl: string | null = null;
+        let imageUrls: string[] = [];
         let availableSizes: string[] = [];
         let availability: StockAvailability = 'unknown';
         let blockedOrFailed = false;
@@ -597,6 +605,7 @@ export const easyIntakeJob = inngest.createFunction(
             originalPriceCents = facts.originalPriceCents;
             currency = facts.currency;
             imageUrl = facts.imageUrl;
+            imageUrls = facts.imageUrls;
             availableSizes = facts.sizes;
             availability = facts.availability;
             if (facts.isBlocked) blockedOrFailed = true;
@@ -635,6 +644,7 @@ export const easyIntakeJob = inngest.createFunction(
           originalPriceCents,
           currency,
           imageUrl,
+          imageUrls,
           availableSizes,
           availability,
           usedFallback,
@@ -860,6 +870,8 @@ export const easyIntakeJob = inngest.createFunction(
             isPrimary: true,
           });
         }
+        // Dec 27 (his ask): every added item gets one clean single-item photo for its collages, catalog first.
+        await queueCleanPhoto(householdId, userId, created.id, pageHint.imageUrls ?? []);
 
         // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
         const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();
@@ -2369,6 +2381,7 @@ export const discoverShoppingJob = inngest.createFunction(
               isPrimary: true,
             });
           }
+          await queueCleanPhoto(householdId, userId, created.id, []);
 
           const scMatches = ctx.scenarios.filter(
             (s) => s.isActive && (pick.scenarioSlugs.includes(s.slug) || (targetScenario && s.id === targetScenario.id)),
@@ -3440,6 +3453,7 @@ export const functions = [
   checkWorkerConnection,
   rebuildTasteJob,
   rebuildTasteNightlyJob,
+  cleanItemPhotoJob,
   ...evalLoopFunctions,
 ];
 
