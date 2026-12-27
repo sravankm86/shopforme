@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   const consent = signToken({ k: 'consent', e: email, u: who.id, h: who.householdId, q: req.nextUrl.search, exp: Date.now() + 10 * MINUTE });
   return page('Connect to Muse', `<h1>Let ${esc(p.client.n)} use ${esc(who.name)}'s stylist?</h1>
 <p>It will be able to read:</p><ul><li>Outfits and wardrobe</li><li>Items to buy</li><li>Inspirations</li><li>Sizes, brands and budgets</li></ul>
-<p>It will be able to add an item or an outfit. It can't change, hide, buy or delete anything. You can end this any time by removing the Muse sign-in email in Settings.</p>
+<p>It will be able to add an item or an outfit, and choose an item's collage photo. It does its own thinking, so the stylist makes no AI calls for it. It can't hide, buy or delete anything. You can end this any time by removing the Muse sign-in email in Settings.</p>
 <form method="post" action="/api/oauth/authorize${esc(req.nextUrl.search)}"><input type="hidden" name="consent" value="${esc(consent)}"><div class="b"><button class="g" name="allow" value="no">Cancel</button><button class="p" name="allow" value="yes">Allow</button></div></form>`);
 }
 
