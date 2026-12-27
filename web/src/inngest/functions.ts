@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
 import { avoidedPick, brandRules, brandsFor } from '@/lib/brand-rules';
+import { noteOwnedBrands } from '@/lib/owned-brands';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { cleanItemPhotoJob } from './clean-photo-job';
 import { getDb, withTenantContext } from '@/db';
@@ -873,6 +874,7 @@ export const easyIntakeJob = inngest.createFunction(
         }
         // Dec 27 (his ask): every added item gets one clean single-item photo for its collages, catalog first.
         await queueCleanPhoto(householdId, userId, created.id, pageHint.imageUrls ?? []);
+        if (created.stage === 'owned') await noteOwnedBrands(householdId, userId, [{ brand: created.brandName, category: created.category }]);
 
         // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
         const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();

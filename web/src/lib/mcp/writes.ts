@@ -8,6 +8,7 @@ import { checkItem, publicHttps, type ItemFields } from './item-fields';
 import { clampOutfitName } from '@/lib/outfit-name';
 import { validateOutfitLinks } from '@/lib/scope-validation';
 import { dedupeItem } from '@/lib/validation';
+import { noteOwnedBrands } from '@/lib/owned-brands';
 import { photoUrl, type McpScope } from './data';
 
 // Dec 27 (his words): "when i use muse or any other assistant, i do not want to burn my API tokens. I want to use the
@@ -33,6 +34,7 @@ export async function addItem(scope: McpScope, f: ItemFields) {
   if (dup.action === 'reuse_canonical' || dup.action === 'block_returned_or_removed') return { error: dup.action === 'block_returned_or_removed' ? 'This matches an item they returned or removed.' : 'This item is already in their stylist.' };
   const stage = f.toBuy ? 'watchlist' : 'owned';
   const [created] = await db.insert(items).values({ householdId: scope.householdId, userId: scope.userId, stage, status: 'Kept', wasWatchlisted: stage === 'watchlist', ...c.row }).returning();
+  if (stage === 'owned') await noteOwnedBrands(scope.householdId, scope.userId, [{ brand: created.brandName, category: created.category }]);
   const uniq = [...new Set(scIds as string[])];
   if (uniq.length) await db.insert(itemScenarios).values(uniq.map((scenarioId) => ({ itemId: created.id, scenarioId })));
   const photo = c.imageUrl ? await downloadProductImageToR2({ imageUrl: c.imageUrl, refererUrl: c.row.productUrl, householdId: scope.householdId, userId: scope.userId, itemId: created.id, isPrimary: true }) : null;

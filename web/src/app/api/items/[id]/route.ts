@@ -13,6 +13,7 @@ import {
   watchlistInputHash,
 } from '@/lib/ai/telemetry';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
+import { noteOwnedBrands } from '@/lib/owned-brands';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -182,6 +183,8 @@ export async function PATCH(
   }
 
   const actorUserId = existing.userId ?? session.members[0]?.id;
+  // Dec 27: an item moved into the wardrobe marks its brand and item type (never over a brand to avoid).
+  if (existing.stage !== 'owned' && updated?.stage === 'owned') await noteOwnedBrands(session.householdId, updated.userId, [{ brand: updated.brandName, category: updated.category }]);
 
   // B: When a watchlist item is passed, archive (retire) its linked tentative looks
   const becamePassed =
