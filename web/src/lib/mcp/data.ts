@@ -7,7 +7,7 @@ import { signReadUrl } from '@/lib/r2';
 
 export interface McpScope { householdId: string; userId: string }
 
-async function photoUrl(storageUrl: string | undefined): Promise<string | null> {
+export async function photoUrl(storageUrl: string | undefined): Promise<string | null> {
   if (!storageUrl) return null;
   if (/^https?:\/\//i.test(storageUrl)) return storageUrl;
   try { return await signReadUrl(storageUrl, 3600); } catch { return null; }

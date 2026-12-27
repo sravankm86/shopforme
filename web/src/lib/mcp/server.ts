@@ -1,3 +1,4 @@
+import type { ItemFields } from './item-fields.ts';
 // Dec 27: a small read-only MCP server (JSON-RPC over streamable HTTP, JSON replies) so Muse can read one profile's
 // stylist data. Tools only read; nothing here changes the wardrobe, outfits or spends anything.
 
@@ -9,7 +10,10 @@ export interface McpData {
   outfits: (o: { occasion?: string; weather?: 'Hot' | 'Cold'; keptOnly?: boolean; includeToBuy?: boolean; id?: string }) => Promise<unknown[]>;
   wardrobe: (o: { category?: string; query?: string; stage: 'owned' | 'watchlist' }) => Promise<unknown[]>;
   inspirations: () => Promise<unknown[]>;
-  addItem?: (o: { link?: string; description?: string; toBuy?: boolean }) => Promise<unknown>;
+  addItem?: (o: ItemFields) => Promise<unknown>;
+  styleGuide?: () => Promise<unknown>;
+  photoFixes?: () => Promise<unknown>;
+  setCollagePhoto?: (o: { itemId: string; photoId?: string; imageUrl?: string }) => Promise<unknown>;
   addOutfit?: (o: { itemIds: string[]; occasion: string; name?: string; note?: string }) => Promise<unknown>;
 }
 
@@ -22,8 +26,11 @@ export const TOOLS: { name: string; title: string; description: string; inputSch
   { name: 'get_outfit', title: 'One outfit', description: 'One outfit with every item and its photo link.', inputSchema: { type: 'object', properties: { id: { ...str, description: 'Outfit id from list_outfits' } }, required: ['id'] }, annotations: readOnly },
   { name: 'list_wardrobe', title: 'Wardrobe', description: 'Items they own, with category, colour, brand, size and a photo link. Filter by category (Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories) or words.', inputSchema: { type: 'object', properties: { category: str, query: str } }, annotations: readOnly },
   { name: 'list_shop', title: 'Shop', description: 'Items they are watching to buy, with price and product link.', inputSchema: { type: 'object', properties: { query: str } }, annotations: readOnly },
-  { name: 'add_item', title: 'Add an item', description: 'Add one item from a product link (best) or a short description. Owned items go to the wardrobe; set to_buy for an item they want to buy, which goes to Shop. The app reads the page and fills the details in under a minute. Costs under 2 cents.', inputSchema: { type: 'object', properties: { link: { ...str, description: 'Product page link, https://' }, description: { ...str, description: 'What it is, if there is no link' }, to_buy: { type: 'boolean', description: 'True for an item to buy, false for one they own' } } }, annotations: addOnly },
-  { name: 'add_outfit', title: 'Add an outfit', description: 'Save an outfit for one occasion from item ids in list_wardrobe or list_shop. It is saved, not kept; they keep it in the app. Free.', inputSchema: { type: 'object', properties: { item_ids: { type: 'array', items: str, description: 'Item ids, 2 to 8' }, occasion: { ...str, description: 'Occasion name from get_profile' }, name: str, note: str }, required: ['item_ids', 'occasion'] }, annotations: addOnly },
+  { name: 'get_style_guide', title: 'Style guide', description: 'Their own rules, what the stylist has learned about their taste, the outfit rules and the allowed item fields. Read it before suggesting or adding outfits or items.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
+  { name: 'add_item', title: 'Add an item', description: 'Save one item you have read about, with its details filled in by you: this server does no reading or AI work. Owned items go to the wardrobe; set to_buy for an item they want to buy (it goes to Shop). Give image_url as the clearest single-item product photo (no model, plain background) so it shows well in collages.', inputSchema: { type: 'object', properties: { name: { ...str, description: 'Short name, like "Navy oxford shirt"' }, category: { ...str, description: 'One of the categories in get_style_guide' }, to_buy: { type: 'boolean', description: 'True for an item to buy, false for one they own' }, layer: { ...str, description: 'Base, Shoes, Dress Jacket or Warm; left out it follows the category' }, brand: str, color: str, size: str, weather: { ...str, description: 'Hot, Cold or All' }, price: { type: 'number', description: 'Price, like 29.99' }, currency: { ...str, description: '3-letter code, like USD' }, link: { ...str, description: 'Product page, https://' }, image_url: { ...str, description: 'Product photo address, https://' }, occasions: { type: 'array', items: str, description: 'Occasion names from get_profile, if it suits only some' }, notes: str }, required: ['name', 'category'] }, annotations: addOnly },
+  { name: 'add_outfit', title: 'Add an outfit', description: 'Save an outfit for one occasion from item ids in list_wardrobe or list_shop, styled by you using get_style_guide. It is saved, not kept; they keep it in the app.', inputSchema: { type: 'object', properties: { item_ids: { type: 'array', items: str, description: 'Item ids, 2 to 8' }, occasion: { ...str, description: 'Occasion name from get_profile' }, name: str, note: str }, required: ['item_ids', 'occasion'] }, annotations: addOnly },
+  { name: 'list_photo_fixes', title: 'Photos to fix', description: 'Items whose collage photo needs work (none chosen, an old outline, or one the stylist made), with their photos and catalog links. Follow the steps in docs/assistant/clean-photos.md.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
+  { name: 'set_collage_photo', title: 'Set collage photo', description: 'Choose the photo collages use for one item: photo_id of one of its photos, or image_url of a clean single-item image you found or made (public https). The old photo stays with the item.', inputSchema: { type: 'object', properties: { item_id: str, photo_id: str, image_url: str }, required: ['item_id'] }, annotations: { ...addOnly, idempotentHint: true } },
   { name: 'list_inspirations', title: 'Inspirations', description: 'Photos of outfits they love, each with what the stylist reads from it and the occasions it is for.', inputSchema: { type: 'object', properties: {} }, annotations: readOnly },
 ];
 
@@ -39,7 +46,7 @@ export async function handleRpc(msg: Rpc, data: McpData): Promise<object | null>
   if (id === undefined || id === null) return null; // notifications (e.g. notifications/initialized) get no reply
   if (method === 'initialize') {
     const asked = String(msg.params?.protocolVersion ?? '');
-    return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: 'One person\'s stylist app: read their profile, outfits, wardrobe, items to buy and inspirations; add an item or an outfit. Nothing can be edited, hidden or deleted from here.' });
+    return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: 'One person\'s stylist, as a context source and system of record. Read their profile, style guide, outfits, wardrobe, items to buy and inspirations; you do the styling and reading of product pages, then save an item or an outfit. This server makes no AI calls. Nothing can be edited, hidden or deleted from here.' });
   }
   if (method === 'ping') return ok(id, {});
   if (method === 'tools/list') return ok(id, { tools: TOOLS });
@@ -54,7 +61,10 @@ export async function handleRpc(msg: Rpc, data: McpData): Promise<object | null>
       if (name === 'list_wardrobe') return ok(id, text(await data.wardrobe({ category: s('category'), query: s('query'), stage: 'owned' })));
       if (name === 'list_shop') return ok(id, text(await data.wardrobe({ query: s('query'), stage: 'watchlist' })));
       if (name === 'list_inspirations') return ok(id, text(await data.inspirations()));
-      if (name === 'add_item' && data.addItem) { const r = await data.addItem({ link: s('link'), description: s('description'), toBuy: a.to_buy === true }) as { error?: string }; return ok(id, r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
+      if (name === 'list_photo_fixes' && data.photoFixes) return ok(id, text(await data.photoFixes()));
+      if (name === 'set_collage_photo' && data.setCollagePhoto) { const r = await data.setCollagePhoto({ itemId: s('item_id') ?? '', photoId: s('photo_id'), imageUrl: s('image_url') }) as { error?: string }; return ok(id, r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
+      if (name === 'get_style_guide' && data.styleGuide) return ok(id, text(await data.styleGuide()));
+      if (name === 'add_item' && data.addItem) { const occ = Array.isArray(a.occasions) ? a.occasions.filter((x): x is string => typeof x === 'string') : undefined; const r = await data.addItem({ name: s('name') ?? '', category: s('category') ?? '', toBuy: a.to_buy === true, layer: s('layer'), brand: s('brand'), color: s('color'), size: s('size'), weather: s('weather'), price: typeof a.price === 'number' ? a.price : undefined, currency: s('currency'), link: s('link'), imageUrl: s('image_url'), occasions: occ, notes: s('notes') }) as { error?: string }; return ok(id, r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
       if (name === 'add_outfit' && data.addOutfit) { const ids = Array.isArray(a.item_ids) ? a.item_ids.filter((x): x is string => typeof x === 'string') : []; const r = await data.addOutfit({ itemIds: ids, occasion: s('occasion') ?? '', name: s('name'), note: s('note') }) as { error?: string }; return ok(id, r.error ? { content: [{ type: 'text', text: r.error }], isError: true } : text(r)); }
       return fail(id, -32602, 'Unknown tool: ' + name);
     } catch {

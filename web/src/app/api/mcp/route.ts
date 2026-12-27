@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleRpc } from '@/lib/mcp/server';
 import { inspirationList, outfitList, profileOf, wardrobe } from '@/lib/mcp/data';
-import { addItem, addOutfit } from '@/lib/mcp/writes';
+import { addItem, addOutfit, photoFixes, setCollagePhoto, styleGuide } from '@/lib/mcp/writes';
 import { originOf, scopeFromBearer } from '@/lib/mcp/oauth';
 
 export const runtime = 'nodejs';
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const scope = await scopeFromBearer(req);
   if (!scope) return unauthorized(req);
   const body = await req.json().catch(() => null);
-  const data = { profile: () => profileOf(scope), outfits: (o: Parameters<typeof outfitList>[1]) => outfitList(scope, o), wardrobe: (o: Parameters<typeof wardrobe>[1]) => wardrobe(scope, o), inspirations: () => inspirationList(scope), addItem: (o: Parameters<typeof addItem>[1]) => addItem(scope, o), addOutfit: (o: Parameters<typeof addOutfit>[1]) => addOutfit(scope, o) };
+  const data = { profile: () => profileOf(scope), outfits: (o: Parameters<typeof outfitList>[1]) => outfitList(scope, o), wardrobe: (o: Parameters<typeof wardrobe>[1]) => wardrobe(scope, o), inspirations: () => inspirationList(scope), addItem: (o: Parameters<typeof addItem>[1]) => addItem(scope, o), addOutfit: (o: Parameters<typeof addOutfit>[1]) => addOutfit(scope, o), styleGuide: () => styleGuide(scope), photoFixes: () => photoFixes(scope), setCollagePhoto: (o: Parameters<typeof setCollagePhoto>[1]) => setCollagePhoto(scope, o) };
   if (Array.isArray(body)) {
     const out = (await Promise.all(body.map((m) => handleRpc(m, data)))).filter(Boolean);
     return out.length ? NextResponse.json(out) : new NextResponse(null, { status: 202 });
