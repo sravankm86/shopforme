@@ -21,6 +21,24 @@ export interface GuardItem {
   sku?: string | null;
 }
 
+/** Dec 27 (his pick "Kept outfits widen tags"): an item he has in a kept outfit counts for that outfit's occasion,
+ * whatever its own tags say. Untagged items already fit any occasion and stay as they are. Hidden and retired
+ * outfits don't count. Saved tags are not changed; this widens only what one run may use.
+ */
+export function withKeptOccasions(items: GuardItem[], outfits: GuardOutfit[]): GuardItem[] {
+  const extra = new Map<string, Set<string>>();
+  for (const o of outfits) {
+    if (!o.isLocked || o.isRejected || o.isRetired) continue;
+    for (const e of o.items) (extra.get(e.itemId) ?? extra.set(e.itemId, new Set()).get(e.itemId)!).add(o.scenarioId);
+  }
+  return items.map((item) => {
+    const add = extra.get(item.id);
+    if (!add || !item.scenarioIds.length) return item;
+    const next = [...new Set([...item.scenarioIds, ...add])];
+    return next.length === item.scenarioIds.length ? item : { ...item, scenarioIds: next };
+  });
+}
+
 /** Explicit build-around selection overrides only the anchor's occasion preference for this run.
  * Do not modify saved tags or relax weather, availability, caps or other items' preferences.
  */

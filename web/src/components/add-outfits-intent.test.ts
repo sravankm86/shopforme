@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultSlots, fellShort, hasBar, intentLine, nextOpenSlot, saveAsIsSlots, setSlot, tasteBar } from './add-outfits.ts';
+import { defaultSlots, fellShort, findNote, hasBar, intentLine, nextOpenSlot, saveAsIsSlots, setSlot, shortRuns, tasteBar } from './add-outfits.ts';
 
 const none = { inspirations: 0, kept: 0 };
 const base = { look: false, kept: [] as string[], open: 5, canSave: false, bar: none, occasion: '' };
@@ -59,4 +59,16 @@ test('Items moves to the next kind still left to the stylist', () => {
   s = setSlot(s, 'Layer', { m: 'out' });
   assert.equal(nextOpenSlot(s, 'Bottom'), 'Shoes');
   assert.equal(nextOpenSlot(s, 'Extras'), undefined);
+});
+
+test('the find follows the occasion inspirations and says what was missing', () => {
+  assert.equal(findNote({ looks: [] }), 'Pieces that make new outfits with what they already own.');
+  assert.equal(findNote({ why: 'None of your shoes fit Dressy in cold weather.', looks: ['Olive crew-neck, beige chinos, suede loafers.'] }),
+    'Pieces that make new outfits with what they already own. Match the looks they love: Olive crew-neck, beige chinos, suede loafers. What was missing: None of your shoes fit Dressy in cold weather.');
+  assert.ok(findNote({ looks: ['x'.repeat(2000)] }).length <= 1000);
+});
+
+test('one find per occasion that fell short, at most three', () => {
+  const r = (sc: string, made: number, asked: number) => ({ status: 'succeeded', payload: { scenarioId: sc, createdCount: made, requestedCount: asked } });
+  assert.deepEqual(shortRuns([r('a', 1, 1), r('b', 0, 3), r('b', 1, 3), r('c', 2, 3), r('d', 0, 1), r('e', 0, 1)]).map((x) => x.payload.scenarioId), ['b', 'c', 'd']);
 });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { TriggerSchema, buildTriggerPayload, restoreTriggerFromPayload } from './agent-trigger.ts';
 import { outfitPromptV2 } from './ai/prompts.ts';
 import { inspirationNotesFor, mergeInspirationTags, stylistPrefs } from './stylist-prefs.ts';
-import type { GuardItem, GuardOutfit } from './validation.ts';
+import { withKeptOccasions, type GuardItem, type GuardOutfit } from './validation.ts';
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 const SC = '00000000-0000-4000-8000-000000000010';
@@ -79,4 +79,19 @@ test('a photo saved again keeps one row: a tagged photo gains the new occasion, 
   assert.deepEqual(mergeInspirationTags([SC], [SC]), [SC]);
   assert.deepEqual(mergeInspirationTags([], [SC]), []);
   assert.deepEqual(mergeInspirationTags([SC], []), [SC]);
+});
+
+test('an item in a kept outfit counts for that outfit occasion; untagged items and hidden outfits are left alone', () => {
+  const tagged = items.map((i) => (i.id === SHOES ? { ...i, scenarioIds: [SC2] } : i.id === PANTS ? { ...i, scenarioIds: [SC2] } : i));
+  const outfits: GuardOutfit[] = [
+    { id: 'k', scenarioId: SC, isLocked: true, items: [{ itemId: SHOES, role: 'base' }, { itemId: TEE, role: 'base' }] },
+    { id: 'h', scenarioId: SC, isLocked: true, isRejected: true, items: [{ itemId: PANTS, role: 'base' }] },
+  ];
+  const out = withKeptOccasions(tagged, outfits);
+  assert.deepEqual(out.find((i) => i.id === SHOES)?.scenarioIds, [SC2, SC]);
+  assert.deepEqual(out.find((i) => i.id === PANTS)?.scenarioIds, [SC2]);
+  assert.deepEqual(out.find((i) => i.id === TEE)?.scenarioIds, []);
+  const p = outfitPromptV2(ctx({ guardItems: out, guardOutfits: [] }), { count: 2 });
+  assert.match(p.prompt, /White Sneakers/);
+  assert.doesNotMatch(outfitPromptV2(ctx({ guardItems: tagged, guardOutfits: [] }), { count: 2 }).prompt, /White Sneakers/);
 });
