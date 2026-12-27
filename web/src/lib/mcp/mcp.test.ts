@@ -31,7 +31,7 @@ test('the MCP server lists read-only tools and answers calls from the profile da
   assert.equal(await handleRpc({ jsonrpc: '2.0', method: 'notifications/initialized' }, data), null);
   const list = await handleRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, data) as { result: { tools: typeof TOOLS } };
   assert.ok(list.result.tools.every((t) => !t.annotations.destructiveHint));
-  assert.deepEqual(list.result.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['add_item', 'add_outfit', 'set_collage_photo', 'use_app']);
+  assert.deepEqual(list.result.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['add_item', 'add_outfit', 'set_collage_photo', 'save_tryon', 'use_app']);
   await handleRpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_outfits', arguments: { occasion: 'Casual', weather: 'Cold', kept_only: true } } }, data);
   assert.deepEqual(calls[0], { occasion: 'Casual', weather: 'Cold', keptOnly: true, includeToBuy: false });
   await handleRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'list_shop', arguments: {} } }, data);

@@ -21,6 +21,7 @@ stores what the assistant sends.
 | `add_item` | Save one item with the details you filled in (read the product page yourself) |
 | `add_outfit` | Save an outfit for one occasion from item ids |
 | `list_photo_fixes`, `set_collage_photo` | Fix the photo collages use for an item: see [clean-photos.md](clean-photos.md) |
+| `get_tryon_kit`, `save_tryon` | Make an outfit's try-on photos yourself with the app's exact prompt and photos: see [tryon.md](tryon.md) |
 | `list_app_actions`, `use_app` | Everything else the app does: edit, hide, keep, show again, occasions, settings, brands, budgets, learnings |
 
 Nothing can be deleted from the assistant: hiding is the way to remove, and it can be undone. New outfits are saved but not
