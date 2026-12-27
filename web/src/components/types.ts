@@ -246,7 +246,6 @@ export interface ActivityRecord {
     emptyWhy?: import('../lib/empty-generate').EmptyWhy;
     closest?: import('../lib/empty-generate').ClosestOutfit;
     inspired?: boolean;
-    suggestToBuy?: boolean;
   };
   id: string;
   kind: 'decision' | 'question' | 'agent_run';

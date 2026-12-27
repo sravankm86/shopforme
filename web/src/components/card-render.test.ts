@@ -131,8 +131,8 @@ test('Add outfits from an item shows six tiles, try-on on, and nothing drawn ove
  assert.match(markup,/aria-label="Top: shirt"/);
  assert.equal((markup.match(/Stylist picks/g)??[]).length,4);
  assert.match(markup,/class="gtry">Try on<input[^>]*checked/);
- // Dec 26: one line says what the stylist will do with what he gave it.
- assert.match(markup,/Building around your shirt\. The stylist fills the rest\./);
+ // Dec 26: one line says what the stylist will do with what he gave it. Dec 27: it names the taste bar, or says there is none yet.
+ assert.match(markup,/Building around your shirt\. No inspirations or kept outfits yet, so only what you own\./);
  assert.doesNotMatch(markup,/Save as is/);
  assert.doesNotMatch(markup,/class="gim"><img[^>]*\/><(button|span class="x)/);
  const slides=[{key:'a',title:'Item',content:'A',thumb:'A'},{key:'b',title:'Item',content:'B',thumb:'B'}];
@@ -216,15 +216,16 @@ test('a selected item in any picker gets the same ring on the tile edge (Dec 26)
  assert.match(edit,/className=\{'pc'\+\(edges\.some\([^}]*\?' on':''\)\} aria-pressed=/);
 });
 
-test('Dec 26: Settings lists Inspirations, and Add outfits says what a look photo or saved inspirations will do',()=>{
+test('Dec 27: Settings lists Inspirations as the taste bar with no stylist switches, and Add outfits names the bar',()=>{
  const {SettingsModal}=require('./SettingsModal.tsx');
  const member={id:'qa',userKey:'qa',displayName:'QA',isActive:true,defaultCurrency:'USD',repeatCapOverall:5,repeatExemptCats:['Shoes'],tryonMode:'ai',homeLocation:'',sizes:[],brands:[],budgetRules:[],referenceMedia:[],stylist:{preferUnused:true,suggestToBuy:false}};
  const insp=[{id:'i1',scenarioIds:['sc'],note:'Navy shirt, khaki pants; casual',mediaId:'m1',createdAt:'2026-12-26'},{id:'i2',scenarioIds:[],note:'Any day look',mediaId:'m2',createdAt:'2026-12-25'}];
  const settings=render(SettingsModal,{inspirations:insp,authEmail:'qa@example.com',members:[member],activeMember:member,scenarios:[scenario],onSelectMember:noop,onClose:noop,onRefresh:asyncNoop,onSignOut:noop});
- assert.match(settings,/Inspirations<small>2 photos of outfits you love/);
+ assert.match(settings,/Inspirations<small>2 photos · with kept outfits, your taste bar/);
+ assert.doesNotMatch(settings,/How the stylist picks|Suggest items to buy|Use unused items first/);
  const {AddOutfits}=require('./AddOutfits.tsx');
  const page=render(AddOutfits,{inspirations:insp,member,scenarios:[scenario],items,outfits:[],initialAnchor:shirt,onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop,onSaved:noop});
- assert.match(page,/Following your 2 saved inspirations\. Building around your shirt\. The stylist fills the rest\. Unused items go first\./);
+ assert.match(page,/Building around your shirt\. Matching your 2 inspirations\. Items to buy only if what you own falls short\./);
 });
 
 test('Dec 26: a big photo in a sheet fits whole (one grid cell the size of the box)',()=>{

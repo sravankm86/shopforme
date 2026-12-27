@@ -333,7 +333,6 @@ export async function GET(req: NextRequest) {
           emptyWhy?: unknown;
           closest?: unknown;
           inspired?: boolean;
-          suggestToBuy?: boolean;
         };
         return {
           ...a,
@@ -365,10 +364,8 @@ export async function GET(req: NextRequest) {
               ...(typeof p.note === 'string' ? { note: p.note } : {}),
               ...(p.emptyWhy && typeof p.emptyWhy === 'object' ? { emptyWhy: p.emptyWhy } : {}),
               ...(p.closest && typeof p.closest === 'object' ? { closest: p.closest } : {}),
-              // Dec 26: a Generate started from a look photo (its outfits group under "From your look"),
-              // and whether it may suggest items to buy (only ever with a look photo).
+              // Dec 26: a Generate started from a look photo.
               ...(p.inspired === true ? { inspired: true } : {}),
-              ...(p.suggestToBuy === true ? { suggestToBuy: true } : {}),
             } : {}),
           },
           ...(Array.isArray(p.aiFilledFields) ? { aiFilledFields: p.aiFilledFields } : {}),

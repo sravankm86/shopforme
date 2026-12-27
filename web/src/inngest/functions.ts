@@ -26,7 +26,7 @@ import {
   users,
   inspirations,
 } from '@/db/schema';
-import { stylistPrefs, type InspirationNote } from '@/lib/stylist-prefs';
+import { type InspirationNote } from '@/lib/stylist-prefs';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
@@ -221,10 +221,9 @@ function failRunAfterRetries(jobName: string) {
   };
 }
 
-/** Dec 26: what Settings adds to one Generate. Use unused items first comes from the profile switch or the words box.
+/** Dec 26: what Settings adds to one Generate (Dec 27: unused items first is always on).
  *  Saved inspirations go in as their notes (never the photos), and not at all when a look photo leads this run. */
-async function generateExtras(householdId: string, userId: string, profile: unknown, o: { inspired: boolean; preferUnused: boolean }) {
-  const prefs = stylistPrefs(profile);
+async function generateExtras(householdId: string, userId: string, _profile: unknown, o: { inspired: boolean; preferUnused: boolean }) {
   let notes: InspirationNote[] = [];
   if (!o.inspired) {
     try {
@@ -233,7 +232,9 @@ async function generateExtras(householdId: string, userId: string, profile: unkn
         .orderBy(desc(inspirations.createdAt)).limit(60);
     } catch { notes = []; } // the table arrives with schema/migrations/inspirations.sql
   }
-  return { preferUnused: o.preferUnused || prefs.preferUnused, inspirations: notes };
+  // Dec 27 (his model): the taste bar is inspirations plus kept outfits, and an outfit "should be attempted to construct
+  // with as many wardrobe items as possible". Unused items always go first; the old switch is no longer read.
+  return { preferUnused: true, inspirations: notes };
 }
 
 async function loadWardrobeContext(householdId: string, userId: string) {
@@ -1990,6 +1991,7 @@ export const discoverShoppingJob = inngest.createFunction(
       maxPriceCents = null,
       brands: requestedBrands = [],
       note = '',
+      batchId = null,
     } = event.data as {
       runId: string;
       householdId: string;
@@ -2000,6 +2002,7 @@ export const discoverShoppingJob = inngest.createFunction(
       maxPriceCents?: number | null;
       brands?: string[];
       note?: string;
+      batchId?: string | null;
     };
 
     try {
@@ -2324,6 +2327,9 @@ export const discoverShoppingJob = inngest.createFunction(
             itemId: created.id,
             itemName: created.name,
             scenarioId: targetScenario?.id ?? null,
+            // Dec 27: a find started because a Generate fell short of the taste bar keeps that Generate's batch,
+            // so the outfits it makes land in the same "Just made" group.
+            ...(batchId ? { batchId } : {}),
             inputHash: watchlistInputHash({
               priceCents: created.priceCents,
               currency: created.currency,

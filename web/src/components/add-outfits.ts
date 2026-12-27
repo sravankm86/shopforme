@@ -88,7 +88,7 @@ export function saveScenarioId(scenarios:ScenarioRecord[],occasionId:string,weat
  return fromItem??active[0]?.id;
 }
 
-export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number;toBuy?:boolean;rare?:boolean}
+export interface Parsed{occasionId?:string;weather?:GenerationWeather;wear:WearKinds|null;keep:Partial<Record<Slot,string>>;pick:Slot[];out:Slot[];count?:number}
 const WORD_N:Record<string,number>={one:1,two:2,three:3,four:4,five:5};
 const OCC_HINTS:[RegExp,string[]][]=[[/\b(party|event|wedding|birthday|dinner|dressy)\b/,['events','event','dressy']],[/\b(home|indoors|lounge)\b/,['home']],[/\b(outing|park|play|errand|mall|weekend)\b/,['outings','outing','casual outing']]];
 const KIND_WORDS:[Slot,RegExp][]=[['Extras',/accessor|belt|hat|cap|socks?/],['Shoes',/shoe|sneaker|sandal|boot|loafer|wingtip/],['Layer',/layer|jacket|cardigan|vest|sweater|coat/],['Top',/\btop\b|shirt|tee|polo/],['Bottom',/bottom|pants|shorts|jeans|chinos|cords/]];
@@ -124,9 +124,6 @@ export function parseWords(text:string,scenarios:ScenarioRecord[],items:ItemReco
  if(change)for(const [s,re] of KIND_WORDS)if(re.test(change[2])&&!res.pick.includes(s))res.pick.push(s);
  for(const m of t.matchAll(/\bno\s+(layers?|jackets?|shoes|accessor(?:y|ies)|belts?)\b/g)){const s:Slot=/layer|jacket/.test(m[1])?'Layer':/shoe/.test(m[1])?'Shoes':'Extras';if(!res.out.includes(s))res.out.push(s)}
  // Words like "to buy" or "shop": if nothing he owns fits, suggest items to buy without asking.
- if(/\b(to buy|buy|shop|store|new piece)\b/.test(t))res.toBuy=true;
- // Dec 26: words like "rarely worn" turn on Use unused items first for this one Generate.
- if(/(rarely|haven'?t worn|never worn|not worn|unused|forgotten|neglected)/.test(t))res.rare=true;
  const nm=t.match(/\b([1-5]|one|two|three|four|five)\s*(outfits?|looks?|options?|ideas?)\b/);if(nm)res.count=Number(nm[1])||WORD_N[nm[1]];
  return res;
 }
@@ -156,22 +153,36 @@ export function nextOpenSlot(s:Slots,after:Slot):Slot|undefined{
 /** Dec 26: Save as is. Kinds still left to the stylist are left out, so he never has to set None by hand. */
 export const saveAsIsSlots=(s:Slots):Slots=>Object.fromEntries(SLOTS.map(([k])=>[k,s[k].m==='pick'?(OPTIONAL.has(k)?{m:'out'}:s[k]):s[k]])) as Slots;
 
-/** Dec 26 (his pick "Prototype 1 + 2"): one line above the words box says what the stylist will do with what he gave,
- *  so the one page reads the same whether he started from a photo, an item or nothing. Null when there's nothing to say. */
-export interface IntentInput{look:boolean;kept:string[];open:number;canSave:boolean;toBuyAsked:boolean;buyOn:boolean;rareOn:boolean;saved:number;occasion:string}
-export function intentLine(o:IntentInput):{text:string;saveAsIs:boolean}|null{
- const savedT=o.saved&&!o.look?`Following your ${o.saved===1?'saved inspiration':o.saved+' saved inspirations'}${o.occasion?' for '+o.occasion:''}.`:'';
- const join=(...p:string[])=>p.filter(Boolean).join(' ');
- if(!o.look&&!o.kept.length){
-  if(o.toBuyAsked)return {text:join(savedT,'Items to buy need an inspiration photo. Tap Inspire to add one.'),saveAsIs:false};
-  return savedT?{text:savedT,saveAsIs:false}:null;
- }
+/** Dec 27 (his model): "The bar is inspirations and existing kept outfits. As long as I meet the bar, an outfit should be
+ *  attempted to construct with as many wardrobe items as possible." The bar for a Generate is the saved inspirations for
+ *  its occasions (tagged with one of them, or untagged) and its kept outfits made only of owned items. With no occasion
+ *  picked, every inspiration and kept outfit counts. */
+export interface TasteBar{inspirations:number;kept:number}
+export function tasteBar(o:{scenarioIds:string[]|null;inspirations:{scenarioIds:string[]}[];outfits:Pick<OutfitRecord,'scenarioId'|'isLocked'|'items'>[];owned:(itemId:string)=>boolean}):TasteBar{
+ const inScope=(id:string|null|undefined)=>!o.scenarioIds||(!!id&&o.scenarioIds.includes(id));
+ const inspirations=o.inspirations.filter(x=>!o.scenarioIds||!x.scenarioIds.length||x.scenarioIds.some(inScope)).length;
+ const kept=o.outfits.filter(x=>x.isLocked&&inScope(x.scenarioId)&&x.items.length>0&&x.items.every(e=>o.owned(e.itemId))).length;
+ return {inspirations,kept};
+}
+export const hasBar=(b:TasteBar,look:boolean)=>look||b.inspirations+b.kept>0;
+const barWords=(b:TasteBar)=>[b.inspirations?b.inspirations+(b.inspirations===1?' inspiration':' inspirations'):'',b.kept?b.kept+(b.kept===1?' kept outfit':' kept outfits'):''].filter(Boolean).join(' and ');
+/** Dec 26 (his pick "Prototype 1 + 2"): one line above the words box says what the stylist will do with what he gave.
+ *  Dec 27: it names the taste bar, and says items to buy come only when what he owns falls short. */
+export interface IntentInput{look:boolean;kept:string[];open:number;canSave:boolean;bar:TasteBar;occasion:string}
+export function intentLine(o:IntentInput):{text:string;saveAsIs:boolean}{
+ if(!o.open)return {text:'Every tile is set. Save keeps this outfit as it is.',saveAsIs:false};
  const names=o.kept.length>2?o.kept.slice(0,2).join(', ')+' and '+(o.kept.length-2)+' more':o.kept.join(' and ');
- let t=!o.open?'Every tile is set. Save keeps this outfit as it is.'
-  :o.look&&!o.kept.length?(o.buyOn?'Recreating this look. If nothing you own fits, the stylist finds items to buy.':'Recreating this look with what you own.')
-  :o.look?`Recreating this look around your ${names}.`
-  :`Building around your ${names}. The stylist fills the rest.`;
- if(o.open&&o.rareOn)t+=' Unused items go first.';
- else if(o.open&&o.toBuyAsked&&!o.look)t+=' Items to buy need an inspiration photo.';
- return {text:join(savedT,t),saveAsIs:o.open>0&&o.canSave};
+ const occ=o.occasion?' for '+o.occasion:'';
+ const lead=o.look?(o.kept.length?`Recreating this look around your ${names}.`:'Recreating this look.'):o.kept.length?`Building around your ${names}.`:'';
+ const any=hasBar(o.bar,o.look);
+ const bar=o.look?'':any?`Matching your ${barWords(o.bar)}${occ}.`:`No inspirations or kept outfits${occ} yet, so only what you own.`;
+ const buy=any?'Items to buy only if what you own falls short.':'';
+ return {text:[lead,bar,buy].filter(Boolean).join(' '),saveAsIs:o.canSave};
+}
+/** A Generate run falls short when it finished with fewer outfits than it asked for. Then, with a taste bar, the app
+ *  starts one find for items to buy for that Generate (one per Generate, whatever its number of runs). */
+export function fellShort(r:{status:string;payload?:{createdCount?:number;requestedCount?:number;count?:number;createdOutfitIds?:string[]}|null}):boolean{
+ if(r.status!=='succeeded'&&r.status!=='partial')return false;
+ const p=r.payload??{};const made=p.createdCount??p.createdOutfitIds?.length??0;const asked=p.requestedCount??p.count??0;
+ return made<asked||(r.status==='partial'&&made===0);
 }

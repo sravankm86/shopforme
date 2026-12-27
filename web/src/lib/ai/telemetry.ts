@@ -458,6 +458,7 @@ export async function enqueueWatchlistJudge(input: {
   trigger: AiTrigger;
   force?: boolean;
   scenarioId?: string | null;
+  batchId?: string;
 }): Promise<{ enqueued: boolean; runId?: string; reason?: string }> {
   try {
     const db = getDb();
@@ -495,6 +496,7 @@ export async function enqueueWatchlistJudge(input: {
           trigger: input.trigger,
           inputHash: input.inputHash,
           scenarioId: input.scenarioId ?? null,
+          ...(input.batchId ? { batchId: input.batchId } : {}),
         },
       })
       .returning({ id: activityLog.id });

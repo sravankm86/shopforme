@@ -9,12 +9,12 @@ import {Chip,FieldMessage,Overlay,Photo,Price,itemLabel,itemMedia,itemText,match
 import {groupOccasions} from './occasion-groups';
 import type {GenerationTarget,GenerationWeather} from './generation-plan';
 import type {InspirationRecord,ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
-import {inspirationNotesFor} from '../lib/stylist-prefs';
-import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,intentLine,keptIds,nextOpenSlot,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
+import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,hasBar,intentLine,keptIds,nextOpenSlot,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,tasteBar,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
 import {prefillWear,sanitizeWear,wearFromKinds} from '../lib/wear';
 
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
-export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;suggestToBuy?:boolean;inspired?:boolean;preferUnused?:boolean};
+/** barBuy: the Generate has a taste bar, so the app starts a find for items to buy if it falls short (Dec 27). */
+export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;inspired?:boolean;barBuy?:boolean};
 type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[]};
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
@@ -110,21 +110,18 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
  const blank=!photos.length&&SLOTS.every(([k])=>slots[k].m==='pick');
  const reading=photos.some(p=>p.status==='reading');
  const occLabel=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.label??'Any':'Any';
- // Dec 26: Settings > How the stylist picks, and words that turn a switch on for this one Generate.
- const prefs=member.stylist??{preferUnused:false,suggestToBuy:false};
  const hasLook=looks.length>0;
- // His words: items to buy "should only be available when inspiration pictures are available".
- const buyOn=hasLook&&(prefs.suggestToBuy||!!parsed?.toBuy);
- const rareOn=prefs.preferUnused||!!parsed?.rare;
- const saved=hasLook?0:new Set(targets.flatMap(t=>inspirationNotesFor(inspirations,t.scenarioId))).size;
- const intent=intentLine({look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),toBuyAsked:!!parsed?.toBuy,buyOn,rareOn,saved,occasion:occ?occLabel:''});
+ // Dec 27 (his model): the taste bar is his saved inspirations plus his kept outfits for these occasions.
+ const occScope=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.variants.map(v=>v.id)??[occ]:null;
+ const bar=tasteBar({scenarioIds:occScope,inspirations,outfits,owned:id=>items.find(x=>x.id===id)?.stage==='owned'});
+ const intent=intentLine({look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),bar,occasion:occ?occLabel:''});
 
  const go=async(asIs=false)=>{
   if(busy)return;setBusy(true);setError('');
   try{
    if(open&&!asIs){
     if(!targets.length)throw new Error(!weather.length?'These items need different weather. Change Weather or an item.':'No occasion fits this weather. Change For or Weather.');
-    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{}),...(buyOn?{suggestToBuy:true}:{}),...(parsed?.rare?{preferUnused:true}:{})});
+    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{}),...(hasBar(bar,hasLook)?{barBuy:true}:{})});
     onClose();
    }else{
     if(!canSave(slots))throw new Error('Pick a top and a bottom to save this outfit, or leave one to the stylist.');
@@ -153,7 +150,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
 
  // Dec 26 (his pick "Prototype 1 + 2"): the page reads what he gave it and says what the stylist will do, in one line.
  // Save as is shows once a top and a bottom are set; kinds still left to the stylist are left out.
- const ruleLine=intent?<div className="secs gline grule gint"><span>{intent.text}</span>{intent.saveAsIs&&<button className="chip xs gsa" disabled={busy||reading} onClick={()=>void go(true)}><Icon name="check" size={13} width={2}/>Save as is</button>}</div>:blank?null:<div className="secs gline grule"><span>{open?`The stylist picks ${open===5?'every item':open===1?'1 item':open+' items'}.`:'Every tile is set. Save keeps this outfit as it is.'}</span></div>;
+ const ruleLine=<div className="secs gline grule gint"><span>{intent.text}</span>{intent.saveAsIs&&<button className="chip xs gsa" disabled={busy||reading} onClick={()=>void go(true)}><Icon name="check" size={13} width={2}/>Save as is</button>}</div>;
  const worn=wearSummary(wearKinds);
  const label=(a:string,icon:IconName,text:string,onClick:()=>void,aria?:string)=><span className="lb on" key={a}><button className="ib" onClick={onClick} aria-label={aria??text}><Icon name={icon} size={21}/></button>{text}</span>;
 

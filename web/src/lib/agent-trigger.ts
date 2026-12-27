@@ -30,8 +30,8 @@ export const TriggerSchema = z.object({
   skipKinds: z.array(z.enum(['warm', 'shoes', 'accessory'])).max(3).optional(),
   wearKinds: z.record(z.enum(['Shirts', 'Layers', 'Pants']), z.record(z.enum(['Front', 'Sleeves', 'Hem', 'Tuck']), z.string().max(40))).optional(),
   autoTryon: z.boolean().optional(),
-  // Dec 26: started from a look photo on Add outfits; use unused items first for this run (setting or words);
-  // may suggest items to buy (only with a look photo, his words: "only be available when inspiration pictures are available").
+  // Dec 26: started from a look photo on Add outfits. preferUnused and suggestToBuy are still accepted from older
+  // clients; since Dec 27 (the taste bar) unused items always go first and the app starts a find when a Generate falls short.
   inspired: z.boolean().optional(),
   preferUnused: z.boolean().optional(),
   suggestToBuy: z.boolean().optional(),
@@ -89,6 +89,7 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.maxPriceCents !== undefined) payload.maxPriceCents = data.maxPriceCents;
     if (data.brands !== undefined) payload.brands = data.brands;
     if (data.note !== undefined) payload.note = data.note.trim();
+    if (data.batchId) payload.batchId = data.batchId;
   }
   if (data.job === 'build_outfits' || data.job === 'judge_watchlist') {
     if (data.autoTryon !== undefined) payload.autoTryon = data.autoTryon;
@@ -104,7 +105,6 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.note !== undefined) payload.note = data.note.trim();
     if (data.inspired) payload.inspired = true;
     if (data.preferUnused) payload.preferUnused = true;
-    if (data.inspired && data.suggestToBuy) payload.suggestToBuy = true;
   }
   if(data.job==='generate_tryon'){
     if(data.fixNote!==undefined)payload.fixNote=data.fixNote.trim();
