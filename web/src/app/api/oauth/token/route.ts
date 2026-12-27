@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     if (!r || (f.get('client_id') && r.c !== f.get('client_id'))) return err('invalid_grant', 'Sign in again from Muse.');
     who = r;
   } else return err('unsupported_grant_type', 'Use authorization_code or refresh_token.');
-  if (!(await stillLinked(who.h, who.u, who.e))) return err('invalid_grant', 'This profile is no longer linked. Add the Muse sign-in email in Settings again.');
+  if (!(await stillLinked(who.h, who.u, who.e))) return err('invalid_grant', 'This account can no longer use the stylist, or the profile is archived. Connect again from the assistant.');
   const base = { u: who.u, h: who.h, e: who.e, c: who.c };
   return NextResponse.json({
     access_token: signToken({ k: 'access', ...base, exp: Date.now() + ACCESS_TTL }),

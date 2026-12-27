@@ -6,8 +6,8 @@ stores what the assistant sends.
 
 ## Connect
 
-1. In the stylist, open Settings > Profile and limits and set the Muse sign-in email to the Google email you use in the assistant.
-2. In the assistant, add a custom connector with the address `https://<your stylist>/api/mcp`, sign in with that Google account and approve.
+1. In the assistant, add a custom connector with the address `https://<your stylist>/api/mcp`.
+2. Sign in with the Google account you use for the stylist, pick the profile and press Allow. Anyone allowed into the stylist can connect; taking them off its sign-in list ends their access.
 
 ## Tools
 

@@ -1,11 +1,12 @@
 import { and, eq } from 'drizzle-orm';
+import { isAllowedEmail } from '@/lib/auth';
 import { getDb } from '@/db';
 import { users } from '@/db/schema';
 import { verifyToken, type TokenBody } from './tokens';
 
-// Dec 27: OAuth for the Muse connection. The person signs in with the app's Google sign-in; the Google email must be the
-// one set as that profile's "Muse sign-in email" in Settings > Profile and limits, so each person reaches only their own
-// profile. Removing that email in Settings ends the connection on Muse's next request.
+// Dec 27: OAuth for an assistant's connection. The person signs in with the app's own Google sign-in and picks a profile,
+// as in the app (his words: "My app does google oauth"). Taking the email off the app's sign-in list, or archiving the
+// profile, ends the connection on the assistant's next request.
 
 export const originOf = (req: Request) => {
   const u = new URL(req.url);
@@ -46,7 +47,9 @@ export async function scopeFromBearer(req: Request): Promise<{ householdId: stri
 
 export async function stillLinked(householdId: string, userId: string, email: string) {
   const [u] = await getDb().select({ id: users.id, isActive: users.isActive, link: users.externalAuthId }).from(users).where(and(eq(users.id, userId), eq(users.householdId, householdId)));
-  return u && u.isActive && (u.link ?? '').trim().toLowerCase() === email ? { householdId, userId, email } : null;
+  // Dec 27 (his words: "My app does google oauth"): anyone allowed to sign in to the app can connect an assistant, as in
+  // the app itself. Taking an email off the app's sign-in list ends that assistant's access too.
+  return u && u.isActive && isAllowedEmail(email) ? { householdId, userId, email } : null;
 }
 
 export const isLoopbackOrHttps = (uri: string) => { try { const u = new URL(uri); return u.protocol === 'https:' || ((u.protocol === 'http:') && ['localhost', '127.0.0.1'].includes(u.hostname)); } catch { return false; } };
