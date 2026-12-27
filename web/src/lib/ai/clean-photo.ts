@@ -7,7 +7,7 @@ import { z } from 'zod';
 // One small call looks at the item's photos and the catalog's photos and picks a clean one. When none is clean, Muse makes
 // one from them (1 cent). The chosen photo is kept on the item (collage_cutout_url = /api/media/<id>) and collages use it.
 
-export const CLEAN_PICK_VERSION = 'clean-pick-v1';
+export const CLEAN_PICK_VERSION = 'clean-pick-v2';
 export const MAX_CLEAN_CANDIDATES = 6;
 
 export const CleanPickSchema = z.object({
@@ -19,7 +19,8 @@ export function cleanPickPrompt(item: { name: string; category: string; color: s
     system: 'You check product photos for a wardrobe app. Answer only from what you see.',
     prompt: [
       `The ${count} attached photos, numbered 1 to ${count} in order, are of one item: ${item.name}${item.color ? `, ${item.color}` : ''} (${item.category}).`,
-      'A clean photo shows this one item alone and whole: no person, no body part, no mannequin, no other clothing, not a close-up of fabric, on a plain or simple background. A flat lay, a hanger shot or a ghost-mannequin shot is clean.',
+      'A clean photo shows this one item alone and whole: no person, no body part, no mannequin, no other clothing, not a close-up of fabric, on a plain or simple background. A flat lay, a hanger shot or a ghost-mannequin shot is clean. A small watermark or label in a corner is fine.',
+      'Choose a clean photo whenever there is one: a new photo is made only when none is clean, and it can change the colour.',
       'Give the number of the first clean photo, or 0 when none is clean.',
     ].join('\n'),
   };
