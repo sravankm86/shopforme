@@ -39,3 +39,22 @@ test('row text', () => {
   assert.equal(brandRuleSub({ name: 'On Running', avoid: true, categories: ['Shoes'] }), 'Avoid · Shoes');
   assert.equal(brandRuleSub({ name: 'Zara' }), 'Favourite · Any item');
 });
+
+test('owned items mark their brand and item type, and never overrule an avoid', async () => {
+  const { withOwnedBrands } = await import('./brand-rules.ts');
+  const saved = ['Zara', { name: 'On Running', avoid: true, categories: ['Shoes'] }, { name: 'Nike', is_favourite: true, categories: ['Shoes'] }];
+  const out = withOwnedBrands(saved, [
+    { brand: 'Zara', category: 'Shirts' }, { brand: 'ZARA', category: 'Pants' },
+    { brand: 'On Running', category: 'Shoes' }, { brand: 'On Running', category: 'Shorts' },
+    { brand: 'Nike', category: 'Shoes' }, { brand: 'Uniqlo', category: 'Sweaters' }, { brand: '', category: 'Shirts' },
+  ]);
+  assert.deepEqual(out, [
+    { name: 'Zara', is_favourite: true, avoid: false, categories: ['Pants', 'Shirts'] },
+    { name: 'On Running', avoid: true, categories: ['Shoes'] },
+    { name: 'Nike', is_favourite: true, categories: ['Shoes'] },
+    { name: 'On Running', is_favourite: true, avoid: false, categories: ['Shorts'] },
+    { name: 'Uniqlo', is_favourite: true, avoid: false, categories: ['Sweaters'] },
+  ]);
+  assert.equal(withOwnedBrands(out, [{ brand: 'nike', category: 'Shoes' }]), out);
+  assert.deepEqual(withOwnedBrands([{ name: 'COS', avoid: true }], [{ brand: 'COS', category: 'Shirts' }]), [{ name: 'COS', avoid: true }]);
+});

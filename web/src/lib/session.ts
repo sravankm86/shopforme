@@ -3,6 +3,7 @@ import { auth } from './auth';
 import { getDb } from '@/db';
 import { households, users } from '@/db/schema';
 import { asc, eq } from 'drizzle-orm';
+import { mcpCall } from './mcp/context';
 
 export interface AppSession {
   email: string;
@@ -17,6 +18,15 @@ export interface AppSession {
  * Only in non-production local testing, DEV_BYPASS_EMAIL allows automated smoke tests.
  */
 export async function requireAppSession(): Promise<AppSession | null> {
+  // Dec 27: an assistant's call (Muse or another, over /api/mcp) acts as its one signed-in profile only.
+  const call = mcpCall.getStore();
+  if (call) {
+    const db = getDb();
+    const [hh] = await db.select().from(households).where(eq(households.id, call.householdId)).limit(1);
+    if (!hh) return null;
+    const memberRows = await db.select().from(users).where(eq(users.id, call.userId));
+    return { email: call.email, householdId: hh.id, householdName: hh.name, members: memberRows };
+  }
   let email = '';
   const session = await auth();
   if (session?.user?.email) {

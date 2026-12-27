@@ -8,6 +8,7 @@ import { activityLog, itemScenarios, items, users } from '@/db/schema';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 import { dedupeItem } from '@/lib/validation';
 import { enqueueWatchlistJudge, watchlistInputHash } from '@/lib/ai/telemetry';
+import { noteOwnedBrands } from '@/lib/owned-brands';
 
 const CreateItemSchema = z.object({
   userId: z.string().uuid(),
@@ -143,6 +144,8 @@ export async function POST(req: NextRequest) {
     triggerSource: 'pwa',
     payload: { stage: data.stage },
   });
+
+  if (data.stage === 'owned') await noteOwnedBrands(session.householdId, data.userId, [{ brand: created.brandName, category: created.category }]);
 
   let autoJudge: { enqueued: boolean; runId?: string; reason?: string } | null = null;
   if (data.stage === 'watchlist') {

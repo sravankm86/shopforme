@@ -1,4 +1,5 @@
 import { plainIssue } from '@/lib/api-errors';
+import { inAssistantCall } from '@/lib/mcp/context';
 import { clampOutfitName } from '@/lib/outfit-name';
 import { validateOutfitLinks, validateScenarioIds } from '@/lib/scope-validation';
 import { NextRequest, NextResponse } from 'next/server';
@@ -270,7 +271,8 @@ export async function PATCH(
   const visualChange=digest!==compositionDigest(beforeEdges,existing.notes) || updated.scenarioId!==existing.scenarioId;
   // Only a visual edit of an active look triggers automatic AI (never a lock/reject or unchanged save).
   // Respect the profile's opt-out and the Home exclusion.
-  if(visualChange && !patch.deferTryon && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
+  // Dec 27: an assistant's edit never starts a try-on (the stylist's own AI); the person can redo it in the app.
+  if(visualChange && !patch.deferTryon && !inAssistantCall() && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
     const [member]=await db.select().from(users).where(and(eq(users.id,updated.userId),eq(users.householdId,session.householdId),eq(users.isActive,true))).limit(1);
     const [scenario]=await db.select().from(scenarios).where(and(eq(scenarios.id,updated.scenarioId),eq(scenarios.householdId,session.householdId))).limit(1);
     if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !['home','at home','at-home'].includes(scenario.slug.toLowerCase()) && !['home','at home'].includes(scenario.name.toLowerCase())){

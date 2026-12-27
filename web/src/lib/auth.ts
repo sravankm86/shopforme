@@ -1,6 +1,9 @@
 import NextAuth from 'next-auth';
 import Google from 'next-auth/providers/google';
 
+/** Dec 27: also used by the Muse connection, which signs in with the same Google allow list as the app. */
+export function isAllowedEmail(email: string) { return allowedEmails().has(email.trim().toLowerCase()); }
+
 function allowedEmails(): Set<string> {
   return new Set(
     (process.env.ALLOWED_EMAILS ?? '')

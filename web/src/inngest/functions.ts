@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { inngest } from './client';
 import { avoidedPick, brandRules, brandsFor } from '@/lib/brand-rules';
+import { noteOwnedBrands } from '@/lib/owned-brands';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { cleanItemPhotoJob } from './clean-photo-job';
 import { getDb, withTenantContext } from '@/db';
@@ -36,6 +37,7 @@ import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
 import { isMetaImageModel, selectMetaInputImages } from '@/lib/ai/meta';
 import { notedTryonAttempts, tryonHistoryBlock, tryonImageGuide } from '@/lib/ai/tryon-history';
+import { museTryonRequest, tryonLayerNote, tryonPieceDesc } from '@/lib/ai/tryon-request';
 import { captureWearPicks } from '@/lib/ai/eval-capture-db';
 import { hashSafetyIdentifier } from '@/lib/ai/openai-image';
 import {
@@ -873,6 +875,7 @@ export const easyIntakeJob = inngest.createFunction(
         }
         // Dec 27 (his ask): every added item gets one clean single-item photo for its collages, catalog first.
         await queueCleanPhoto(householdId, userId, created.id, pageHint.imageUrls ?? []);
+        if (created.stage === 'owned') await noteOwnedBrands(householdId, userId, [{ brand: created.brandName, category: created.category }]);
 
         // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
         const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();
@@ -2994,13 +2997,7 @@ export const generateTryonJob = inngest.createFunction(
             });
           }
 
-          const pieceDesc = spec.layerEdges
-            .map((e) => {
-              const p = pieceById.get(e.itemId);
-              if (!p) throw new Error('Linked garment not found');
-              return `- ${p.category} (${e.role}): ${[p.brandName, p.color, p.name].filter(Boolean).join(' ')}`;
-            })
-            .join('\n');
+          const pieceDesc = tryonPieceDesc(spec.layerEdges, pieceById);
 
           const hasPattern = specPieces.some((p) =>
             /\b(stripe|striped|plaid|check|floral|print|printed|dot|polka|camo|tie[- ]?dye|graphic|logo|pattern|gingham|houndstooth|chevron)\b/i.test(
@@ -3016,12 +3013,7 @@ export const generateTryonJob = inngest.createFunction(
             })
             .filter(Boolean)
             .join(', ');
-          const layerNote =
-            hasWarmLayer
-              ? spec.layerLabel === 'Base'
-                ? '\nShow the BASE LAYER outfit only (do not add any outerwear/warm layer).'
-                : `\nShow the FULL LAYERED outfit including the warm outer layer worn cleanly over the base pieces.\nThe warm layer (${warmNames || 'outer layer'}) must be clearly visible, ${chosenFront?`worn ${chosenFront}`:'worn open or buttoned over the top'}. An image without it is wrong.`
-              : '';
+          const layerNote = tryonLayerNote(hasWarmLayer, spec.layerLabel, warmNames, chosenFront);
           const fixInstruction =
             trigger === 'fix' && (fixTags.length > 0 || fixNote.trim())
               ? `\n\nFIX INSTRUCTIONS (Apply the feedback to this variant wherever relevant. Keep the required garments and layer for this variant unchanged):\n` +
@@ -3073,54 +3065,17 @@ export const generateTryonJob = inngest.createFunction(
           if (useMetaTryon) {
             // Muse takes one prompt plus an ordered image list. Redo applies the fix note to a
             // fresh render from the references, as in the blind test, without the previous image.
-            const metaTryon = buildTryonPartsByVersion(rollout.promptVersion, {
-              pieceDesc,
-              layerNote,
-              stylingDirection: outfit.notes || null,
-              wearDirection: specWear.length?specWear.join('\n'):null,
-              history: tryonHistory||null,
-              fixInstruction,
-              refImages: refInlineParts,
-              garments: garmentInputs,
-              prevImage: null,
+            // Dec 27: the same builder makes an assistant's try-on kit (lib/ai/tryon-request), so both get the same words and photos.
+            const museReq = museTryonRequest({
+              version: rollout.promptVersion, pieceDesc, layerNote, stylingDirection: outfit.notes || null, wearLines: specWear,
+              history: tryonHistory || '', fixInstruction,
+              refs: refInlineParts.map((r) => ({ mimeType: r.inline_data.mime_type, data: r.inline_data.data })),
+              garments: garmentInputs.map((g) => ({ category: g.category, brandName: g.brandName, name: g.name, src: g.image ? { mimeType: g.image.inline_data.mime_type, data: g.image.inline_data.data } : null })),
+              previous: lastNotedPhotos.map((p) => ({ layer: p.layer, src: { mimeType: p.mimeType, data: p.data } })),
             });
-            const firstText =
-              metaTryon.parts.find((p): p is { text: string } => 'text' in p && typeof p.text === 'string')?.text ?? '';
-            const flatPromptBase = [firstText, tryonFinalCheck(metaTryon.version, refInlineParts.length > 0, { wear: specWear.length > 0, history: !!tryonHistory })].filter(Boolean).join('\n\n');
-            const orderedImages = [
-              ...refInlineParts.map((r, idx) => ({
-                role: 'reference' as const,
-                label: `reference photo ${idx + 1}`,
-                mimeType: r.inline_data.mime_type,
-                data: r.inline_data.data,
-              })),
-              ...garmentInputs
-                .filter((g): g is typeof g & { image: { inline_data: { mime_type: string; data: string } } } =>
-                  Boolean(g.image),
-                )
-                .map((g) => ({
-                  role: 'garment' as const,
-                  label: [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim() || 'garment',
-                  mimeType: g.image.inline_data.mime_type,
-                  data: g.image.inline_data.data,
-                })),
-              ...lastNotedPhotos.map((p) => ({
-                role: 'previous' as const,
-                label: `previous attempt (${p.layer === 'Warm' ? 'with the warm layer' : 'without the warm layer'})`,
-                mimeType: p.mimeType,
-                data: p.data,
-              })),
-            ];
-            // Tell Muse which images are which, counting only what fits under its 10-image cap.
-            const keptImages = selectMetaInputImages(orderedImages).kept;
-            const keptPrev = keptImages.filter((i) => i.role === 'previous');
-            const guide = tryonImageGuide({
-              references: keptImages.filter((i) => i.role === 'reference').length,
-              garments: keptImages.filter((i) => i.role === 'garment').length,
-              previous: keptPrev.length,
-              previousLayers: lastNotedPhotos.slice(0, keptPrev.length).map((p) => p.layer),
-            });
-            const flatPrompt = guide ? `${flatPromptBase}\n\n${guide}` : flatPromptBase;
+            const orderedImages = museReq.images.map((i) => ({ role: i.role, label: i.label, mimeType: i.src.mimeType, data: i.src.data }));
+            const keptPrev = museReq.kept.filter((i) => i.role === 'previous');
+            const flatPrompt = museReq.prompt;
             if (keptPrev.length) {
               builtTryon.version = 'tryon-v2.5';
               tryonInputSnapshot.previousPhotos = keptPrev.length;

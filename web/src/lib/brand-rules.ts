@@ -50,3 +50,41 @@ export function brandRuleSub(e: Record<string, unknown>) {
   if (!r) return '';
   return `${r.avoid ? 'Avoid' : 'Favourite'} · ${r.categories.length ? r.categories.join(', ') : 'Any item'}`;
 }
+
+// Dec 27 (his words): "In brands, mark the relevant stuff like “for” based in what I own. Whenever an item is added to
+// wardrobe, it automatically adds the brand and corresponding preferences". An owned item adds its brand as a favourite for
+// its item type. A brand to avoid is never changed or overruled: no favourite is added for a type it avoids.
+
+type Entry = Record<string, unknown>;
+const same = (a: string, b: string) => !!low(a) && low(a) === low(b);
+const nameOf = (e: unknown) => (typeof e === 'string' ? e.trim() : e && typeof e === 'object' ? str((e as Entry).name ?? (e as Entry).brand) : '');
+
+/** The saved brands after noting owned items (brand + item type). Returns the same array when nothing changes. */
+export function withOwnedBrands(saved: unknown, owned: { brand: string; category: string }[]): unknown[] {
+  const list: unknown[] = Array.isArray(saved) ? [...saved] : [];
+  let changed = false;
+  const byBrand = new Map<string, { name: string; cats: Set<string> }>();
+  for (const o of owned) {
+    const name = o.brand.trim();
+    if (!name || !o.category) continue;
+    const k = low(name);
+    if (!byBrand.has(k)) byBrand.set(k, { name, cats: new Set() });
+    byBrand.get(k)!.cats.add(o.category);
+  }
+  for (const { name, cats } of byBrand.values()) {
+    const rules = brandRules(list.filter((e) => same(nameOf(e), name)));
+    const avoided = (c: string) => rules.some((r) => r.avoid && (!r.categories.length || r.categories.includes(c)));
+    const want = [...cats].filter((c) => !avoided(c));
+    if (!want.length) continue;
+    const i = list.findIndex((e) => same(nameOf(e), name) && !(e && typeof e === 'object' && (e as Entry).avoid === true));
+    if (i < 0) { list.push({ name, is_favourite: true, avoid: false, categories: want.sort() }); changed = true; continue; }
+    const e: Entry = typeof list[i] === 'string' ? { name: list[i] as string } : { ...(list[i] as Entry) };
+    const had = Array.isArray(e.categories) ? (e.categories as unknown[]).map(str).filter(Boolean) : [];
+    const next = [...new Set([...had, ...want])].sort();
+    if (next.length !== had.length || typeof list[i] === 'string' || e.categories === undefined) {
+      list[i] = { ...e, name: nameOf(e), is_favourite: true, avoid: false, categories: next };
+      changed = true;
+    }
+  }
+  return changed ? list : (Array.isArray(saved) ? saved : []);
+}
