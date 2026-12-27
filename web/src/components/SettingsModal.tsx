@@ -295,7 +295,7 @@ export function SettingsModal({
             {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
             {(aiCompareAvailable || tryonGradingAvailable) && <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="looks" size={18} /><span>Compare models<small>Try on makes 4 images to grade. Generate makes twice the looks.</small></span><input type="checkbox" role="switch" className="sw2" checked={aiCompareEnabled} disabled={busy} onChange={(e) => { const next = e.target.checked; setAiCompareEnabled(next); void saveMemberSettings({ aiCompareEnabled: next }, next ? 'Model comparison on' : 'Model comparison off'); }} aria-label="Compare models" /></label></div>}
             <label className="fld" style={{ marginTop: 14 }}><small>Muse sign-in email</small><input type="email" inputMode="email" autoComplete="off" value={museEmail} placeholder="The Google email used with Muse" onChange={(e) => setMuseEmail(e.target.value)} /></label>
-            <p className="secs" style={{ margin: '2px 2px 0' }}>{museEmail.trim() ? `Muse can read ${activeMember.displayName}'s outfits, wardrobe and inspirations when signed in with this email, and can't change anything. In Muse, add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp.` : `Add the Google email ${activeMember.displayName} uses with Muse to let Muse read this profile.`}</p>
+            <p className="secs" style={{ margin: '2px 2px 0' }}>{museEmail.trim() ? `Signed in with this email, Muse can read ${activeMember.displayName}'s outfits, wardrobe and inspirations, and add items and outfits. It can't change or delete anything. In Muse, add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp.` : `Add the Google email ${activeMember.displayName} uses with Muse to let Muse read this profile.`}</p>
             <div className="lbl">Can repeat without limit</div>
             <div className="wrap">{GARMENT_CATEGORIES.map((cat) => { const on = exemptCats.includes(cat); return <Chip key={cat} on={on} onClick={() => setExemptCats((prev) => on ? prev.filter((c) => c !== cat) : [...prev, cat])}>{cat}</Chip>; })}</div>
             {members.filter((m) => m.isActive).length > 1 && <div className="danger"><button type="button" onClick={() => setArchiveConfirm(true)}>Archive {activeMember.displayName}&apos;s profile</button></div>}
@@ -329,7 +329,7 @@ export function SettingsModal({
             <div className="sgrp" style={{ marginTop: 0 }}>Usual sizes</div>
             {activeMember.sizes.map((e, i) => <EntryRow key={'s' + i} title={sizeTitle(e)} sub={sizeSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'size', index: i, size: sizeDraft(e) })} onRemove={() => void removeEntry('sizes', i, 'Size removed')} />)}
             <AddRow label="Add a size" onClick={() => setEnt({ kind: 'size', index: null, size: sizeDraft() })} />
-            <div className="sgrp">Favourite brands</div>
+            <div className="sgrp">Brands</div>
             {activeMember.brands.map((e, i) => <EntryRow key={'b' + i} title={brandTitle(e)} sub={brandSub(e)} disabled={busy} onEdit={() => setEnt({ kind: 'brand', index: i, brand: brandDraft(e) })} onRemove={() => void removeEntry('brands', i, 'Brand removed')} />)}
             <AddRow label="Add a brand" onClick={() => setEnt({ kind: 'brand', index: null, brand: brandDraft() })} />
             <div className="sgrp">Budgets</div>
@@ -426,6 +426,11 @@ function EntryPage({ ent, currency, busy, error, onChange, onSave, onClose }: { 
     </>; })()}
     {ent.kind === 'brand' && (() => { const d = ent.brand!, set = (p: Partial<BrandDraft>) => onChange({ ...ent, brand: { ...d, ...p } }); return <>
       {field('Brand', d.name, (v) => set({ name: v }), 'Uniqlo', { autoFocus: !edit })}
+      <div className="lbl">Use it as</div>
+      <div className="wrap"><Chip on={!d.avoid} onClick={() => set({ avoid: false })}>Favourite</Chip><Chip on={d.avoid} onClick={() => set({ avoid: true })}>Avoid</Chip></div>
+      <div className="lbl">For</div>
+      <div className="wrap"><Chip on={!d.categories.length} onClick={() => set({ categories: [] })}>Any item</Chip>{GARMENT_CATEGORIES.map((c) => <Chip key={c} on={d.categories.includes(c)} onClick={() => set({ categories: d.categories.includes(c) ? d.categories.filter((x) => x !== c) : [...d.categories, c] })}>{c}</Chip>)}</div>
+      <div style={{ height: 14 }} />
       {field('Link', d.url, (v) => set({ url: v }), 'https://www.uniqlo.com', { type: 'url', inputMode: 'url' })}
       {field('Notes', d.notes, (v) => set({ notes: v }), 'Fits true to size')}
     </>; })()}
