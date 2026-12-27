@@ -423,6 +423,8 @@ export const inspirations = pgTable('inspirations', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   scenarioIds: uuid('scenario_ids').array().default([]).notNull(),
   note: text('note').default('').notNull(),
+  // Dec 27: SHA-256 of the photo, so a photo saved again (from Settings or Add outfits) is kept once.
+  photoHash: text('photo_hash'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

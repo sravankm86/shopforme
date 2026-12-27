@@ -168,12 +168,12 @@ export const hasBar=(b:TasteBar,look:boolean)=>look||b.inspirations+b.kept>0;
 const barWords=(b:TasteBar)=>[b.inspirations?b.inspirations+(b.inspirations===1?' inspiration':' inspirations'):'',b.kept?b.kept+(b.kept===1?' kept outfit':' kept outfits'):''].filter(Boolean).join(' and ');
 /** Dec 26 (his pick "Prototype 1 + 2"): one line above the words box says what the stylist will do with what he gave.
  *  Dec 27: it names the taste bar, and says items to buy come only when what he owns falls short. */
-export interface IntentInput{look:boolean;kept:string[];open:number;canSave:boolean;bar:TasteBar;occasion:string}
+export interface IntentInput{saveLook?:boolean;look:boolean;kept:string[];open:number;canSave:boolean;bar:TasteBar;occasion:string}
 export function intentLine(o:IntentInput):{text:string;saveAsIs:boolean}{
  if(!o.open)return {text:'Every tile is set. Save keeps this outfit as it is.',saveAsIs:false};
  const names=o.kept.length>2?o.kept.slice(0,2).join(', ')+' and '+(o.kept.length-2)+' more':o.kept.join(' and ');
  const occ=o.occasion?' for '+o.occasion:'';
- const lead=o.look?(o.kept.length?`Recreating this look around your ${names}.`:'Recreating this look.'):o.kept.length?`Building around your ${names}.`:'';
+ const lead=o.look?(o.kept.length?`Recreating this look around your ${names}.`:'Recreating this look.')+(o.saveLook?` It saves to Inspirations${occ}.`:''):o.kept.length?`Building around your ${names}.`:'';
  const any=hasBar(o.bar,o.look);
  const bar=o.look?'':any?`Matching your ${barWords(o.bar)}${occ}.`:`No inspirations or kept outfits${occ} yet, so only what you own.`;
  const buy=any?'Items to buy only if what you own falls short.':'';

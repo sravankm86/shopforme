@@ -11,6 +11,7 @@ test('the line names the taste bar and says items to buy come only when what he 
   assert.equal(intentLine({ ...base, bar: { inspirations: 0, kept: 1 }, kept: ['White Oxford'], open: 4 }).text, 'Building around your White Oxford. Matching your 1 kept outfit. Items to buy only if what you own falls short.');
   assert.equal(intentLine({ ...base, occasion: 'Events' }).text, 'No inspirations or kept outfits for Events yet, so only what you own.');
   assert.equal(intentLine({ ...base, look: true }).text, 'Recreating this look. Items to buy only if what you own falls short.');
+  assert.equal(intentLine({ ...base, saveLook: true, look: true, occasion: 'Outings' }).text, 'Recreating this look. It saves to Inspirations for Outings. Items to buy only if what you own falls short.');
   assert.equal(intentLine({ ...base, look: true, kept: ['White Oxford'], open: 4 }).text, 'Recreating this look around your White Oxford. Items to buy only if what you own falls short.');
   assert.equal(intentLine({ ...base, kept: ['A', 'B', 'C'], open: 2 }).text, 'Building around your A, B and 1 more. No inspirations or kept outfits yet, so only what you own.');
   assert.equal(intentLine({ ...base, kept: ['A', 'B'], open: 0, canSave: true }).text, 'Every tile is set. Save keeps this outfit as it is.');
