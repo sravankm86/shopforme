@@ -83,6 +83,8 @@ export interface MemberRecord {
   referenceMedia: MediaThumb[];
   /** Dec 26: Settings > Profile and limits > How the stylist picks. */
   stylist?: { preferUnused: boolean; suggestToBuy: boolean };
+  /** Dec 28: Settings > Share from iPhone. Whether this profile's Shortcut key is on, and since when. */
+  shortcut?: { on: boolean; since?: string };
 }
 
 /** Dec 26: Settings > Inspirations. One photo of an outfit he loves, the note read from it, and its occasions. */

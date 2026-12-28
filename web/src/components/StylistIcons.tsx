@@ -30,6 +30,8 @@ const icons = {
   heart: <><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/></>,
   eyeoff: <><path d="M3 3l18 18"/><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c5 0 8.5 4.5 9.5 6.5-.5 1-1.6 2.6-3.2 4M6.2 7.4C4.4 8.7 3.1 10.5 2.5 12c1 2 4.5 6.5 9.5 6.5 1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></>,
   tray: <><path d="M3.5 13.5 6.2 5h11.6l2.7 8.5V19h-17v-5.5Z"/><path d="M3.5 13.5h5l1.2 2.2h4.6l1.2-2.2h5"/></>,
+  copy: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></>,
+  share: <><path d="M12 14.5V3.5M8 7.5l4-4 4 4"/><path d="M8 10.5H6.5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H16"/></>,
   retire: <><path d="M7 10v10h10V10"/><path d="M4 6.5h16l-1.5 3.5h-13L4 6.5Z"/><path d="M10 14h4"/></>,
 } satisfies Record<string, ReactNode>;
 export type IconName = keyof typeof icons;

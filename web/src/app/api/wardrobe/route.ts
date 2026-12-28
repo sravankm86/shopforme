@@ -28,6 +28,7 @@ import {
 import { isOutfitCompareKillSwitchOn } from '@/lib/ai/outfit-compare';
 import { requireAppSession, unauthorized } from '@/lib/session';
 import { stylistPrefs } from '@/lib/stylist-prefs';
+import { shortcutState, withoutStamp } from '@/lib/shortcut-key';
 import { inspirations as inspirationsTable } from '@/db/schema';
 
 export async function GET(req: NextRequest) {
@@ -286,8 +287,10 @@ export async function GET(req: NextRequest) {
     authEmail: session.email,
     members: session.members.map((m) => ({
       ...m,
+      profile: withoutStamp(m.profile),
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
       stylist: stylistPrefs(m.profile),
+      shortcut: shortcutState(m.profile),
     })),
     inspirations: inspirationList,
     activeUserId: uid,

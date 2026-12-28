@@ -68,7 +68,27 @@ export function SettingsModal({
   const [addingMember, setAddingMember] = useState(false);
   const [undo, setUndo] = useState<null | (() => void)>(null);
 
-  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'people'>(null);
+  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'share' | 'people'>(null);
+  // Dec 28: Settings > Share from iPhone. The key is fetched only on that page, never kept anywhere else.
+  const [shareKey, setShareKey] = useState<string | null>(null);
+  const shareOn = Boolean(activeMember.shortcut?.on);
+  const shareAddress = (typeof window !== 'undefined' ? window.location.origin : '') + '/api/intake';
+  async function shortcutKey(off = false) {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch(`/api/users/${activeMember.id}/shortcut-key`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(off ? { off: true } : {}) });
+      const json = (await res.json()) as { key?: string; error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not change the key');
+      setShareKey(json.key ?? null);
+      if (off || !shareOn) { await onRefresh(); setMsg(off ? 'Key turned off. Old Shortcuts stop working.' : 'Key made'); }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not change the key'); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { if (page === 'share' && shareOn && !shareKey) void shortcutKey(); }, [page, shareOn]);
+  useEffect(() => { setShareKey(null); }, [activeMember.id]);
+  async function copyText(text: string, done: string) {
+    try { await navigator.clipboard.writeText(text); setMsg(done); } catch { setError('Copy did not work here. Press and hold the text to copy it.'); }
+  }
   const [inspAdding, setInspAdding] = useState(0);
   const [inspOpen, setInspOpen] = useState<string | null>(null);
   const [inspTags, setInspTags] = useState<Record<string, string[]>>({});
@@ -267,7 +287,7 @@ export function SettingsModal({
 
   return (
     <>
-    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setUndo(null); setError(null); } : undefined} footer={page === 'prof' ? <button type="button" className="btn" disabled={busy} onClick={saveProfile}>Save</button> : undefined}>
+    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setUndo(null); setError(null); } : undefined} footer={page === 'prof' ? <button type="button" className="btn" disabled={busy} onClick={saveProfile}>Save</button> : page === 'share' ? (shareOn ? <button type="button" className="btn ghost" disabled={busy} onClick={() => void shortcutKey(true)}>Turn off key</button> : <button type="button" className="btn" disabled={busy} onClick={() => void shortcutKey()}>Turn on</button>) : undefined}>
       <div className="settings-content">
           <FieldMessage>{error}</FieldMessage>
           {/* Dec 22: one list of rows; each opens its own page. */}
@@ -279,6 +299,7 @@ export function SettingsModal({
             <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
             <SetRow icon="image" title="Inspirations" sub={`${count(inspirations.length, 'photo')} · with kept outfits, your taste bar`} onClick={() => setPage('insp')} />
             <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
+            <SetRow icon="share" title="Share from iPhone" sub={shareOn ? 'On · Share > Add to watchlist' : 'Off'} onClick={() => setPage('share')} />
             <div className="sgrp">Family</div>
             <SetRow icon="hanger" title="People" sub={`${count(members.filter((m) => m.isActive).length, 'profile')}${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
             {onOpenTasks && <SetRow icon="check" title="Tasks" sub="What's running and what failed" onClick={onOpenTasks} />}
@@ -305,6 +326,22 @@ export function SettingsModal({
           </div>}
 
           {page === 'learn' && <LearnedTasteSection userId={activeMember.id} />}
+          {page === 'share' && <div>
+            <p className="secs" style={{ margin: '0 2px 10px' }}>Add a product page to {activeMember.displayName}&apos;s watchlist from Safari&apos;s Share button. The stylist reads it and makes 2 outfits with it, as with Add an item.</p>
+            {shareOn && <>
+              <div className="orw"><div><b>Address</b><small className="mono">{shareAddress}</small></div><span className="ras"><button type="button" className="ra" aria-label="Copy address" onClick={() => void copyText(shareAddress, 'Address copied')}><Icon name="copy" size={17} /><small>Copy</small></button></span></div>
+              <div className="orw"><div><b>Your key</b><small className="mono">{shareKey ? shareKey.slice(0, 10) + '…' + shareKey.slice(-6) : 'Getting it…'}</small></div><span className="ras"><button type="button" className="ra" aria-label="Copy key" disabled={!shareKey} onClick={() => shareKey && void copyText(shareKey, 'Key copied')}><Icon name="copy" size={17} /><small>Copy</small></button></span></div>
+              <div className="lbl">Set it up once in Shortcuts</div>
+              <ol className="steps">
+                <li>Tap +, name it Add to watchlist, and in its details turn on Show in Share Sheet.</li>
+                <li>Add Get Contents of URL, paste the address, and under Show More set Method to POST.</li>
+                <li>Add a header named Authorization and paste your key as its value.</li>
+                <li>Set Request Body to JSON with one Text field: url, set to Shortcut Input.</li>
+                <li>Add Show Notification with Contents of URL.</li>
+              </ol>
+              <p className="secs" style={{ margin: '10px 2px 0' }}>Then in Safari, tap Share and Add to watchlist. Turning the key off stops every Shortcut that uses it.</p>
+            </>}
+          </div>}
 
           {/* OCCASIONS: rows with Edit and Remove; Add and Edit open one full page */}
           {page === 'occ' && <div>
@@ -390,7 +427,7 @@ export function SettingsModal({
   );
 }
 
-const PAGE_TITLES = { prof: 'Profile and limits', insp: 'Inspirations', learn: "What I've learned", occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
+const PAGE_TITLES = { prof: 'Profile and limits', insp: 'Inspirations', learn: "What I've learned", share: 'Share from iPhone', occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
 
 function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
   return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;

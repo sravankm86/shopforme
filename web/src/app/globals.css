@@ -1132,3 +1132,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .barln{display:flex;align-items:center;gap:6px;width:100%;margin:-2px 0 8px;padding:0 2px;font-size:13px;color:var(--mute);text-align:left;background:none}
 .stylist .barln>span:not(.chev){flex:1}
 .stylist .barln .chev{transform:scaleX(-1);display:inline-flex}
+/* Dec 28: Settings > Share from iPhone. Numbered setup steps and the address and key in one line each. */
+.stylist .orw small.mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.stylist ol.steps{margin:6px 0 0;padding:0 0 0 22px;font-size:14px;line-height:1.4;color:var(--ink)}
+.stylist ol.steps li{padding:3px 0}
