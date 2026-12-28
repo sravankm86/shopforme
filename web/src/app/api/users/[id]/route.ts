@@ -1,4 +1,5 @@
 import { plainIssue } from '@/lib/api-errors';
+import { withoutStamp } from '@/lib/shortcut-key';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -87,6 +88,6 @@ export async function PATCH(
     return NextResponse.json({ error: 'Member not found' }, { status: 404 });
   }
 
-  return NextResponse.json({ user: updated });
+  return NextResponse.json({ user: { ...updated, profile: withoutStamp(updated.profile) } });
   }catch(error){console.error('Profile settings write failed',error);return NextResponse.json({error:'Could not save profile settings. Check the selected values or try again.'},{status:500});}
 }

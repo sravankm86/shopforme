@@ -7,6 +7,7 @@ import { activityLog, households, mediaAssets, users } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 import { resolveIntakeTarget } from '@/lib/intake-target';
+import { readShortcutKey, sharedLink, shortcutStamp } from '@/lib/shortcut-key';
 
 const IntakeSchema = z.object({
   url: z.string().max(2000).optional(),
@@ -18,11 +19,14 @@ const IntakeSchema = z.object({
 });
 
 /**
- * Supports both authenticated PWA sessions and iOS Apple Shortcut Share Sheet
+ * Supports authenticated PWA sessions, a profile's own Shortcut key from Settings > Share from iPhone
+ * (`Authorization: Bearer sfm_...`), and the older household iOS Shortcut token
  * (`Authorization: Bearer <SHORTCUT_INTAKE_TOKEN>`).
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get('authorization') ?? '';
+  const key = readShortcutKey(authHeader);
+  if (key) return shareFromIphone(req, key);
   const shortcutToken = process.env.SHORTCUT_INTAKE_TOKEN?.trim();
   const isShortcutAuth =
     Boolean(shortcutToken) && authHeader === `Bearer ${shortcutToken}`;
@@ -66,6 +70,15 @@ export async function POST(req: NextRequest) {
     if (!media) return badRequest('Uploaded photo not found for this household.');
   }
 
+  const out = await queueIntake({ householdId, targetUser, rawInput, photoMediaId, stage: parsed.data.stage, triggerSource: isShortcutAuth ? 'apple_shortcut' : 'pwa' });
+  return NextResponse.json(out.body, { status: out.status });
+}
+
+type IntakeRun = { householdId: string; targetUser: { id: string; displayName: string }; rawInput: string; photoMediaId: string | null; stage: 'owned' | 'watchlist'; triggerSource: string };
+
+/** Queue one Easy add run, or return the one already queued for the same input. */
+async function queueIntake({ householdId, targetUser, rawInput, photoMediaId, stage, triggerSource }: IntakeRun): Promise<{ status: number; body: Record<string, unknown> }> {
+  const db = getDb();
   // Shortcuts and PWA requests share the same outstanding-request check.
   const pending = await db.select().from(activityLog).where(and(
     eq(activityLog.householdId, householdId), eq(activityLog.userId, targetUser.id),
@@ -74,16 +87,9 @@ export async function POST(req: NextRequest) {
   ));
   const duplicate = pending.find(r => {
     const payload = r.payload as { stage?: string; rawInput?: string; photoMediaId?: string | null };
-    return (
-      payload.stage === parsed.data.stage &&
-      (payload.rawInput ?? '') === rawInput &&
-      (payload.photoMediaId ?? null) === photoMediaId
-    );
+    return payload.stage === stage && (payload.rawInput ?? '') === rawInput && (payload.photoMediaId ?? null) === photoMediaId;
   });
-  if (duplicate) return NextResponse.json({
-    ok: true, runId: duplicate.id, user: targetUser.displayName,
-    stage: parsed.data.stage, alreadyQueued: true,
-  }, { status: 202 });
+  if (duplicate) return { status: 202, body: { ok: true, runId: duplicate.id, user: targetUser.displayName, stage, alreadyQueued: true } };
 
   const [run] = await db
     .insert(activityLog)
@@ -92,11 +98,11 @@ export async function POST(req: NextRequest) {
       userId: targetUser.id,
       kind: 'agent_run',
       status: 'queued',
-      title: `Easy add (${parsed.data.stage})`,
+      title: `Easy add (${stage})`,
       body: (rawInput || 'Photo upload').slice(0, 200),
       jobName: 'easy_intake',
-      triggerSource: isShortcutAuth ? 'apple_shortcut' : 'pwa',
-      payload: { stage: parsed.data.stage, rawInput, photoMediaId },
+      triggerSource,
+      payload: { stage, rawInput, photoMediaId },
     })
     .returning();
 
@@ -104,24 +110,35 @@ export async function POST(req: NextRequest) {
     await inngest.send({
       id: run.id,
       name: 'wardrobe/item.intake',
-      data: {
-        runId: run.id,
-        householdId,
-        userId: targetUser.id,
-        rawInput,
-        photoMediaId,
-        stage: parsed.data.stage,
-      },
+      data: { runId: run.id, householdId, userId: targetUser.id, rawInput, photoMediaId, stage },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Could not dispatch intake task';
     await db.update(activityLog).set({ status: 'failed', body: message, finishedAt: new Date() })
       .where(and(eq(activityLog.id, run.id), eq(activityLog.status, 'queued')));
-    return NextResponse.json({ error: message, runId: run.id }, { status: 502 });
+    return { status: 502, body: { error: message, runId: run.id } };
   }
+  return { status: 202, body: { ok: true, runId: run.id, user: targetUser.displayName, stage } };
+}
 
-  return NextResponse.json(
-    { ok: true, runId: run.id, user: targetUser.displayName, stage: parsed.data.stage },
-    { status: 202 },
-  );
+const ShareSchema = z.object({ url: z.string().max(6000).optional(), text: z.string().max(6000).optional() });
+/** Plain text, so the Shortcut's Show Notification reads the answer as it is. */
+const said = (text: string, status: number) => new NextResponse(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+
+/**
+ * Dec 28: the iPhone share sheet. The key names one profile; the link goes to that profile's watchlist through the same
+ * Easy add job as New > Add an item, which then makes its 2 outfits.
+ */
+async function shareFromIphone(req: NextRequest, key: { userId: string; nonce: string }) {
+  const db = getDb();
+  const [user] = await db.select().from(users).where(eq(users.id, key.userId)).limit(1);
+  const stamp = user ? shortcutStamp(user.profile) : null;
+  if (!user || !user.isActive || !stamp || stamp.nonce !== key.nonce) return said('This key is turned off. Make a new one in Settings > Share from iPhone.', 401);
+  const parsed = ShareSchema.safeParse(await req.json().catch(() => null));
+  const shared = parsed.success ? sharedLink([parsed.data.url, parsed.data.text].filter(Boolean).join('\n')) : {};
+  const rawInput = [shared.url, shared.text].filter(Boolean).join('\n');
+  if (!rawInput) return said('Nothing was shared. Share a product page or link.', 400);
+  const out = await queueIntake({ householdId: user.householdId, targetUser: user, rawInput, photoMediaId: null, stage: 'watchlist', triggerSource: 'apple_shortcut' });
+  if (out.status !== 202) return said('Could not add it right now. Try again in a minute.', out.status);
+  return said(out.body.alreadyQueued ? 'Already on its way to your watchlist.' : `Adding to ${user.displayName}'s watchlist. Outfits follow.`, 202);
 }

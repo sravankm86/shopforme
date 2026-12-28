@@ -427,6 +427,9 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T06-08 · C · $ · API** Apple Shortcut intake.
   Steps: `POST /api/intake` with header `Authorization: Bearer <SHORTCUT_INTAKE_TOKEN>` and body `{"url":"<link>","userKey":"qa","stage":"watchlist"}`.
   Expect: 202 with `runId`, `user`, `stage`. The item appears on QA. Task source is `apple_shortcut`.
+- **T06-09 · C · $ · API** Share from iPhone key (Settings > Share from iPhone).
+  Steps: On QA, open Settings > Share from iPhone, tap Turn on, copy the key. `POST /api/intake` with header `Authorization: <key>` (with or without `Bearer `) and body `{"url":"<product link>"}`. Then tap Turn off key and send it again.
+  Expect: First call: 202, plain text "Adding to QA's watchlist. Outfits follow."; the item lands in Watching and its 2 outfits follow. Same link again while queued: "Already on its way to your watchlist." After Turn off: 401 "This key is turned off...". A body with no link or text: 400. The key never shows in the wardrobe or profile responses, and an assistant's call to `/api/users/<id>/shortcut-key` gets 403.
 
 **Edge cases**
 

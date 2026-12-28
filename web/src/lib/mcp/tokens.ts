@@ -4,7 +4,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 // app for the signed in user." Muse connects as a custom connector (remote MCP with OAuth). These are the signed tokens
 // for that sign-in: no table, each one carries what it allows and when it ends, signed with the app's AUTH_SECRET.
 
-export type TokenKind = 'client' | 'consent' | 'code' | 'access' | 'refresh';
+export type TokenKind = 'client' | 'consent' | 'code' | 'access' | 'refresh' | 'shortcut';
 export interface TokenBody { k: TokenKind; exp?: number; [key: string]: unknown }
 
 const b64 = (b: Buffer) => b.toString('base64url');
