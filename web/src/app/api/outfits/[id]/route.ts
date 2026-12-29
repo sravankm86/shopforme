@@ -286,5 +286,11 @@ export async function PATCH(
       }
     }
   }
+  // Dec 29 (his pick "Ask first"): an item found from Outfits joins Shop once he keeps an outfit with it.
+  if (updated.isLocked) {
+    const ids = (await db.select({ itemId: outfitItems.itemId }).from(outfitItems).where(eq(outfitItems.outfitId, id))).map((r) => r.itemId);
+    if (ids.length) await db.update(items).set({ status: 'Kept', updatedAt: new Date() })
+      .where(and(eq(items.householdId, session.householdId), inArray(items.id, ids), eq(items.stage, 'watchlist'), eq(items.status, 'Unconfirmed')));
+  }
   return NextResponse.json({ outfit: updated });
 }

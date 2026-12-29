@@ -37,6 +37,7 @@ import {
 import { DiscoveryPicksSchemaV2, decodeWatchlistLook } from '@/lib/ai/prompts';
 import { preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from '@/lib/validation';
 import { getObjectBuffer } from '@/lib/r2';
+import { modelImage } from '@/lib/ai/model-image';
 
 async function getTargetHouseholds(householdId?: string): Promise<{ householdId: string; userId: string }[]> {
   const db = getDb();
@@ -329,7 +330,7 @@ export const evalRunJob = inngest.createFunction(
                 tx.select().from(mediaAssets).where(eq(mediaAssets.id, photoMediaId)).limit(1),
               );
               if (!asset || asset.storageUrl.startsWith('http')) throw new Error('Easy Add photo not found in R2');
-              const img = await getObjectBuffer(asset.storageUrl);
+              const img = await modelImage(await getObjectBuffer(asset.storageUrl));
               inlineImages = [{ mimeType: img.mimeType, data: img.buffer.toString('base64') }];
             }
             const p = buildIntakePromptByVersion(promptVersion, {
@@ -455,7 +456,7 @@ export const evalRunJob = inngest.createFunction(
               tx.select().from(mediaAssets).where(eq(mediaAssets.id, assetId)).limit(1),
             );
             if (!asset || asset.storageUrl.startsWith('http')) throw new Error('Try-on asset not found in R2');
-            const obj = await getObjectBuffer(asset.storageUrl);
+            const obj = await modelImage(await getObjectBuffer(asset.storageUrl));
             const tags = (Array.isArray(gold.tags) ? gold.tags : []) as string[];
             const wearGold = (Array.isArray(gold.wear) ? gold.wear : []) as string[];
             // tryon_wear_pick: the "issue" is how it should be worn, so the judge checks every line.

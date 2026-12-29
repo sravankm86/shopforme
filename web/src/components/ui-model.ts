@@ -66,7 +66,7 @@ export function visibleRunCount(runs:ActivityRecord[],pending:Record<string,{job
     +Object.entries(pending).filter(([id,p])=>p.job===job&&!runs.some(r=>r.id===id)).reduce((n,[,p])=>n+p.count,0);
 }
 export function hasUnseenNewPick(items:ItemRecord[],local:Set<string>,server:string[]=[]) {
-  return items.some(i=>i.stage==='watchlist'&&!i.isRejected&&i.decision===null&&!local.has(i.id)&&!server.includes(i.id));
+  return items.some(i=>i.stage==='watchlist'&&i.status!=='Unconfirmed'&&!i.isRejected&&i.decision===null&&!local.has(i.id)&&!server.includes(i.id));
 }
 export function profileLoadTarget(requested:string|undefined,current:string,saved:string|null) {
   return requested||current||saved||undefined;

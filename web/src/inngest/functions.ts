@@ -33,6 +33,9 @@ import { inspirationNotesFor, type InspirationNote } from '@/lib/stylist-prefs';
 import { BAR_SCORE_VERSION, BarScoreSchema, barScorePrompt, toBarScores, weakOutfits, type BarOccasion, type BarOutfit, type BarScores } from '@/lib/ai/bar-score';
 import { BAR_NOTES } from '@/lib/ai/prompts';
 import { getObjectBuffer, putObjectBuffer } from '@/lib/r2';
+import { modelImage } from '@/lib/ai/model-image';
+// Dec 29: photos sent to a model are read through this, so an AVIF photo goes as a JPEG.
+const modelObject = async (key: string) => modelImage(await getObjectBuffer(key));
 // REMOVE WITH TRYON_BLIND_GRADING
 import { generateTryonCandidate } from '@/lib/ai/tryon-provider';
 import { isMetaImageModel, selectMetaInputImages } from '@/lib/ai/meta';
@@ -672,7 +675,7 @@ export const easyIntakeJob = inngest.createFunction(
             .where(and(eq(mediaAssets.id, photoMediaId), eq(mediaAssets.householdId, householdId)))
             .limit(1);
           if (asset && !asset.storageUrl.startsWith('http')) {
-            const obj = await getObjectBuffer(asset.storageUrl);
+            const obj = await modelObject(asset.storageUrl);
             inlineImages.push({
               mimeType: obj.mimeType || asset.mimeType || 'image/jpeg',
               data: obj.buffer.toString('base64'),
@@ -2360,7 +2363,9 @@ export const discoverShoppingJob = inngest.createFunction(
               householdId,
               userId,
               stage: 'watchlist',
-              status: 'Kept',
+              // Dec 29 (his pick "Ask first"): a find started from Outfits (it carries a Generate's batch) waits out of
+              // Shop as Unconfirmed until he keeps an outfit with it; a find started in Shop lands in Shop as before.
+              status: batchId ? 'Unconfirmed' : 'Kept',
               wasWatchlisted: true,
               brandName: pick.brandName.trim(),
               name: pick.name.trim(),
@@ -2569,7 +2574,7 @@ export const generateTryonJob = inngest.createFunction(
               'Reference photo is stored as an external URL and could not be loaded as a private R2 object. Re-upload the reference photo in Settings.',
             );
           }
-          const obj = await getObjectBuffer(ref.storageUrl);
+          const obj = await modelObject(ref.storageUrl);
           refInlineParts.push({
             inline_data: { mime_type: obj.mimeType, data: obj.buffer.toString('base64') },
           });
@@ -2623,7 +2628,7 @@ export const generateTryonJob = inngest.createFunction(
           const assets=ids.length?await db.select({id:mediaAssets.id,storageUrl:mediaAssets.storageUrl,sortOrder:mediaAssets.sortOrder}).from(mediaAssets).where(and(eq(mediaAssets.householdId,householdId),inArray(mediaAssets.id,ids))):[];
           for(const a of assets.sort((x,y)=>x.sortOrder-y.sortOrder)){
             if(a.storageUrl.startsWith('http'))continue;
-            const obj=await getObjectBuffer(a.storageUrl).catch(()=>null);
+            const obj=await modelObject(a.storageUrl).catch(()=>null);
             if(obj)lastNotedPhotos.push({layer:a.sortOrder===1?'Warm':'Base',mimeType:obj.mimeType,data:obj.buffer.toString('base64')});
           }
         }
@@ -2679,7 +2684,7 @@ export const generateTryonJob = inngest.createFunction(
               garmentInputs.push({ category: p.category, brandName: p.brandName, name: p.name, image: null });
               continue;
             }
-            const obj = await getObjectBuffer(media.storageUrl);
+            const obj = await modelObject(media.storageUrl);
             garmentInputs.push({
               category: p.category,
               brandName: p.brandName,
@@ -2964,7 +2969,7 @@ export const generateTryonJob = inngest.createFunction(
           const previousOutput=previous?await tryonOutputForMedia({householdId,userId,outfitId,mediaAssetId:previous.id}):null;
           const variantParentId=previousOutput?.id??(previous?.id===parentMediaAssetId?parentOutputId:null);
           const prevInlinePart=refInlineParts.length>0&&previous&&!previous.storageUrl.startsWith('http')
-            ?await getObjectBuffer(previous.storageUrl).then(obj=>({inline_data:{mime_type:obj.mimeType,data:obj.buffer.toString('base64')}}))
+            ?await modelObject(previous.storageUrl).then(obj=>({inline_data:{mime_type:obj.mimeType,data:obj.buffer.toString('base64')}}))
             :null;
           const pieceById = new Map(pieceRows.map((p) => [p.id, p]));
           const seenPieceIds = new Set<string>();
@@ -2988,7 +2993,7 @@ export const generateTryonJob = inngest.createFunction(
               garmentInputs.push({ category: p.category, brandName: p.brandName, name: p.name, image: null });
               continue;
             }
-            const obj = await getObjectBuffer(media.storageUrl);
+            const obj = await modelObject(media.storageUrl);
             garmentInputs.push({
               category: p.category,
               brandName: p.brandName,
