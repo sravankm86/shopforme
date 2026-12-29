@@ -85,6 +85,8 @@ export interface MemberRecord {
   stylist?: { preferUnused: boolean; suggestToBuy: boolean };
   /** Dec 28: Settings > Share from iPhone. Whether this profile's Shortcut key is on, and since when. */
   shortcut?: { on: boolean; since?: string };
+  /** Dec 29: the saved order of Shop, Wardrobe and Outfits, as ids. */
+  order?: Partial<Record<'shop' | 'wardrobe' | 'outfits', string[]>>;
 }
 
 /** Dec 26: Settings > Inspirations. One photo of an outfit he loves, the note read from it, and its occasions. */
