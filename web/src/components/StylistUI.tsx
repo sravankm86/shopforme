@@ -19,7 +19,9 @@ export async function request<T = Record<string,unknown>>(url:string,method='GET
 export const itemLabel=(i:ItemRecord)=>(i.shortName||i.name||'').replace(/^Untitled piece$/i,'Untitled item')||'Untitled item';
 export const itemVisible=(i:ItemRecord)=>!i.isRejected&&i.decision!=='Passed'&&i.stage!=='archived'&&!['Returned','Worn out','Outgrown','Passed on','Out of style'].includes(i.status);
 export const wardrobeVisible=(i:ItemRecord)=>itemVisible(i)&&['owned','ordered'].includes(i.stage);
-export const shopVisible=(i:ItemRecord)=>itemVisible(i)&&i.stage==='watchlist';
+// Dec 29 (his pick "Ask first"): an item found for a Generate stays out of Shop (Unconfirmed) until he keeps an outfit with it.
+export const foundPending=(i:ItemRecord)=>i.stage==='watchlist'&&i.status==='Unconfirmed';
+export const shopVisible=(i:ItemRecord)=>itemVisible(i)&&i.stage==='watchlist'&&!foundPending(i);
 export const lookVisible=(o:OutfitRecord)=>!o.isRejected&&!o.isRetired;
 export function ownedLook(o:OutfitRecord,items:Map<string,ItemRecord>){
   return lookVisible(o)&&!o.isBroken&&!o.isTentative&&o.items.length>0&&o.items.every(e=>items.get(e.itemId)?.stage==='owned'&&itemVisible(items.get(e.itemId)!));

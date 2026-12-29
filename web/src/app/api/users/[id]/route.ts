@@ -1,5 +1,6 @@
 import { plainIssue } from '@/lib/api-errors';
 import { withoutStamp } from '@/lib/shortcut-key';
+import { ORDER_MAX, ORDER_TABS } from '@/components/list-order';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -31,6 +32,8 @@ const PatchUserSchema = z.object({
   budgetRules: z.array(z.record(z.unknown())).optional(),
   // Dec 26: Settings > Profile and limits > How the stylist picks (kept in profile.stylist).
   stylist: z.object({ preferUnused: z.boolean().optional(), suggestToBuy: z.boolean().optional() }).strict().optional(),
+  // Dec 29 (his ask): the saved order of Shop, Wardrobe and Outfits (kept in profile.order).
+  order: z.object(Object.fromEntries(ORDER_TABS.map((t) => [t, z.array(z.string().uuid()).max(ORDER_MAX).optional()]))).strict().optional(),
 });
 
 export async function PATCH(
@@ -72,10 +75,19 @@ export async function PATCH(
   if (patch.sizes !== undefined) nextUpdate.sizes = patch.sizes;
   if (patch.brands !== undefined) nextUpdate.brands = patch.brands;
   if (patch.budgetRules !== undefined) nextUpdate.budgetRules = patch.budgetRules;
+  let profileExpr = sql`coalesce(${users.profile}, '{}'::jsonb)`, profileChanged = false;
   if (patch.stylist && Object.keys(patch.stylist).length) {
     // Merge into profile.stylist so the rest of the profile (and the other switch) stays as it is.
-    (nextUpdate as Record<string, unknown>).profile = sql`jsonb_set(coalesce(${users.profile}, '{}'::jsonb), '{stylist}', coalesce(${users.profile}->'stylist', '{}'::jsonb) || ${JSON.stringify(patch.stylist)}::jsonb)`;
+    profileExpr = sql`jsonb_set(${profileExpr}, '{stylist}', coalesce(${users.profile}->'stylist', '{}'::jsonb) || ${JSON.stringify(patch.stylist)}::jsonb)`;
+    profileChanged = true;
   }
+  const order = Object.fromEntries(Object.entries(patch.order ?? {}).filter(([, v]) => Array.isArray(v)));
+  if (Object.keys(order).length) {
+    // Each list replaces only its own saved order.
+    profileExpr = sql`jsonb_set(${profileExpr}, '{order}', coalesce(${users.profile}->'order', '{}'::jsonb) || ${JSON.stringify(order)}::jsonb)`;
+    profileChanged = true;
+  }
+  if (profileChanged) (nextUpdate as Record<string, unknown>).profile = profileExpr;
 
   try {
   const [updated] = await db

@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { modelImage, modelReadable, sniffImageType } from './model-image';
 import { getDb } from '@/db';
 import { mediaAssets } from '@/db/schema';
 import { putObjectBuffer } from '@/lib/r2';
@@ -36,7 +37,8 @@ export async function downloadProductImageToR2(opts: {
   try {
     const headers: Record<string, string> = {
       'User-Agent': UA,
-      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      // Dec 29: ask for kinds every model reads; a store that still sends AVIF gets turned into a JPEG below.
+      Accept: 'image/webp,image/jpeg,image/png,image/*;q=0.8,*/*;q=0.5',
     };
     if (opts.refererUrl && /^https?:\/\//i.test(opts.refererUrl)) {
       headers.Referer = opts.refererUrl;
@@ -54,13 +56,17 @@ export async function downloadProductImageToR2(opts: {
     const arrayBuf = await res.arrayBuffer();
     if (!arrayBuf.byteLength || arrayBuf.byteLength > MAX_BYTES) return null;
 
-    const buffer = Buffer.from(arrayBuf);
-    const dims = readImageDimensions(buffer);
+    let buffer = Buffer.from(arrayBuf);
     // Guard against HTML error pages served with 200 status
-    if (!mimeType && !dims) return null;
+    if (!mimeType && !readImageDimensions(buffer) && !sniffImageType(buffer)) return null;
     if (mimeType === 'image/svg+xml') return null;
-
-    const finalMime = mimeType || 'image/jpeg';
+    let finalMime = mimeType || 'image/jpeg';
+    if (!modelReadable({ buffer, mimeType: finalMime })) {
+      const safe = await modelImage({ buffer, mimeType: finalMime });
+      buffer = Buffer.from(safe.buffer);
+      finalMime = safe.mimeType;
+    }
+    const dims = readImageDimensions(buffer);
     const ext = EXT_BY_MIME[finalMime] ?? '.jpg';
     const mediaId = crypto.randomUUID();
     const objectKey = `${opts.householdId}/item/${opts.itemId}/${mediaId}${ext}`;

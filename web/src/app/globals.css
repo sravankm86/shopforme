@@ -1136,3 +1136,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .orw small.mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .stylist ol.steps{margin:6px 0 0;padding:0 0 0 22px;font-size:14px;line-height:1.4;color:var(--ink)}
 .stylist ol.steps li{padding:3px 0}
+/* Dec 29: press and hold a tile to move it in Shop, Wardrobe and Outfits */
+.stylist [data-ord]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.stylist [data-ord].lift{opacity:.35}
+.stylist [data-ord].drop{box-shadow:0 0 0 2px var(--ink)}
+.stylist .wi[data-ord].drop{box-shadow:none}.stylist .wi[data-ord].drop .pc{box-shadow:0 0 0 2px var(--ink)}
+.stylist .dragc{position:fixed!important;z-index:60;pointer-events:none;margin:0;transform:translate(-50%,-50%) scale(1.04);border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:.96}
+.stylist .dragc .cap,.stylist .dragc .pr,.stylist .dragc .scan{display:none}
