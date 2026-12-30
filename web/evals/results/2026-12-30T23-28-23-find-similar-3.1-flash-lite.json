@@ -1,0 +1,173 @@
+{
+  "run": {
+    "feature": "discovery-similar",
+    "variant": "v3",
+    "model": "gemini-3.1-flash-lite",
+    "label": "find-similar-3.1-flash-lite"
+  },
+  "seconds": 35,
+  "summary": {
+    "runs": 3,
+    "successRate": 100,
+    "picksPerRun": 3,
+    "liveLinkRate": 77.8,
+    "similarRate": 100,
+    "usablePicksPerRun": 2.3,
+    "avgTokenCostUsd": 0.0007540250000000001,
+    "avgMeterCostUsd": 0.014754024999999999,
+    "avgSearchQueries": 0,
+    "avgMs": 5733
+  },
+  "rows": [
+    {
+      "id": "men-linen-shirt",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Everlane",
+          "name": "The Classic Shirt in Linen",
+          "category": "Shirts",
+          "price": 98,
+          "url": "https://www.everlane.com/products/mens-classic-shirt-linen-light-blue",
+          "linkVerdict": "dead",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Todd Snyder",
+          "name": "Linen Spread Collar Dress Shirt",
+          "category": "Shirts",
+          "price": 148,
+          "url": "https://www.toddsnyder.com/products/linen-spread-collar-dress-shirt-light-blue",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Brooks Brothers",
+          "name": "Irish Linen Sport Shirt",
+          "category": "Shirts",
+          "price": 88.8,
+          "url": "https://www.brooksbrothers.com/irish-linen-sport-shirt/MG04128.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 3589,
+      "costUsd": 0.014759,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 186,
+        "cachedTokens": 0,
+        "outputTokens": 475,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "women-mid-calf-boots",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Vince Camuto",
+          "name": "Bertla Knee High Riding Boot",
+          "category": "Shoes",
+          "price": 119,
+          "url": "https://www.vincecamuto.com/products/vc-bertla-black-leather",
+          "linkVerdict": "dead",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "The Frye Company",
+          "name": "Viv Riding Boot",
+          "category": "Shoes",
+          "price": 239.98,
+          "url": "https://www.thefryecompany.com/products/viv-riding-boot-black",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Stuart Weitzman",
+          "name": "Celia Riding Boot",
+          "category": "Shoes",
+          "price": 357.75,
+          "url": "https://www.stuartweitzman.com/products/celia-riding-boot/EC0212299.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 6070,
+      "costUsd": 0.01469775,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 187,
+        "cachedTokens": 120,
+        "outputTokens": 452,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "toddler-cardigan",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Old Navy",
+          "name": "Button-Front Cable-Knit Cardigan Sweater for Toddler Boys",
+          "category": "Sweaters",
+          "price": 29.99,
+          "url": "https://oldnavy.gap.com/browse/product.do?pid=730328",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "H&M",
+          "name": "Cable-Knit Cardigan",
+          "category": "Sweaters",
+          "price": 27.99,
+          "url": "https://www2.hm.com/en_us/productpage.1107624001.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Ralph Lauren",
+          "name": "Cable-Knit Cotton Cardigan",
+          "category": "Sweaters",
+          "price": 85,
+          "url": "https://www.ralphlauren.com/kids-boys-sweaters-cardigans/cable-knit-cotton-cardigan/652516.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 7540,
+      "costUsd": 0.014805325000000001,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 188,
+        "cachedTokens": 103,
+        "outputTokens": 521,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}
