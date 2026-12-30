@@ -17,7 +17,7 @@ export type FeedbackEventType =
   | 'cleared'
   | 'link_checked'
   | 'fix_requested'
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // Dec 30: blind grading is removed; older 'graded' events stay readable.
   | 'graded';
 
 export const TRYON_FIX_TAGS = [

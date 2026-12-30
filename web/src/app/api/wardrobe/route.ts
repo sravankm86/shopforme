@@ -16,16 +16,7 @@ import {
   outfits,
   policies,
   scenarios,
-  // REMOVE WITH TRYON_BLIND_GRADING
-  tryonGradingSets,
 } from '@/db/schema';
-import {
-  isTryonGradingAvailable,
-  toClientOpenGradingSet,
-  type StoredGradingCandidate,
-} from '@/lib/ai/tryon-grading';
-// REMOVE WITH OUTFIT_COMPARE_MODELS
-import { isOutfitCompareKillSwitchOn } from '@/lib/ai/outfit-compare';
 import { requireAppSession, unauthorized } from '@/lib/session';
 import { stylistPrefs } from '@/lib/stylist-prefs';
 import { shortcutState, withoutStamp } from '@/lib/shortcut-key';
@@ -242,37 +233,6 @@ export async function GET(req: NextRequest) {
     uiVersion,
   );
 
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  const tryonGradingAvailable = isTryonGradingAvailable();
-  const aiCompareAvailable = tryonGradingAvailable || isOutfitCompareKillSwitchOn();
-  const userCompareEnabled = Boolean((activeUser as { aiCompareEnabled?: boolean }).aiCompareEnabled);
-  const openGradingSets =
-    tryonGradingAvailable && userCompareEnabled
-      ? await withTenantContext(hhId, uid, (tx) =>
-          tx
-            .select()
-            .from(tryonGradingSets)
-            .where(
-              and(
-                eq(tryonGradingSets.householdId, hhId),
-                eq(tryonGradingSets.userId, uid),
-                eq(tryonGradingSets.status, 'open'),
-              ),
-            )
-            .orderBy(desc(tryonGradingSets.createdAt)),
-        ).then((rows) =>
-          rows.map((s) =>
-            toClientOpenGradingSet({
-              id: s.id,
-              outfitId: s.outfitId,
-              status: s.status,
-              candidates: (s.candidates as StoredGradingCandidate[]) ?? [],
-              createdAt: s.createdAt,
-            }),
-          ),
-        )
-      : [];
-
   // Dec 26: Settings > Inspirations. Until schema/migrations/inspirations.sql is applied the table is missing; show none.
   const inspirationRows = await db.select().from(inspirationsTable)
     .where(and(eq(inspirationsTable.householdId, hhId), eq(inspirationsTable.userId, uid)))
@@ -296,10 +256,6 @@ export async function GET(req: NextRequest) {
     })),
     inspirations: inspirationList,
     activeUserId: uid,
-    // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-    aiCompareAvailable,
-    tryonGradingAvailable,
-    openGradingSets,
     scenarios: userScenarios,
     items: visible.items,
     outfits: visible.outfits,
@@ -326,8 +282,6 @@ export async function GET(req: NextRequest) {
           assets?: {id?: string}[];
           aiFilledFields?: string[];
           needsClarification?: string | null;
-          // REMOVE WITH TRYON_BLIND_GRADING
-          gradingSetId?: string;
           layers?: string[];
           wear?: unknown;
           scenarioId?: string | null;
@@ -359,8 +313,6 @@ export async function GET(req: NextRequest) {
             ...(Array.isArray(p.createdOutfitIds) ? { createdOutfitIds: p.createdOutfitIds.filter(id=>typeof id==='string') } : {}),
             ...(Array.isArray(p.createdItemIds) ? { createdItemIds: p.createdItemIds.filter(id=>typeof id==='string') } : {}),
             ...(Array.isArray(p.assets) ? { createdMediaIds: p.assets.flatMap(a=>typeof a?.id==='string'?[a.id]:[]) } : {}),
-            // REMOVE WITH TRYON_BLIND_GRADING
-            ...(p.gradingSetId ? { gradingSetId: p.gradingSetId } : {}),
             ...(Array.isArray(p.layers) ? { layers: p.layers.filter((l): l is 'Base'|'Warm' => l === 'Base' || l === 'Warm') } : {}),
             ...(p.wear && typeof p.wear === 'object' ? { wear: p.wear } : {}),
             // Dec 26: a Generate that made nothing carries why, the closest outfit, and what it asked for, so the

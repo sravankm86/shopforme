@@ -2,10 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-// REMOVE WITH TRYON_BLIND_GRADING
-import { TryonGradingSummary } from './TryonGradingSummary';
-// REMOVE WITH OUTFIT_COMPARE_MODELS
-import { OutfitCompareSummary } from './OutfitCompareSummary';
 
 interface EvalCaseRow {
   id: string;
@@ -30,17 +26,7 @@ function summarizeJson(value: unknown): string {
   }
 }
 
-export function AdminEvalReview({
-  // REMOVE WITH TRYON_BLIND_GRADING
-  showTryonGrading = false,
-  // REMOVE WITH OUTFIT_COMPARE_MODELS
-  showOutfitCompare = false,
-}: {
-  // REMOVE WITH TRYON_BLIND_GRADING
-  showTryonGrading?: boolean;
-  // REMOVE WITH OUTFIT_COMPARE_MODELS
-  showOutfitCompare?: boolean;
-}) {
+export function AdminEvalReview() {
   const [cases, setCases] = useState<EvalCaseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,10 +92,6 @@ export function AdminEvalReview({
         </div>
       </div>
 
-      {/* REMOVE WITH TRYON_BLIND_GRADING */}
-      {showTryonGrading && <TryonGradingSummary />}
-      {/* REMOVE WITH OUTFIT_COMPARE_MODELS */}
-      {showOutfitCompare && <OutfitCompareSummary />}
 
       {error && (
         <p role="alert" className="rounded-xl border border-[var(--caution)] bg-[var(--caution-soft)] p-3 text-sm text-[var(--caution)]">

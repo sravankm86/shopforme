@@ -16,7 +16,6 @@ import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
 import { captureTryonKept } from '@/lib/ai/eval-capture-db';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { classifyHideLearnable, diffOutfitEdges } from '@/lib/ai/taste';
-import { upsertCompareLookGrade } from '@/lib/ai/outfit-compare-grades-db';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -239,23 +238,6 @@ export async function PATCH(
           })
           .catch(() => undefined);
       }
-      // REMOVE WITH OUTFIT_COMPARE_MODELS: every grade on a blind-compare look becomes an approved eval case.
-      await upsertCompareLookGrade({
-        householdId: session.householdId,
-        userId: existing.userId,
-        output: latestLook,
-        state: {
-          isLocked: updated.isLocked,
-          isRejected: updated.isRejected,
-          notes: updated.notes ?? '',
-          rejectionReasons: updated.rejectionReasons ?? [],
-          rejectReason: updated.rejectReason ?? '',
-          editedNow: isCompositionEdit,
-          editedTo: isCompositionEdit
-            ? { scenarioId: updated.scenarioId, name: updated.name, items: patch.items ?? undefined }
-            : undefined,
-        },
-      });
     } else if (patch.notes !== undefined) {
       await inngest
         .send({

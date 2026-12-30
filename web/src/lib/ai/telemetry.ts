@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import { inAssistantCall } from '@/lib/mcp/context';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
-import { activityLog, aiOutputs, aiRuns, feedbackEvents, jobRolloutConfigs } from '@/db/schema';
+import { activityLog, aiOutputs, aiRuns, feedbackEvents, items, itemScenarios, jobRolloutConfigs, scenarios } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import type { GeminiUsage } from './gemini';
 import type { LinkVerdict } from './links';
@@ -10,6 +10,7 @@ import { buildSliceTags } from './slices';
 import { pickRolloutVariant } from './eval-loop';
 import { CAPTURE_EVENTS } from './eval-capture';
 import { captureFeedbackEvent } from './eval-capture-db';
+import { autoOccasion } from '../auto-occasion';
 
 export interface TelemetryFailureStats {
   recordAiRunFailures: number;
@@ -103,7 +104,7 @@ export type FeedbackEventType =
   | 'cleared'
   | 'link_checked'
   | 'fix_requested'
-  // REMOVE WITH TRYON_BLIND_GRADING
+  // Dec 30: blind grading is removed; older 'graded' events stay readable.
   | 'graded';
 
 export type LinkCheckResult = 'valid' | 'dead' | 'wrong_product' | 'price_mismatch' | 'blocked';
@@ -446,9 +447,10 @@ export async function tryonOutputForMedia(input:{householdId:string;userId:strin
 }
 
 /**
- * Idempotent auto-judge enqueue helper.
- * - Skips if an identical (itemId, inputHash) judgment already exists (unless force = true).
- * - Creates a queued activity_log entry and dispatches `wardrobe/watchlist.judge`.
+ * Dec 30 (his pick, from the simplicity audit): one way to make outfits. A new Shop item gets its 2 outfits from the
+ * same Generate as everything else, with the item on the board, so the same checks apply. It runs for the item's own
+ * occasion (its first tag, else the first active occasion that isn't Home), in the item's weather, without try-ons.
+ * Skips when outfits were already made for the same item details (unless force = true).
  */
 export async function enqueueWatchlistJudge(input: {
   householdId: string;
@@ -466,23 +468,30 @@ export async function enqueueWatchlistJudge(input: {
   try {
     const db = getDb();
     if (!input.force && !input.scenarioId) {
-      const existing = await withTenantContext(input.householdId, input.userId, async (tx) => {
-        const [row] = await tx
-          .select({ id: aiOutputs.id })
-          .from(aiOutputs)
-          .where(
-            and(
-              eq(aiOutputs.householdId, input.householdId),
-              eq(aiOutputs.itemId, input.itemId),
-              eq(aiOutputs.kind, 'judgment'),
-              eq(aiOutputs.inputHash, input.inputHash),
-            ),
-          )
-          .limit(1);
-        return row ?? null;
-      });
+      const [existing] = await db
+        .select({ id: activityLog.id })
+        .from(activityLog)
+        .where(
+          and(
+            eq(activityLog.householdId, input.householdId),
+            eq(activityLog.itemId, input.itemId),
+            inArray(activityLog.jobName, ['judge_watchlist', 'build_outfits']),
+            sql`${activityLog.payload}->>'inputHash' = ${input.inputHash}`,
+          ),
+        )
+        .limit(1);
       if (existing) return { enqueued: false, reason: 'already_generated_same_hash' };
     }
+    const [item] = await db.select({ weatherMode: items.weatherMode }).from(items).where(and(eq(items.id, input.itemId), eq(items.householdId, input.householdId))).limit(1);
+    const tags = await db.select({ scenarioId: itemScenarios.scenarioId }).from(itemScenarios).where(eq(itemScenarios.itemId, input.itemId));
+    const active = await db
+      .select({ id: scenarios.id, slug: scenarios.slug })
+      .from(scenarios)
+      .where(and(eq(scenarios.householdId, input.householdId), eq(scenarios.isActive, true), or(eq(scenarios.userId, input.userId), isNull(scenarios.userId))))
+      .orderBy(asc(scenarios.sortOrder), asc(scenarios.name));
+    const scenarioId = autoOccasion({ wanted: input.scenarioId ?? null, tags: tags.map((t) => t.scenarioId), active });
+    if (!scenarioId) return { enqueued: false, reason: 'no_occasion' };
+    const weather = item?.weatherMode === 'Hot' || item?.weatherMode === 'Cold' ? item.weatherMode : null;
 
     const [run] = await db
       .insert(activityLog)
@@ -492,28 +501,36 @@ export async function enqueueWatchlistJudge(input: {
         kind: 'agent_run',
         status: 'queued',
         title: `Generating outfits: ${input.itemName}`,
-        jobName: 'judge_watchlist',
+        jobName: 'build_outfits',
         triggerSource: input.trigger === 'auto' ? 'auto' : 'pwa',
         itemId: input.itemId,
         payload: {
           trigger: input.trigger,
           inputHash: input.inputHash,
-          scenarioId: input.scenarioId ?? null,
+          scenarioId,
+          anchorItemId: input.itemId,
+          count: 2,
+          autoTryon: false,
+          ...(weather ? { weather } : {}),
           ...(input.batchId ? { batchId: input.batchId } : {}),
         },
       })
       .returning({ id: activityLog.id });
 
     await inngest.send({
-      name: 'wardrobe/watchlist.judge',
+      name: 'wardrobe/outfits.build',
       data: {
         runId: run.id,
         householdId: input.householdId,
         userId: input.userId,
-        itemId: input.itemId,
-        scenarioId: input.scenarioId ?? null,
+        scenarioId,
+        weather,
+        anchorItemId: input.itemId,
+        keepItemIds: [],
+        skipKinds: [],
+        count: 2,
+        note: '',
         trigger: input.trigger,
-        inputHash: input.inputHash,
       },
     });
     return { enqueued: true, runId: run.id };
@@ -522,3 +539,4 @@ export async function enqueueWatchlistJudge(input: {
     return { enqueued: false, reason: err instanceof Error ? err.message : 'dispatch_failed' };
   }
 }
+

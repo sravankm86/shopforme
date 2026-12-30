@@ -1,10 +1,11 @@
+import { boardSlot } from './item-kind.ts';
 /** Dec 23 (his words "Within the item, there is an explore more", built Dec 25): for an item on Watching,
  *  a near duplicate he already owns, his usual size and the sizes he owns from that brand, and the lowest price online. */
 import { z } from 'zod';
 
 export interface ExploreItem { id: string; name: string; shortName?: string | null; brandName?: string | null; color?: string | null; category: string; layer: string; sizeLabel?: string | null; stage: string }
 const STOP = new Set(['with', 'shirt', 'pants', 'jacket', 'shorts', 'tee', 'the', 'and', 'for']);
-const kindOf = (i: Pick<ExploreItem, 'category' | 'layer'>) => i.category === 'Shoes' ? 'shoes' : i.category === 'Accessories' ? 'extra' : i.layer === 'Warm' || i.layer === 'Dress Jacket' || i.category === 'Outerwear' ? 'layer' : i.category === 'Pants' || i.category === 'Shorts' ? 'bottom' : 'top';
+const kindOf = (i: Pick<ExploreItem, 'category' | 'layer'>) => ({ Shoes: 'shoes', Extras: 'extra', Layer: 'layer', Bottom: 'bottom', Top: 'top' } as const)[boardSlot(i.category, i.layer)];
 const words = (i: ExploreItem) => [...new Set(`${i.color ?? ''} ${i.shortName || i.name}`.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !STOP.has(w)))];
 
 /** The owned item of the same kind that shares the most words (colour or name). */

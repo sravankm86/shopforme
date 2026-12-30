@@ -1,12 +1,11 @@
 // Unified try-on candidate provider interface so Gemini, Meta Muse, and future
-// fallbacks (e.g. gemini-3-pro-image, OpenAI GPT Image 2.6) slot in cleanly.
+// fallbacks (e.g. gemini-3-pro-image) slot in cleanly.
 import { costUsd, type GeminiUsage } from './gemini.ts';
 import { readImageDimensions } from './image-dimensions.ts';
 import { generateMetaImageEdit, selectMetaInputImages, type MetaInputImage } from './meta.ts';
-import { OPENAI_MAX_INPUT_IMAGES, generateOpenAiImageEdit } from './openai-image.ts';
 import type { TryonRequestPart } from './prompt-registry.ts';
 
-export type TryonProviderName = 'gemini' | 'meta' | 'openai';
+export type TryonProviderName = 'gemini' | 'meta';
 
 export interface TryonCandidateInput {
   provider: TryonProviderName;
@@ -80,40 +79,6 @@ export async function generateTryonCandidate(
     };
   }
 
-  if (input.provider === 'openai') {
-    // OpenAI edits take at most 16 input images: keep reference photos first, then garments.
-    const { kept, dropped } = selectMetaInputImages(input.images, OPENAI_MAX_INPUT_IMAGES);
-    const posLine = formatTryonPositionLine(kept);
-    const combinedPrompt = [posLine, input.prompt].filter(Boolean).join('\n\n');
-    const res = await generateOpenAiImageEdit({
-      model: input.model,
-      prompt: combinedPrompt,
-      images: kept,
-      quality: input.quality,
-      safetyIdentifier: input.safetyIdentifier,
-      apiKey: input.apiKey,
-      fetchImpl: input.fetchImpl,
-    });
-    const dims = readImageDimensions(res.imageBuffer);
-    return {
-      imageBuffer: res.imageBuffer,
-      mimeType: res.mimeType,
-      width: dims?.width ?? null,
-      height: dims?.height ?? null,
-      usage: {
-        inputTokens: res.usage.inputTokens,
-        cachedTokens: 0,
-        outputTokens: res.usage.outputTokens,
-        thoughtTokens: 0,
-        toolTokens: 0,
-        searchQueries: 0,
-      },
-      costUsd: res.costUsd,
-      latencyMs: res.latencyMs,
-      droppedImages: dropped.map((img) => img.label),
-    };
-  }
-
   const apiKey = (
     input.apiKey ??
     process.env.GOOGLE_GENERATIVE_AI_API_KEY ??
@@ -183,4 +148,25 @@ export async function generateTryonCandidate(
     latencyMs,
     droppedImages: [],
   };
+}
+
+/** A provider's error as one short line, with any key hidden. */
+export function summarizeProviderError(error: string | null | undefined): string {
+  if (!error) return 'No reason was recorded.';
+  let text = error;
+  // Pull the message out of a JSON error body when there is one.
+  const jsonStart = text.indexOf('{');
+  if (jsonStart >= 0) {
+    try {
+      const parsed = JSON.parse(text.slice(jsonStart)) as { error?: { message?: string; code?: string; type?: string } };
+      const e = parsed.error;
+      if (e?.message) {
+        text = `${text.slice(0, jsonStart).trim()} ${e.message}${e.code ? ` (${e.code})` : e.type ? ` (${e.type})` : ''}`.trim();
+      }
+    } catch {
+      // keep the raw text
+    }
+  }
+  text = text.replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, '[key]').replace(/Bearer\s+\S+/gi, 'Bearer [key]');
+  return text.length > 300 ? `${text.slice(0, 297)}...` : text;
 }

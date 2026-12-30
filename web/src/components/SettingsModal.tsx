@@ -30,9 +30,6 @@ export function SettingsModal({
   onRefresh,
   onSignOut,
   onOpenTasks,
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareAvailable = false,
-  tryonGradingAvailable = false,
 }: {
   inspirations?: InspirationRecord[];
   authEmail: string;
@@ -44,18 +41,11 @@ export function SettingsModal({
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
   onOpenTasks?: () => void;
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareAvailable?: boolean;
-  tryonGradingAvailable?: boolean;
 }) {
   
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
   const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  const [aiCompareEnabled, setAiCompareEnabled] = useState(
-    Boolean(activeMember.aiCompareEnabled ?? activeMember.tryonGradingEnabled),
-  );
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
@@ -144,19 +134,24 @@ export function SettingsModal({
     }
   }
 
-  const [editSc,setEditSc]=useState<{id:string|null;name:string;weatherBand:ScenarioWeatherBand;targetOutfits:number;repeatCap:number;brief:string}|null>(null);
+  // Dec 30 (simplicity audit, his "make all the above changes"): one row per occasion. An occasion stored as one row per
+  // weather is edited, removed and restored as one; weather stays on items and on each Generate.
+  const [editSc,setEditSc]=useState<{id:string|null;ids:string[];label:string;brief0?:string;name:string;weatherBand:ScenarioWeatherBand;targetOutfits:number;repeatCap:number;brief:string}|null>(null);
   const [scError,setScError]=useState<string|null>(null);
   // One full page for adding and editing an occasion.
   async function saveScenario() {
     if(!editSc)return;
     if(!editSc.name.trim()){setScError('Enter an occasion name.');return;}
-    if(!Number.isInteger(editSc.targetOutfits)||editSc.targetOutfits<1||editSc.targetOutfits>200||!Number.isInteger(editSc.repeatCap)||editSc.repeatCap<1||editSc.repeatCap>50){setScError('Outfits to keep ready must be 1 to 200, and times an item can repeat 1 to 50.');return;}
+    if(!Number.isInteger(editSc.repeatCap)||editSc.repeatCap<1||editSc.repeatCap>50){setScError('Times an item can repeat must be 1 to 50.');return;}
     setBusy(true);setScError(null);
     try{
-      const body={name:editSc.name.trim(),weatherBand:editSc.weatherBand,targetOutfits:editSc.targetOutfits,repeatCap:editSc.repeatCap,brief:editSc.brief.trim()};
-      const res=editSc.id?await fetch(`/api/scenarios/${editSc.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):await fetch('/api/scenarios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:activeMember.id,...body})});
-      const json=(await res.json().catch(()=>({}))) as {error?:string};
-      if(!res.ok)throw new Error(json.error||'Could not save the occasion.');
+      const renamed=editSc.name.trim()!==editSc.label;
+      const body={...(renamed||!editSc.id?{name:editSc.name.trim()}:{}),repeatCap:editSc.repeatCap,...(!editSc.id||editSc.brief.trim()!==(editSc.brief0??'').trim()?{brief:editSc.brief.trim()}:{})};
+      for(const id of editSc.id?editSc.ids:[null]){
+        const res=id?await fetch(`/api/scenarios/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):await fetch('/api/scenarios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:activeMember.id,...body,weatherBand:'Both',targetOutfits:editSc.targetOutfits})});
+        const json=(await res.json().catch(()=>({}))) as {error?:string};
+        if(!res.ok)throw new Error(json.error||'Could not save the occasion.');
+      }
       const added=!editSc.id;setEditSc(null);await onRefresh();setMsg(added?'Occasion added':'Occasion saved');
     }catch(err){setScError(err instanceof Error?err.message:'Could not save the occasion.')}finally{setBusy(false)}
   }
@@ -200,16 +195,18 @@ export function SettingsModal({
     void saveMemberSettings({ repeatCapOverall, repeatExemptCats: exemptCats, tryonMode, homeLocation, defaultCurrency }, 'Saved');
   }
 
-  async function toggleScenarioActive(sc: ScenarioRecord) {
+  async function toggleScenarioActive(ids: string[], active: boolean) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/scenarios/${sc.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !sc.isActive }),
-      });
-      if (!res.ok) throw new Error('Could not update scenario');
+      for (const id of ids) {
+        const res = await fetch(`/api/scenarios/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isActive: !active }),
+        });
+        if (!res.ok) throw new Error('Could not update the occasion');
+      }
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
@@ -311,8 +308,6 @@ export function SettingsModal({
             <label className="fld"><small>Currency</small><input maxLength={3} value={defaultCurrency} onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())} placeholder="USD" autoComplete="off" /></label>
             <label className="fld"><small>Overall repeat cap</small><input type="number" inputMode="numeric" min={1} max={30} value={repeatCapOverall} onChange={(e) => setRepeatCapOverall(Number(e.target.value))} /></label>
             <div className="tcard"><label className="th"><Icon name="spark" size={18} /><span>Try on new looks<small>{tryonMode === 'ai' ? 'On: try-ons refresh after edits' : 'Off'}</small></span><input type="checkbox" role="switch" className="sw2" checked={tryonMode === 'ai'} onChange={(e) => setTryonMode(e.target.checked ? 'ai' : 'off')} aria-label="Try on new looks" /></label></div>
-            {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
-            {(aiCompareAvailable || tryonGradingAvailable) && <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="looks" size={18} /><span>Compare models<small>Try on makes 4 images to grade. Generate makes twice the looks.</small></span><input type="checkbox" role="switch" className="sw2" checked={aiCompareEnabled} disabled={busy} onChange={(e) => { const next = e.target.checked; setAiCompareEnabled(next); void saveMemberSettings({ aiCompareEnabled: next }, next ? 'Model comparison on' : 'Model comparison off'); }} aria-label="Compare models" /></label></div>}
             <p className="secs" style={{ margin: '14px 2px 0' }}>{`Muse or another assistant: add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp and sign in with the Google account you use here. It can edit, hide and keep, never delete, using its own AI.`}</p>
             <div className="lbl">Can repeat without limit</div>
             <div className="wrap">{GARMENT_CATEGORIES.map((cat) => { const on = exemptCats.includes(cat); return <Chip key={cat} on={on} onClick={() => setExemptCats((prev) => on ? prev.filter((c) => c !== cat) : [...prev, cat])}>{cat}</Chip>; })}</div>
@@ -345,17 +340,17 @@ export function SettingsModal({
 
           {/* OCCASIONS: rows with Edit and Remove; Add and Edit open one full page */}
           {page === 'occ' && <div>
-            {scenarios.map((sc) => <div key={sc.id} className="orw">
+            {[...groupOccasions(scenarios).map((g) => ({ ids: g.variants.map((v) => v.id), label: g.label, sc: g.variants[0], active: true })), ...scenarios.filter((sc) => !sc.isActive).map((sc) => ({ ids: [sc.id], label: occasionLabel(sc), sc, active: false }))].map((row) => <div key={row.ids.join()} className="orw">
               <div>
-                <b>{scenarioGlyph(sc)} {occasionLabel(sc)}</b>
-                <small>{sc.weatherBand === 'Both' ? 'Hot and cold' : sc.weatherBand === 'Hot' ? 'Hot only' : 'Cold only'}{scenarios.filter((other) => other.userId === sc.userId && other.weatherBand === sc.weatherBand && occasionLabel(other) === occasionLabel(sc)).length > 1 ? ' · ' + occasionContext(sc) : ''} · {sc.targetOutfits} ready · repeat {sc.repeatCap}{!sc.isActive ? ' · removed' : ''}</small>
+                <b>{scenarioGlyph(row.sc)} {row.label}</b>
+                <small>{[`Repeat ${row.sc.repeatCap}`, row.sc.brief?.trim(), row.active ? '' : 'removed'].filter(Boolean).join(' \u00b7 ')}</small>
               </div>
               <span className="ras">
-                <button type="button" className="ra" disabled={busy} aria-label={'Edit ' + occasionLabel(sc)} onClick={() => setEditSc({ id: sc.id, name: sc.name, weatherBand: sc.weatherBand, targetOutfits: sc.targetOutfits, repeatCap: sc.repeatCap, brief: sc.brief ?? '' })}><Icon name="pen" size={17} /><small>Edit</small></button>
-                <button type="button" className="ra" disabled={busy} aria-label={(sc.isActive ? 'Remove ' : 'Restore ') + occasionLabel(sc)} onClick={() => toggleScenarioActive(sc)}><Icon name={sc.isActive ? 'x' : 'back'} size={17} /><small>{sc.isActive ? 'Remove' : 'Restore'}</small></button>
+                {row.active && <button type="button" className="ra" disabled={busy} aria-label={'Edit ' + row.label} onClick={() => setEditSc({ id: row.sc.id, ids: row.ids, label: row.label, name: row.label, weatherBand: row.sc.weatherBand, targetOutfits: row.sc.targetOutfits, repeatCap: row.sc.repeatCap, brief: row.sc.brief ?? '', brief0: row.sc.brief ?? '' })}><Icon name="pen" size={17} /><small>Edit</small></button>}
+                <button type="button" className="ra" disabled={busy} aria-label={(row.active ? 'Remove ' : 'Restore ') + row.label} onClick={() => void toggleScenarioActive(row.ids, row.active)}><Icon name={row.active ? 'x' : 'back'} size={17} /><small>{row.active ? 'Remove' : 'Restore'}</small></button>
               </span>
             </div>)}
-            <AddRow label="Add occasion" onClick={() => setEditSc({ id: null, name: '', weatherBand: 'Both', targetOutfits: 15, repeatCap: 3, brief: '' })} />
+            <AddRow label="Add occasion" onClick={() => setEditSc({ id: null, ids: [], label: '', name: '', weatherBand: 'Both', targetOutfits: 15, repeatCap: 3, brief: '' })} />
           </div>}
 
           {/* SIZES, BRANDS AND BUDGETS: rows that show their values, Edit and Remove, an Add row per group */}
@@ -395,10 +390,6 @@ export function SettingsModal({
     </Overlay>
     {editSc && <Overlay full title={editSc.id ? 'Edit occasion' : 'Add occasion'} onClose={() => { setEditSc(null); setScError(null); }} save={() => void saveScenario()} saveLabel={editSc.id ? 'Save' : 'Add'} disabled={busy || !editSc.name.trim()}>
       <label className="fld"><small>Name</small><input value={editSc.name} autoFocus={!editSc.id} placeholder="Italy summer trip" autoComplete="off" onChange={(e) => setEditSc({ ...editSc, name: e.target.value })} /></label>
-      <div className="lbl">Weather</div>
-      <div className="wrap">{(['Hot', 'Cold', 'Both'] as ScenarioWeatherBand[]).map((w) => <Chip key={w} on={editSc.weatherBand === w} onClick={() => setEditSc({ ...editSc, weatherBand: w })}>{w === 'Both' ? 'Hot and cold' : w}</Chip>)}</div>
-      <div style={{ height: 14 }} />
-      <label className="fld"><small>Outfits to keep ready</small><input type="number" inputMode="numeric" value={editSc.targetOutfits} onChange={(e) => setEditSc({ ...editSc, targetOutfits: Number(e.target.value) })} /></label>
       <label className="fld"><small>Times an item can repeat</small><input type="number" inputMode="numeric" value={editSc.repeatCap} onChange={(e) => setEditSc({ ...editSc, repeatCap: Number(e.target.value) })} /></label>
       <label className="fld"><small>What it&apos;s for</small><input value={editSc.brief} placeholder="Dress code, or who it's with" autoComplete="off" onChange={(e) => setEditSc({ ...editSc, brief: e.target.value })} /></label>
       <FieldMessage>{scError}</FieldMessage>

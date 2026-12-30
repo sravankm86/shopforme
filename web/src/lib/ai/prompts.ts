@@ -381,16 +381,8 @@ export function discoveryPromptsV1(input: DiscoveryInput) {
 // copies UUIDs (fewer tokens, no ID typos).
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function pieceKind(category: string, layer: string): 'top' | 'bottom' | 'set' | 'onepiece' | 'shoes' | 'warm' | 'jacket' | 'accessory' {
-  if (layer === 'Shoes' || category === 'Shoes') return 'shoes';
-  if (layer === 'Warm') return 'warm';
-  if (layer === 'Dress Jacket') return 'jacket';
-  if (category === 'Pants' || category === 'Shorts') return 'bottom';
-  if (category === 'Sets') return 'set';
-  if (category === 'One-pieces') return 'onepiece';
-  if (category === 'Accessories') return 'accessory';
-  return 'top';
-}
+import { pieceKind } from '../item-kind.ts';
+export { pieceKind };
 
 export const STYLE_RULES_V2 = `You are a family wardrobe stylist. Build complete, practical, good-looking outfits from the listed pieces only.
 Outfit formula (every look):

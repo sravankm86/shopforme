@@ -63,8 +63,7 @@ export const users = pgTable('users', {
   repeatCapOverall: integer('repeat_cap_overall').default(5).notNull(),
   repeatExemptCats: garmentCategoryEnum('repeat_exempt_cats').array().default(['Shoes']).notNull(),
   tryonMode: text('tryon_mode').default('off').notNull(),
-  // REMOVE WITH TRYON_BLIND_GRADING
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
+  // Dec 30: Compare models and blind grading are removed; this column and tryon_grading_sets stay until he OKs dropping them.
   aiCompareEnabled: boolean('ai_compare_enabled').default(false).notNull(),
   homeLocation: text('home_location').default('').notNull(),
   sizes: jsonb('sizes').default([]).notNull(),
@@ -384,7 +383,7 @@ export const jobRolloutConfigs = pgTable('job_rollout_configs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex('uq_job_rollout_configs_household_job').on(t.householdId, t.job)]);
 
-// REMOVE WITH TRYON_BLIND_GRADING
+// Dec 30: blind grading is removed; past grades stay in this table.
 export const tryonGradingSets = pgTable('tryon_grading_sets', {
   id: uuid('id').defaultRandom().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),

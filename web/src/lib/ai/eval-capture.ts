@@ -90,7 +90,7 @@ export function hideHasReason(ev: Pick<FeedbackForCapture, 'reasons' | 'newValue
 export function evalCaseFromFeedback(ev: FeedbackForCapture): CapturedCase | null {
   const sliceTags = slicesOf(ev);
   const av = ev.aiValue && typeof ev.aiValue === 'object' ? (ev.aiValue as Record<string, unknown>) : {};
-  // REMOVE WITH OUTFIT_COMPARE_MODELS: blind-compare looks are saved as approved cases at grade time.
+  // Dec 30: Compare models is removed; older blind-compare looks still make no eval case here.
   const compareSlot = typeof av.modelSlot === 'string' ? av.modelSlot : undefined;
   if (ev.job === 'build_outfits' && compareSlot) return null;
   const base =

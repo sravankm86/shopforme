@@ -20,10 +20,6 @@ const PatchUserSchema = z.object({
   repeatCapOverall: z.number().int().min(1).max(30).optional(),
   repeatExemptCats: z.array(z.enum(GARMENT_CATEGORIES)).optional(),
   tryonMode: z.enum(['off', 'ai', 'on_demand']).optional(),
-  // REMOVE WITH TRYON_BLIND_GRADING
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareEnabled: z.boolean().optional(),
-  tryonGradingEnabled: z.boolean().optional(),
   homeLocation: z.string().max(120).optional(),
   // Dec 27: the Google email that may connect Muse to this profile (read only). Empty removes the link.
   museEmail: z.union([z.string().trim().email('Enter an email address, like name@gmail.com.').max(200), z.literal('')]).optional(),
@@ -61,10 +57,6 @@ export async function PATCH(
   if (patch.repeatCapOverall !== undefined) nextUpdate.repeatCapOverall = patch.repeatCapOverall;
   if (patch.repeatExemptCats !== undefined) nextUpdate.repeatExemptCats = patch.repeatExemptCats;
   if (patch.tryonMode !== undefined) nextUpdate.tryonMode = patch.tryonMode === 'on_demand' ? 'ai' : patch.tryonMode;
-  // REMOVE WITH TRYON_BLIND_GRADING
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  if (patch.aiCompareEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.aiCompareEnabled;
-  else if (patch.tryonGradingEnabled !== undefined) nextUpdate.aiCompareEnabled = patch.tryonGradingEnabled;
   if (patch.homeLocation !== undefined) nextUpdate.homeLocation = patch.homeLocation.trim();
   if (patch.museEmail !== undefined) {
     const email = patch.museEmail.trim().toLowerCase();

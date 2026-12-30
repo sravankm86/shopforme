@@ -71,9 +71,6 @@ export interface MemberRecord {
   repeatCapOverall: number;
   repeatExemptCats: GarmentCategory[];
   tryonMode: string;
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareEnabled?: boolean;
-  tryonGradingEnabled?: boolean;
   homeLocation: string;
   /** Dec 27: the Google email that may connect Muse to this profile (users.external_auth_id). */
   externalAuthId?: string | null;
@@ -208,22 +205,6 @@ export interface InsightRecord {
 
 export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; needsClarification?: unknown }
 
-// REMOVE WITH TRYON_BLIND_GRADING
-export interface ClientGradingCandidate {
-  label: 'A' | 'B' | 'C' | 'D';
-  layer?: 'Base' | 'Warm';
-  imageUrl: string | null;
-  failed: boolean;
-}
-
-// REMOVE WITH TRYON_BLIND_GRADING
-export interface ClientGradingSet {
-  id: string;
-  outfitId: string;
-  status: 'open';
-  createdAt: string;
-  candidates: ClientGradingCandidate[];
-}
 
 export interface ActivityRecord {
   aiFilledFields?: string[];
@@ -244,9 +225,6 @@ export interface ActivityRecord {
     createdOutfitIds?: string[];
     createdItemIds?: string[];
     createdMediaIds?: string[];
-    // REMOVE WITH TRYON_BLIND_GRADING
-    gradingSetId?: string;
-    tryonMode?: 'classic' | 'grading';
     layers?: ('Base' | 'Warm')[];
     wear?: import('../lib/wear').WearChoice;
     keepItemIds?: string[];
@@ -297,8 +275,4 @@ export interface WardrobePayload {
   agentRuns: ActivityRecord[];
   seenPickIds?: string[];
   inspirations?: InspirationRecord[];
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareAvailable?: boolean;
-  tryonGradingAvailable?: boolean;
-  openGradingSets?: ClientGradingSet[];
 }

@@ -22,10 +22,8 @@ test('all-weather polo can generate cold Dressy outfits even when tagged for a d
 });
 test('classic and grading modes reserve one slot per image, including warm variants',()=>{
  const look={items:[{role:'base'},{role:'warm'}]} as OutfitRecord;
- assert.deepEqual(tryonSlots(look,false).map(s=>s.layer),['Warm','Base']);
- assert.deepEqual(tryonSlots(look,true).map(s=>s.layer),['Warm','Warm','Base','Base']);
- assert.equal(tryonSlots({items:[{role:'base'}]} as OutfitRecord,false).length,1);
- assert.equal(tryonSlots({items:[{role:'base'}]} as OutfitRecord,true).length,2);
+ assert.deepEqual(tryonSlots(look).map(s=>s.layer),['Warm','Base']);
+ assert.equal(tryonSlots({items:[{role:'base'}]} as OutfitRecord).length,1);
 });
 test('batch remains pending until all child runs finish, combines their results',()=>{
  const a={id:'a',status:'succeeded',payload:{createdOutfitIds:['one']}} as ActivityRecord;

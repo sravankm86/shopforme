@@ -250,7 +250,7 @@ test('build_outfits prompt: enforces anchor, count, weather override, note, and 
 });
 
 test('watchlist: schemas have no verdict/valueSummary/fillsGap, prompt uses scenarioId and no gaps, title renamed', () => {
-  assert.equal(TITLE_BY_JOB.judge_watchlist, 'Generating outfits');
+  assert.ok(!('judge_watchlist' in TITLE_BY_JOB)); // Dec 30: Shop items get their outfits from Generate.
   assert.ok(!('recommendation' in WatchlistJudgmentSchema.shape));
   assert.ok(!('valueSummary' in WatchlistJudgmentSchema.shape));
   assert.ok(!('recommendation' in WatchlistJudgmentSchemaV2.shape));
@@ -333,7 +333,7 @@ test('prompt versions are bumped for outfits, watchlist, and discovery', () => {
 
 test('auto try-on selection and batch ID survive a generation retry',()=>{
  const batchId='00000000-0000-4000-8000-000000000123';
- for(const job of ['build_outfits','judge_watchlist'] as const){
+ for(const job of ['build_outfits'] as const){
    const parsed=TriggerSchema.parse({userId:USER_ID,job,autoTryon:true,batchId});
    const payload=buildTriggerPayload(parsed);
    assert.equal(payload.autoTryon,true);
@@ -368,4 +368,14 @@ test('explicit anchor occasion override is shared by prompt and gate and preserv
   const wrongPants = scoped.map(i => i.id === ITEM_2 ? {...i, scenarioIds: [SCENARIO_2]} : i);
   assert.equal(preflightCandidates(wrongPants, [], [candidate], caps).accepted.length, 0);
   assert.equal(withExplicitAnchorOccasion(items, undefined, SCENARIO_ID), items);
+});
+
+test('Dec 30: a new Shop item gets its outfits from Generate, for its own occasion', async () => {
+  const { autoOccasion } = await import('./auto-occasion.ts');
+  const active = [{ id: 'home', slug: 'home' }, { id: 'out', slug: 'outings' }, { id: 'ev', slug: 'events' }];
+  assert.equal(autoOccasion({ wanted: null, tags: ['ev'], active }), 'ev');
+  assert.equal(autoOccasion({ wanted: null, tags: [], active }), 'out');
+  assert.equal(autoOccasion({ wanted: 'home', tags: ['ev'], active }), 'home');
+  assert.equal(autoOccasion({ wanted: null, tags: ['gone'], active }), null);
+  assert.equal(autoOccasion({ wanted: null, tags: [], active: [] }), null);
 });

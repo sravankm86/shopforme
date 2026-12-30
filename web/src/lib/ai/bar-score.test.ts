@@ -11,7 +11,7 @@ test('weak outfits are retired, but never all of them', () => {
 });
 
 test('scores keep only outfits from this run and trim the gap', () => {
-  const s = toBarScores({ scores: [{ id: 'a', score: 4, gap: ' Swap the sneakers  for loafers ' }, { id: 'x', score: 1, gap: 'n' }, { id: 'b', score: 5, gap: 'none' }] }, ['a', 'b']);
+  const s = toBarScores({ scores: [{ id: 'a', comparable: true, score: 4, gap: ' Swap the sneakers  for loafers ' }, { id: 'x', comparable: true, score: 1, gap: 'n' }, { id: 'b', comparable: true, score: 5, gap: 'none' }] }, ['a', 'b']);
   assert.deepEqual(s, { a: { s: 4, g: 'Swap the sneakers for loafers' }, b: { s: 5, g: '' } });
 });
 
@@ -34,4 +34,14 @@ test('How close reads the newest score and the most common gaps', () => {
   assert.equal(hc.count, 3);
   assert.equal(barLine('Casual', { s: 4, g: 'Add loafers.' }), 'Close to your Casual looks: 4 of 5. Add loafers.');
   assert.equal(howClose([{ id: 'z' }], m), null);
+});
+
+test('Dec 30: an outfit no look on the bar is like gets no score and is never retired', () => {
+  const s = toBarScores({ scores: [{ id: 'a', comparable: false, score: 1, gap: 'Different style' }, { id: 'b', comparable: true, score: 2, gap: 'Darker jeans' }, { id: 'c', comparable: true, score: 4, gap: 'Loafers' }] }, ['a', 'b', 'c']);
+  assert.equal(s.a, undefined);
+  assert.deepEqual(weakOutfits(s, ['a', 'b', 'c']), ['b']);
+  // Only outfits with nothing to compare against: none is retired.
+  assert.deepEqual(weakOutfits(toBarScores({ scores: [{ id: 'a', comparable: false, score: 1, gap: '' }] }, ['a']), ['a']), []);
+  const { prompt } = barScorePrompt([{ id: 'a', occasion: 'Outings', items: ['Tee'] }], [{ occasion: 'Outings', loved: ['Dressy blazer look'], kept: [] }], 0);
+  assert.match(prompt, /a different style is not a low score/);
 });

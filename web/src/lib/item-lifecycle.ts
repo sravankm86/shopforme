@@ -1,5 +1,6 @@
 /** Statuses that take an item out of use. Retiring for any of them retires every outfit with the item. */
-export const RETIRE_STATUSES = ['Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'] as const;
+import { REMOVED_STATUSES } from './item-state.ts';
+export const RETIRE_STATUSES = REMOVED_STATUSES;
 
 export function isRetireStatus(status: string | null | undefined): boolean {
   return !!status && (RETIRE_STATUSES as readonly string[]).includes(status);
