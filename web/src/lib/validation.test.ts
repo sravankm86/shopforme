@@ -150,3 +150,18 @@ test('Dec 30: a board item joins only the occasions it is tagged for; the same o
   assert.deepEqual(r.items.find((i) => i.id === 'coldOut')!.scenarioIds, ['out-cold', 'out-hot']);
   assert.deepEqual(r.items.find((i) => i.id === 'sweater')!.scenarioIds, ['office', 'casual']);
 });
+
+test('Dec 30: one state per item and outfit', async () => {
+  const { itemState, outfitState } = await import('./item-state.ts');
+  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: null }), 'new');
+  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: 'Liked' }), 'kept');
+  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: 'Passed' }), 'removed');
+  assert.equal(itemState({ stage: 'watchlist', status: 'Unconfirmed', decision: null }), 'found');
+  assert.equal(itemState({ stage: 'owned', status: 'Kept' }), 'owned');
+  assert.equal(itemState({ stage: 'ordered', status: 'Unconfirmed' }), 'owned');
+  assert.equal(itemState({ stage: 'archived', status: 'Outgrown' }), 'removed');
+  assert.equal(itemState({ stage: 'owned', status: 'Kept', isRejected: true }), 'removed');
+  assert.equal(outfitState({ isLocked: true }), 'kept');
+  assert.equal(outfitState({ isLocked: true, isRetired: true }), 'hidden');
+  assert.equal(outfitState({}), 'new');
+});

@@ -1,4 +1,5 @@
 import { isAccessoryKind, pieceKind } from './item-kind.ts';
+import { itemState } from './item-state.ts';
 // Deterministic ($0) wardrobe guardrails ported from validation/ops.py & repeat_caps.py.
 // Executed in code inside Inngest workflows before any AI output touches Neon Postgres.
 
@@ -204,7 +205,8 @@ export function boardFit(
 }
 
 export function isItemEligible(item: GuardItem): boolean {
-  if (item.isRejected || item.stage === 'archived') return false;
+  // Dec 30: the one item state decides first; a removed or hidden item is never used.
+  if (itemState(item) === 'removed') return false;
   if (item.stage === 'watchlist') return true;
   if (item.stage === 'ordered') return item.status === 'Unconfirmed' || item.status === 'Kept';
   return item.status === '' || item.status === 'Kept';
