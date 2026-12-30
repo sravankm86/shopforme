@@ -23,9 +23,9 @@ export function generationPlan(scenarios:ScenarioRecord[],occasionIds:string[],w
  for(let n=0;n<count;n++)targets[n%targets.length].count++;
  return targets.filter(t=>t.count>0);
 }
-export function tryonSlots(outfit:OutfitRecord,grading:boolean){
+export function tryonSlots(outfit:OutfitRecord){
  const layers=outfit.items.some(e=>e.role==='warm')?['Warm','Base'] as const:['Base'] as const;
- return layers.flatMap(layer=>Array.from({length:grading?2:1},(_,index)=>({layer,index})));
+ return layers.map((layer,index)=>({layer,index}));
 }
 
 /** A UI batch holds one waiting screen until every underlying scoped run settles. */

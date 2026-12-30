@@ -30,9 +30,6 @@ export function SettingsModal({
   onRefresh,
   onSignOut,
   onOpenTasks,
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareAvailable = false,
-  tryonGradingAvailable = false,
 }: {
   inspirations?: InspirationRecord[];
   authEmail: string;
@@ -44,18 +41,11 @@ export function SettingsModal({
   onRefresh: () => Promise<void>;
   onSignOut: () => void;
   onOpenTasks?: () => void;
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  aiCompareAvailable?: boolean;
-  tryonGradingAvailable?: boolean;
 }) {
   
   const [repeatCapOverall, setRepeatCapOverall] = useState(activeMember.repeatCapOverall);
   const [exemptCats, setExemptCats] = useState<GarmentCategory[]>(activeMember.repeatExemptCats);
   const [tryonMode, setTryonMode] = useState<string>(normalizeTryonMode(activeMember.tryonMode));
-  // REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS
-  const [aiCompareEnabled, setAiCompareEnabled] = useState(
-    Boolean(activeMember.aiCompareEnabled ?? activeMember.tryonGradingEnabled),
-  );
   const [homeLocation, setHomeLocation] = useState(activeMember.homeLocation || '');
   const [defaultCurrency, setDefaultCurrency] = useState(activeMember.defaultCurrency || 'USD');
 
@@ -311,8 +301,6 @@ export function SettingsModal({
             <label className="fld"><small>Currency</small><input maxLength={3} value={defaultCurrency} onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())} placeholder="USD" autoComplete="off" /></label>
             <label className="fld"><small>Overall repeat cap</small><input type="number" inputMode="numeric" min={1} max={30} value={repeatCapOverall} onChange={(e) => setRepeatCapOverall(Number(e.target.value))} /></label>
             <div className="tcard"><label className="th"><Icon name="spark" size={18} /><span>Try on new looks<small>{tryonMode === 'ai' ? 'On: try-ons refresh after edits' : 'Off'}</small></span><input type="checkbox" role="switch" className="sw2" checked={tryonMode === 'ai'} onChange={(e) => setTryonMode(e.target.checked ? 'ai' : 'off')} aria-label="Try on new looks" /></label></div>
-            {/* REMOVE WITH TRYON_BLIND_GRADING / OUTFIT_COMPARE_MODELS */}
-            {(aiCompareAvailable || tryonGradingAvailable) && <div className="tcard" style={{ marginTop: 6 }}><label className="th"><Icon name="looks" size={18} /><span>Compare models<small>Try on makes 4 images to grade. Generate makes twice the looks.</small></span><input type="checkbox" role="switch" className="sw2" checked={aiCompareEnabled} disabled={busy} onChange={(e) => { const next = e.target.checked; setAiCompareEnabled(next); void saveMemberSettings({ aiCompareEnabled: next }, next ? 'Model comparison on' : 'Model comparison off'); }} aria-label="Compare models" /></label></div>}
             <p className="secs" style={{ margin: '14px 2px 0' }}>{`Muse or another assistant: add a custom connector with ${typeof window !== 'undefined' ? window.location.origin : ''}/api/mcp and sign in with the Google account you use here. It can edit, hide and keep, never delete, using its own AI.`}</p>
             <div className="lbl">Can repeat without limit</div>
             <div className="wrap">{GARMENT_CATEGORIES.map((cat) => { const on = exemptCats.includes(cat); return <Chip key={cat} on={on} onClick={() => setExemptCats((prev) => on ? prev.filter((c) => c !== cat) : [...prev, cat])}>{cat}</Chip>; })}</div>

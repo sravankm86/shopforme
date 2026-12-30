@@ -229,7 +229,7 @@ export const evalHarvestJob = inngest.createFunction(
               patternType: aiOutputs.patternType,
               recommendation: aiOutputs.recommendation,
               runInputSnapshot: aiRuns.inputSnapshot,
-              // REMOVE WITH OUTFIT_COMPARE_MODELS
+              // Older Compare models runs are recognised by their model.
               runModel: aiRuns.model,
             })
             .from(feedbackEvents)
