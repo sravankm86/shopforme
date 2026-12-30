@@ -10,6 +10,7 @@ import { avoidedPick, brandRules, brandsFor } from '@/lib/brand-rules';
 import { noteOwnedBrands } from '@/lib/owned-brands';
 import { evalLoopFunctions } from './eval-loop-jobs';
 import { cleanItemPhotoJob } from './clean-photo-job';
+import { priceWatchJob } from './price-watch-job';
 import { getDb, withTenantContext } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import {
@@ -3419,6 +3420,7 @@ export const functions = [
   rebuildTasteJob,
   rebuildTasteNightlyJob,
   cleanItemPhotoJob,
+  priceWatchJob,
   ...evalLoopFunctions,
 ];
 

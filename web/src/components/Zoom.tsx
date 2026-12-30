@@ -3,10 +3,14 @@
  *  pinch to zoom, drag to look around, swipe sideways for the next photo, swipe down or X to close. */
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {Icon} from './StylistIcons';
+import {photoBlob,shareBlob} from './share-photo';
 
-export type ZoomPhoto={key:string;content:ReactNode};
+/** src: the photo's full-size address, for Share (Dec 30). */
+export type ZoomPhoto={key:string;content:ReactNode;src?:string};
 
-export function ZoomView({photos,start,onClose}:{photos:ZoomPhoto[];start:number;onClose:()=>void}){
+export function ZoomView({photos,start,onClose,name='photo'}:{photos:ZoomPhoto[];start:number;onClose:()=>void;name?:string}){
+ const [sharing,setSharing]=useState(false),[shareMsg,setShareMsg]=useState('');
+ const share=async(src:string)=>{setSharing(true);setShareMsg('');const r=await shareBlob(await photoBlob(src),name);setSharing(false);if(r==='failed')setShareMsg("Couldn't share this photo. Try again.");else if(r==='saved')setShareMsg('Photo saved')};
  const [i,setI]=useState(Math.max(0,Math.min(start,photos.length-1)));
  const box=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null),root=useRef<HTMLElement>(null);
  const st=useRef({s:1,x:0,y:0});
@@ -39,7 +43,7 @@ export function ZoomView({photos,start,onClose}:{photos:ZoomPhoto[];start:number
  },[photos.length]);
  const p=photos[i];
  return <section className="zv" ref={root} role="dialog" aria-modal="true" aria-label="Photo" tabIndex={-1}>
-  <div className="ztop"><button className="ib" onClick={onClose} aria-label="Close"><Icon name="x"/></button><span className="zc" aria-live="polite">{photos.length>1?`${i+1} / ${photos.length}`:''}</span></div>
+  <div className="ztop"><button className="ib" onClick={onClose} aria-label="Close"><Icon name="x"/></button><span className="zc" aria-live="polite">{shareMsg||(photos.length>1?`${i+1} / ${photos.length}`:'')}</span>{p?.src&&<button className="ib" onClick={()=>void share(p.src!)} disabled={sharing} aria-label="Share this photo"><Icon name="share"/></button>}</div>
   <div className="zt" ref={box}><div className="zl" ref={layer} key={p?.key}>{p?.content}</div></div>
   <div className="zdots">{photos.length>1&&photos.map((x,j)=><i key={x.key} className={j===i?'on':''}/>)}</div>
  </section>;

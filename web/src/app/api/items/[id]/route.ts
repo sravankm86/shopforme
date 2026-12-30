@@ -134,8 +134,11 @@ export async function PATCH(
     if (patch.decision === 'Liked') {
       nextUpdate.isRejected = false;
       nextUpdate.rejectionReasons = [];
-    } else if (patch.decision === 'Passed') {
-      nextUpdate.isRejected = true;
+      // Dec 30: keeping an item starts its daily price watch from today's price.
+      if (existing.decision !== 'Liked') nextUpdate.keptPriceCents = patch.priceCents !== undefined ? patch.priceCents : existing.priceCents;
+    } else {
+      if (patch.decision === 'Passed') nextUpdate.isRejected = true;
+      nextUpdate.keptPriceCents = null;
     }
   }
   if (patch.reason !== undefined) nextUpdate.reason = patch.reason;

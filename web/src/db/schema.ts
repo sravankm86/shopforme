@@ -117,6 +117,8 @@ export const items = pgTable('items', {
   weatherMode: weatherModeEnum('weather_mode').default('All').notNull(),
   priceCents: integer('price_cents'),
   originalPriceCents: integer('original_price_cents'),
+  // Dec 30: the price when a Shop item was kept; the daily price check compares against it.
+  keptPriceCents: integer('kept_price_cents'),
   currency: char('currency', { length: 3 }).default('USD').notNull(),
   purchasedOn: date('purchased_on'),
   productUrl: text('product_url'),
