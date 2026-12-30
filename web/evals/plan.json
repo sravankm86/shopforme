@@ -1,4 +1,6 @@
 {
-  "note": "Idle. Last run (Dec 30): find-similar-3-flash and find-similar-3.1-flash-lite (Flash-Lite made no Google searches).",
-  "runs": []
+  "note": "Dec 30 (2): Find similar on 3.1 Flash-Lite with a Google search required, same 3 made-up items. Compare with the 3 Flash run from 23:28.",
+  "runs": [
+    { "feature": "discovery-similar", "variant": "v3", "model": "gemini-3.1-flash-lite", "mode": "force-search", "label": "find-similar-3.1-flash-lite-force-search" }
+  ]
 }
