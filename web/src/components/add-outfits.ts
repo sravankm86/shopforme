@@ -4,6 +4,7 @@
  *  every kind set means Save as is. Pure helpers here so the page and its tests share one model. */
 import {anchorWeather,generationPlan,type GenerationTarget,type GenerationWeather} from './generation-plan.ts';
 import {groupOccasions} from './occasion-groups.ts';
+import {boardSlot} from '../lib/item-kind.ts';
 import type {ItemRecord,OutfitRecord,ScenarioRecord} from './types.ts';
 import type {WearKinds} from '../lib/wear.ts';
 
@@ -15,14 +16,7 @@ export type SlotState={m:'pick'}|{m:'out'}|{m:'keep';id:string};
 export type Slots=Record<Slot,SlotState>;
 export type SkipKind='warm'|'shoes'|'accessory';
 
-export function slotOf(i?:Pick<ItemRecord,'category'|'layer'>):Slot{
- if(!i)return 'Extras';
- if(i.category==='Shoes')return 'Shoes';
- if(i.category==='Accessories')return 'Extras';
- if(i.layer==='Warm'||i.layer==='Dress Jacket'||i.category==='Outerwear')return 'Layer';
- if(i.category==='Pants'||i.category==='Shorts')return 'Bottom';
- return 'Top';
-}
+export function slotOf(i?:Pick<ItemRecord,'category'|'layer'>):Slot{return i?boardSlot(i.category,i.layer):'Extras'}
 export const defaultSlots=():Slots=>({Top:{m:'pick'},Bottom:{m:'pick'},Layer:{m:'pick'},Shoes:{m:'pick'},Extras:{m:'pick'}});
 export const keptIds=(s:Slots)=>SLOTS.flatMap(([k])=>{const x=s[k];return x.m==='keep'?[x.id]:[]});
 export const openSlots=(s:Slots)=>SLOTS.filter(([k])=>s[k].m==='pick').map(([k])=>k);

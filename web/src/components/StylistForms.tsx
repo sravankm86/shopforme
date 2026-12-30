@@ -1,4 +1,5 @@
 'use client';
+import {boardSlot} from '../lib/item-kind';
 import { brandRules } from '../lib/brand-rules';
 import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { Icon } from './StylistIcons';
@@ -176,7 +177,7 @@ export function AddComposer({member,stage:defaultStage,scenarios,items,runs,onCl
  <Err text={error}/></Overlay>
 }
 type Slot='Top'|'Bottom'|'Shoes'|'Layer'|'Extras';
-function slotOf(i?:ItemRecord):Slot{if(!i)return 'Extras';if(i.category==='Shoes')return 'Shoes';if(i.category==='Accessories')return 'Extras';if(i.layer==='Warm'||i.layer==='Dress Jacket'||i.category==='Outerwear')return 'Layer';if(i.category==='Pants'||i.category==='Shorts')return 'Bottom';return 'Top'}
+function slotOf(i?:ItemRecord):Slot{return i?boardSlot(i.category,i.layer):'Extras'}
 export function OutfitEditor({existing,member,scenarios,items,runs=[],savedWear,wearMemory,onClose,onSaved,trigger}:{existing?:OutfitRecord;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];runs?:ActivityRecord[];savedWear?:WearChoice|null;wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;onClose:()=>void;onSaved:(toBuy?:boolean)=>Promise<unknown>;trigger:Trigger}){
  const map=new Map(items.map(i=>[i.id,i]));const [edges,setEdges]=useState<OutfitEdge[]>(existing?.items??[]),[occasion,setOccasion]=useState(occasionGroupId(scenarios,existing?.scenarioId??scenarios.find(s=>s.isActive)?.id??'')),[occasionWeatherMode,setOccasionWeatherMode]=useState(scenarios.find(s=>s.id===existing?.scenarioId)?.weatherBand??''),[name,setName]=useState(existing?.name??''),[nameEdited,setNameEdited]=useState(false),[wear,setWear]=useState<WearChoice>(()=>JSON.parse(JSON.stringify(savedWear??{}))),[tryonPick,setTryonPick]=useState<boolean|null>(null),[slot,setSlot]=useState<Slot|null>(null),[query,setQuery]=useState(''),[saved,setSaved]=useState(existing?.id),[persisted,setPersisted]=useState(false);
  const {busy,error,run}=useSubmit(onClose);

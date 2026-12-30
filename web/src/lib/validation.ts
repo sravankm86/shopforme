@@ -1,3 +1,4 @@
+import { isAccessoryKind, pieceKind } from './item-kind.ts';
 // Deterministic ($0) wardrobe guardrails ported from validation/ops.py & repeat_caps.py.
 // Executed in code inside Inngest workflows before any AI output touches Neon Postgres.
 
@@ -163,8 +164,7 @@ export function dedupeItem(
 /** Dec 30 (his words): "We should consider shoes as accessories and we should not generate if only thing they differ ON
  *  is accessories." The duplicate key for generated outfits leaves out shoes and accessories; hand-made outfits never
  *  pass this check, so he can still save two that differ only in those. */
-export const isAccessory = (i: Pick<GuardItem, 'category' | 'layer'> | undefined) =>
-  !!i && (i.layer === 'Shoes' || i.category === 'Shoes' || i.category === 'Accessories');
+export const isAccessory = (i: Pick<GuardItem, 'category' | 'layer'> | undefined) => !!i && isAccessoryKind(i.category, i.layer);
 function compositionKey(items: { itemId: string; role: Role }[]): string {
   const byRole: Record<Role, string[]> = { base: [], warm: [] };
   for (const edge of items) byRole[edge.role].push(edge.itemId);
@@ -216,14 +216,7 @@ export function isItemEligible(item: GuardItem): boolean {
  * Added after evals showed models proposing two tops or a top with no bottom.
  */
 export function structureIssues(pieces: GuardItem[], isHome: boolean): string[] {
-  const kind = (i: GuardItem) =>
-    i.layer === 'Shoes' || i.category === 'Shoes' ? 'shoes'
-      : i.layer === 'Warm' ? 'warm'
-        : i.layer === 'Dress Jacket' ? 'jacket'
-          : i.category === 'Pants' || i.category === 'Shorts' ? 'bottom'
-            : i.category === 'Sets' ? 'set'
-              : i.category === 'One-pieces' ? 'onepiece'
-                : i.category === 'Accessories' ? 'accessory' : 'top';
+  const kind = (i: GuardItem) => pieceKind(i.category, i.layer);
   const n = (k: string) => pieces.filter((i) => kind(i) === k).length;
   const out: string[] = [];
   const tops = n('top'), bottoms = n('bottom'), sets = n('set'), ones = n('onepiece');
