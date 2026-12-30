@@ -977,6 +977,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .gwrap .grule{margin:12px 2px 10px;min-height:28px;flex-wrap:wrap}
 /* Dec 26: the line that says what the stylist will do, with Save as is beside it */
 .gint{justify-content:space-between;gap:8px}.gint>span{flex:1;min-width:0}.gint .gsa{flex:none}
+.gwrap .gwarn{margin:-4px 2px 10px;min-height:28px}
 /* Dec 26: From your look on Outfits, split when some outfits need items to buy */
 .stylist .flh{display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:600;color:var(--mute);margin:4px 2px 8px}
 .stylist .flh .n{font-weight:500}.stylist .g3+.flh{margin-top:14px}

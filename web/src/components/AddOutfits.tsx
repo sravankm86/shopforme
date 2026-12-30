@@ -9,12 +9,12 @@ import {Chip,FieldMessage,Overlay,Photo,Price,itemLabel,itemMedia,itemText,match
 import {groupOccasions} from './occasion-groups';
 import type {GenerationTarget,GenerationWeather} from './generation-plan';
 import type {InspirationRecord,ItemRecord,MemberRecord,OutfitRecord,ScenarioRecord} from './types';
-import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,hasBar,intentLine,keptIds,nextOpenSlot,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,slotOf,slotsFromItems,tasteBar,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
+import {OPTIONAL,SLOTS,allowedWeather,applyParsed,buildPlan,canSave,defaultSlots,intentLine,keptIds,nextOpenSlot,openSlots,parseWords,saveScenarioId,setSlot,sitOutLine,sitsOut,skipKinds,slotOf,slotsFromItems,tasteBar,wearSummary,type Parsed,type Slot,type SlotState,type Slots} from './add-outfits';
 import {prefillWear,sanitizeWear,wearFromKinds} from '../lib/wear';
 
 type Trigger=(job:string,extra?:Record<string,unknown>,quiet?:boolean)=>Promise<string>;
-/** barBuy: the Generate has a taste bar, so the app starts a find for items to buy if it falls short (Dec 27). */
-export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;inspired?:boolean;barBuy?:boolean};
+/** withoutIds / allowOnceId: the short sheet's "Make N more without the X" and "Allow the X once more" (Dec 30). */
+export type BuildExtra={keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;inspired?:boolean;withoutIds?:string[];allowOnceId?:string};
 type LookPhoto={key:string;url:string;status:'reading'|'done'|'failed';look:string;owned:string[];file:File};
 const MAX_PHOTOS=4;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
@@ -95,7 +95,13 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
   setSheet(null);
  };
 
- const kept=keptIds(slots).flatMap(id=>map.get(id)??[]);
+ // Dec 30 (his words): "occasion mismatch seems to be causing problems". A board item joins only the occasions it's
+ // tagged for. One tagged only for others sits out, the board says so, and Add tags it in one tap.
+ const [tagged,setTagged]=useState<Record<string,string[]>>({});
+ const occScope=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.variants.map(v=>v.id)??[occ]:null;
+ const onBoard=keptIds(slots).flatMap(id=>map.get(id)??[]).map(i=>tagged[i.id]?{...i,scenarioIds:tagged[i.id]}:i);
+ const off=sitsOut(onBoard,occScope);
+ const kept=onBoard.filter(i=>!off.includes(i));
  const weather=allowedWeather(kept,wx);
  const anchor=kept[0];
  const n=count;
@@ -112,7 +118,6 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
  const occLabel=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.label??'Any':'Any';
  const hasLook=looks.length>0;
  // Dec 27 (his model): the taste bar is his saved inspirations plus his kept outfits for these occasions.
- const occScope=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.variants.map(v=>v.id)??[occ]:null;
  const bar=tasteBar({scenarioIds:occScope,inspirations,outfits,owned:id=>items.find(x=>x.id===id)?.stage==='owned'});
  const intent=intentLine({saveLook:true,look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),bar,occasion:occ?occLabel:''});
 
@@ -126,7 +131,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
    if(open&&!asIs){
     if(!targets.length)throw new Error(!weather.length?'These items need different weather. Change Weather or an item.':'No occasion fits this weather. Change For or Weather.');
     saveLooks();
-    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{}),...(hasBar(bar,hasLook)?{barBuy:true}:{})});
+    await triggerBuild(targets,anchor,note,tryon,{keepItemIds:kept.filter(i=>i.id!==anchor?.id).map(i=>i.id),skipKinds:skipKinds(slots),...(wearKinds?{wearKinds}:{}),...(hasLook?{inspired:true}:{})});
     onClose();
    }else{
     if(!canSave(slots))throw new Error('Pick a top and a bottom to save this outfit, or leave one to the stylist.');
@@ -156,6 +161,9 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
  // Dec 26 (his pick "Prototype 1 + 2"): the page reads what he gave it and says what the stylist will do, in one line.
  // Save as is shows once a top and a bottom are set; kinds still left to the stylist are left out.
  const ruleLine=<div className="secs gline grule gint"><span>{intent.text}</span>{intent.saveAsIs&&<button className="chip xs gsa" disabled={busy||reading} onClick={()=>void go(true)}><Icon name="check" size={13} width={2}/>Save as is</button>}</div>;
+ const addTag=async()=>{const g=groups.find(x=>x.id===occ||x.variants.some(v=>v.id===occ));if(!g)return;setError('');
+  try{for(const i of off){const ids=[...new Set([...i.scenarioIds,...g.variants.filter(v=>g.variants.length===1||i.weatherMode==='All'||v.weatherBand==='Both'||v.weatherBand===i.weatherMode).map(v=>v.id)])];await request('/api/items/'+i.id,'PATCH',{scenarioIds:ids});setTagged(t=>({...t,[i.id]:ids}))}}catch(e){setError(errorText(e))}};
+ const warnLine=off.length>0&&<div className="secs gline gint gwarn"><span>{sitOutLine(off.map(i=>itemLabel(i)),occLabel)}</span><button className="chip xs gsa" disabled={busy} onClick={()=>void addTag()}><Icon name="plus" size={13} width={2}/>Add {occLabel}</button></div>;
  const worn=wearSummary(wearKinds);
  const label=(a:string,icon:IconName,text:string,onClick:()=>void,aria?:string)=><span className="lb on" key={a}><button className="ib" onClick={onClick} aria-label={aria??text}><Icon name={icon} size={21}/></button>{text}</span>;
 
@@ -182,7 +190,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
     <div className="gstage">{blank?<SketchIntro/>:<div className="gboard">{lookTile}{SLOTS.map(([k,l])=>tile(k,l))}</div>}</div>
     <div className="gctl"><div className="stp sm" role="group" aria-label="How many outfits to generate"><button onClick={()=>{setCountByUser(true);setCount(c=>Math.max(1,c-1))}} aria-label="Fewer" disabled={count<=1}><Icon name="minus" size={16} width={2}/></button><b>{n}</b><button onClick={()=>{setCountByUser(true);setCount(c=>Math.min(5,c+1))}} aria-label="More" disabled={count>=5}><Icon name="plus" size={16} width={2}/></button></div><span className="gctl-l">{n===1?'outfit':'outfits'}</span><label className="gtry">Try on<input type="checkbox" role="switch" className="sw2" checked={tryon} onChange={e=>setTryon(e.target.checked)} aria-label="Try on each outfit"/></label></div>
     {worn&&<div className="secs gline"><Icon name="spark" size={13}/><span>Worn: {worn}</span></div>}
-    {ruleLine}
+    {ruleLine}{warnLine}
     {error&&<FieldMessage>{error}</FieldMessage>}
     <div className="cmp gcmp">
      <textarea value={words} onChange={e=>readWords(e.target.value)} placeholder="Describe it, like “dressy, shirt untucked”" maxLength={600} aria-label="Describe the outfit" autoComplete="off"/>

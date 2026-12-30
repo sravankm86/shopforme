@@ -237,6 +237,8 @@ export async function POST(req: NextRequest) {
         && (payload.anchorItemId ?? null) === (data.anchorItemId ?? null)
         && JSON.stringify(payload.keepItemIds ?? []) === JSON.stringify(data.keepItemIds ? [...new Set(data.keepItemIds)] : [])
         && JSON.stringify(payload.skipKinds ?? []) === JSON.stringify(data.skipKinds ? [...new Set(data.skipKinds)] : [])
+        && JSON.stringify(payload.withoutIds ?? []) === JSON.stringify(data.withoutIds ? [...new Set(data.withoutIds)] : [])
+        && (payload.allowOnceId ?? null) === (data.allowOnceId ?? null)
         && (payload.count ?? null) === (data.count ?? null)
         && (payload.note ?? '') === (data.note?.trim() ?? '')
       ));
@@ -326,6 +328,8 @@ export async function POST(req: NextRequest) {
         anchorItemId: data.anchorItemId ?? null,
         keepItemIds: data.job === 'build_outfits' && data.keepItemIds?.length ? [...new Set(data.keepItemIds)] : [],
         skipKinds: data.job === 'build_outfits' && data.skipKinds?.length ? [...new Set(data.skipKinds)] : [],
+        withoutIds: data.job === 'build_outfits' && data.withoutIds?.length ? [...new Set(data.withoutIds)] : [],
+        allowOnceId: data.job === 'build_outfits' ? (data.allowOnceId ?? null) : null,
         wearKinds: data.job === 'build_outfits' ? (data.wearKinds ?? null) : null,
         count: data.count ?? null,
         autoTryon: data.autoTryon ?? false,

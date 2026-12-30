@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainEmpty, explainAnchorBlock, closestOutfit, emptyBatch, itemsKey, parseReason } from './empty-generate.ts';
+import { explainEmpty, explainAnchorBlock, explainShort, closestOutfit, emptyBatch, itemsKey, parseReason } from './empty-generate.ts';
 
 const items = [
   { id: 'card', label: 'Moose Cardigan', weatherMode: 'Cold' },
@@ -90,4 +90,17 @@ test('a kept item blocked before the stylist runs is named, with its fix (Dec 26
   assert.equal(explainAnchorBlock({ itemId: 'b', cause: 'weather', needs: 'Cold' }, 'Wool Boots', 'Outings', 'Hot').text, 'The Wool Boots are for cold weather, and you picked Hot.');
   assert.equal(explainAnchorBlock({ itemId: 't', cause: 'occasion', scenarioId: 's' }, 'Pony Tee', 'Events', null).fix?.kind, 'item');
   assert.match(explainAnchorBlock({ itemId: 't', cause: 'cap', cap: 5 }, 'Pony Tee', 'Events', null).text, /already in 5 outfits/);
+});
+
+test('Dec 30: a short Generate names the rule that stopped the rest and the item it was about', () => {
+  const items = [{ id: 'rugby', label: 'Blue Polo' }, { id: 'derby', label: 'Brown Boots' }];
+  assert.deepEqual(explainShort({ made: 2, asked: 3, rejectedReasons: [['scenario_cap:rugby:4>3']], items, occasion: 'Outings' }),
+    { text: 'One more would have used the Blue Polo a fourth time in Outings, and your limit is 3 an occasion.', itemId: 'rugby', cause: 'cap' });
+  assert.equal(explainShort({ made: 1, asked: 3, rejectedReasons: [['overall_cap:rugby:6>5'], ['overall_cap:rugby:6>5']], items, occasion: 'Outings' })!.text,
+    'The other 2 would have used the Blue Polo a sixth time, and your limit is 5 overall.');
+  assert.equal(explainShort({ made: 0, asked: 2, rejectedReasons: [['scenario_violation:derby']], items, occasion: 'Gym' })!.text,
+    "The outfits needed the Brown Boots, which aren't tagged Gym.");
+  assert.equal(explainShort({ made: 1, asked: 2, rejectedReasons: [['duplicate_composition']], items, occasion: 'Outings' })!.cause, 'duplicate');
+  assert.equal(explainShort({ made: 2, asked: 3, rejectedReasons: [], items, occasion: 'Outings' })!.text, 'The stylist found only 2 outfits that fit your rules.');
+  assert.equal(explainShort({ made: 3, asked: 3, rejectedReasons: [], items, occasion: 'Outings' }), null);
 });

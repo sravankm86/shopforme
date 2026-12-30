@@ -163,3 +163,56 @@ export function explainAnchorBlock(b: AnchorBlock, label: string, occasion: stri
       return { text: `The ${it} can't go in a ${occ} outfit right now.` };
   }
 }
+
+/** Dec 30 (his words): "We need a better experience for fell Short". When a Generate makes fewer outfits than he asked
+ *  for, the sheet counts honestly, names the one rule that stopped the rest with the item it was about, and offers
+ *  fixes that need no web search: make the rest without that item, let it past its repeat limit once, or the closest
+ *  outfit. The reason comes from the reasons the gate already recorded, so it costs no model call. */
+export interface ShortWhy { text: string; itemId?: string; cause: 'cap' | 'occasion' | 'weather' | 'shoes' | 'duplicate' | 'other' }
+const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+export function explainShort(input: { made: number; asked: number; rejectedReasons: string[][]; items: EmptyItem[]; occasion: string }): ShortWhy | null {
+  const missing = input.asked - input.made;
+  if (missing <= 0) return null;
+  const byId = new Map(input.items.map((i) => [i.id, i]));
+  const label = (id: string) => byId.get(id)?.label || 'item';
+  const occ = input.occasion || 'this occasion';
+  const more = input.made === 0 ? (missing === 1 ? 'The outfit' : 'The outfits') : missing === 1 ? 'One more' : `The other ${missing}`;
+  const counts = new Map<string, { code: string; id: string; next: number; cap: number; n: number }>();
+  for (const reasons of input.rejectedReasons) {
+    const seen = new Set<string>();
+    for (const r of reasons) {
+      const [code, id = '', d = ''] = r.split(':');
+      const k = code + ':' + id;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const [next, cap] = d.split('>').map(Number);
+      const c = counts.get(k) ?? { code, id, next: next || 0, cap: cap || 0, n: 0 };
+      c.n++;
+      counts.set(k, c);
+    }
+  }
+  const order = ['scenario_cap', 'overall_cap', 'scenario_violation', 'weather_conflict', 'missing_shoes', 'duplicate_composition', 'rejected_exact'];
+  const top = [...counts.values()].filter((c) => order.includes(c.code)).sort((a, b) => b.n - a.n || order.indexOf(a.code) - order.indexOf(b.code))[0];
+  if (!top) return { text: input.made === 0 ? "The stylist couldn't find an outfit that fits your rules." : `The stylist found only ${input.made} outfit${input.made === 1 ? '' : 's'} that fit your rules.`, cause: 'other' };
+  const it = label(top.id);
+  const plural = /[^s]s$/i.test(it.trim());
+  switch (top.code) {
+    case 'scenario_cap':
+    case 'overall_cap': {
+      const time = ORD[top.next] ? `a ${ORD[top.next]} time` : `${top.next} times`;
+      const where = top.code === 'scenario_cap' ? ` in ${occ}` : '';
+      const limit = top.code === 'scenario_cap' ? `${top.cap} an occasion` : `${top.cap} overall`;
+      return { text: `${more} would have used the ${it} ${time}${where}, and your limit is ${limit}.`, itemId: top.id, cause: 'cap' };
+    }
+    case 'scenario_violation':
+      return { text: `${more} needed the ${it}, which ${plural ? "aren't" : "isn't"} tagged ${occ}.`, itemId: top.id, cause: 'occasion' };
+    case 'weather_conflict':
+      return top.id && top.id !== 'Hot+Cold'
+        ? { text: `${more} needed the ${it}, which ${plural ? 'are' : 'is'} for other weather.`, itemId: top.id, cause: 'weather' }
+        : { text: `${more} mixed hot and cold weather items.`, cause: 'weather' };
+    case 'missing_shoes':
+      return { text: `${more} had no shoes that fit ${occ}.`, cause: 'shoes' };
+    default:
+      return { text: `${more} matched outfits you already have or hid, apart from shoes or extras.`, cause: 'duplicate' };
+  }
+}

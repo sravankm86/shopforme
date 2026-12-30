@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeItem, normalizeUrl, preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from './validation.ts';
+import { boardFit, dedupeItem, normalizeUrl, preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from './validation.ts';
 
 test('normalizeUrl strips tracking params and trailing slash', () => {
   assert.equal(
@@ -101,4 +101,52 @@ test('productFactsFromHtml reads og tags and Product JSON-LD', async () => {
   assert.ok(out.includes('brand: Gap'));
   assert.ok(out.includes('price: 34.95 USD'));
   assert.ok(out.includes('color: Dark Wash'));
+});
+
+const gi = (id: string, category: string, layer: string, extra: Partial<GuardItem> = {}): GuardItem => ({ id, stage: 'owned', status: 'Kept', category, layer, weatherMode: 'All', isRejected: false, scenarioIds: [], ...extra });
+
+test('Dec 30: generated outfits that differ only in shoes or accessories count as the same outfit', () => {
+  const items = [gi('t', 'Shirts', 'Base'), gi('p', 'Pants', 'Base'), gi('s1', 'Shoes', 'Shoes'), gi('s2', 'Shoes', 'Shoes'), gi('belt', 'Accessories', 'Base'), gi('t2', 'Shirts', 'Base')];
+  const existing: GuardOutfit[] = [{ id: 'o1', scenarioId: 'out', items: [{ itemId: 't', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's1', role: 'base' }] }];
+  const caps = { overall: 9, perScenario: {}, exemptCategories: ['Shoes'] };
+  const res = preflightCandidates(items, existing, [
+    { scenarioId: 'out', items: [{ itemId: 't', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's2', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 't', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's2', role: 'base' }, { itemId: 'belt', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 't2', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's1', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 't2', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's2', role: 'base' }] },
+  ], caps);
+  assert.deepEqual(res.accepted.map((a) => a.index), [2]);
+  assert.ok(res.rejected.every((r) => r.reasons.includes('duplicate_composition')));
+});
+
+test('Dec 30: outfits with an item to buy get the same checks: shoes, duplicates and repeat limits', () => {
+  const items = [gi('t', 'Shirts', 'Base'), gi('p', 'Pants', 'Base'), gi('s', 'Shoes', 'Shoes'), gi('buy', 'Shirts', 'Base', { stage: 'watchlist', status: '' })];
+  const existing: GuardOutfit[] = [{ id: 'o1', scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] }];
+  const res = preflightCandidates(items, existing, [
+    { scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] },
+  ], { overall: 9, perScenario: {}, exemptCategories: ['Shoes'] });
+  assert.ok(res.rejected[0].reasons.includes('missing_shoes'));
+  assert.ok(res.rejected[1].reasons.includes('duplicate_composition'));
+  const capped = preflightCandidates(items, [], [
+    { scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 't', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] },
+  ], { overall: 9, perScenario: { out: 1 }, exemptCategories: ['Shoes'] });
+  assert.ok(capped.rejected[0].reasons.includes('scenario_cap:p:2>1'));
+  // "Allow it once more" lets that one item past its limits in this run only.
+  const once = preflightCandidates(items, [], [
+    { scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] },
+    { scenarioId: 'out', items: [{ itemId: 't', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] },
+  ], { overall: 9, perScenario: { out: 1 }, exemptCategories: ['Shoes'] }, undefined, { allowOnce: 'p' });
+  assert.equal(once.accepted.length, 2);
+});
+
+test('Dec 30: a board item joins only the occasions it is tagged for; the same occasion in other weather still fits', () => {
+  const items = [gi('sweater', 'Sweaters', 'Warm', { scenarioIds: ['office', 'casual'] }), gi('any', 'Shirts', 'Base'), gi('coldOut', 'Pants', 'Base', { scenarioIds: ['out-cold'] })];
+  const same = (a: string, b: string) => a.startsWith('out') && b.startsWith('out');
+  const r = boardFit(items, ['sweater', 'any', 'coldOut'], 'out-hot', same);
+  assert.deepEqual(r.keep, ['any', 'coldOut']);
+  assert.deepEqual(r.sitOut, ['sweater']);
+  assert.deepEqual(r.items.find((i) => i.id === 'coldOut')!.scenarioIds, ['out-cold', 'out-hot']);
+  assert.deepEqual(r.items.find((i) => i.id === 'sweater')!.scenarioIds, ['office', 'casual']);
 });

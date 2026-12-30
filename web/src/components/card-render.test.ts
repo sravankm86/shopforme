@@ -227,7 +227,7 @@ test('Dec 27: Settings lists Inspirations as the taste bar with no stylist switc
  assert.doesNotMatch(settings,/How the stylist picks|Suggest items to buy|Use unused items first/);
  const {AddOutfits}=require('./AddOutfits.tsx');
  const page=render(AddOutfits,{inspirations:insp,member,scenarios:[scenario],items,outfits:[],initialAnchor:shirt,onClose:noop,trigger:asyncNoop,triggerBuild:asyncNoop,onSaved:noop});
- assert.match(page,/Building around your shirt\. Matching your 2 inspirations\. Items to buy only if what you own falls short\./);
+ assert.match(page,/Building around your shirt\. Matching your 2 inspirations\.<\/span>/);
 });
 
 test('Dec 26: a big photo in a sheet fits whole (one grid cell the size of the box)',()=>{

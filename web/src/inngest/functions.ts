@@ -1,4 +1,4 @@
-import { explainEmpty, explainAnchorBlock, closestOutfit } from '../lib/empty-generate';
+import { explainEmpty, explainAnchorBlock, explainShort, closestOutfit } from '../lib/empty-generate';
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { NonRetriableError } from 'inngest';
@@ -70,9 +70,11 @@ import {
   rebuildUserTasteInDb,
   tagItemStyleWithAi,
 } from '@/lib/ai/taste-db';
+import { groupOccasions } from '@/components/occasion-groups';
 import { compositionDigest, currentTryonMedia, planTryonRedo, signedTryonSet } from '@/lib/outfit-integrity';
 import { hasWearChoice, layerFront, sanitizeWear, wearFacets, wearFromKinds, wearLines, type WearChoice, type WearItem, type WearKinds } from '@/lib/wear';
 import {
+  boardFit,
   dedupeItem,
   preflightCandidates,
   withExplicitAnchorOccasion,
@@ -1024,6 +1026,8 @@ export const buildOutfitsJob = inngest.createFunction(
       note = '',
       inspired = false,
       preferUnused = false,
+      withoutIds = [],
+      allowOnceId = null,
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       outfitMode: eventOutfitMode,
       outfitCompareCapHit = false,
@@ -1040,6 +1044,9 @@ export const buildOutfitsJob = inngest.createFunction(
       note?: string;
       inspired?: boolean;
       preferUnused?: boolean;
+      // Dec 30 short sheet: "Make N more without the X" and "Allow the X once more" (this run only).
+      withoutIds?: string[] | null;
+      allowOnceId?: string | null;
       // REMOVE WITH OUTFIT_COMPARE_MODELS
       outfitMode?: OutfitExecutionMode;
       outfitCompareCapHit?: boolean;
@@ -1464,7 +1471,18 @@ export const buildOutfitsJob = inngest.createFunction(
       }
 
       const result = await step.run('generate-and-validate-outfits', async () => {
-        const ctx = await loadWardrobeContext(householdId, userId);
+        const loaded = await loadWardrobeContext(householdId, userId);
+        // Dec 30 (his words): "For any outfit generation, let's only scope to wardrobe and to buy items", to-buy items
+        // "Only on the board". A board item joins only the occasions it's tagged for; one tagged elsewhere sits out of
+        // this run (the board warned before Generate) instead of being forced in. Items he left out stay out.
+        const groups = groupOccasions(loaded.scenarios);
+        const sameOccasion = (a: string, b: string) => groups.some((g) => g.variants.some((v) => v.id === a) && g.variants.some((v) => v.id === b));
+        const without = new Set(withoutIds ?? []);
+        const fit = boardFit(loaded.guardItems.map((i) => (without.has(i.id) ? { ...i, isRejected: true } : i)), requiredIds.filter((id) => !without.has(id)), scenarioId, sameOccasion);
+        const ctx = { ...loaded, guardItems: fit.items };
+        const sitOut = [...fit.sitOut, ...requiredIds.filter((id) => without.has(id))];
+        const requiredIds2 = fit.keep;
+        const anchorItemId2 = anchorItemId && requiredIds2.includes(anchorItemId) ? anchorItemId : null;
         const targetScenarios = ctx.scenarios.filter(
           (s) => s.isActive && (!scenarioId || s.id === scenarioId),
         );
@@ -1492,6 +1510,8 @@ export const buildOutfitsJob = inngest.createFunction(
           defaultModel: getModelName('style'),
           seedKey: runId,
         });
+        // Dec 30 (his words): "remove all the testing toggles where extra outfits were generated for an AB test". Learned
+        // taste shapes every Generate (TASTE_PROFILE=0 still turns it off), and the stylist is asked for the number he asked for.
         const tasteArm = resolveTasteRunArm(runId);
         const tasteCtx =
           tasteArm === 'on'
@@ -1501,19 +1521,19 @@ export const buildOutfitsJob = inngest.createFunction(
                 scenarioIds: targetScenarios.map((s) => s.id),
               })
             : null;
-        const promptCount = count ? (tasteArm === 'on' ? count + 2 : count) : undefined;
+        const promptCount = count ?? undefined;
         const extras = await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused });
         const photos = inspired ? [] : await barPhotos(householdId, userId, targetScenarios.map((s) => s.id));
         const p = buildOutfitPromptByVersion(
           rollout.promptVersion,
           {
-            guardItems: withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
+            guardItems: ctx.guardItems,
             shortNameById: new Map(ctx.items.map((i) => [i.id, i.shortName])),
             guardOutfits: ctx.guardOutfits,
             scenarios: ctx.scenarios,
             targetScenarioId: scenarioId ?? null,
             weather,
-            anchorItemId,
+            anchorItemId: anchorItemId2,
             note: note?.trim() || null,
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
@@ -1531,10 +1551,11 @@ export const buildOutfitsJob = inngest.createFunction(
             perScenario: scenarioId ? 5 : 3,
             count: promptCount,
             weather,
-            anchorItemId,
-            keepItemIds: requiredIds.filter((id) => id !== anchorItemId),
+            anchorItemId: anchorItemId2,
+            keepItemIds: requiredIds2.filter((id) => id !== anchorItemId2),
             skipKinds: skips,
             note: note?.trim() || null,
+            allowOnceId,
           },
         );
         if (!p.requested) {
@@ -1546,7 +1567,13 @@ export const buildOutfitsJob = inngest.createFunction(
             : { text: p.anchorBlockedReason ? msg : 'Every occasion already has its number of outfits. Hide a few or raise the number in Settings.' };
           await markRunStatus(runId, 'partial', {
             body: msg,
-            payload: { createdOutfitIds: [], rejectedCount: 0, emptyWhy, ...(anchorItemId ? { anchorItemId } : {}) },
+            payload: {
+              createdOutfitIds: [], rejectedCount: 0, emptyWhy,
+              ...(count ? { count, requestedCount: count } : {}),
+              ...(p.anchorBlock?.cause === 'cap' ? { shortWhy: { text: emptyWhy.text, itemId: p.anchorBlock.itemId, cause: 'cap' as const } } : {}),
+              ...(sitOut.length ? { sitOut } : {}),
+              ...(anchorItemId2 ? { anchorItemId: anchorItemId2 } : {}),
+            },
           });
           return { createdCount: 0, rejectedCount: 0 };
         }
@@ -1568,7 +1595,7 @@ export const buildOutfitsJob = inngest.createFunction(
           inputSnapshot: {
             targetScenarioId: scenarioId ?? null,
             weather,
-            anchorItemId,
+            anchorItemId: anchorItemId2,
             count,
             note: note?.trim() || null,
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
@@ -1580,7 +1607,7 @@ export const buildOutfitsJob = inngest.createFunction(
         let totalIn = logTokens(gen.usage).inputTokens;
         let totalOut = logTokens(gen.usage).outputTokens;
         const rawCandidates = p.decode(gen.object as never);
-        const anchorFiltered = rawCandidates.filter((c) => candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)));
+        const anchorFiltered = rawCandidates.filter((c) => candidateFitsPicks(c.items, requiredIds2, skippedKinds, kindOfItem(ctx.items)));
         const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
 
         // Enforce checkable user note constraints (e.g. "Pair it with dark denim", "No sneakers", easy-off layers)
@@ -1635,7 +1662,7 @@ export const buildOutfitsJob = inngest.createFunction(
             const retryDecoded = p.decode(retryGen.object as never);
             const retryValid = retryDecoded.filter(
               (c) =>
-                candidateFitsPicks(c.items, requiredIds, skippedKinds, kindOfItem(ctx.items)) &&
+                candidateFitsPicks(c.items, requiredIds2, skippedKinds, kindOfItem(ctx.items)) &&
                 candidateMatchesNoteConstraints(c, noteConstraints).ok,
             );
             if (retryValid.length > 0) {
@@ -1657,12 +1684,12 @@ export const buildOutfitsJob = inngest.createFunction(
           };
         });
         const gate = preflightCandidates(
-          withExplicitAnchorOccasion(ctx.guardItems, requiredIds, scenarioId),
+          ctx.guardItems,
           ctx.guardOutfits,
           gateCandidates,
           caps,
           undefined,
-          { allowNoShoes },
+          { allowNoShoes, ...(allowOnceId ? { allowOnce: allowOnceId } : {}) },
         );
 
         const tasteItemMap = new Map<string, TasteItemInput>(
@@ -1751,7 +1778,7 @@ export const buildOutfitsJob = inngest.createFunction(
               job: 'build_outfits',
               kind: 'look',
               outfitId: created.id,
-              anchorItemId,
+              anchorItemId: anchorItemId2,
               source: 'build_outfits',
               aiValue: {
                 name: created.name,
@@ -1775,7 +1802,7 @@ export const buildOutfitsJob = inngest.createFunction(
           createdCount: insertedIds.length,
           requestedCount,
           rejectedReasons: gate.rejected.flatMap((r) => r.reasons),
-          anchorItemId,
+          anchorItemId: anchorItemId2,
           anchorBlockedReason: p.anchorBlockedReason,
         });
         // REMOVE WITH OUTFIT_COMPARE_MODELS
@@ -1792,9 +1819,19 @@ export const buildOutfitsJob = inngest.createFunction(
             ? explainAnchorBlock(p.anchorBlock, blockedLabel, occasion, weather === 'Hot' || weather === 'Cold' ? weather : null)
             : p.anchorBlockedReason
             ? { text: p.anchorBlockedReason }
-            : explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds });
+            : explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds: requiredIds2 });
           const closest = closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: emptyItems, occasion: occasion || (gateCandidates[0] ? scById.get(gateCandidates[0].scenarioId)?.name ?? '' : '') });
           return { emptyWhy: why, ...(closest ? { closest } : {}) };
+        })() : {};
+        // Dec 30 (his words): "We need a better experience for fell Short". Any run that made fewer than he asked for
+        // names the rule that stopped the rest, the item it was about, and keeps the closest outfit to offer.
+        const shortExtras = insertedIds.length < p.requested ? (() => {
+          const shortItems = ctx.items.map((it) => ({ id: it.id, label: it.shortName || it.name, weatherMode: it.weatherMode }));
+          const occLabel = (id?: string | null) => (id ? groups.find((g) => g.variants.some((v) => v.id === id))?.label : undefined) ?? '';
+          const occasion = occLabel(scenarioId ?? gateCandidates[0]?.scenarioId);
+          const shortWhy = explainShort({ made: insertedIds.length, asked: p.requested, rejectedReasons: gate.rejected.map((r) => r.reasons), items: shortItems, occasion });
+          const closest = 'closest' in emptyExtras ? undefined : closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: shortItems, occasion });
+          return { ...(shortWhy ? { shortWhy } : {}), ...(closest ? { closest } : {}) };
         })() : {};
 
         const bar = insertedIds.length ? await scoreAgainstBar({
@@ -1812,10 +1849,14 @@ export const buildOutfitsJob = inngest.createFunction(
             createdCount: insertedIds.length,
             requestedCount,
             rejectedCount: totalFiltered,
-            ...(anchorItemId ? { anchorItemId } : {}),
+            ...(anchorItemId2 ? { anchorItemId: anchorItemId2 } : {}),
             ...(weather ? { weather } : {}),
             ...(count ? { count } : {}),
             ...emptyExtras,
+            ...shortExtras,
+            ...(sitOut.length ? { sitOut } : {}),
+            ...(withoutIds?.length ? { withoutIds } : {}),
+            ...(allowOnceId ? { allowOnceId } : {}),
           },
         });
 

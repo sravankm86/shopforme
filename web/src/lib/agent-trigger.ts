@@ -28,6 +28,9 @@ export const TriggerSchema = z.object({
   // Dec 25 (Add outfits): items every outfit keeps, kinds to leave out, and how kinds are worn (from the words box).
   keepItemIds: z.array(z.string().uuid()).max(6).optional(),
   skipKinds: z.array(z.enum(['warm', 'shoes', 'accessory'])).max(3).optional(),
+  // Dec 30 short sheet: make the rest without these items, or let one item past its repeat limits once.
+  withoutIds: z.array(z.string().uuid()).max(6).optional(),
+  allowOnceId: z.string().uuid().optional(),
   wearKinds: z.record(z.enum(['Shirts', 'Layers', 'Pants']), z.record(z.enum(['Front', 'Sleeves', 'Hem', 'Tuck']), z.string().max(40))).optional(),
   autoTryon: z.boolean().optional(),
   // Dec 26: started from a look photo on Add outfits. preferUnused and suggestToBuy are still accepted from older
@@ -100,6 +103,8 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.anchorItemId !== undefined) payload.anchorItemId = data.anchorItemId;
     if (data.keepItemIds?.length) payload.keepItemIds = [...new Set(data.keepItemIds)];
     if (data.skipKinds?.length) payload.skipKinds = [...new Set(data.skipKinds)];
+    if (data.withoutIds?.length) payload.withoutIds = [...new Set(data.withoutIds)];
+    if (data.allowOnceId) payload.allowOnceId = data.allowOnceId;
     if (data.wearKinds && Object.keys(data.wearKinds).length) payload.wearKinds = data.wearKinds;
     if (data.count !== undefined) payload.count = data.count;
     if (data.note !== undefined) payload.note = data.note.trim();
