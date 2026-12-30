@@ -73,6 +73,7 @@ const JudgeSchema = z.object({
   garments: z.array(z.object({
     garment: z.string(),
     present: z.boolean(),
+    hiddenAsWorn: z.boolean().describe('true if the garment is partly or fully hidden by another garment the way it would be when worn (boots under full-length trousers, a tee under a buttoned shirt); judge it only on what shows'),
     color: z.number().int().min(1).max(5).describe('5 = same colour and shade as the reference'),
     patternOrPrint: z.number().int().min(1).max(5).describe('5 = same pattern, print, motif, stripes or texture, same size and placement'),
     shapeAndFit: z.number().int().min(1).max(5).describe('5 = same cut, length, sleeves, collar, buttons, closures'),
@@ -80,7 +81,8 @@ const JudgeSchema = z.object({
   })),
   samePerson: z.boolean().describe('true if the render clearly shows the exact same person as the reference photo (not a different face or a model from a garment photo)'),
   sameIdentity: z.number().int().min(1).max(5).describe('5 = clearly the same child (face, hair, build) or the same mannequin as the person reference'),
-  extraOrMissing: z.array(z.string()).describe('garments added that were not asked for, or asked-for garments that are missing'),
+  extraOrMissing: z.array(z.string()).describe('garments added that were not asked for, or asked-for garments that are missing; a garment hidden as it would be when worn is not missing'),
+  restyledToShow: z.boolean().describe('true if any garment was shortened, cropped, cuffed, tucked or moved so another garment shows more than it would when worn (for example full-length trousers stopping above a boot shaft)'),
   layeringCorrect: z.boolean().describe('outer layers are worn over inner layers sensibly'),
   wearFollowed: z.boolean().describe('true if no "how it is worn" lines were given, or the render follows every one (pose, open or buttoned, sleeves, tuck, hem)'),
   notesFollowed: z.boolean().describe('true if no notes were given, or the render follows the current note and every earlier note that a newer note does not override'),
@@ -126,17 +128,21 @@ export async function runTryonCase(caseId: string, renderModel: string, judgeMod
       'For each garment, compare the render with its reference: colour and shade, pattern/print/motif/texture (size, spacing, placement), and cut (sleeve length, collar, buttons, closures, length). A wrong shade, a missing or moved motif, different stripe width or wrong sleeve length lowers the score.',
       ...(c.history?.length || c.fixNote ? [`The person left these notes on earlier attempts, oldest first (newest wins on conflict):\n${[...(c.history ?? []).map((h) => [h.tags?.join(', '), h.note].filter(Boolean).join(': ')), ...(c.fixNote ? [c.fixNote] : [])].map((n) => `- ${n}`).join('\n')}\nSet notesFollowed true only if the render follows every note that a newer one does not override.`] : []),
       ...(c.wear?.length ? [`The app asked for it to be worn like this:\n${c.wear.join('\n')}\nSet wearFollowed true only if the render follows every line.`] : []),
+      'The outfit should look as it is worn in real life, not like a display of every item: a garment hidden or mostly hidden by another, as it would be when worn, is correct. Set restyledToShow true if anything was shortened or moved to show another garment.',
       'Then judge whether the render shows the same person as the person reference (samePerson: yes/no, true only if face, hair, skin tone, and age clearly match Image 2 and were NOT copied from a garment photo), score sameIdentity 1-5, and list any garment that is missing or added.',
     ].join('\n') },
     { inline_data: { mime_type: out.mimeType || 'image/png', data: out.data } }, img(person), ...garments.map((g) => img(g.file)),
   ], { responseMimeType: 'application/json', responseJsonSchema: toGeminiSchema(JudgeSchema), thinkingConfig: { thinkingLevel: 'low' } });
   const judged = JudgeSchema.parse(JSON.parse(j.candidates?.[0]?.content?.parts?.filter((p) => !('thought' in p)).map((p) => p.text ?? '').join('') || '{}'));
-  const per = judged.garments.map((g) => (g.present ? (g.color + g.patternOrPrint + g.shapeAndFit) / 3 : 1));
+  // A garment hidden as it would be when worn is judged only on what shows; a fully hidden one is not scored.
+  const per = judged.garments
+    .filter((g) => g.present || !g.hiddenAsWorn)
+    .map((g) => (g.present ? (g.color + g.patternOrPrint + g.shapeAndFit) / 3 : 1));
   const fidelity = per.reduce((a, b) => a + b, 0) / (per.length || 1);
   return {
     id: caseId, ok: true as const, focus: c.focus, person: c.person, image: outPath, renderMs,
     garmentFidelity: Math.round(fidelity * 100) / 100,
-    pass: fidelity >= 4 && judged.samePerson && judged.sameIdentity >= 4 && judged.extraOrMissing.length === 0 && judged.layeringCorrect && judged.wearFollowed && judged.notesFollowed,
+    pass: fidelity >= 4 && judged.samePerson && judged.sameIdentity >= 4 && judged.extraOrMissing.length === 0 && judged.layeringCorrect && judged.wearFollowed && judged.notesFollowed && !judged.restyledToShow,
     judged,
     renderCostUsd: IMAGE_PRICES[renderModel]?.[size] ?? 0.07,
     judgeCostUsd: costUsd(judgeModel, usageOf(j.usageMetadata)),

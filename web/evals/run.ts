@@ -11,6 +11,14 @@ import { intakeCases } from './fixtures/intake-cases.ts';
 import { watchCases, watchTargetId } from './fixtures/watchlist-cases.ts';
 import { outfitInputCases, anchorIdOf } from './fixtures/outfit-input-cases.ts';
 import { discoveryCases } from './fixtures/discovery-cases.ts';
+import { similarCases } from './fixtures/similar-cases.ts';
+import { similarNote } from '../src/lib/similar-find.ts';
+import { buildDiscoveryPromptByVersion } from '../src/lib/ai/prompt-registry.ts';
+import { PROMPT_VERSIONS } from '../src/lib/ai/telemetry-core.ts';
+import { generateJson, costUsd } from '../src/lib/ai/gemini.ts';
+import { resolveRedirect } from '../src/lib/ai/links.ts';
+import { z } from 'zod';
+import { DiscoveryPicksSchemaV2 } from '../src/lib/ai/prompts.ts';
 import { checkLook } from './checks.ts';
 import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
 import type { GuardItem } from '../src/lib/validation.ts';
@@ -375,6 +383,63 @@ async function evalDiscoveryInputs(run: PlanRun) {
   return { summary, rows };
 }
 
+// ── Find similar (live Find since #108): same prompt and link checks as production ──
+const SimilarJudge = z.object({
+  picks: z.array(z.object({ index: z.number().int(), similar: z.boolean(), sameProduct: z.boolean(), why: z.string() })),
+});
+async function evalDiscoverySimilar(run: PlanRun) {
+  const reps = run.repeats ?? 1;
+  const jobs = similarCases.flatMap((c) => Array.from({ length: reps }, () => c));
+  const rows = await pool(jobs, 1, async (c) => {
+    const t0 = Date.now();
+    try {
+      const dp = buildDiscoveryPromptByVersion(PROMPT_VERSIONS.discover_shopping, {
+        brands: [], budgetRules: [], scenarioSlugs: W.scenarios.map((s) => s.slug), audience: c.audience, sizes: c.sizes,
+        category: c.item.category, scenarioName: null, weatherMode: c.item.weatherMode, maxPriceCents: null,
+        note: similarNote(c.item), thinCategories: [],
+      });
+      const r = await generateJson({ model: run.model, search: true, schema: DiscoveryPicksSchemaV2, prompt: dp.prompt });
+      const searchCost = costUsd(run.model, r.usage, true);
+      const raw = r.object.picks.slice(0, 4);
+      const checked = [];
+      for (const p of raw) {
+        const resolved = p.productUrl ? await resolveRedirect(p.productUrl) : null;
+        const link = await verifyProductLink(resolved, p.brandName, p.name);
+        checked.push({ brand: p.brandName, name: p.name, category: p.category, price: p.price, url: link.url, linkVerdict: link.verdict, categoryOk: p.category === c.item.category });
+      }
+      const target = `${c.item.brandName} ${c.item.name}, ${c.item.color} (${c.item.category}, for ${c.audience})`;
+      const j = checked.length ? await generateJson({
+        model: 'gemini-3.1-flash-lite', schema: SimilarJudge,
+        prompt: `A shopper asked for options similar to: ${target}. Judge each pick. similar = same kind of item and look, for the same wearer, a real alternative they might buy. sameProduct = it is the very same product.\n` + checked.map((p, i) => `${i}: ${p.brand} ${p.name} (${p.category})`).join('\n'),
+      }) : null;
+      const judged = j?.object.picks ?? [];
+      const picks = checked.map((p, i) => ({ ...p, similar: judged.find((x) => x.index === i)?.similar ?? false, sameProduct: judged.find((x) => x.index === i)?.sameProduct ?? false }));
+      return { id: c.id, ok: true as const, picks, ms: Date.now() - t0, costUsd: searchCost, searchQueries: r.usage.searchQueries, usage: r.usage };
+    } catch (e) {
+      return { id: c.id, ok: false as const, ms: Date.now() - t0, ...errInfo(e) };
+    }
+  });
+  const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
+  const picks = good.flatMap((r) => r.picks);
+  const liveLink = (p: (typeof picks)[number]) => p.linkVerdict === 'ok' || p.linkVerdict === 'unverifiable';
+  const usable = picks.filter((p) => liveLink(p) && p.similar && !p.sameProduct && p.categoryOk);
+  return {
+    summary: {
+      runs: rows.length,
+      successRate: pct(good.length, rows.length),
+      picksPerRun: Math.round((10 * picks.length) / (good.length || 1)) / 10,
+      liveLinkRate: pct(picks.filter(liveLink).length, picks.length),
+      similarRate: pct(picks.filter((p) => p.similar && !p.sameProduct).length, picks.length),
+      usablePicksPerRun: Math.round((10 * usable.length) / (good.length || 1)) / 10,
+      avgTokenCostUsd: good.reduce((n, r) => n + (r.usage ? costUsd(run.model, r.usage, false) : 0), 0) / (good.length || 1),
+      avgMeterCostUsd: good.reduce((n, r) => n + (r.costUsd ?? 0), 0) / (good.length || 1),
+      avgSearchQueries: good.reduce((n, r) => n + (r.searchQueries ?? 0), 0) / (good.length || 1),
+      avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
+    },
+    rows,
+  };
+}
+
 // ── Try-on ─────────────────────────────────────────────────────────────────
 async function evalModels() {
   const key = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '';
@@ -460,6 +525,7 @@ async function main() {
         : run.feature === 'watchlist' ? await evalWatchlist(run)
         : run.feature === 'discovery' ? await evalDiscovery(run)
         : run.feature === 'discovery-inputs' ? await evalDiscoveryInputs(run)
+        : run.feature === 'discovery-similar' ? await evalDiscoverySimilar(run)
         : run.feature === 'models' ? await evalModels()
         : run.feature === 'probe' ? await evalProbe(run)
         : run.feature === 'tryon-quality' ? await evalTryonQuality(run)
