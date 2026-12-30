@@ -424,9 +424,12 @@ export function outfitPromptV2(
     keepItemIds?: string[];
     skipKinds?: SkipKind[];
     note?: string | null;
+    /** Dec 30 ("Allow the X once more"): this item may go past its repeat limits in this run. */
+    allowOnceId?: string | null;
   } = {},
 ): OutfitPromptV2 {
   const c = outfitContext(input);
+  const capFree = (i: { id: string; category: string }) => c.exemptSet.has(i.category.toLowerCase()) || i.id === opts.allowOnceId;
   const effectiveWeather = opts.weather ?? input.weather ?? null;
   const effectiveAnchorId = opts.anchorItemId ?? input.anchorItemId ?? null;
   const anchors = [...new Set([effectiveAnchorId, ...(opts.keepItemIds ?? input.keepItemIds ?? [])].filter((x): x is string => !!x))];
@@ -470,7 +473,7 @@ export function outfitPromptV2(
       if (band === 'Cold' && i.weatherMode === 'Hot') return false;
       if (band === 'Hot' && i.layer === 'Warm') return false;
       if (s.slug === 'home' && (i.layer === 'Warm' || i.layer === 'Shoes')) return false;
-      if (c.exemptSet.has(i.category.toLowerCase())) return true;
+      if (capFree(i)) return true;
       const overallLeft = c.caps.overall - (c.liveUsage.get(i.id) ?? 0);
       const scLeft = s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0);
       return overallLeft > 0 && scLeft > 0;
@@ -480,7 +483,7 @@ export function outfitPromptV2(
       const anchorItem = input.guardItems.find((i) => i.id === missingAnchor);
       if (!anchorItem) {
         anchorBlockedReason = 'Anchor piece was not found.';
-      } else if (!c.exemptSet.has(anchorItem.category.toLowerCase())) {
+      } else if (!capFree(anchorItem)) {
         const overallLeft = c.caps.overall - (c.liveUsage.get(anchorItem.id) ?? 0);
         const scLeft = s.repeatCap - (perScenarioUse.get(`${anchorItem.id}:${s.id}`) ?? 0);
         if (overallLeft <= 0 || scLeft <= 0) {
@@ -515,7 +518,7 @@ export function outfitPromptV2(
         itemKind.set(a, pieceKind(i.category, i.layer));
       }
       const k = pieceKind(i.category, i.layer);
-      const left = c.exemptSet.has(i.category.toLowerCase()) ? '' : ` (uses left ${Math.min(c.caps.overall - (c.liveUsage.get(i.id) ?? 0), s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0))})`;
+      const left = capFree(i) ? '' : ` (uses left ${Math.min(c.caps.overall - (c.liveUsage.get(i.id) ?? 0), s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0))})`;
       const anchorTag = anchors.includes(i.id) ? ' [REQUIRED ANCHOR]' : '';
       const unusedTag = unused(i.id) ? ' [unused]' : '';
       const line = `${a} ${nameById(i.id)}${i.color ? `, ${i.color}` : ''}${i.weatherMode !== 'All' ? `, ${i.weatherMode.toLowerCase()} only` : ''}${left}${unusedTag}${anchorTag}`;

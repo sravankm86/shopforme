@@ -256,6 +256,11 @@ export interface ActivityRecord {
     emptyWhy?: import('../lib/empty-generate').EmptyWhy;
     closest?: import('../lib/empty-generate').ClosestOutfit;
     inspired?: boolean;
+    /** Dec 30: why a Generate fell short, board items that sat out, and the short-sheet fixes it ran with. */
+    shortWhy?: import('../lib/empty-generate').ShortWhy;
+    sitOut?: string[];
+    withoutIds?: string[];
+    allowOnceId?: string;
     /** Dec 27: each new outfit's score against the bar (1 to 5) and what would close the gap. */
     barScores?: Record<string, { s: number; g: string }>;
     barRetired?: string[];

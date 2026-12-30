@@ -338,6 +338,10 @@ export async function GET(req: NextRequest) {
           emptyWhy?: unknown;
           closest?: unknown;
           inspired?: boolean;
+          shortWhy?: unknown;
+          sitOut?: string[];
+          withoutIds?: string[];
+          allowOnceId?: string;
         };
         return {
           ...a,
@@ -369,6 +373,11 @@ export async function GET(req: NextRequest) {
               ...(typeof p.note === 'string' ? { note: p.note } : {}),
               ...(p.emptyWhy && typeof p.emptyWhy === 'object' ? { emptyWhy: p.emptyWhy } : {}),
               ...(p.closest && typeof p.closest === 'object' ? { closest: p.closest } : {}),
+              // Dec 30: why a Generate fell short, which board items sat out, and the short-sheet fixes it ran with.
+              ...(p.shortWhy && typeof p.shortWhy === 'object' ? { shortWhy: p.shortWhy } : {}),
+              ...(Array.isArray(p.sitOut) ? { sitOut: p.sitOut.filter((id) => typeof id === 'string') } : {}),
+              ...(Array.isArray(p.withoutIds) ? { withoutIds: p.withoutIds.filter((id) => typeof id === 'string') } : {}),
+              ...(typeof p.allowOnceId === 'string' ? { allowOnceId: p.allowOnceId } : {}),
               // Dec 26: a Generate started from a look photo.
               ...(p.inspired === true ? { inspired: true } : {}),
             } : {}),

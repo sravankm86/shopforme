@@ -160,6 +160,11 @@ export function dedupeItem(
   return { action, exactMatches: exact, ambiguousMatches: ambiguous };
 }
 
+/** Dec 30 (his words): "We should consider shoes as accessories and we should not generate if only thing they differ ON
+ *  is accessories." The duplicate key for generated outfits leaves out shoes and accessories; hand-made outfits never
+ *  pass this check, so he can still save two that differ only in those. */
+export const isAccessory = (i: Pick<GuardItem, 'category' | 'layer'> | undefined) =>
+  !!i && (i.layer === 'Shoes' || i.category === 'Shoes' || i.category === 'Accessories');
 function compositionKey(items: { itemId: string; role: Role }[]): string {
   const byRole: Record<Role, string[]> = { base: [], warm: [] };
   for (const edge of items) byRole[edge.role].push(edge.itemId);
@@ -167,6 +172,35 @@ function compositionKey(items: { itemId: string; role: Role }[]): string {
     [...new Set(byRole.base)].sort(),
     [...new Set(byRole.warm)].sort(),
   ]);
+}
+/** Same clothes with only shoes or accessories changed count as one outfit. */
+export function clothesKey(items: { itemId: string; role: Role }[], itemById: Map<string, GuardItem>): string {
+  return compositionKey(items.filter((e) => !isAccessory(itemById.get(e.itemId))));
+}
+
+/** Dec 30 (his words): to-buy items join a Generate "Only on the board", and a board item joins only the occasions it's
+ *  tagged for. An untagged item fits any occasion; a tag for another weather of the same occasion still fits (that run
+ *  widens it). Any other board item sits out of this run, and the board warned him before Generate. */
+export function boardFit(
+  items: GuardItem[],
+  ids: string[],
+  scenarioId: string | null | undefined,
+  sameOccasion: (a: string, b: string) => boolean = (a, b) => a === b,
+): { keep: string[]; sitOut: string[]; items: GuardItem[] } {
+  if (!scenarioId || !ids.length) return { keep: ids, sitOut: [], items };
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const keep: string[] = [], sitOut: string[] = [], widen = new Set<string>();
+  for (const id of ids) {
+    const it = byId.get(id);
+    if (!it || !it.scenarioIds.length || it.scenarioIds.includes(scenarioId)) keep.push(id);
+    else if (it.scenarioIds.some((s) => sameOccasion(s, scenarioId))) { keep.push(id); widen.add(id); }
+    else sitOut.push(id);
+  }
+  return {
+    keep,
+    sitOut,
+    items: widen.size ? items.map((i) => (widen.has(i.id) ? { ...i, scenarioIds: [...i.scenarioIds, scenarioId] } : i)) : items,
+  };
 }
 
 export function isItemEligible(item: GuardItem): boolean {
@@ -212,7 +246,8 @@ export function preflightCandidates(
   caps: RepeatCapConfig,
   blankExceptions: Set<string> = new Set(),
   // Dec 25 (Add outfits): the person set Shoes to None, so a look without shoes is what they asked for.
-  opts: { allowNoShoes?: boolean } = {},
+  // Dec 30 ("Allow it once more"): this item may go past its repeat limits in this run; saved limits stay as they are.
+  opts: { allowNoShoes?: boolean; allowOnce?: string } = {},
 ) {
   const itemById = new Map(allItems.map((i) => [i.id, i]));
   const exempt = new Set(caps.exemptCategories.map((c) => c.toLowerCase()));
@@ -223,14 +258,17 @@ export function preflightCandidates(
 
   for (const o of existingOutfits) {
     const comp = compositionKey(o.items);
+    const clothes = clothesKey(o.items, itemById);
     if (o.isRejected) {
       rejectedCombos.add(comp);
       continue;
     }
     if (o.isRetired) continue;
+    // Dec 30: every outfit gets the same checks, so an outfit with an item to buy counts as one you have for
+    // duplicates. Repeat limits still count only outfits made of what you own.
+    liveCombos.add(clothes);
     const isTentative = o.items.some((e) => itemById.get(e.itemId)?.stage === 'watchlist');
     if (isTentative) continue;
-    liveCombos.add(comp);
     for (const id of new Set(o.items.map((e) => e.itemId))) {
       usage.set(id, (usage.get(id) ?? 0) + 1);
       const k = `${id}:${o.scenarioId}`;
@@ -249,7 +287,6 @@ export function preflightCandidates(
     const baseModes = new Set<'Hot' | 'Cold'>();
     let hasBase = false;
     let hasShoes = false;
-    let isTentative = false;
 
     for (const edge of cand.items) {
       const it = itemById.get(edge.itemId);
@@ -257,7 +294,6 @@ export function preflightCandidates(
         reasons.push(`missing_item:${edge.itemId}`);
         continue;
       }
-      if (it.stage === 'watchlist') isTentative = true;
       if (!isItemEligible(it)) reasons.push(`ineligible:${it.id}`);
       // Empty occasion preference = OK with any occasion; non-empty must include the outfit's occasion.
       if (it.scenarioIds.length > 0 && !it.scenarioIds.includes(cand.scenarioId)) {
@@ -285,20 +321,20 @@ export function preflightCandidates(
 
     reasons.push(...structureIssues(cand.items.map((e) => itemById.get(e.itemId)).filter((x): x is GuardItem => !!x), cand.scenarioSlug === 'home'));
 
-    if (!isTentative) {
-      if (!hasBase) reasons.push('missing_base');
-      if (cand.scenarioSlug !== 'home' && !hasShoes && !opts.allowNoShoes) reasons.push('missing_shoes');
-    }
+    if (!hasBase) reasons.push('missing_base');
+    if (cand.scenarioSlug !== 'home' && !hasShoes && !opts.allowNoShoes) reasons.push('missing_shoes');
     if (baseModes.size > 1) reasons.push('weather_conflict:Hot+Cold');
 
     const comp = compositionKey(cand.items);
     if (rejectedCombos.has(comp)) reasons.push('rejected_exact');
-    if (!isTentative && liveCombos.has(comp)) reasons.push('duplicate_composition');
+    const clothes = clothesKey(cand.items, itemById);
+    if (liveCombos.has(clothes)) reasons.push('duplicate_composition');
 
-    if (!isTentative && reasons.length === 0) {
+    if (reasons.length === 0) {
       for (const id of new Set(cand.items.map((e) => e.itemId))) {
         const it = itemById.get(id)!;
         if (exempt.has(it.category.toLowerCase())) continue;
+        if (opts.allowOnce === id) continue;
         const nextOverall = (usage.get(id) ?? 0) + 1;
         if (nextOverall > caps.overall) reasons.push(`overall_cap:${id}:${nextOverall}>${caps.overall}`);
         const scCap = caps.perScenario[cand.scenarioId];
@@ -311,13 +347,11 @@ export function preflightCandidates(
       rejected.push({ index, reasons });
     } else {
       accepted.push({ index, outfit: cand });
-      if (!isTentative) {
-        liveCombos.add(comp);
-        for (const id of new Set(cand.items.map((e) => e.itemId))) {
-          usage.set(id, (usage.get(id) ?? 0) + 1);
-          const k = `${id}:${cand.scenarioId}`;
-          perScenario.set(k, (perScenario.get(k) ?? 0) + 1);
-        }
+      liveCombos.add(clothes);
+      for (const id of new Set(cand.items.map((e) => e.itemId))) {
+        usage.set(id, (usage.get(id) ?? 0) + 1);
+        const k = `${id}:${cand.scenarioId}`;
+        perScenario.set(k, (perScenario.get(k) ?? 0) + 1);
       }
     }
   });

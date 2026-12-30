@@ -176,11 +176,10 @@ export function intentLine(o:IntentInput):{text:string;saveAsIs:boolean}{
  const lead=o.look?(o.kept.length?`Recreating this look around your ${names}.`:'Recreating this look.')+(o.saveLook?` It saves to Inspirations${occ}.`:''):o.kept.length?`Building around your ${names}.`:'';
  const any=hasBar(o.bar,o.look);
  const bar=o.look?'':any?`Matching your ${barWords(o.bar)}${occ}.`:`No inspirations or kept outfits${occ} yet, so only what you own.`;
- const buy=any?'Items to buy only if what you own falls short.':'';
- return {text:[lead,bar,buy].filter(Boolean).join(' '),saveAsIs:o.canSave};
+ // Dec 30 (his words): to-buy items join "Only on the board", so the line no longer promises items to buy.
+ return {text:[lead,bar].filter(Boolean).join(' '),saveAsIs:o.canSave};
 }
-/** A Generate run falls short when it finished with fewer outfits than it asked for. Then, with a taste bar, the app
- *  starts one find for items to buy for that Generate (one per Generate, whatever its number of runs). */
+/** A Generate run falls short when it finished with fewer outfits than it asked for (Dec 30: the short sheet). */
 export function fellShort(r:{status:string;payload?:{createdCount?:number;requestedCount?:number;count?:number;createdOutfitIds?:string[]}|null}):boolean{
  if(r.status!=='succeeded'&&r.status!=='partial')return false;
  const p=r.payload??{};const made=p.createdCount??p.createdOutfitIds?.length??0;const asked=p.requestedCount??p.count??0;
@@ -199,4 +198,40 @@ export function shortRuns<R extends {status:string;payload?:{scenarioId?:string|
  const seen=new Set<string>();const out:R[]=[];
  for(const r of runs){if(!fellShort(r))continue;const k=r.payload?.scenarioId??'';if(seen.has(k))continue;seen.add(k);out.push(r);if(out.length>=max)break}
  return out;
+}
+
+/** Dec 30 (his words): "We need a better experience for fell Short". One sheet for any Generate that made fewer outfits
+ *  than he asked for: an honest count, the one rule that stopped the rest, and fixes that make the missing outfits again
+ *  without a web search. */
+type ShortCause={text:string;itemId?:string;cause:string};
+type ShortRun={status:string;payload?:{scenarioId?:string|null;weather?:'Hot'|'Cold';count?:number;createdCount?:number;requestedCount?:number;createdOutfitIds?:string[];anchorItemId?:string;keepItemIds?:string[];skipKinds?:string[];wearKinds?:Record<string,unknown>;note?:string;autoTryon?:boolean;withoutIds?:string[];shortWhy?:ShortCause;emptyWhy?:{text:string};closest?:unknown}|null};
+const madeOf=(r:ShortRun)=>r.payload?.createdCount??r.payload?.createdOutfitIds?.length??0;
+const askedOf=(r:ShortRun)=>Math.max(madeOf(r),r.payload?.requestedCount??r.payload?.count??0);
+export function shortSummary<R extends ShortRun>(runs:R[]){
+ const made=runs.reduce((n,r)=>n+madeOf(r),0),asked=runs.reduce((n,r)=>n+askedOf(r),0);
+ const short=runs.filter(fellShort);
+ const lead=short.find(r=>r.payload?.shortWhy?.itemId)??short.find(r=>r.payload?.shortWhy)??short[0];
+ const why=lead?.payload?.shortWhy;
+ const text=why?.text??short.map(r=>r.payload?.emptyWhy?.text).find(Boolean)??'';
+ const closest=short.find(r=>r.payload?.closest)?.payload?.closest;
+ return {made,asked,text,itemId:why?.itemId,cause:why?.cause,closest,short};
+}
+/** The runs that make the missing outfits again: same occasion, weather, items and words, with the item left out
+ *  ("without") or let past its repeat limits once ("once"). An item can't be both kept and left out. */
+export function retryRuns<R extends ShortRun>(short:R[],itemId:string,mode:'without'|'once'){
+ return short.flatMap(r=>{const p=r.payload??{};const missing=askedOf(r)-madeOf(r);if(missing<=0||!p.scenarioId)return [];
+  const keep=(p.keepItemIds??[]).filter(id=>mode==='once'||id!==itemId);const anchor=mode==='without'&&p.anchorItemId===itemId?undefined:p.anchorItemId;
+  return [{scenarioId:p.scenarioId,weather:p.weather,count:Math.min(5,missing),anchorItemId:anchor,keepItemIds:keep.filter(id=>id!==anchor),skipKinds:p.skipKinds??[],wearKinds:p.wearKinds,note:p.note,autoTryon:p.autoTryon??true,
+   ...(mode==='without'?{withoutIds:[...new Set([...(p.withoutIds??[]),itemId])]}:{allowOnceId:itemId})}]});
+}
+/** Board items tagged only for other occasions sit out of this Generate; the board names them before he taps Generate. */
+export function sitsOut<I extends {id:string;scenarioIds:string[]}>(kept:I[],occasionIds:string[]|null):I[]{
+ if(!occasionIds?.length)return [];
+ return kept.filter(i=>i.scenarioIds.length>0&&!i.scenarioIds.some(id=>occasionIds.includes(id)));
+}
+/** "The Navy Sneakers aren't tagged Outing, so they sit out." */
+export function sitOutLine(names:string[],occasion:string):string{
+ const many=names.length>1||/[^s]s$/i.test(names[0]??'');
+ const list=names.length>2?names.slice(0,-1).join(', ')+' and '+names.at(-1):names.join(' and ');
+ return `The ${list} ${many?"aren't":"isn't"} tagged ${occasion}, so ${many?'they sit':'it sits'} out.`;
 }

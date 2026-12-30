@@ -902,14 +902,8 @@ export function isTasteProfileEnabled(env: NodeJS.ProcessEnv = process.env): boo
   return env.TASTE_PROFILE !== '0';
 }
 
-/** Deterministic 50/50 assignment per Generate run for live A/B comparison. */
-export function resolveTasteRunArm(runId: string, env: NodeJS.ProcessEnv = process.env): 'on' | 'off' {
-  if (!isTasteProfileEnabled(env)) return 'off';
-  if (env.TASTE_PROFILE === '1') return 'on';
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < runId.length; i++) {
-    h ^= runId.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h & 1) === 0 ? 'on' : 'off';
+/** Dec 30 (his words): "remove all the testing toggles where extra outfits were generated for an AB test". The 50/50
+ *  test is gone: learned taste is on for every Generate unless the TASTE_PROFILE=0 kill switch is set. */
+export function resolveTasteRunArm(_runId: string, env: NodeJS.ProcessEnv = process.env): 'on' | 'off' {
+  return isTasteProfileEnabled(env) ? 'on' : 'off';
 }

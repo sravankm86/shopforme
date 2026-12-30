@@ -57,6 +57,7 @@ export function buildOutfitPromptByVersion(
     keepItemIds?: string[];
     skipKinds?: import('./prompts').SkipKind[];
     note?: string | null;
+    allowOnceId?: string | null;
   } = {},
 ) {
   if (version === 'outfits-v1') {
