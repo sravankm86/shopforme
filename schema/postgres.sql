@@ -247,6 +247,7 @@ CREATE TABLE items (
   -- Pricing & acquisition
   price_cents           INTEGER CHECK (price_cents IS NULL OR price_cents >= 0),
   original_price_cents  INTEGER CHECK (original_price_cents IS NULL OR original_price_cents >= 0),
+  kept_price_cents      INTEGER CHECK (kept_price_cents IS NULL OR kept_price_cents >= 0),
   currency              CHAR(3) NOT NULL DEFAULT 'USD',
   purchased_on          DATE,
   product_url           TEXT,

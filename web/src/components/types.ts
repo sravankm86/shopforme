@@ -134,6 +134,8 @@ export interface ItemRecord {
   weatherMode: WeatherMode;
   priceCents: number | null;
   originalPriceCents: number | null;
+  /** Dec 30: the price when it was kept (null until kept, or before the column exists). */
+  keptPriceCents?: number | null;
   currency: string;
   purchasedOn: string | null;
   productUrl: string | null;
