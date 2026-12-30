@@ -1,4 +1,7 @@
 {
-  "note": "Idle. Last runs (Dec 21): outfit-inputs-v3-lite-2 and watchlist-v4-accessory-lite. The paid try-on run is in plan-tryon.json.",
-  "runs": []
+  "note": "Dec 30: Find similar, Gemini 3 Flash (today) vs 3.1 Flash-Lite, 3 made-up watched items, one run each. Budget about 10-20 cents.",
+  "runs": [
+    { "feature": "discovery-similar", "variant": "v3", "model": "gemini-3-flash-preview", "label": "find-similar-3-flash" },
+    { "feature": "discovery-similar", "variant": "v3", "model": "gemini-3.1-flash-lite", "label": "find-similar-3.1-flash-lite" }
+  ]
 }
