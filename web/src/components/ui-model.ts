@@ -129,7 +129,8 @@ export function visibleSheetBounds(
 /** Card affordances reflect permissions; these are UI gates, not authorization. */
 export function outfitCardPermissions(outfit: Pick<OutfitRecord,'isLocked'|'isRetired'|'isRejected'|'isTentative'>) {
   return {
-    edit: !outfit.isLocked && !outfit.isRetired && !outfit.isRejected && !outfit.isTentative,
+    // Dec 30: an outfit with an item to buy can be edited like any other (outfits can hold items to buy since Dec 24).
+    edit: !outfit.isLocked && !outfit.isRetired && !outfit.isRejected,
     note: !outfit.isLocked && !outfit.isRetired,
     reject: !outfit.isLocked && !outfit.isRetired,
     lock: !outfit.isRetired,

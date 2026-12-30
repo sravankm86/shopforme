@@ -80,7 +80,7 @@ test('shared outfit card permissions preserve lock, retirement, rejection and te
   assert.deepEqual(outfitCardPermissions(active),{edit:true,note:true,reject:true,lock:true,tryon:true});
   assert.deepEqual(outfitCardPermissions({...active,isLocked:true}),{edit:false,note:false,reject:false,lock:true,tryon:true});
   assert.deepEqual(outfitCardPermissions({...active,isRetired:true}),{edit:false,note:false,reject:false,lock:false,tryon:false});
-  assert.deepEqual(outfitCardPermissions({...active,isTentative:true}),{edit:false,note:true,reject:true,lock:true,tryon:true});
+  assert.deepEqual(outfitCardPermissions({...active,isTentative:true}),{edit:true,note:true,reject:true,lock:true,tryon:true});
   assert.deepEqual(outfitCardPermissions({...active,isRejected:true}),{edit:false,note:true,reject:true,lock:true,tryon:false});
 });
 
