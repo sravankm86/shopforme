@@ -87,14 +87,12 @@ import {
   buildOutfitPromptByVersion,
   buildTryonPartsByVersion,
   tryonFinalCheck,
-  buildWatchlistPromptByVersion,
   tryonLayerSpecs,
 } from '@/lib/ai/prompt-registry';
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
   EasyIntakeSchemaV2,
-  WatchlistJudgmentSchemaV2,
   decodeWatchlistLook,
   computeAiFilledFields,
   computeThinCategories,
@@ -103,7 +101,6 @@ import {
   intakePromptV2,
   normalizeIntake,
   outfitPromptV2,
-  watchlistPromptV2,
   pieceKind,
   skippedPieceKinds,
   type SkipKind,
@@ -1435,239 +1432,6 @@ export const buildOutfitsJob = inngest.createFunction(
 );
 
 // ───────────────────────────────────────────────────────────────────────────
-// 3. Watchlist: generate 2 best outfits (no AI verdict, no gaps)
-// ───────────────────────────────────────────────────────────────────────────
-
-export const judgeWatchlistJob = inngest.createFunction(
-  { id: 'judge-watchlist-item', idempotency: 'event.data.runId', retries: 1, onFailure: failRunAfterRetries('judge_watchlist') },
-  { event: 'wardrobe/watchlist.judge' },
-  async ({ event, step }) => {
-    const { runId, householdId, userId, itemId, scenarioId = null } = event.data as {
-      runId: string;
-      householdId: string;
-      userId: string;
-      itemId: string;
-      scenarioId?: string | null;
-    };
-
-    try {
-      const claimed = await step.run('mark-running', () => claimQueuedRun(runId, householdId, userId, 'judge_watchlist', getModelName('style')));
-      if (!claimed) return { skipped: 'Task no longer queued' };
-
-      const outcome = await step.run('generate-watchlist-outfits', async () => {
-        const ctx = await loadWardrobeContext(householdId, userId);
-        const target = ctx.items.find((i) => i.id === itemId);
-        if (!target) throw new Error('Watchlist item not found');
-
-        const scById = new Map(ctx.scenarios.map((s) => [s.id, s]));
-        const db = getDb();
-
-        // Check active must policies first (e.g. pullover warm layer when layers must come off easily)
-        const policyBlockReason = findMustPolicyConflict(target, ctx.policies);
-        if (policyBlockReason) {
-          await db
-            .update(items)
-            .set({
-              reason: policyBlockReason,
-              lastCheckedOn: new Date().toISOString().slice(0, 10),
-              updatedAt: new Date(),
-            })
-            .where(eq(items.id, target.id));
-
-          await markRunStatus(runId, 'succeeded', {
-            body: policyBlockReason,
-            itemId: target.id,
-            payload: { createdOutfitIds: [], blockedByPolicy: policyBlockReason, ...(scenarioId ? { scenarioId } : {}) },
-          });
-          return { createdCount: 0, blockedByPolicy: policyBlockReason };
-        }
-
-        const ownedItems = ctx.items
-          .filter((i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept')
-          .map((i) => ({
-            id: i.id,
-            name: i.shortName || i.name,
-            category: i.category,
-            layer: i.layer,
-            color: i.color,
-            weather: i.weatherMode,
-            scenarios: ctx.scByItem.get(i.id) ?? [],
-          }));
-
-        const targetGuard = ctx.guardItems.find((i) => i.id === itemId);
-        const rollout = await resolveJobRollout({
-          householdId,
-          userId,
-          job: 'judge_watchlist',
-          defaultPromptVersion: PROMPT_VERSIONS.judge_watchlist,
-          defaultModel: getModelName('style'),
-          seedKey: runId,
-        });
-        const watchlistInput = {
-          target: {
-            id: target.id,
-            brandName: target.brandName,
-            name: target.name,
-            category: target.category,
-            layer: target.layer,
-            color: target.color,
-            priceCents: target.priceCents,
-            currency: target.currency,
-            weatherMode: target.weatherMode,
-            scenarioIds: targetGuard?.scenarioIds ?? [],
-          },
-          owned: ownedItems,
-          policies: [
-            ...ctx.policies,
-            ...(Array.isArray(ctx.user.budgetRules) ? (ctx.user.budgetRules as unknown[]).map((b) => ({ kind: 'budget', statement: typeof b === 'string' ? b : JSON.stringify(b) })) : []),
-          ],
-          scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-          scenarioId,
-        };
-        const p = buildWatchlistPromptByVersion(rollout.promptVersion, watchlistInput);
-        const t0 = Date.now();
-        const judged = await generateJson({ model: rollout.model, temperature: 0, schema: WatchlistJudgmentSchemaV2, system: p.system, prompt: p.prompt });
-        const latencyMs = Date.now() - t0;
-        const aiRunId = await recordAiRun({
-          job: 'judge_watchlist',
-          householdId,
-          userId,
-          trigger: ((event.data as { trigger?: AiTrigger }).trigger ?? 'auto'),
-          model: rollout.model,
-          promptVersion: rollout.promptVersion,
-          usage: judged.usage,
-          costUsd: judged.costUsd,
-          latencyMs,
-          status: 'ok',
-          inputSnapshot: {
-            target: watchlistInput.target,
-            scenarioId,
-            owned: watchlistInput.owned.slice(0, 120),
-            scenarios: watchlistInput.scenarios,
-            policies: watchlistInput.policies.slice(0, 30),
-          },
-        });
-        const tentative = judged.object.looks.slice(0, 2).map((l) => {
-          const d = decodeWatchlistLook(l, p);
-          return { scenarioId: d.scenarioId, name: d.name, items: d.items as { itemId: string; role: Role }[] };
-        });
-        const usageTokens = logTokens(judged.usage);
-
-        const caps = {
-          overall: ctx.user.repeatCapOverall,
-          perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
-          exemptCategories: ctx.user.repeatExemptCats,
-        };
-        // Watchlist looks do NOT count repeat caps and should allow explicit scenario overrides cleanly
-        const guardItemsForWatchlist = ctx.guardItems.map((g) =>
-          g.id === target.id && scenarioId
-            ? { ...g, scenarioIds: [...new Set([...g.scenarioIds, scenarioId])] }
-            : g,
-        );
-        const gate = preflightCandidates(
-          guardItemsForWatchlist,
-          ctx.guardOutfits,
-          tentative.map((o) => {
-            const band = scById.get(o.scenarioId)?.weatherBand;
-            return {
-              scenarioId: o.scenarioId,
-              scenarioSlug: scById.get(o.scenarioId)?.slug,
-              weatherMode: band === 'Hot' || band === 'Cold' ? band : 'All',
-              items: o.items,
-            };
-          }),
-          caps,
-          new Set([target.id]),
-        );
-
-        // Leave recommendation null (no AI verdict). If 0 looks survived validation, save a concise
-        // one-line reason the Shop UI can show in place of outfits; otherwise clear reason.
-        const zeroOutfitsReason =
-          gate.accepted.length === 0
-            ? "Can't style this within your rules: no compatible wardrobe outfits matched its weather and occasions."
-            : '';
-        await db
-          .update(items)
-          .set({
-            reason: zeroOutfitsReason,
-            lastCheckedOn: new Date().toISOString().slice(0, 10),
-            updatedAt: new Date(),
-          })
-          .where(eq(items.id, target.id));
-
-        const pBand = priceBand(target.priceCents);
-        const createdIds: string[] = [];
-        if (gate.accepted.length) {
-          const startNum = await allocateOutfitNumbers(userId, gate.accepted.length);
-          let offset = 0;
-          for (const acc of gate.accepted) {
-            const meta = tentative[acc.index];
-            const outfitNum = startNum + offset++;
-            const [created] = await db
-              .insert(outfits)
-              .values({
-                householdId,
-                userId,
-                scenarioId: acc.outfit.scenarioId,
-                outfitNumber: outfitNum,
-                name: clampOutfitName(meta?.name?.trim() || `Watchlist Look #${outfitNum}`),
-                lastUpdatedBy: 'AI',
-              })
-              .returning();
-
-            const uniqueEdges = new Map<string, { itemId: string; role: Role }>();
-            for (const e of acc.outfit.items) uniqueEdges.set(`${e.role}:${e.itemId}`, e);
-            await db.insert(outfitItems).values(
-              [...uniqueEdges.values()].map((e) => ({
-                outfitId: created.id,
-                itemId: e.itemId,
-                role: e.role,
-              })),
-            );
-            createdIds.push(created.id);
-
-            await recordAiOutput({
-              runId: aiRunId,
-              householdId,
-              userId,
-              job: 'judge_watchlist',
-              kind: 'look',
-              outfitId: created.id,
-              anchorItemId: target.id,
-              source: 'watchlist_judge',
-              aiValue: { name: created.name, items: [...uniqueEdges.values()] },
-              occasion: scById.get(acc.outfit.scenarioId)?.name ?? null,
-              weather: target.weatherMode,
-              category: target.category,
-              layer: target.layer,
-              brand: target.brandName || null,
-              priceBand: pBand,
-              recommendation: null,
-            });
-          }
-        }
-
-        await markRunStatus(runId, 'succeeded', {
-          body: `Generated ${createdIds.length} outfit(s) for "${target.name}".`,
-          itemId: target.id,
-          inputTokens: usageTokens.inputTokens,
-          outputTokens: usageTokens.outputTokens,
-          payload: { createdOutfitIds: createdIds, ...(scenarioId ? { scenarioId } : {}) },
-        });
-        return { createdCount: createdIds.length };
-      });
-
-      const events=await step.run('queue-auto-tryons',()=>autoTryonEvents(runId,householdId,userId));
-      if(events.length)await step.sendEvent('dispatch-auto-tryons',events);
-      return outcome;
-    } catch (err) {
-      // Inngest owns retries; onFailure records only a terminal error.
-      throw err;
-    }
-  },
-);
-
-// ───────────────────────────────────────────────────────────────────────────
 // 4. Find items (was Discover) with Google Search Grounding (Job 3)
 // ───────────────────────────────────────────────────────────────────────────
 
@@ -2708,7 +2472,6 @@ export const rebuildTasteNightlyJob = inngest.createFunction(
 export const functions = [
   easyIntakeJob,
   buildOutfitsJob,
-  judgeWatchlistJob,
   discoverShoppingJob,
   generateTryonJob,
   checkWorkerConnection,

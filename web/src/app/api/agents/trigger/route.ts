@@ -50,9 +50,6 @@ export async function POST(req: NextRequest) {
     if (['build_outfits','discover_shopping'].includes(data.job) && !Object.hasOwn(payload,'scenarioId')) return badRequest('Original occasion scope is unavailable. Start a new task instead.');
     data=restored.data;
   }
-  if (data.job === 'judge_watchlist' && !data.itemId) {
-    return badRequest('itemId is required to generate outfits for a watchlist item.');
-  }
   if (data.job === 'generate_tryon' && !data.outfitId) {
     return badRequest('outfitId is required to generate an AI try-on.');
   }
@@ -247,7 +244,6 @@ export async function POST(req: NextRequest) {
         inspired: data.job === 'build_outfits' && data.inspired === true,
         preferUnused: data.job === 'build_outfits' && data.preferUnused === true,
         trigger: isTryonFix ? 'fix' : data.retryRunId ? 'retry' : 'user',
-        force: data.job === 'judge_watchlist',
         parentOutputId: isTryonFix ? resolvedParentOutputId : null,
         parentMediaAssetId: isTryonFix ? (data.parentMediaAssetId ?? null) : null,
         layer: data.layer ?? null,

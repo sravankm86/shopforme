@@ -5,7 +5,6 @@ export const TriggerSchema = z.object({
   userId: z.string().uuid(),
   job: z.enum([
     'build_outfits',
-    'judge_watchlist',
     'discover_shopping',
     'generate_tryon',
     'easy_intake',
@@ -61,7 +60,6 @@ export type TriggerInput = z.infer<typeof TriggerSchema>;
 
 export const EVENT_BY_JOB = {
   build_outfits: 'wardrobe/outfits.build',
-  judge_watchlist: 'wardrobe/watchlist.judge',
   discover_shopping: 'wardrobe/shopping.discover',
   generate_tryon: 'wardrobe/tryon.generate',
   easy_intake: 'wardrobe/item.intake',
@@ -70,7 +68,6 @@ export const EVENT_BY_JOB = {
 
 export const TITLE_BY_JOB = {
   build_outfits: 'Build outfits',
-  judge_watchlist: 'Generating outfits',
   discover_shopping: 'Find items',
   generate_tryon: 'Generate AI try-on',
   easy_intake: 'Easy add item',
@@ -92,7 +89,7 @@ export function buildTriggerPayload(data: TriggerInput): Record<string, unknown>
     if (data.note !== undefined) payload.note = data.note.trim();
     if (data.batchId) payload.batchId = data.batchId;
   }
-  if (data.job === 'build_outfits' || data.job === 'judge_watchlist') {
+  if (data.job === 'build_outfits') {
     if (data.autoTryon !== undefined) payload.autoTryon = data.autoTryon;
     if (data.batchId) payload.batchId = data.batchId;
   }
