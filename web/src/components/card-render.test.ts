@@ -98,13 +98,12 @@ test('legacy untitled item label is normalized without changing source data',()=
 
 test('generated outfits show the fullest try-on first, even when base is primary',()=>{
  const look={...outfit,verifiedTryonId:'base',media:[{id:'base',isPrimary:true,isGenerated:true,sortOrder:0},{id:'warm',isPrimary:false,isGenerated:true,sortOrder:1}]};
- const {sortedOutfitMedia,sortedTryonCandidates}=require('./format.ts');
+ const {sortedOutfitMedia}=require('./format.ts');
  const markup=render(LookPhoto,{outfit:look,items:itemById});
  assert.match(markup,/\/api\/media\/warm/);
  assert.doesNotMatch(markup,/\/api\/media\/base/);
  assert.deepEqual(sortedOutfitMedia(look).map((m:{id:string})=>m.id),['warm','base']);
  assert.match(render(LookPhoto,{outfit:{...look,media:[look.media[0]]},items:itemById}),/\/api\/media\/base/);
- assert.deepEqual(sortedTryonCandidates([{label:'A',layer:'Base'},{label:'B',layer:'Warm'},{label:'C',layer:'Base'},{label:'D',layer:'Warm'}]).map((c:{label:string})=>c.label),['B','D','A','C']);
 });
 test('Add outfits from an item shows six tiles, try-on on, and nothing drawn over photos; item carousel can omit thumbnails',()=>{
  const {AddOutfits}=require('./AddOutfits.tsx');

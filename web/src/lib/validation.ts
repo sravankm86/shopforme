@@ -1,5 +1,6 @@
 import { isAccessoryKind, pieceKind } from './item-kind.ts';
 import { itemState } from './item-state.ts';
+import { isHomeOccasion } from './home-occasion.ts';
 // Deterministic ($0) wardrobe guardrails ported from validation/ops.py & repeat_caps.py.
 // Executed in code inside Inngest workflows before any AI output touches Neon Postgres.
 
@@ -314,10 +315,10 @@ export function preflightCandidates(
       }
     }
 
-    reasons.push(...structureIssues(cand.items.map((e) => itemById.get(e.itemId)).filter((x): x is GuardItem => !!x), cand.scenarioSlug === 'home'));
+    reasons.push(...structureIssues(cand.items.map((e) => itemById.get(e.itemId)).filter((x): x is GuardItem => !!x), isHomeOccasion(cand.scenarioSlug)));
 
     if (!hasBase) reasons.push('missing_base');
-    if (cand.scenarioSlug !== 'home' && !hasShoes && !opts.allowNoShoes) reasons.push('missing_shoes');
+    if (!isHomeOccasion(cand.scenarioSlug) && !hasShoes && !opts.allowNoShoes) reasons.push('missing_shoes');
     if (baseModes.size > 1) reasons.push('weather_conflict:Hot+Cold');
 
     const comp = compositionKey(cand.items);

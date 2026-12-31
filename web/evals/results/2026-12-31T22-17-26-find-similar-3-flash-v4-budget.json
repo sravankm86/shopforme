@@ -1,0 +1,174 @@
+{
+  "run": {
+    "feature": "discovery-similar",
+    "variant": "v2",
+    "model": "gemini-3-flash-preview",
+    "repeats": 1,
+    "label": "find-similar-3-flash-v4-budget"
+  },
+  "seconds": 41,
+  "summary": {
+    "runs": 3,
+    "successRate": 100,
+    "picksPerRun": 3,
+    "liveLinkRate": 88.9,
+    "similarRate": 100,
+    "usablePicksPerRun": 2.7,
+    "avgTokenCostUsd": 0.0016849999999999999,
+    "avgMeterCostUsd": 0.053018333333333334,
+    "avgSearchQueries": 3.6666666666666665,
+    "avgMs": 7660
+  },
+  "rows": [
+    {
+      "id": "men-linen-shirt",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Bonobos",
+          "name": "Everyday Linen Shirt",
+          "category": "Shirts",
+          "price": 110,
+          "url": "https://bonobos.com/products/everyday-linen-shirt?color=light%20blue%20sky",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Todd Snyder",
+          "name": "Linen Spread Collar Dress Shirt in Light Blue",
+          "category": "Shirts",
+          "price": 178,
+          "url": "https://www.toddsnyder.com/products/linen-spread-collar-ls-shirt-light-blue",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Proper Cloth",
+          "name": "The Irish Linen Dress Shirt in Light Blue",
+          "category": "Shirts",
+          "price": 125,
+          "url": "https://propercloth.com/ready-to-wear/the-irish-linen-dress-shirt-in-light-blue",
+          "linkVerdict": "dead",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 6394,
+      "costUsd": 0.0576935,
+      "searchQueries": 4,
+      "usage": {
+        "inputTokens": 207,
+        "cachedTokens": 0,
+        "outputTokens": 530,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 4
+      }
+    },
+    {
+      "id": "women-mid-calf-boots",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "The Frye Company",
+          "name": "Women's Black Kate Pull On Boots with Vintage Leather",
+          "category": "Shoes",
+          "price": 358,
+          "url": "https://www.thefryecompany.com/products/kate-pull-on-black",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Vagabond",
+          "name": "Ilona Tall Boots",
+          "category": "Shoes",
+          "price": 320,
+          "url": "https://www.vagabond.com/us/ilona-6232-201-20/",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Vagabond",
+          "name": "Mona Tall Boots",
+          "category": "Shoes",
+          "price": 290,
+          "url": "https://www.vagabond.com/us/women/footwear/editions/mona/",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 8659,
+      "costUsd": 0.043706,
+      "searchQueries": 3,
+      "usage": {
+        "inputTokens": 208,
+        "cachedTokens": 0,
+        "outputTokens": 534,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 3
+      }
+    },
+    {
+      "id": "toddler-cardigan",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Old Navy",
+          "name": "Button-Front Cable-Knit Cardigan Sweater for Toddler Boys",
+          "category": "Sweaters",
+          "price": 26.99,
+          "url": "https://oldnavy.gap.com/browse/GeneralNoResults.do",
+          "linkVerdict": "ok",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Ralph Lauren",
+          "name": "Cable-Knit Cotton V-Neck Cardigan",
+          "category": "Sweaters",
+          "price": 65,
+          "url": "https://www.ralphlauren.com/baby-boy-clothing-sweaters/cable-knit-cotton-v-neck-cardigan/0047313888.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "H&M",
+          "name": "Cable-Knit Cardigan",
+          "category": "Sweaters",
+          "price": 24.99,
+          "url": "https://www2.hm.com/en_us/productpage.1243761001.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 7927,
+      "costUsd": 0.0576555,
+      "searchQueries": 4,
+      "usage": {
+        "inputTokens": 209,
+        "cachedTokens": 0,
+        "outputTokens": 517,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 4
+      }
+    }
+  ]
+}

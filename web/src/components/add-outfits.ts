@@ -179,14 +179,6 @@ export function fellShort(r:{status:string;payload?:{createdCount?:number;reques
  const p=r.payload??{};const made=p.createdCount??p.createdOutfitIds?.length??0;const asked=p.requestedCount??p.count??0;
  return made<asked||(r.status==='partial'&&made===0);
 }
-/** Dec 27 (his pick "Kept outfits widen tags"): the find for items to buy follows the occasion's saved inspirations
- *  and says what the run was missing, so it looks for the pieces that close the gap. Fits the 1000-character note. */
-export function findNote(o:{why?:string;looks:string[]}):string{
- const parts=['Pieces that make new outfits with what they already own.'];
- if(o.looks.length)parts.push('Match the looks they love: '+o.looks.map(l=>l.trim().replace(/\.$/,'')).join('; ')+'.');
- if(o.why)parts.push('What was missing: '+o.why.trim());
- return parts.join(' ').slice(0,1000);
-}
 /** The short runs of one Generate that each get a find: one per occasion, at most three. */
 export function shortRuns<R extends {status:string;payload?:{scenarioId?:string|null;createdCount?:number;requestedCount?:number;count?:number;createdOutfitIds?:string[]}|null}>(runs:R[],max=3):R[]{
  const seen=new Set<string>();const out:R[]=[];

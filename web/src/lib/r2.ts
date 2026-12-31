@@ -33,19 +33,6 @@ export async function signReadUrl(objectKey: string, expiresInSeconds = 3600): P
   );
 }
 
-/** Private short-lived direct browser upload URL (default 10 minutes). */
-export async function signUploadUrl(
-  objectKey: string,
-  contentType: string,
-  expiresInSeconds = 600,
-): Promise<string> {
-  return getSignedUrl(
-    getR2Client(),
-    new PutObjectCommand({ Bucket: getBucket(), Key: objectKey, ContentType: contentType }),
-    { expiresIn: expiresInSeconds },
-  );
-}
-
 /** Server-side download of a private R2 object (used by Inngest try-on agent). */
 export async function getObjectBuffer(objectKey: string): Promise<{ buffer: Buffer; mimeType: string }> {
   const res = await getR2Client().send(

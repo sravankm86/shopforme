@@ -1,41 +1,20 @@
-// Versioned prompt registry so canary rollouts (job_rollout_configs) actually execute
-// different prompt code for candidate vs active prompt_version.
+// The prompt each job sends, by version. Dec 31: only the versions that run are kept (the first versions and the
+// buy-judge prompts are gone with their jobs).
 import {
-  CandidateOutfitsSchema,
   CandidateOutfitsSchemaV2,
-  DiscoveryPicksSchema,
   DiscoveryPicksSchemaV2,
-  EasyIntakeSchema,
   EasyIntakeSchemaV2,
-  WatchlistJudgmentSchema,
-  WatchlistJudgmentSchemaV2,
   decodeOutfitsV2,
   discoveryPromptV2,
-  discoveryPromptsV1,
-  intakePromptV1,
   intakePromptV2,
   normalizeIntake,
-  outfitPromptV1,
   outfitPromptV2,
-  watchlistPromptV1,
-  watchlistPromptV2,
   type DiscoveryInput,
   type IntakeInput,
   type OutfitContextInput,
-  type WatchlistInput,
 } from './prompts.ts';
 
 export function buildIntakePromptByVersion(version: string, input: IntakeInput) {
-  if (version === 'intake-v1') {
-    const p = intakePromptV1(input);
-    return {
-      version: 'intake-v1',
-      schema: EasyIntakeSchema,
-      system: p.system,
-      prompt: p.prompt,
-      normalize: (o: unknown) => o as ReturnType<typeof normalizeIntake>,
-    };
-  }
   const p = intakePromptV2(input);
   return {
     version,
@@ -60,20 +39,6 @@ export function buildOutfitPromptByVersion(
     allowOnceId?: string | null;
   } = {},
 ) {
-  if (version === 'outfits-v1') {
-    const p = outfitPromptV1(input);
-    return {
-      version: 'outfits-v1',
-      schema: CandidateOutfitsSchema,
-      system: p.system,
-      prompt: p.prompt,
-      requested: p.ctx.targetScenarios.length,
-      anchorBlockedReason: null as string | null,
-      anchorBlock: null as import('../empty-generate').AnchorBlock | null,
-      decode: (raw: { outfits: { scenarioId: string; name: string; items: { itemId: string; role: 'base' | 'warm' }[] }[] }) =>
-        raw.outfits,
-    };
-  }
   const p = outfitPromptV2(input, opts);
   return {
     version,
@@ -83,34 +48,8 @@ export function buildOutfitPromptByVersion(
     requested: p.requested,
     anchorBlockedReason: p.anchorBlockedReason ?? null,
     anchorBlock: p.anchorBlock ?? null,
+    cappedOut: p.cappedOut,
     decode: (raw: Parameters<typeof decodeOutfitsV2>[0]) => decodeOutfitsV2(raw, p),
-  };
-}
-
-export function buildWatchlistPromptByVersion(version: string, input: WatchlistInput) {
-  if (version === 'watchlist-v1') {
-    const p = watchlistPromptV1(input);
-    return {
-      version: 'watchlist-v1',
-      schema: WatchlistJudgmentSchema,
-      system: p.system,
-      prompt: p.prompt,
-      alwaysReturnTwoLooks: true,
-      alias: new Map<string, string>(),
-      scAlias: new Map<string, string>(),
-      layerById: new Map<string, string>(),
-    };
-  }
-  const p = watchlistPromptV2(input);
-  return {
-    version,
-    schema: WatchlistJudgmentSchemaV2,
-    system: p.system,
-    prompt: p.prompt,
-    alwaysReturnTwoLooks: true,
-    alias: p.alias,
-    scAlias: p.scAlias,
-    layerById: p.layerById,
   };
 }
 
@@ -118,15 +57,6 @@ export function buildDiscoveryPromptByVersion(
   version: string,
   input: DiscoveryInput & { audience?: string; sizes?: string },
 ) {
-  if (version === 'discovery-v1') {
-    const p = discoveryPromptsV1(input);
-    return {
-      version: 'discovery-v1',
-      schema: DiscoveryPicksSchema,
-      prompt: p.searchPrompt,
-      structureSystem: p.structureSystem,
-    };
-  }
   return {
     version,
     schema: DiscoveryPicksSchemaV2,

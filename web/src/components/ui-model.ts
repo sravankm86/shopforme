@@ -12,11 +12,6 @@ export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
   return 'owned';
 }
 
-export function pieceLooks(outfits: OutfitRecord[], itemId: string) {
-  const linked = outfits.filter((o) => !o.isTentative && o.items.some((e) => e.itemId === itemId));
-  return { live: linked.filter((o) => o.isLive), other: linked.filter((o) => !o.isLive) };
-}
-
 export function runIsActive(run: ActivityRecord) {
   return run.status === 'queued' || run.status === 'running' || run.status === 'in_progress' || run.status === 'pending';
 }
@@ -75,65 +70,7 @@ export function outfitHideRestore(o:OutfitRecord) {
   return {isRejected:o.isRejected,rejectionReasons:o.rejectionReasons,rejectReason:o.rejectReason,isLocked:o.isLocked};
 }
 
-export function activitySummary(runs: ActivityRecord[], now = Date.now()) {
-  const queued = runs.filter(r => ['queued', 'pending'].includes(r.status)).length;
-  const running = runs.filter(r => ['running', 'in_progress'].includes(r.status)).length;
-  const delayed = runs.filter(r => runDelayed(r, now)).length;
-  const failed = runs.filter(r => r.status === 'failed').length;
-  return { queued, running, delayed, failed };
-}
-
-
 /** Only queued work may be cancelled; running jobs can already have side effects. */
 export function canCancelQueuedRun(run:ActivityRecord, now=Date.now()) {
   return run.status === 'queued' && runDelayed(run, now);
-}
-
-/** Stored composition titles are historical claims, not the source of truth. */
-export function outfitAccuracyFlags(outfit: OutfitRecord, itemById: Map<string,ItemRecord>) {
-  const flags:string[]=[];
-  if(outfit.items.length===0 || outfit.items.some(e=>!itemById.has(e.itemId))) flags.push('Missing linked items');
-  if(outfit.media?.some(m=>m.isGenerated && m.id===outfit.staleTryonId)) flags.push('Outdated AI image');
-  if(outfit.media?.some(m=>m.isGenerated && m.id!==outfit.verifiedTryonId && m.id!==outfit.staleTryonId)) flags.push('Unverified historical AI image');
-  // Legacy enumerated titles can claim a different composition. Flag for review, not automatic correction.
-  if(outfit.name && /:\s.*[,·+]/.test(outfit.name)) flags.push('Review recorded composition title');
-  return flags;
-}
-
-/** Non-destructive review queue: lifecycle buckets remain distinct. */
-export function wardrobeReviewReasons(item:ItemRecord):string[]{
-  const bucket=wardrobeBucket(item);
-  if(!bucket||bucket==='archived') return [];
-  const reasons:string[]=[];
-  if(!item.media?.length) reasons.push('Missing photo');
-  if(!item.name?.trim() || /^(untitled|unknown|new item|piece)$/i.test(item.name.trim()) || !item.color?.trim() || (!['Accessories'].includes(item.category)&&!item.sizeLabel?.trim())) reasons.push('Missing details');
-  if(!item.scenarioIds?.length) reasons.push('Untagged');
-  if(item.status==='Unconfirmed') reasons.push('Unconfirmed');
-  return reasons;
-}
-
-/** Fixed overlay geometry follows the visible viewport, not the layout viewport. */
-export function visibleSheetBounds(
-  viewport: Pick<VisualViewport, 'offsetLeft' | 'offsetTop' | 'height' | 'width'> | null | undefined,
-  fallbackWidth: number,
-  fallbackHeight: number,
-) {
-  return {
-    left: viewport?.offsetLeft ?? 0,
-    top: viewport?.offsetTop ?? 0,
-    width: viewport?.width ?? fallbackWidth,
-    height: viewport?.height ?? fallbackHeight,
-  };
-}
-
-/** Card affordances reflect permissions; these are UI gates, not authorization. */
-export function outfitCardPermissions(outfit: Pick<OutfitRecord,'isLocked'|'isRetired'|'isRejected'|'isTentative'>) {
-  return {
-    // Dec 30: an outfit with an item to buy can be edited like any other (outfits can hold items to buy since Dec 24).
-    edit: !outfit.isLocked && !outfit.isRetired && !outfit.isRejected,
-    note: !outfit.isLocked && !outfit.isRetired,
-    reject: !outfit.isLocked && !outfit.isRetired,
-    lock: !outfit.isRetired,
-    tryon: !outfit.isRejected && !outfit.isRetired,
-  };
 }

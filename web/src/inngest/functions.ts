@@ -1,4 +1,4 @@
-import { explainEmpty, explainAnchorBlock, explainShort, closestOutfit } from '../lib/empty-generate';
+import { explainEmpty, explainAnchorBlock, explainShort, explainCappedOut, closestOutfit, EMPTY_GENERIC, EMPTY_NONE } from '../lib/empty-generate';
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
 import { NonRetriableError } from 'inngest';
@@ -92,8 +92,8 @@ import {
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
+  DISCOVERY_THINKING,
   EasyIntakeSchemaV2,
-  decodeWatchlistLook,
   computeAiFilledFields,
   computeThinCategories,
   decodeOutfitsV2,
@@ -1377,7 +1377,12 @@ export const buildOutfitsJob = inngest.createFunction(
             ? explainAnchorBlock(p.anchorBlock, blockedLabel, occasion, weather === 'Hot' || weather === 'Cold' ? weather : null)
             : p.anchorBlockedReason
             ? { text: p.anchorBlockedReason }
-            : explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds: requiredIds2 });
+            : (() => {
+              const e = explainEmpty({ rejectedReasons: gate.rejected.map((r) => r.reasons), items: emptyItems, occasion, weather: weather === 'Hot' || weather === 'Cold' ? weather : null, requiredIds: requiredIds2 });
+              if (e.text !== EMPTY_GENERIC && e.text !== EMPTY_NONE) return e;
+              const capped = explainCappedOut({ made: 0, asked: p.requested, capped: p.cappedOut, items: emptyItems, occasion });
+              return capped ? { text: capped.text, fix: { kind: 'limits' as const, label: 'Change repeat limits' } } : e;
+            })();
           const closest = closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: emptyItems, occasion: occasion || (gateCandidates[0] ? scById.get(gateCandidates[0].scenarioId)?.name ?? '' : '') });
           return { emptyWhy: why, ...(closest ? { closest } : {}) };
         })() : {};
@@ -1387,7 +1392,11 @@ export const buildOutfitsJob = inngest.createFunction(
           const shortItems = ctx.items.map((it) => ({ id: it.id, label: it.shortName || it.name, weatherMode: it.weatherMode }));
           const occLabel = (id?: string | null) => (id ? groups.find((g) => g.variants.some((v) => v.id === id))?.label : undefined) ?? '';
           const occasion = occLabel(scenarioId ?? gateCandidates[0]?.scenarioId);
-          const shortWhy = explainShort({ made: insertedIds.length, asked: p.requested, rejectedReasons: gate.rejected.map((r) => r.reasons), items: shortItems, occasion });
+          const recorded = explainShort({ made: insertedIds.length, asked: p.requested, rejectedReasons: gate.rejected.map((r) => r.reasons), items: shortItems, occasion });
+          // Dec 31: a reason the gate didn't record is usually the repeat limits, which take items off the list.
+          const shortWhy = !recorded || recorded.cause === 'other'
+            ? explainCappedOut({ made: insertedIds.length, asked: p.requested, capped: p.cappedOut, items: shortItems, occasion }) ?? recorded
+            : recorded;
           const closest = 'closest' in emptyExtras ? undefined : closestOutfit({ candidates: gateCandidates, rejected: gate.rejected, items: shortItems, occasion });
           return { ...(shortWhy ? { shortWhy } : {}), ...(closest ? { closest } : {}) };
         })() : {};
@@ -1524,12 +1533,12 @@ export const discoverShoppingJob = inngest.createFunction(
         let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
         try {
           // One grounded call that returns JSON directly (Gemini 3+).
-          const r = await generateJson({ model: rollout.model, search: true, schema: DiscoveryPicksSchemaV2, prompt });
+          const r = await generateJson({ model: rollout.model, search: true, thinking: DISCOVERY_THINKING, schema: DiscoveryPicksSchemaV2, prompt });
           usage = addUsage(usage, r.usage);
           rawPicks = r.object.picks;
         } catch (err) {
           // Fallback for models that can't combine search with JSON output: search, then structure.
-          const g = await generateGroundedText({ model: rollout.model, prompt });
+          const g = await generateGroundedText({ model: rollout.model, prompt, thinking: DISCOVERY_THINKING });
           usage = addUsage(usage, g.usage);
           const st = await generateJson({
             model: getModelName('intake'),

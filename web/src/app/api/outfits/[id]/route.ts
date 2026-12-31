@@ -16,6 +16,7 @@ import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
 import { captureTryonKept } from '@/lib/ai/eval-capture-db';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { classifyHideLearnable, diffOutfitEdges } from '@/lib/ai/taste';
+import { isHomeOccasion } from '@/lib/home-occasion';
 
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
@@ -257,7 +258,7 @@ export async function PATCH(
   if(visualChange && !patch.deferTryon && !inAssistantCall() && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
     const [member]=await db.select().from(users).where(and(eq(users.id,updated.userId),eq(users.householdId,session.householdId),eq(users.isActive,true))).limit(1);
     const [scenario]=await db.select().from(scenarios).where(and(eq(scenarios.id,updated.scenarioId),eq(scenarios.householdId,session.householdId))).limit(1);
-    if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !['home','at home','at-home'].includes(scenario.slug.toLowerCase()) && !['home','at home'].includes(scenario.name.toLowerCase())){
+    if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !isHomeOccasion(scenario)){
       const [run]=await db.insert(activityLog).values({householdId:session.householdId,userId:updated.userId,
         kind:'agent_run',jobName:'generate_tryon',status:'queued',title:'Regenerate AI try-on',outfitId:id,
         triggerSource:'pwa',payload:{expectedDigest:digest,automatic:true}}).returning();

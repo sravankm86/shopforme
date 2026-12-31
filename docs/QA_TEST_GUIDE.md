@@ -1,5 +1,7 @@
 # Stylist app QA test guide
 
+**Dec 31:** themes for features that are gone (the waiting screen, Compare models, the buy judge) are removed; T19 and T21 are retired IDs.
+
 This is the single guide for testing the stylist web app in `web/` (Next.js on Vercel, Neon Postgres, Cloudflare R2 for photos, Inngest for background jobs, Gemini for text jobs, Muse Image 2 for try-on).
 
 It is written so that any QA agent or person who has never seen the app can run it. It is split into **themes** with stable IDs (`T01` to `T32`). You can run the whole guide, one theme, or one scenario.
@@ -28,14 +30,12 @@ It was written from the code on `main` at commit `fc03dad`, after the redesign w
   - [T11 Generate](#t11-generate)
   - [T12 Try-on](#t12-try-on)
   - [T13 Shop: watched items](#t13-shop-watched-items)
-  - [T14 Watchlist outfits and rule blocks](#t14-watchlist-outfits-and-rule-blocks)
+  - [T14 A new Shop item's outfits](#t14-a-new-shop-items-outfits)
   - [T15 Background tasks: queue, retry, cancel, timeouts](#t15-background-tasks-queue-retry-cancel-timeouts)
   - [T16 Questions on items](#t16-questions-on-items)
   - [T17 Settings](#t17-settings)
   - [T18 Adaptive taste](#t18-adaptive-taste)
-  - [T19 Waiting experience (removed Dec 23)](#t19-waiting-experience-removed-dec-23)
   - [T20 Admin, evals, metrics and health](#t20-admin-evals-metrics-and-health)
-  - [T21 Model comparison and blind grading](#t21-model-comparison-and-blind-grading)
   - [T22 Data integrity and cascades](#t22-data-integrity-and-cascades)
   - [T23 Profile isolation and permissions](#t23-profile-isolation-and-permissions)
   - [T24 API contract, validation and security](#t24-api-contract-validation-and-security)
@@ -103,7 +103,7 @@ Every scenario has an ID, tags, steps and the expected result.
    await (await fetch('/api/items', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({...})})).json()
    ```
    In a local dev server only (`NODE_ENV` not `production`), `DEV_BYPASS_EMAIL` signs in automatically. It is ignored in production.
-7. **Budget.** Before running `$` or `$$` scenarios, check that the owner has approved spending for this run. The release suite costs a few dollars at most. Model comparison (T21) doubles or quadruples image cost.
+7. **Budget.** Before running `$` or `$$` scenarios, check that the owner has approved spending for this run. The release suite costs a few dollars at most.
 
 ### 1.4 Test data
 
@@ -779,36 +779,14 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ---
 
-### T14 Watchlist outfits and rule blocks
+### T14 A new Shop item's outfits
 
-**Scope.** The automatic 2 looks for a watched item, generating more for another occasion, the rule block message, what happens on Keep, Hide and To wardrobe.
-
-**Preconditions.** QA profile with owned items. For the rule block test the profile needs an active rule of kind `must` such as "Layers must come off easily" (there is no UI to add rules; see T17-E10 and Appendix D, so this needs a database insert by someone with access, approved by the owner).
+**Scope.** Since Dec 30 a new Shop item gets its 2 outfits from the same Generate as everything else, with the item on the board, for its own occasion. There is no separate judge any more.
 
 **Scenarios**
 
-- **T14-01 · C · $ · UI** Automatic looks.
-  Steps: Add a watched item (T06-04 or Fill in myself with stage Watching).
-  Expect: "Outfits with this item" shows 2 pending sketches, then 2 looks, each containing the watched item plus owned items. They ignore repeat limits. They never show in the Outfits grid.
-- **T14-02 · C · $ · UI** Generate for another occasion.
-  Steps: Open the watched item > the Generate tile. The page has the item fixed ("Watched item"), count fixed at 2, one occasion and one weather at a time, no note.
-  Expect: 2 more looks for that occasion.
-- **T14-03 · R · $ · UI** Rule block.
-  Steps: With the `must` rule above, watch "QA Half-zip Pullover" (category Sweaters, layer Warm).
-  Expect: No looks. The viewer shows "Can't style this within your rules: it's a pullover." in place of looks.
-- **T14-04 · R · $ · UI** No compatible looks.
-  Steps: Watch an item whose weather and occasions fit nothing owned.
-  Expect: "Can't style this within your rules: no compatible wardrobe outfits matched its weather and occasions." is saved as the item's reason.
-- **T14-05 · U · $0 · UI** Keep a watchlist look.
-  Expect: Allowed (heart). Hiding the watched item later still removes the look (retire unkeeps it).
-
-**Edge cases**
-
-- **T14-E01** Other rule blocks: "no synthetic" rule with a polyester item → "it uses synthetic fabric."; "no pajamas outside" rule with a pajama item → "pajamas are for home only."
-- **T14-E02** Open-front cardigan with the easy-off rule: not blocked.
-- **T14-E03** API: `judge_watchlist` for an owned item → 400 "Watchlist item not found for this profile."
-- **T14-E04** Same item, same price and fields, added again: no second automatic run (same input hash).
-- **T14-E05** Try on each outfit switch on for a watched item's Generate: try-ons start for the new looks.
+- **T14-01 · C · $ · UI** Add a Shop item from a link. Expect: 2 outfits made by Generate, each with the item, for its first tagged occasion (or the first active occasion that isn't home). They show as to-buy outfits.
+- **T14-02 · R · $0 · API** Add the same item again with the same fields. Expect: no second run.
 
 ---
 
@@ -953,14 +931,6 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ---
 
-### T19 Waiting experience (removed Dec 23)
-
-**Scope.** There is no waiting screen any more (his Dec 23 pick). Every AI job shows lit placeholder tiles on the page where its results land: Generate on Outfits (with or without an item), Add on Wardrobe or Shop, try-ons on the outfit. See T11-02, T11-08 and T29-T30.
-
-- **T19-01 · R · $ · UI** No waiting screen.
-  Steps: Generate with no item, then Generate from an item.
-  Expect: Neither opens a full-screen view. Both land on Outfits at the top with lit placeholder tiles, which turn into the new looks.
-
 ### T20 Admin, evals, metrics and health
 
 **Scope.** `/admin`, eval cases, eval runs, rollouts, metrics views, the scorecard, health.
@@ -970,7 +940,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 **Scenarios**
 
 - **T20-01 · R · $0 · UI** `/admin` loads.
-  Expect: Proposed eval cases with Approve and Reject, "N proposed waiting · M added this week", Refresh, a link back to the app. Try-on grading and model comparison summaries show only when their switches are on (T21).
+  Expect: Proposed eval cases with Approve and Reject, "N proposed waiting · M added this week", Refresh, a link back to the app.
 - **T20-02 · R · $0 · API** `GET /api/metrics` with no view lists the views and aliases.
 - **T20-03 · R · $0 · API** Each view returns 200: `intake`, `outfits`, `discover`, `tryon`, `tryon_runs`, `tryon_tags`, `cost`, `outfit_compare`. `watchlist` returns `retired: true` with no rows.
 - **T20-04 · R · $0 · API** `GET /api/metrics/scorecard` returns 200.
@@ -985,33 +955,6 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T20-E03** Rollout `promote` with no candidate → 400 "No candidate configured to promote". `set_candidate` failing the ship gate → 409 with the gate result. Run only on a preview.
 - **T20-E04** `/admin` has no admin role: any signed-in account can open it and approve cases. Record (T23).
 - **T20-E05** Metrics never return item names, links or photos (aggregates only).
-
----
-
-### T21 Model comparison and blind grading
-
-**Scope.** Temporary test features marked "REMOVE WITH ..." in the code: blind try-on grading (`TRYON_BLIND_GRADING`, `TRYON_GRADING_RESTART`) and outfit model comparison (`OUTFIT_COMPARE_MODELS`). Run only when the owner asks; they spend extra.
-
-**Preconditions.** A preview with the switches on and keys for both models.
-
-**Scenarios**
-
-- **T21-01 · R · $0 · UI** Compare models switch.
-  Expect: Settings shows "Compare models" only when a comparison is available. Turning it on shows "Model comparison turned on."; off shows "Classic mode restored."
-- **T21-02 · C · $$ · UI** Try-on grading.
-  Expect: With the switch on, Try on makes candidate images (2 per layer) to grade. A "Grade" action with a dot appears; a toast "Try-ons are ready to grade" with Grade.
-- **T21-03 · U · $0 · UI** Grade a set and save.
-  Expect: Grades saved; the winner is published as the try-on when the set is complete, else "Grades saved. Generate again for a complete try-on set."
-- **T21-04 · C · $ · UI** Outfit comparison.
-  Expect: Generate makes twice the looks (one set per model) shown blind. Every grade on them becomes an approved eval case.
-
-**Edge cases**
-
-- **T21-E01** Try on again with a set waiting: "Try-on waiting to grade" sheet with "Grade first" and "Replace". Replace closes the old set.
-- **T21-E02** Daily grading cap (default 25 sets, resets at midnight UTC, which is 4 pm Pacific): "Daily grading cap reached (25/day). Try again tomorrow or turn off Compare try-on models." (429).
-- **T21-E03** Daily outfit comparison cap (default 30 runs): further runs fall back to classic quietly.
-- **T21-E04** `TRYON_BLIND_GRADING=1` without `TRYON_GRADING_RESTART=1`: Admin still shows the old grades, but no new grading sets start.
-- **T21-E05** Grading API with the switch off → 404 "Try-on grading is disabled".
 
 ---
 
@@ -1185,8 +1128,6 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 | `TRYON_MODEL` | Try-on model. | `muse-image-2.0` |
 | `STRICT_PRICING` | `1` makes unknown model prices an error instead of a warning. | off |
 | `TASTE_PROFILE` | `0` off, `1` always on, unset 50/50 per run. | unset |
-| `TRYON_BLIND_GRADING`, `TRYON_GRADING_RESTART`, `TRYON_GRADE_PAIR`, `TRYON_GRADE_MODEL_A`, `TRYON_GRADE_MODEL_B`, `TRYON_GRADE_MODEL_GPT`, `TRYON_GPT_QUALITY`, `TRYON_GRADING_DAILY_CAP` | Blind try-on grading (T21). | off, cap 25 |
-| `OUTFIT_COMPARE_MODELS`, `OUTFIT_COMPARE_MODEL_A`, `OUTFIT_COMPARE_MODEL_B`, `OUTFIT_COMPARE_DAILY_CAP` | Outfit model comparison (T21). | off, cap 30 |
 
 **Scenarios**
 
@@ -1514,7 +1455,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Pass when: the saved message shows on the page; back returns to the list with the new cap in the summary; Escape goes back, then closes.
 - **T32-03 · R · $0 · UI** Nothing went missing.
   Steps: Visit every page.
-  Pass when: Compare models (where offered) and Archive profile are under Profile and limits; Add family member and archived profiles are under People; Tasks opens the task list.
+  Pass when: Archive profile is under Profile and limits; Add family member and archived profiles are under People; Tasks opens the task list.
 
 ## Part 4. Suites
 
@@ -1541,8 +1482,8 @@ Everything in the smoke suite, plus: T06-01, T06-02, T06-04, T06-E02, T06-E03, T
 | Item form or item API | T04, T05, T07, T22, T24 |
 | Easy Add or intake prompt | T06, T22-10, T27-02 |
 | Outfit editor or outfit API | T09, T10, T22, T23 |
-| Generate, prompts, rule gate | T11, T18, T19, T22 |
-| Try-on | T12, T29, T30, T21 if switches on |
+| Generate, prompts, rule gate | T11, T18, T22 |
+| Try-on | T12, T29, T30 |
 | Shop or watchlist | T13, T14, T22-04, T22-05 |
 | Background jobs or Inngest | T15, T25 |
 | Settings | T17, T02, T03, T32 |
@@ -1628,7 +1569,7 @@ All routes need sign-in except `/api/health`, `/api/inngest` (signed by Inngest)
 | `/api/media/copy-remote` | POST | Copies photos still hosted on shop sites into private storage. Body `{dryRun, limit, afterId}`; pass back `nextAfterId` to go on | run with `dryRun:true` first; owner's yes before a real run |
 | `/api/media/:id` | PATCH | Set main item photo | only `{"isPrimary":true}` |
 | `/api/intake` | POST | Easy Add (app or Shortcut) | url 2000, text 4000, needs one of url, text, photo |
-| `/api/agents/trigger` | POST | Start a background job | jobs build_outfits, judge_watchlist, discover_shopping, generate_tryon, easy_intake, check_connection; count 1–5 or 10; note 1000; fix note 2000 |
+| `/api/agents/trigger` | POST | Start a background job | jobs build_outfits, discover_shopping, generate_tryon, easy_intake, check_connection; count 1–5 or 10; note 1000; fix note 2000 |
 | `/api/agents/:id/cancel` | POST | Cancel a queued task | only queued ≥ 10 min; 409 otherwise |
 | `/api/questions/:id` | PATCH | Answer or dismiss | answer 1500, required to answer |
 | `/api/feedback` | POST | Record a feedback event | returns `skipped: no_output_found` when nothing to attach |
@@ -1641,7 +1582,6 @@ All routes need sign-in except `/api/health`, `/api/inngest` (signed by Inngest)
 | `/api/evals/cases/:id` | PATCH | Approve, reject, retire | notes 1000 |
 | `/api/evals/run` | POST | Start an eval task | tasks distribution, harvest, private_eval, correlation, rule_proposals |
 | `/api/evals/rollout` | GET, PATCH | Prompt and model rollout | actions set_candidate, promote, rollback |
-| `/api/evals/outfit-compare/*`, `/api/evals/tryon-grading/summary`, `/api/tryon-grading/:setId` | various | Comparison and grading (T21) | 404 when switched off |
 | `/api/health` | GET | Config and schema check | public |
 | `/api/inngest` | any | Inngest worker endpoint | Inngest signature |
 

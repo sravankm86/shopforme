@@ -32,12 +32,12 @@ import {
   buildDiscoveryPromptByVersion,
   buildIntakePromptByVersion,
   buildOutfitPromptByVersion,
-  buildWatchlistPromptByVersion,
 } from '@/lib/ai/prompt-registry';
-import { DiscoveryPicksSchemaV2, decodeWatchlistLook } from '@/lib/ai/prompts';
+import { DiscoveryPicksSchemaV2 } from '@/lib/ai/prompts';
 import { preflightCandidates, structureIssues, type GuardItem, type GuardOutfit } from '@/lib/validation';
 import { getObjectBuffer } from '@/lib/r2';
 import { modelImage } from '@/lib/ai/model-image';
+import { isHomeOccasion } from '@/lib/home-occasion';
 
 async function getTargetHouseholds(householdId?: string): Promise<{ householdId: string; userId: string }[]> {
   const db = getDb();
@@ -354,37 +354,6 @@ export const evalRunJob = inngest.createFunction(
             score = passed ? 1 : 0;
             dimensionScores = { fieldName, key, predictedVal, expectedVal };
             outputSnapshot = norm;
-          } else if (c.job === 'judge_watchlist') {
-            // Replay generates 2 valid outfits featuring the candidate (no AI verdict / no gaps).
-            const target = snap.target as Parameters<typeof buildWatchlistPromptByVersion>[1]['target'] | undefined;
-            if (!target) throw new Error('Missing target in harvested watchlist snapshot');
-            const owned = (Array.isArray(snap.owned) ? snap.owned : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['owned'];
-            const scenarios = (Array.isArray(snap.scenarios) ? snap.scenarios : []) as Parameters<typeof buildWatchlistPromptByVersion>[1]['scenarios'];
-            const policiesList = (Array.isArray(snap.policies) ? snap.policies : []) as { kind: string; statement: string }[];
-            const scenarioId = typeof snap.scenarioId === 'string' ? snap.scenarioId : null;
-
-            const p = buildWatchlistPromptByVersion(promptVersion, { target, owned, policies: policiesList, scenarios, scenarioId });
-            const r = await generateJson({ model, temperature: 0, schema: p.schema, system: p.system, prompt: p.prompt });
-            inputTokens = r.usage.inputTokens;
-            outputTokens = r.usage.outputTokens;
-            thinkingTokens = r.usage.thoughtTokens;
-            cost = r.costUsd;
-            const obj = r.object as { looks?: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null }[]; tentativeOutfits?: unknown[] };
-            const lookCount = Array.isArray(obj.looks) ? obj.looks.length : Array.isArray(obj.tentativeOutfits) ? obj.tentativeOutfits.length : 0;
-            const decodedLooks = Array.isArray(obj.looks)
-              ? obj.looks.slice(0, 2).map((l) => decodeWatchlistLook(l, p))
-              : [];
-            const validLooks = decodedLooks.filter((l) => l.items.length >= 2 && !l.items.some((e) => e.itemId.startsWith('unknown:'))).length;
-            const rejectedSig = [...new Set(((snap.aiValue as { items?: { itemId: string }[] } | undefined)?.items ?? []).map((e) => e.itemId))].sort().join('|');
-            const reproducedRejected = rejectedSig.length > 0 && decodedLooks.some(
-              (l) => [...new Set(l.items.map((e) => e.itemId))].sort().join('|') === rejectedSig,
-            );
-            const occasionOk = !scenarioId || decodedLooks.every((l) => l.scenarioId === scenarioId);
-            const targetOk = decodedLooks.every((l) => l.items.some((e) => e.itemId === target.id));
-            passed = lookCount >= 2 && validLooks >= 2 && !reproducedRejected && occasionOk && targetOk;
-            score = (Math.min(2, validLooks) / 2) * (reproducedRejected || !occasionOk || !targetOk ? 0.5 : 1);
-            dimensionScores = { lookCount, validLooks, reproducedRejected, occasionOk, targetOk };
-            outputSnapshot = { lookCount, validLooks, reproducedRejected, occasionOk, targetOk };
           } else if (c.job === 'build_outfits') {
             // No structureIssues AND the rejected composition is not reproduced
             const guardItems = (Array.isArray(snap.guardItems) ? snap.guardItems : []) as GuardItem[];
@@ -427,7 +396,7 @@ export const evalRunJob = inngest.createFunction(
               const pieces = o.items
                 .map((e) => itemById.get(e.itemId))
                 .filter((x): x is GuardItem => Boolean(x));
-              const isHome = (scenarioSlugById.get(o.scenarioId) ?? '').toLowerCase() === 'home';
+              const isHome = isHomeOccasion(scenarioSlugById.get(o.scenarioId) ?? '');
               return structureIssues(pieces, isHome).length > 0;
             }).length;
             const reproducedRejected = rejectedSig.length > 0 && decoded.some(

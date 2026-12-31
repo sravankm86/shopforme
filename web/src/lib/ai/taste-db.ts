@@ -563,8 +563,3 @@ export async function rebuildUserTasteInDb(
     contradictionsQueued,
   };
 }
-
-/** Ensures an item has deterministic style tags when created/updated. */
-export function buildDefaultStyleTagsForItem(item: TasteItemInput): ItemStyleTags {
-  return inferStyleTagsFallback(item);
-}

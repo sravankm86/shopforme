@@ -20,7 +20,6 @@ import {
   discoveryPromptV2,
   intakePromptV2,
   outfitPromptV2,
-  watchlistPromptV2,
 } from './prompts.ts';
 import { filterWardrobeForUi } from '../wardrobe-filter.ts';
 import { UPLOAD_PHOTO_ERROR, primaryMediaId, sortedMedia, uploadMediaFile } from '../../components/format.ts';
@@ -196,24 +195,6 @@ test('Item 4: detects pullover conflict against easy-off must policy and keeps c
     null,
   );
 
-  // Watchlist prompt explicitly states repeat caps do not apply and picks cold-compatible scenarios
-  const wp = watchlistPromptV2({
-    target: {
-      id: 'w1', brandName: 'Example', name: 'Quilted Barn Jacket', category: 'Outerwear', layer: 'Warm',
-      color: 'Olive', priceCents: 2697, currency: 'USD', weatherMode: 'Cold', scenarioIds: [],
-    },
-    owned: [],
-    policies: mustPolicies,
-    scenarios: [
-      { id: 's-home', name: 'At home', slug: 'home' },
-      { id: 's-hot', name: 'Hot outing', slug: 'hot-outing' },
-      { id: 's-cold', name: 'Cold outdoors', slug: 'cold-outdoors' },
-    ],
-  });
-  assert.match(wp.system, /Repeat caps do NOT apply/i);
-  assert.match(wp.prompt, /Cold outdoors/);
-  assert.doesNotMatch(wp.prompt, /### s1 At home/);
-
   // Discovery prompt carries Must rules and never mentions gaps
   const dp = discoveryPromptV2({
     brands: ['Janie and Jack'],
@@ -229,6 +210,7 @@ test('Item 4: detects pullover conflict against easy-off must policy and keeps c
   assert.match(dp, /Must rules/);
   assert.match(dp, /no pullovers/i);
   assert.doesNotMatch(dp, /\bgaps?\b/i);
+  assert.match(dp, /at most 3 Google searches/);
 });
 
 // ── Items 5 & 9: HTML product image, price, was-price, stock, bot-block ─────

@@ -1,15 +1,23 @@
 # shopforme
 
-A playbook any AI agent can follow to run a person's wardrobe from an Airtable
-base: build the wardrobe from order mail, make outfits for any occasion and
-weather, find gaps, and judge what's worth buying.
+A private family stylist: a wardrobe, outfits for each occasion and weather, a shop list, and try-on photos.
 
-Manual Mode is the Airtable interface (forms and direct edits). Easy Mode is
-the chat path: add a piece, a worn outfit, or a watchlist item from a photo
-or a link, and infer the rest. The shared contract is
-[jobs/easy-mode.md](jobs/easy-mode.md); the playbooks are
-[add a piece](jobs/09-easy-add-wardrobe-piece.md),
-[add a worn outfit](jobs/10-easy-add-existing-outfit.md), and
-[add a watchlist item](jobs/11-easy-add-shopping-watchlist.md).
+- **The app:** `web/` (Next.js on Vercel, Neon Postgres with Drizzle, Cloudflare R2 for photos, Inngest for background
+  jobs, Gemini for text and search, Meta Muse for try-on and clean photos).
+- **The database:** `schema/postgres.sql`, with every change since in `schema/migrations/` (applied by hand, additive).
+- **AI evals:** `web/evals/` (offline, on invented data; run by `.github/workflows/ai-evals.yml`). Guide: `web/evals/EVALS.md`.
+- **Assistants (Muse, Claude and others):** `docs/assistant/` explains the connector at `/api/mcp`.
+- **Testing:** `docs/QA_TEST_GUIDE.md`. **Design:** `docs/DESIGN_LANGUAGE.md`.
+- **History:** `archive/airtable-era/` holds the Airtable version this app replaced.
 
-Start at [START_HERE.md](START_HERE.md).
+Never put personal names, IDs, sizes, numbers or photos in this repo: it is public.
+
+## Run it
+
+```
+cd web
+npm ci
+npm test
+npx tsc --noEmit -p .
+npm run dev
+```
