@@ -176,6 +176,19 @@ export const TRYON_POSE_INSTRUCTION =
 export const TRYON_AS_WORN_RULE =
   'Dress the outfit exactly as it would be worn in real life, not as a display of every item. Keep each garment\'s true length, fit and layering from its photo and the lines below. Never shorten, crop, cuff, tuck, push aside or move a garment so another garment shows more. Full-length trousers and jeans fall over the top of boots and shoes and cover the boot shaft; only the toe or front of the foot shows. Trousers sold as ankle, cropped or culotte length stay that length, so the boot shows below them; never lengthen a garment either. A garment that is partly or fully hidden by another, as it would be when worn, is correct.';
 
+/**
+ * Dec 31: after the as-worn rule, Muse drew ankle jeans at full length over boots twice, though the
+ * name said "Ankle". A flat-lay photo shows no length on a body and a general rule lost to the boot
+ * sentence, so a trouser whose name says its length gets its own line next to its photo.
+ */
+const SHORT_LENGTH = /\b(ankle|cropped|crop|culottes?|capris?|7\/8)\b/i;
+const LEG_WEAR = /\b(pants?|trousers?|jeans?|denim|culottes?|capris?|chinos?|slacks)\b/i;
+export function garmentLengthLine(g: { name?: string | null; category?: string | null }): string {
+  const name = g.name ?? '';
+  if (!SHORT_LENGTH.test(name) || !LEG_WEAR.test(`${g.category ?? ''} ${name}`)) return '';
+  return 'This garment is ankle length: both hems end at the ankle bone, above the top of any boot, so the boot shaft shows below them. Never lengthen it to the floor or over the boots.';
+}
+
 const AS_WORN_CHECK = ' Nothing is shortened, lengthened or moved to show or hide another garment; a garment hidden as it would be when worn is fine.';
 
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
@@ -277,8 +290,9 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   for (const g of input.garments) {
     if (!g.image) continue;
     const label = [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim();
+    const length = garmentLengthLine(g);
     parts.push({
-      text: `GARMENT PHOTO: ${label}. Use ONLY the clothing. Ignore any person, face, mannequin or background in this photo.`,
+      text: `GARMENT PHOTO: ${label}. Use ONLY the clothing. Ignore any person, face, mannequin or background in this photo.${length ? ' ' + length : ''}`,
     });
     parts.push(g.image);
   }
