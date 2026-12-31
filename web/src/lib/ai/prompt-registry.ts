@@ -174,9 +174,9 @@ export const TRYON_POSE_INSTRUCTION =
  * to show them. Every try-on carries this rule; the final check repeats it.
  */
 export const TRYON_AS_WORN_RULE =
-  'Dress the outfit exactly as it would be worn in real life, not as a display of every item. Keep each garment\'s true length, fit and layering from its photo and the lines below. Never shorten, crop, cuff, tuck, push aside or move a garment so another garment shows more. Full-length trousers and jeans fall over the top of boots and shoes and cover the boot shaft; only the toe or front of the foot shows. A garment that is partly or fully hidden by another, as it would be when worn, is correct.';
+  'Dress the outfit exactly as it would be worn in real life, not as a display of every item. Keep each garment\'s true length, fit and layering from its photo and the lines below. Never shorten, crop, cuff, tuck, push aside or move a garment so another garment shows more. Full-length trousers and jeans fall over the top of boots and shoes and cover the boot shaft; only the toe or front of the foot shows. Trousers sold as ankle, cropped or culotte length stay that length, so the boot shows below them; never lengthen a garment either. A garment that is partly or fully hidden by another, as it would be when worn, is correct.';
 
-const AS_WORN_CHECK = ' Nothing is shortened or moved to show another garment; a garment hidden as it would be when worn is fine.';
+const AS_WORN_CHECK = ' Nothing is shortened, lengthened or moved to show or hide another garment; a garment hidden as it would be when worn is fine.';
 
 /** Last line of the try-on prompt, also used for providers that take one flat prompt. */
 export function tryonFinalCheck(

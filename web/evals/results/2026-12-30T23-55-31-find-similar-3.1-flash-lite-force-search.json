@@ -1,0 +1,174 @@
+{
+  "run": {
+    "feature": "discovery-similar",
+    "variant": "v3",
+    "model": "gemini-3.1-flash-lite",
+    "mode": "force-search",
+    "label": "find-similar-3.1-flash-lite-force-search"
+  },
+  "seconds": 35,
+  "summary": {
+    "runs": 3,
+    "successRate": 100,
+    "picksPerRun": 3,
+    "liveLinkRate": 66.7,
+    "similarRate": 100,
+    "usablePicksPerRun": 2,
+    "avgTokenCostUsd": 0.0007859999999999999,
+    "avgMeterCostUsd": 0.014785999999999999,
+    "avgSearchQueries": 0,
+    "avgMs": 5790
+  },
+  "rows": [
+    {
+      "id": "men-linen-shirt",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Brooks Brothers",
+          "name": "Irish Linen Sport Shirt",
+          "category": "Shirts",
+          "price": 88.8,
+          "url": "https://www.brooksbrothers.com/irish-linen-sport-shirt/MG04128.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Todd Snyder",
+          "name": "Italian Linen Spread Collar Dress Shirt",
+          "category": "Shirts",
+          "price": 104,
+          "url": "https://www.toddsnyder.com/products/italian-linen-spread-collar-dress-shirt-light-blue",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Ralph Lauren",
+          "name": "Lightweight Linen Shirt",
+          "category": "Shirts",
+          "price": 99.99,
+          "url": "https://www.ralphlauren.com/men-clothing-casual-shirts/lightweight-linen-shirt/1151197.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 4711,
+      "costUsd": 0.014784875,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 225,
+        "cachedTokens": 75,
+        "outputTokens": 497,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "women-mid-calf-boots",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Earth",
+          "name": "Derran Wide Calf Riding Boots",
+          "category": "Shoes",
+          "price": 149,
+          "url": "https://earthshoes.com/products/derran-wide-calf-riding-boots-black-leather",
+          "linkVerdict": "dead",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Franco Sarto",
+          "name": "Franco Marny Knee High Riding Boot",
+          "category": "Shoes",
+          "price": 99.99,
+          "url": "https://www.francosarto.com/product/franco-sarto-womens-marny-knee-high-riding-boot-3023026/black-leather-ec0224213",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Michael Kors",
+          "name": "Carlisle Leather Riding Boot",
+          "category": "Shoes",
+          "price": 159,
+          "url": "https://www.michaelkors.com/carlisle-leather-riding-boot/40F4CLMB7L.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 4563,
+      "costUsd": 0.014802000000000001,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 226,
+        "cachedTokens": 0,
+        "outputTokens": 497,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    },
+    {
+      "id": "toddler-cardigan",
+      "ok": true,
+      "picks": [
+        {
+          "brand": "Ralph Lauren",
+          "name": "Cable-Knit Cotton Cardigan",
+          "category": "Sweaters",
+          "price": 65,
+          "url": "https://www.ralphlauren.com/boys-clothing-sweaters/cable-knit-cotton-cardigan/350671.html",
+          "linkVerdict": "unverifiable",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Gap Factory",
+          "name": "babyGap 100% Cotton Cable-Knit Cardigan",
+          "category": "Sweaters",
+          "price": 17.99,
+          "url": "https://www.gapfactory.com/browse/GeneralNoResults.do",
+          "linkVerdict": "not_product",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        },
+        {
+          "brand": "Tommy Hilfiger",
+          "name": "Kids' Cable Knit Cardigan",
+          "category": "Sweaters",
+          "price": 27.25,
+          "url": "https://usa.tommy.com/en/kids-cable-knit-cardigan-xg02004",
+          "linkVerdict": "off_brand",
+          "categoryOk": true,
+          "similar": true,
+          "sameProduct": false
+        }
+      ],
+      "ms": 8097,
+      "costUsd": 0.014771125,
+      "searchQueries": 0,
+      "usage": {
+        "inputTokens": 227,
+        "cachedTokens": 145,
+        "outputTokens": 498,
+        "thoughtTokens": 0,
+        "toolTokens": 0,
+        "searchQueries": 0
+      }
+    }
+  ]
+}

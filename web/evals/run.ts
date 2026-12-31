@@ -398,7 +398,11 @@ async function evalDiscoverySimilar(run: PlanRun) {
         category: c.item.category, scenarioName: null, weatherMode: c.item.weatherMode, maxPriceCents: null,
         note: similarNote(c.item), thinCategories: [],
       });
-      const r = await generateJson({ model: run.model, search: true, schema: DiscoveryPicksSchemaV2, prompt: dp.prompt });
+      // mode "force-search": Flash-Lite answered from memory on Dec 30, so ask it to search first.
+      const force = run.mode === 'force-search'
+        ? 'Before answering, use Google Search to find current product pages for every pick. Do not answer from memory: each pick must come from a search result you found now, with its live price.\n\n'
+        : '';
+      const r = await generateJson({ model: run.model, search: true, schema: DiscoveryPicksSchemaV2, prompt: force + dp.prompt });
       const searchCost = costUsd(run.model, r.usage, true);
       const raw = r.object.picks.slice(0, 4);
       const checked = [];
