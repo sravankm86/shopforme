@@ -92,6 +92,7 @@ import {
 import {
   CandidateOutfitsSchemaV2,
   DiscoveryPicksSchemaV2,
+  DISCOVERY_THINKING,
   EasyIntakeSchemaV2,
   decodeWatchlistLook,
   computeAiFilledFields,
@@ -1524,12 +1525,12 @@ export const discoverShoppingJob = inngest.createFunction(
         let rawPicks: { brandName: string; name: string; category: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['category']; layer: (typeof DiscoveryPicksSchemaV2)['_output']['picks'][number]['layer']; color: string; weatherMode: 'Hot' | 'Cold' | 'All'; price: number | null; currency: string; productUrl: string | null; whyItFits: string }[];
         try {
           // One grounded call that returns JSON directly (Gemini 3+).
-          const r = await generateJson({ model: rollout.model, search: true, schema: DiscoveryPicksSchemaV2, prompt });
+          const r = await generateJson({ model: rollout.model, search: true, thinking: DISCOVERY_THINKING, schema: DiscoveryPicksSchemaV2, prompt });
           usage = addUsage(usage, r.usage);
           rawPicks = r.object.picks;
         } catch (err) {
           // Fallback for models that can't combine search with JSON output: search, then structure.
-          const g = await generateGroundedText({ model: rollout.model, prompt });
+          const g = await generateGroundedText({ model: rollout.model, prompt, thinking: DISCOVERY_THINKING });
           usage = addUsage(usage, g.usage);
           const st = await generateJson({
             model: getModelName('intake'),

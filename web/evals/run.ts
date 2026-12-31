@@ -18,7 +18,7 @@ import { PROMPT_VERSIONS } from '../src/lib/ai/telemetry-core.ts';
 import { generateJson, costUsd } from '../src/lib/ai/gemini.ts';
 import { resolveRedirect } from '../src/lib/ai/links.ts';
 import { z } from 'zod';
-import { DiscoveryPicksSchemaV2 } from '../src/lib/ai/prompts.ts';
+import { DiscoveryPicksSchemaV2, DISCOVERY_THINKING } from '../src/lib/ai/prompts.ts';
 import { checkLook } from './checks.ts';
 import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
 import type { GuardItem } from '../src/lib/validation.ts';
@@ -402,7 +402,7 @@ async function evalDiscoverySimilar(run: PlanRun) {
       const force = run.mode === 'force-search'
         ? 'Before answering, use Google Search to find current product pages for every pick. Do not answer from memory: each pick must come from a search result you found now, with its live price.\n\n'
         : '';
-      const r = await generateJson({ model: run.model, search: true, schema: DiscoveryPicksSchemaV2, prompt: force + dp.prompt });
+      const r = await generateJson({ model: run.model, search: true, thinking: run.thinking ?? DISCOVERY_THINKING, schema: DiscoveryPicksSchemaV2, prompt: force + dp.prompt });
       const searchCost = costUsd(run.model, r.usage, true);
       const raw = r.object.picks.slice(0, 4);
       const checked = [];

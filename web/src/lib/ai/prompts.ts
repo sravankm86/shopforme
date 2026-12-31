@@ -793,6 +793,9 @@ export const DiscoveryPickSchemaV2 = z.object({
 });
 export const DiscoveryPicksSchemaV2 = z.object({ picks: z.array(DiscoveryPickSchemaV2) });
 
+/** Dec 31: Find thinks briefly; the picks come from the searches, not from long reasoning. */
+export const DISCOVERY_THINKING = { level: 'low' } as const;
+
 export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; sizes?: string }) {
   const brandList = (input.brands as string[]).filter(Boolean);
   const hardFilters = [
@@ -824,6 +827,8 @@ export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; s
       ? `Must rules (strict — skip any item that breaks these):\n${input.mustPolicies.map((m) => `- ${m}`).join('\n')}`
       : '',
     input.sizes ? `Sizes needed: ${input.sizes}.` : '',
+    // Dec 31: a Find made about 14 searches (about 20c of the 22c it cost); 3 are enough for 3 picks.
+    'Search budget: run at most 3 Google searches in total, then answer with what you found.',
     'Rules: use Google Search; productUrl must be a product page on the brand\'s own domain that appeared in your search results (never a search page, category page or a link you made up; null if you could not find one). Only pick items currently in stock for the stated audience. Price and colour must come from that page. Return at most 3 picks.',
   ].filter(Boolean).join('\n\n');
 }

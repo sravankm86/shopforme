@@ -1,4 +1,6 @@
 {
-  "note": "Idle. Last run (Dec 30): find-similar-3.1-flash-lite-force-search. Flash-Lite still made 0 Google searches when told to search.",
-  "runs": []
+  "note": "Dec 31: Find with a 3-search budget and low thinking (discovery-v4), against the Dec 30 run of the same cases (about 14 searches, 22c a tap).",
+  "runs": [
+    { "feature": "discovery-similar", "variant": "v2", "model": "gemini-3-flash-preview", "repeats": 1, "label": "find-similar-3-flash-v4-budget" }
+  ]
 }
