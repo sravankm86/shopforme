@@ -166,3 +166,18 @@ test('ankle-length trousers get their own length line next to their photo (Dec 3
   assert.equal(garmentLengthLine({ category: 'Tops', name: 'Cropped tee' }), '');
   assert.equal(garmentLengthLine({ category: 'Shoes', name: 'Ankle boots' }), '');
 });
+
+test('Muse prompt carries the ankle length line in its main text (Dec 31)', async () => {
+  const { museTryonRequest } = await import('./tryon-request.ts');
+  const { PROMPT_VERSIONS: V } = await import('./telemetry-core.ts');
+  const req = museTryonRequest({
+    version: V.generate_tryon, pieceDesc: 'tee, jeans, boots', layerNote: '', stylingDirection: null, wearLines: [], history: '', fixInstruction: '', refs: [],
+    garments: [
+      { category: 'Pants', brandName: 'Zara', name: 'Polka Dot Ankle Relaxed Jeans', src: 'j' },
+      { category: 'Shoes', brandName: null, name: 'Mid-Calf Boots', src: 'b' },
+    ],
+    previous: [],
+  });
+  assert.match(req.prompt, /Polka Dot Ankle Relaxed Jeans: ankle length; both hems end at the ankle bone/);
+  assert.doesNotMatch(req.prompt, /Mid-Calf Boots: ankle length/);
+});
