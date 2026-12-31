@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSliceTags, explodeSliceKeys, type SliceTags } from '../src/lib/ai/slices.ts';
 import { intakeCases } from './fixtures/intake-cases.ts';
-import { watchCases } from './fixtures/watchlist-cases.ts';
 import { SCENARIO_IDS } from './fixtures/wardrobe.ts';
 import { outfitInputCases } from './fixtures/outfit-input-cases.ts';
 import { discoveryCases } from './fixtures/discovery-cases.ts';
@@ -48,23 +47,6 @@ export function buildSyntheticEvalManifest(): EvalManifest {
         category: c.gold.category.length === 1 ? c.gold.category[0] : null,
         layer: c.gold.layer.length === 1 ? c.gold.layer[0] : null,
         priceCents: c.gold.priceCents,
-      }),
-    });
-  }
-
-  for (const c of watchCases) {
-    const scName = c.target.scenarioIds.map((id) => SCENARIO_LABEL[id]).find(Boolean) ?? null;
-    entries.push({
-      id: `watchlist:${c.id}`,
-      job: 'judge_watchlist',
-      slices: buildSliceTags({
-        job: 'judge_watchlist',
-        occasion: scName,
-        weather: c.target.weatherMode,
-        category: c.target.category,
-        layer: c.target.layer,
-        priceCents: c.target.priceCents,
-        // No AI Buy / No buy verdict since the redesign (Dec 21).
       }),
     });
   }

@@ -1,3 +1,4 @@
+import { isHomeOccasion } from './home-occasion.ts';
 /** The occasion a Shop item's automatic outfits are made for: the one asked for, else its first active tag, else the
  *  first active occasion that isn't Home (Home outfits leave out shoes and layers), else the first active one. */
 export function autoOccasion(o: { wanted: string | null; tags: string[]; active: { id: string; slug: string }[] }): string | null {
@@ -6,5 +7,5 @@ export function autoOccasion(o: { wanted: string | null; tags: string[]; active:
   const tagged = o.active.find((s) => o.tags.includes(s.id));
   if (tagged) return tagged.id;
   if (o.tags.length) return null;
-  return (o.active.find((s) => s.slug !== 'home') ?? o.active[0])?.id ?? null;
+  return (o.active.find((s) => !isHomeOccasion(s)) ?? o.active[0])?.id ?? null;
 }

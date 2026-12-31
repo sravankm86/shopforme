@@ -8,18 +8,11 @@ import {
 } from './agent-trigger.ts';
 import {
   DiscoveryPickSchemaV2,
-  WatchlistJudgmentSchema,
-  WatchlistJudgmentSchemaV2,
   computeAiFilledFields,
   computeThinCategories,
   discoveryPromptV2,
-  discoveryPromptsV1,
-  intakePromptV1,
   intakePromptV2,
-  outfitPromptV1,
   outfitPromptV2,
-  watchlistPromptV1,
-  watchlistPromptV2,
 } from './ai/prompts.ts';
 import { PROMPT_VERSIONS } from './ai/telemetry-core.ts';
 import { filterWardrobeForUi } from './wardrobe-filter.ts';
@@ -73,8 +66,6 @@ test('intake photo: computeAiFilledFields lists non-empty keys plus scenarioIds'
 });
 
 test('intake photo: prompts accept photo-only input and describe the attached photo', () => {
-  const p1 = intakePromptV1({ stage: 'owned', rawInput: '', pageSnippet: '', scenarios: [{ slug: 'play', name: 'Play' }], hasPhoto: true });
-  assert.match(p1.prompt, /photo is attached/i);
   const p2 = intakePromptV2({ stage: 'watchlist', rawInput: '', pageSnippet: '', scenarios: [{ slug: 'play', name: 'Play' }], hasPhoto: true });
   assert.match(p2.prompt, /photo only/i);
   assert.match(p2.prompt, /photo is attached/i);
@@ -149,14 +140,6 @@ test('discover prompts: hard filters, preferences, thin categories, and zero gap
   assert.match(p2Default, /Thinnest wardrobe categories/i);
   assert.doesNotMatch(p2Default, /\bgaps?\b/i);
 
-  const p1 = discoveryPromptsV1({
-    brands: ['Uniqlo'],
-    budgetRules: [],
-    scenarioSlugs: ['play'],
-    category: 'Pants',
-    thinCategories: thin,
-  });
-  assert.doesNotMatch(p1.searchPrompt, /\bgaps?\b/i);
   assert.ok(!('gap' in DiscoveryPickSchemaV2.shape));
 });
 
@@ -234,70 +217,6 @@ test('build_outfits prompt: enforces anchor, count, weather override, note, and 
   );
   assert.equal(blocked.requested, 0);
   assert.match(blocked.anchorBlockedReason ?? '', /0 uses remaining/i);
-
-  const p1 = outfitPromptV1({
-    guardItems: baseItems,
-    shortNameById: new Map(baseItems.map((i) => [i.id, i.name ?? ''])),
-    guardOutfits: [],
-    scenarios,
-    targetScenarioId: SCENARIO_ID,
-    repeatCapOverall: 5,
-    repeatExemptCats: ['Shoes'],
-    policies: [],
-  });
-  assert.doesNotMatch(p1.prompt, /\bgaps?\b/i);
-  assert.match(p1.prompt, /toward scenario targets/);
-});
-
-test('watchlist: schemas have no verdict/valueSummary/fillsGap, prompt uses scenarioId and no gaps, title renamed', () => {
-  assert.ok(!('judge_watchlist' in TITLE_BY_JOB)); // Dec 30: Shop items get their outfits from Generate.
-  assert.ok(!('recommendation' in WatchlistJudgmentSchema.shape));
-  assert.ok(!('valueSummary' in WatchlistJudgmentSchema.shape));
-  assert.ok(!('recommendation' in WatchlistJudgmentSchemaV2.shape));
-  assert.ok(!('valueSummary' in WatchlistJudgmentSchemaV2.shape));
-  assert.ok(!('fillsGap' in WatchlistJudgmentSchemaV2.shape));
-
-  const target = {
-    id: 'w1',
-    brandName: 'Zara',
-    name: 'Blue Shirt',
-    category: 'Shirts',
-    layer: 'Base',
-    color: 'Blue',
-    priceCents: 2500,
-    currency: 'USD',
-    weatherMode: 'All',
-    scenarioIds: [SCENARIO_ID, SCENARIO_2],
-  };
-  const owned = baseItems.map((i) => ({
-    id: i.id,
-    name: i.name ?? '',
-    category: i.category,
-    layer: i.layer,
-    color: i.color ?? '',
-    weather: i.weatherMode,
-    scenarios: i.scenarioIds,
-  }));
-  const pv2 = watchlistPromptV2({
-    target,
-    owned,
-    policies: [],
-    scenarios: scenarios.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-    scenarioId: SCENARIO_2,
-  });
-  assert.match(pv2.prompt, /Dinner/);
-  assert.doesNotMatch(pv2.prompt, /### s1 Play/);
-  assert.doesNotMatch(pv2.system, /\bgaps?\b/i);
-  assert.doesNotMatch(pv2.prompt, /\bgaps?\b/i);
-
-  const pv1 = watchlistPromptV1({
-    target,
-    owned,
-    policies: [],
-    scenarios: scenarios.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-  });
-  assert.doesNotMatch(pv1.system, /\bgaps?\b/i);
-  assert.doesNotMatch(pv1.prompt, /\bgaps?\b/i);
 });
 
 test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while legacy UI keeps them', () => {
@@ -325,10 +244,9 @@ test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while
   assert.equal(legacy.insights.length, 1);
 });
 
-test('prompt versions are bumped for outfits, watchlist, and discovery', () => {
-  assert.equal(PROMPT_VERSIONS.build_outfits, 'outfits-v3');
-  assert.equal(PROMPT_VERSIONS.judge_watchlist, 'watchlist-v4');
-  assert.equal(PROMPT_VERSIONS.discover_shopping, 'discovery-v3');
+test('one prompt-version list, matching what runs (Dec 31)', () => {
+  assert.equal(PROMPT_VERSIONS.build_outfits, 'outfits-v4');
+  assert.equal(PROMPT_VERSIONS.discover_shopping, 'discovery-v4');
 });
 
 test('auto try-on selection and batch ID survive a generation retry',()=>{

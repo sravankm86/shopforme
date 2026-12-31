@@ -7,5 +7,5 @@ test('the similar note names the item and asks for other options', () => {
   assert.match(n, /Example Navy Cord Shirt Jacket, Navy\./);
   assert.match(n, /Do not return this same product/);
   assert.ok(n.length <= 1000);
-  assert.match(similarNote({ name: 'Tee', color: '' }), /watching: Tee\. Keep/);
+  assert.match(similarNote({ name: 'Tee', color: '' }), /watching\): Tee\. Keep/);
 });

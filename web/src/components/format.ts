@@ -1,4 +1,4 @@
-import type { GarmentCategory, ItemRecord, OutfitRecord, ScenarioRecord } from './types';
+import type { ItemRecord, OutfitRecord, ScenarioRecord } from './types';
 
 /** Grid tiles ask for a small preview (400 or 800 px wide); viewers ask for the original. */
 export function mediaUrl(assetId: string, width?: 400 | 800): string {
@@ -29,10 +29,6 @@ export function outfitCoverMediaId(outfit: Pick<OutfitRecord,'media'|'verifiedTr
   return sortedOutfitMedia(outfit)[0]?.id ?? null;
 }
 
-export function sortedTryonCandidates<T extends {layer?: 'Base'|'Warm'}>(candidates: T[]): T[] {
-  return [...candidates].sort((a,b) => Number(b.layer === 'Warm') - Number(a.layer === 'Warm'));
-}
-
 export function primaryMediaId(
   media: { id: string; isPrimary: boolean; sortOrder?: number; createdAt?: string }[],
 ): string | null {
@@ -53,29 +49,6 @@ export function formatMoney(cents: number | null | undefined, currency = 'USD'):
   }
 }
 
-export function categoryGlyph(category: GarmentCategory): string {
-  switch (category) {
-    case 'Shirts':
-      return '👕';
-    case 'Sweaters':
-      return '🧶';
-    case 'Pants':
-      return '👖';
-    case 'Shorts':
-      return '🩳';
-    case 'Outerwear':
-      return '🧥';
-    case 'One-pieces':
-      return '👗';
-    case 'Sets':
-      return '👔';
-    case 'Shoes':
-      return '👟';
-    case 'Accessories':
-      return '👜';
-  }
-}
-
 export function scenarioGlyph(scenario?: ScenarioRecord | null): string {
   if (!scenario) return '✨';
   if (scenario.icon?.trim()) return scenario.icon.trim();
@@ -87,11 +60,6 @@ export function scenarioGlyph(scenario?: ScenarioRecord | null): string {
   if (s.includes('trip') || s.includes('travel') || s.includes('vacation')) return '✈️';
   if (s.includes('event') || s.includes('party') || s.includes('wedding')) return '🎉';
   return '☀️';
-}
-
-export function shortPieceLabel(item?: ItemRecord | null): string {
-  if (!item) return 'Piece';
-  return item.shortName.trim() || item.name.trim();
 }
 
 export function outfitMatchesWeather(
@@ -111,10 +79,6 @@ export function outfitMatchesWeather(
     return baseItems.every((i) => i.weatherMode === 'Hot' || i.weatherMode === 'All');
   }
   return baseItems.every((i) => i.weatherMode === 'Cold' || i.weatherMode === 'All');
-}
-
-export function isDiscoveryItem(item: ItemRecord): boolean {
-  return item.stage === 'watchlist' && /discovery\s*\(job\s*[38]\)/i.test(item.reason || '');
 }
 
 export function estimateGeminiCostUsd(inputTokens: number, outputTokens: number, modelName?: string | null): string {

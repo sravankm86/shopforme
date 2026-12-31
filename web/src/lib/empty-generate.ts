@@ -12,6 +12,9 @@ export type EmptyFix =
   | { kind: 'item'; itemId: string; label: string }
   | { kind: 'limits'; label: string };
 export interface EmptyWhy { text: string; fix?: EmptyFix }
+/** The reason shown when no recorded rule explains an empty Generate. */
+export const EMPTY_NONE = "The stylist couldn't put an outfit together this time.";
+export const EMPTY_GENERIC = "The stylist couldn't put a complete outfit together from what fits.";
 export interface ClosestOutfit { scenarioId: string; weatherMode: string | null; items: { itemId: string; role: 'base' | 'warm' }[]; rule: string }
 
 type Kind = 'weather' | 'occasion' | 'cap' | 'shoes' | 'duplicate' | 'shape' | 'other';
@@ -58,7 +61,7 @@ export function explainEmpty(input: {
   const label = (id: string) => byId.get(id)?.label || 'item';
   const occ = input.occasion || 'this occasion';
   if (!input.rejectedReasons.length) {
-    return { text: input.requiredIds.length ? "The stylist couldn't make an outfit that keeps every item you picked." : "The stylist couldn't put an outfit together this time." };
+    return { text: input.requiredIds.length ? "The stylist couldn't make an outfit that keeps every item you picked." : EMPTY_NONE };
   }
   // Count each cause once per outfit, then take the most common one. Kept items win ties, since he chose them.
   const counts = new Map<string, { p: Parsed; n: number }>();
@@ -93,7 +96,7 @@ export function explainEmpty(input: {
     case 'duplicate':
       return { text: 'Every outfit the stylist made is one you already have or hid.' };
     default:
-      return { text: "The stylist couldn't put a complete outfit together from what fits." };
+      return { text: EMPTY_GENERIC };
   }
 }
 
@@ -215,4 +218,23 @@ export function explainShort(input: { made: number; asked: number; rejectedReaso
     default:
       return { text: `${more} matched outfits you already have or hid, apart from shoes or extras.`, cause: 'duplicate' };
   }
+}
+
+/** Dec 31: an item the repeat limits left out of a Generate, before the stylist saw the list. */
+export interface CappedOut { itemId: string; kind: string; scope: 'occasion' | 'overall'; cap: number }
+
+/** Dec 31: when a Generate made fewer than asked and no recorded reason explains it, the repeat limits usually do: they
+ *  take items off the stylist's list, so no rejection names them. Name the most needed one (a top or bottom first),
+ *  so the sheet can offer "Allow it once more". */
+export function explainCappedOut(input: { made: number; asked: number; capped: CappedOut[]; items: EmptyItem[]; occasion: string }): ShortWhy | null {
+  const missing = input.asked - input.made;
+  if (missing <= 0 || !input.capped.length) return null;
+  const rank = (k: string) => (['top', 'bottom', 'set', 'onepiece'].includes(k) ? 0 : k === 'warm' ? 1 : 2);
+  const top = [...input.capped].sort((a, b) => rank(a.kind) - rank(b.kind))[0];
+  const it = input.items.find((i) => i.id === top.itemId)?.label || 'item';
+  const plural = /[^s]s$/i.test(it.trim());
+  const more = input.made === 0 ? (missing === 1 ? 'The outfit' : 'The outfits') : missing === 1 ? 'One more' : `The other ${missing}`;
+  const where = top.scope === 'occasion' ? ` in ${input.occasion || 'this occasion'}` : '';
+  const limit = top.scope === 'occasion' ? `${top.cap} an occasion` : `${top.cap} overall`;
+  return { text: `${more} ran out of items your repeat limits allow: the ${it} ${plural ? 'are' : 'is'} already in ${top.cap} outfits${where}, and your limit is ${limit}.`, itemId: top.itemId, cause: 'cap' };
 }

@@ -8,7 +8,6 @@ import { modelExists } from '../src/lib/ai/gemini.ts';
 import { verifyProductLink } from '../src/lib/ai/links.ts';
 import * as W from './fixtures/wardrobe.ts';
 import { intakeCases } from './fixtures/intake-cases.ts';
-import { watchCases, watchTargetId } from './fixtures/watchlist-cases.ts';
 import { outfitInputCases, anchorIdOf } from './fixtures/outfit-input-cases.ts';
 import { discoveryCases } from './fixtures/discovery-cases.ts';
 import { similarCases } from './fixtures/similar-cases.ts';
@@ -20,7 +19,7 @@ import { resolveRedirect } from '../src/lib/ai/links.ts';
 import { z } from 'zod';
 import { DiscoveryPicksSchemaV2, DISCOVERY_THINKING } from '../src/lib/ai/prompts.ts';
 import { checkLook } from './checks.ts';
-import { intakeVariants, outfitVariants, watchlistVariants, discoveryVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
+import { intakeVariants, outfitVariants, discoveryVariantsV2, type RunCfg } from './variants.ts';
 import type { GuardItem } from '../src/lib/validation.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -233,60 +232,9 @@ async function evalOutfitInputs(run: PlanRun) {
   return { summary, rows };
 }
 
-// ── Watchlist outfits (no AI verdict, no gaps) ─────────────────────────────
-async function evalWatchlist(run: PlanRun) {
-  const variant = watchlistVariants[run.variant as keyof typeof watchlistVariants];
-  const cfg: RunCfg = { model: run.model, thinking: run.thinking };
-  const reps = run.repeats ?? 1;
-  const jobs = watchCases.flatMap((c) => Array.from({ length: reps }, () => c));
-  const slugById = new Map(W.scenarios.map((s) => [s.id, s.slug]));
-  const owned = W.items.filter((i) => i.stage === 'owned' && !i.isRejected && i.status === 'Kept');
-  const rows = await pool(jobs, 4, async (c) => {
-    const t0 = Date.now();
-    const tid = watchTargetId(c);
-    const targetGuard: GuardItem = { id: tid, stage: 'watchlist', status: 'Kept', category: c.target.category, layer: c.target.layer, weatherMode: c.target.weatherMode, isRejected: false, scenarioIds: c.target.scenarioIds, brandName: c.target.brandName, name: c.target.name, color: c.target.color };
-    try {
-      const r = await variant(
-        {
-          target: { id: tid, ...c.target, currency: 'USD' },
-          owned: owned.map((i) => ({ id: i.id, name: i.shortName, category: i.category, layer: i.layer, color: i.color ?? '', weather: i.weatherMode, scenarios: i.scenarioIds })),
-          policies: [...W.policies, { kind: 'limit', statement: W.budgetRules[0] }],
-          scenarios: W.scenarios.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-        },
-        { guardItems: [...(W.items as GuardItem[]), targetGuard], guardOutfits: W.outfits, caps: { overall: 5, perScenario: Object.fromEntries(W.scenarios.map((s) => [s.id, s.repeatCap])), exemptCategories: ['Shoes'] }, slugById },
-        cfg,
-      );
-      const o = r.object;
-      return {
-        id: c.id, ok: true as const,
-        looksProposed: o.tentativeOutfits.length, looksValid: r.gate.accepted.length,
-        looksIncludeTarget: o.tentativeOutfits.filter((l) => l.items.some((e) => e.itemId === tid)).length,
-        rejectReasons: r.gate.rejected.flatMap((x) => x.reasons.map((s) => s.split(':')[0])),
-        rawLooks: (r as { rawLooks?: unknown }).rawLooks,
-        ms: Date.now() - t0, costUsd: r.meter.costUsd, usage: r.meter.usage,
-      };
-    } catch (e) {
-      return { id: c.id, ok: false as const, ms: Date.now() - t0, ...errInfo(e) };
-    }
-  });
-  const good = rows.filter((r) => r.ok) as Extract<(typeof rows)[number], { ok: true }>[];
-  const summary = {
-    runs: rows.length,
-    successRate: pct(good.length, rows.length),
-    looksValidRate: pct(good.reduce((n, r) => n + r.looksValid, 0), good.reduce((n, r) => n + r.looksProposed, 0)),
-    avgLooksProposed: Math.round((10 * good.reduce((n, r) => n + r.looksProposed, 0)) / (good.length || 1)) / 10,
-    looksIncludeTargetRate: pct(good.reduce((n, r) => n + r.looksIncludeTarget, 0), good.reduce((n, r) => n + r.looksProposed, 0)),
-    avgCostUsd: rows.reduce((n, r) => n + (r.costUsd ?? 0), 0) / rows.length,
-    avgMs: Math.round(rows.reduce((n, r) => n + r.ms, 0) / rows.length),
-    avgThoughtTokens: Math.round(good.reduce((n, r) => n + r.usage.thoughtTokens, 0) / (good.length || 1)),
-    avgInputTokens: Math.round(good.reduce((n, r) => n + r.usage.inputTokens, 0) / (good.length || 1)),
-  };
-  return { summary, rows };
-}
-
 // ── Discover shopping (no gaps) ────────────────────────────────────────────
 async function evalDiscovery(run: PlanRun) {
-  const variant = (run.variant === 'v2' ? discoveryVariantsV2.v2 : discoveryVariants[run.variant as keyof typeof discoveryVariants]) as typeof discoveryVariants.v1;
+  const variant = discoveryVariantsV2.v2;
   const cfg: RunCfg = { model: run.model, thinking: run.thinking, model2: run.model2 };
   const reps = run.repeats ?? 3;
   const input = {
@@ -462,7 +410,7 @@ async function evalProbe(run: PlanRun) {
   const c = intakeCases[0];
   const t0 = Date.now();
   try {
-    const r = await intakeVariants.v1({ stage: c.stage, rawInput: c.rawInput, pageSnippet: c.pageSnippet, scenarios: W.scenarios }, { model: run.model });
+    const r = await intakeVariants.v2({ stage: c.stage, rawInput: c.rawInput, pageSnippet: c.pageSnippet, scenarios: W.scenarios }, { model: run.model });
     return { summary: { ok: true, ms: Date.now() - t0, usage: r.meter.usage, costUsd: r.meter.costUsd }, rows: [] };
   } catch (e) {
     return { summary: { ok: false, ms: Date.now() - t0, error: String(e).slice(0, 1500) }, rows: [] };
@@ -526,7 +474,6 @@ async function main() {
       out = run.feature === 'intake' ? await evalIntake(run)
         : run.feature === 'outfits' ? await evalOutfits(run)
         : run.feature === 'outfit-inputs' ? await evalOutfitInputs(run)
-        : run.feature === 'watchlist' ? await evalWatchlist(run)
         : run.feature === 'discovery' ? await evalDiscovery(run)
         : run.feature === 'discovery-inputs' ? await evalDiscoveryInputs(run)
         : run.feature === 'discovery-similar' ? await evalDiscoverySimilar(run)

@@ -1,3 +1,3 @@
 # Agent instructions
 
-Read [START_HERE.md](START_HERE.md) and follow it.
+Read [README.md](README.md). Work in `web/`. Never put personal names, IDs, sizes, numbers or photos in this repo: it is public.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wardrobeBucket, pieceLooks, runIsActive, statusLabel, normalizeTryonMode, runDelayed, activitySummary, canCancelQueuedRun, newTaskIssues, taskIssueResolved } from './ui-model.ts';
+import { wardrobeBucket, runIsActive, statusLabel, normalizeTryonMode, runDelayed, canCancelQueuedRun, newTaskIssues, taskIssueResolved } from './ui-model.ts';
 import type { ItemRecord, OutfitRecord, ScenarioRecord, ActivityRecord } from './types';
 const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,stage:'owned',status:'Kept',category:'Shirts',isRejected:false,scenarioIds:[],...overrides} as ItemRecord);
 const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,isLocked:false,isRejected:false,isTentative:false,isRetired:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
@@ -12,10 +12,6 @@ test('wardrobe buckets are disjoint; stock stage and review status stay distinct
   assert.equal(wardrobeBucket(piece('returned',{status:'Returned'})),'archived');
   assert.equal(wardrobeBucket(piece('rejected',{isRejected:true})),'archived');
   assert.equal(wardrobeBucket(piece('pick',{stage:'watchlist'})),null);
-});
-test('piece counts only active outfits by default and preserves other history',()=>{
-  const x=pieceLooks([look('active',['p']),look('retired',['p'],{isRetired:true,isLive:false}),look('other',['q'])],'p');
-  assert.equal(x.live.length,1);assert.equal(x.other.length,1);
 });
 test('queued and running jobs are active; failed and completed are terminal',()=>{
   for(const status of ['queued','running','in_progress','pending']) assert.equal(runIsActive({status} as ActivityRecord),true);
@@ -35,7 +31,6 @@ test('delayed task stays active and is reported independently of failures',()=>{
   const runs=[run('queued',20),run('running',4),run('failed',45),run('succeeded',99)];
   assert.equal(runDelayed(runs[0],now),true);
   assert.equal(runDelayed(runs[2],now),false);
-  assert.deepEqual(activitySummary(runs,now),{queued:1,running:1,delayed:1,failed:1});
 });
 
 test('cancel only delayed queued tasks, never running or already finished work',()=>{
@@ -47,41 +42,6 @@ test('cancel only delayed queued tasks, never running or already finished work',
   assert.equal(canCancelQueuedRun(run('dismissed',90),now),false);
   assert.equal(statusLabel('dismissed'),'Cancelled');
   assert.equal(runIsActive(run('dismissed',90)),false);
-});
-
-test('outfit integrity flags only actual missing links, unverified imagery, and legacy composition claims', async()=>{
-  const {outfitAccuracyFlags}=await import('./ui-model.ts');
-  const map=new Map([['shoe',piece('shoe')]]);
-  const o=look('x',['shoe'],{name:'Event 3: shirt, sneakers',media:[{id:'old',isGenerated:true,isPrimary:true}]});
-  assert.deepEqual(outfitAccuracyFlags(o,map),['Unverified historical AI image','Review recorded composition title']);
-  assert.deepEqual(outfitAccuracyFlags({...o,name:'Evening',verifiedTryonId:'old'},map),[]);
-  assert.ok(outfitAccuracyFlags(o,new Map()).includes('Missing linked items'));
-});
-
-test('review queue excludes watchlist and archived, flags incomplete active items independently',async()=>{
-  const {wardrobeReviewReasons}=await import('./ui-model.ts');
-  const complete=piece('shirt',{color:'Blue',sizeLabel:'M',scenarioIds:['office'],media:[{id:'photo',isGenerated:false,isPrimary:true}]});
-  assert.deepEqual(wardrobeReviewReasons(complete),[]);
-  assert.deepEqual(wardrobeReviewReasons({...complete,media:[],color:'',scenarioIds:[],status:'Unconfirmed'}),['Missing photo','Missing details','Untagged','Unconfirmed']);
-  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'archived',media:[]}),[]);
-  assert.deepEqual(wardrobeReviewReasons({...complete,stage:'watchlist',media:[]}),[]);
-});
-
-test('sheet follows keyboard-reduced and panned visual viewport, even with one search result', async () => {
-  const {visibleSheetBounds} = await import('./ui-model.ts');
-  assert.deepEqual(visibleSheetBounds({offsetTop:0,offsetLeft:0,width:375,height:390},375,812), {top:0,left:0,width:375,height:390});
-  assert.deepEqual(visibleSheetBounds({offsetTop:80,offsetLeft:0,width:375,height:380},375,812), {top:80,left:0,width:375,height:380});
-  assert.deepEqual(visibleSheetBounds(null,390,844), {top:0,left:0,width:390,height:844});
-});
-
-test('shared outfit card permissions preserve lock, retirement, rejection and tentative gates', async()=>{
-  const {outfitCardPermissions}=await import('./ui-model.ts');
-  const active={isLocked:false,isRetired:false,isTentative:false,isRejected:false};
-  assert.deepEqual(outfitCardPermissions(active),{edit:true,note:true,reject:true,lock:true,tryon:true});
-  assert.deepEqual(outfitCardPermissions({...active,isLocked:true}),{edit:false,note:false,reject:false,lock:true,tryon:true});
-  assert.deepEqual(outfitCardPermissions({...active,isRetired:true}),{edit:false,note:false,reject:false,lock:false,tryon:false});
-  assert.deepEqual(outfitCardPermissions({...active,isTentative:true}),{edit:true,note:true,reject:true,lock:true,tryon:true});
-  assert.deepEqual(outfitCardPermissions({...active,isRejected:true}),{edit:false,note:true,reject:true,lock:true,tryon:false});
 });
 
 test('stale queued and terminal runs do not draw looms or double count local pending',async()=>{

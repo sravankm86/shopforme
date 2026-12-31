@@ -12,17 +12,6 @@ export const CATEGORIES = [
 ] as const;
 export const LAYERS = ['Base', 'Shoes', 'Dress Jacket', 'Warm'] as const;
 
-export const CORE_STYLING_RULES_V1 = `You are a private family wardrobe stylist operating on structured Postgres IDs.
-Hard rules (violations are rejected automatically):
-1. Every outfit must reference ONLY valid item IDs from the provided eligible list.
-2. Role mapping: 'base' = Base, Dress Jacket, or Shoes; 'warm' = Warm layer (required for Cold outfits; Insulation is retired).
-3. Non-Home outfits MUST include Shoes in role 'base' plus at least one Base garment.
-4. Never combine Hot-only and Cold-only pieces in role 'base'.
-5. Occasion and weather mode are separate: if an item has occasion preferences, the outfit occasion must be included (empty occasion preference = OK with any occasion). Every item's weather mode must include the outfit's weather mode (All fits Hot and Cold).
-6. Never duplicate an existing live outfit or recreate any rejected composition.
-7. Respect every active must/limit/preference policy and stay strictly within remaining repeat capacity.
-8. Keep outfit names concise (3-6 words), practical, and grounded in the actual pieces.`;
-
 // ── Easy Add ───────────────────────────────────────────────────────────────
 export const EasyIntakeSchema = z.object({
   brandName: z.string().default(''),
@@ -84,37 +73,9 @@ export function computeAiFilledFields(
   return filled;
 }
 
-export function intakePromptV1(input: IntakeInput) {
-  return {
-    system:
-      'Extract exact garment facts from the provided product note, URL snippet, or photo. ' +
-      'Never invent unconfirmed size, price, or colorway; leave unknown strings empty. ' +
-      'Use shortName of 2-4 concise words (e.g. "Navy Linen Shirt"). ' +
-      'If an essential field (like size for owned items or unclear item type) is missing, explain briefly in needsClarification.',
-    prompt: [
-      `Stage: ${input.stage}`,
-      `Active scenario slugs: ${input.scenarios.map((s) => `${s.slug} (${s.name})`).join(', ')}`,
-      input.rawInput ? `Raw user input: ${input.rawInput}` : '',
-      input.hasPhoto ? 'A garment photo is attached. Inspect it for category, layer, color, style, and any visible brand/size tags.' : '',
-      input.pageSnippet ? `Fetched page metadata: ${input.pageSnippet}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n'),
-  };
-}
-
 // ── Build outfits ──────────────────────────────────────────────────────────
-export const CandidateOutfitsSchema = z.object({
-  outfits: z.array(
-    z.object({
-      scenarioId: z.string(),
-      name: z.string().min(2).max(90),
-      items: z.array(z.object({ itemId: z.string(), role: z.enum(['base', 'warm']) })).min(1),
-      rationale: z.string().max(240).optional(),
-    }),
-  ),
-});
-export type CandidateOutfits = z.infer<typeof CandidateOutfitsSchema>;
+/** A decoded outfit: real item ids by role. */
+export type CandidateOutfits = { outfits: { scenarioId: string; name: string; items: { itemId: string; role: 'base' | 'warm' }[] }[] };
 
 export interface StyleScenario {
   id: string;
@@ -184,127 +145,7 @@ export function outfitContext(input: OutfitContextInput) {
   return { targetScenarios, ownedEligible, liveUsage, liveCountByScenario, caps, exemptSet };
 }
 
-export function outfitPromptV1(input: OutfitContextInput) {
-  const c = outfitContext(input);
-  const scenarioSummary = c.targetScenarios.map((s) => ({
-    id: s.id,
-    name: s.name,
-    slug: s.slug,
-    weatherBand: input.weather ?? s.weatherBand,
-    brief: s.brief,
-    currentLive: c.liveCountByScenario.get(s.id) ?? 0,
-    targetOutfits: s.targetOutfits,
-    repeatCap: s.repeatCap,
-  }));
-  const itemCatalog = c.ownedEligible
-    .filter((i) => c.exemptSet.has(i.category.toLowerCase()) || (c.liveUsage.get(i.id) ?? 0) < c.caps.overall)
-    .map((i) => ({
-      id: i.id,
-      name: input.shortNameById.get(i.id) || i.name,
-      brand: i.brandName,
-      category: i.category,
-      layer: i.layer,
-      color: i.color,
-      weather: i.weatherMode,
-      scenarios: i.scenarioIds,
-      remainingCap: c.exemptSet.has(i.category.toLowerCase())
-        ? 'exempt'
-        : Math.max(0, c.caps.overall - (c.liveUsage.get(i.id) ?? 0)),
-    }));
-  const policyText = input.policies.slice(0, 40).map((p) => `[${p.kind}] ${p.statement}`).join('\n');
-  return {
-    ctx: c,
-    scenarioSummary,
-    itemCatalog,
-    system: CORE_STYLING_RULES_V1,
-    prompt: [
-      `Propose up to 5 high-taste new outfits toward scenario targets.`,
-      `Scenarios:\n${JSON.stringify(scenarioSummary)}`,
-      `Active policies:\n${policyText || 'None'}`,
-      input.anchorItemId ? `Anchor item (every outfit MUST include): ${input.anchorItemId}` : '',
-      input.note ? `User note: ${input.note}` : '',
-      `Eligible owned items with remaining repeat capacity:\n${JSON.stringify(itemCatalog)}`,
-    ].filter(Boolean).join('\n\n'),
-    repairPrompt: (rejected: unknown) =>
-      [
-        `Some proposed outfits failed deterministic validation. Return up to 4 strictly valid replacement outfits.`,
-        `Rejection diagnostics:\n${JSON.stringify(rejected)}`,
-        `Scenarios:\n${JSON.stringify(scenarioSummary)}`,
-        `Eligible owned items:\n${JSON.stringify(itemCatalog)}`,
-      ].join('\n\n'),
-  };
-}
-
-// ── Watchlist outfits (no AI verdict) ──────────────────────────────────────
-export const WatchlistJudgmentSchema = z.object({
-  tentativeOutfits: z
-    .array(
-      z.object({
-        scenarioId: z.string(),
-        name: z.string().min(2).max(90),
-        items: z.array(z.object({ itemId: z.string(), role: z.enum(['base', 'warm']) })).min(2),
-      }),
-    )
-    .max(2)
-    .default([]),
-});
-export type WatchlistJudgment = z.infer<typeof WatchlistJudgmentSchema>;
-
-export interface WatchlistInput {
-  target: {
-    id: string; brandName: string; name: string; category: string; layer: string; color: string;
-    priceCents: number | null; currency: string; weatherMode: string; scenarioIds: string[];
-  };
-  owned: { id: string; name: string; category: string; layer: string; color: string; weather: string; scenarios: string[] }[];
-  policies: { kind: string; statement: string }[];
-  scenarios: { id: string; name: string; slug: string }[];
-  scenarioId?: string | null;
-}
-
-export function watchlistPromptV1(input: WatchlistInput) {
-  const t = input.target;
-  const chosenScenarios = input.scenarioId
-    ? input.scenarios.filter((s) => s.id === input.scenarioId)
-    : input.scenarios;
-  return {
-    system:
-      `${CORE_STYLING_RULES_V1}\n` +
-      `Return up to 2 best tentative outfits featuring the watchlist item (${t.id}) paired with owned items.`,
-    prompt: [
-      `Watchlist item: ${JSON.stringify({
-        id: t.id, brand: t.brandName, name: t.name, category: t.category, layer: t.layer, color: t.color,
-        priceCents: t.priceCents, currency: t.currency, weather: t.weatherMode, scenarios: t.scenarioIds,
-      })}`,
-      `Active policies: ${input.policies.slice(0, 30).map((p) => `[${p.kind}] ${p.statement}`).join('\n')}`,
-      `Active scenarios: ${JSON.stringify(chosenScenarios)}`,
-      `Owned items: ${JSON.stringify(input.owned.slice(0, 120))}`,
-    ].join('\n\n'),
-  };
-}
-
 // ── Discover shopping ──────────────────────────────────────────────────────
-export const DiscoveryPicksSchema = z.object({
-  picks: z
-    .array(
-      z.object({
-        brandName: z.string().min(1),
-        name: z.string().min(2),
-        shortName: z.string().default(''),
-        category: z.enum(CATEGORIES),
-        layer: z.enum(LAYERS),
-        color: z.string().default(''),
-        weatherMode: z.enum(['Hot', 'Cold', 'All']).default('All'),
-        priceCents: z.number().int().nonnegative().nullable().default(null),
-        currency: z.string().length(3).default('USD'),
-        productUrl: z.string().url().nullable().default(null),
-        whyItFits: z.string().min(10).max(500),
-        scenarioSlugs: z.array(z.string()).default([]),
-      }),
-    )
-    .max(4),
-});
-export type DiscoveryPicks = z.infer<typeof DiscoveryPicksSchema>;
-
 export interface DiscoveryInput {
   brands: unknown[];
   budgetRules: unknown[];
@@ -343,45 +184,8 @@ export function computeThinCategories(
     .slice(0, limit);
 }
 
-export function discoveryPromptsV1(input: DiscoveryInput) {
-  const hardFilters = [
-    input.category ? `Category: ${input.category}` : '',
-    input.maxPriceCents !== null && input.maxPriceCents !== undefined
-      ? `Max price: $${(input.maxPriceCents / 100).toFixed(2)}`
-      : '',
-    (input.brands as string[]).length ? `Brands: ${(input.brands as string[]).join(', ')}` : '',
-    input.avoidBrands?.length ? `Never these brands: ${input.avoidBrands.join(', ')}` : '',
-  ].filter(Boolean);
-  const preferences = [
-    input.scenarioName ? `Occasion: ${input.scenarioName}` : '',
-    input.weatherMode ? `Weather: ${input.weatherMode}` : '',
-    input.note ? `Note: ${input.note}` : '',
-  ].filter(Boolean);
-  const thin = input.thinCategories?.length
-    ? input.thinCategories.map((t) => `${t.category} (${t.count} owned)`).join(', ')
-    : '';
-  return {
-    searchPrompt: [
-      'Search for 3 real, currently available garment products that match these filters and wardrobe needs.',
-      hardFilters.length ? `Hard filters (must match):\n${hardFilters.map((f) => `- ${f}`).join('\n')}` : '',
-      preferences.length ? `Preferences:\n${preferences.map((p) => `- ${p}`).join('\n')}` : '',
-      !hardFilters.length && thin ? `Thinnest wardrobe categories: ${thin}` : '',
-      `Budget rules: ${JSON.stringify(input.budgetRules)}`,
-      `Active scenario slugs: ${input.scenarioSlugs.join(', ')}`,
-      'For each pick provide: Brand, Exact Product Name, Color, Price, Direct Product URL, Category, Layer, and 1-2 sentences explaining why it fits.',
-    ].filter(Boolean).join('\n\n'),
-    structureSystem:
-      'Convert the grounded shopping research notes into structured JSON picks. Keep only products with real brand and product names; never fabricate URLs.',
-  };
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// v2: compact catalogs with short aliases, deterministic prefiltering, explicit
-// outfit formula. Aliases map back to real IDs in code, so the model never
-// copies UUIDs (fewer tokens, no ID typos).
-// ═══════════════════════════════════════════════════════════════════════════
-
 import { pieceKind } from '../item-kind.ts';
+import { isHomeOccasion } from '../home-occasion.ts';
 export { pieceKind };
 
 export const STYLE_RULES_V2 = `You are a family wardrobe stylist. Build complete, practical, good-looking outfits from the listed pieces only.
@@ -404,6 +208,8 @@ export interface OutfitPromptV2 {
   anchorBlockedReason?: string | null;
   /** Dec 26: which kept item blocked Generate, and why, so the app can name it and offer the fix. */
   anchorBlock?: import('../empty-generate').AnchorBlock | null;
+  /** Dec 31: items the repeat limits left out of this Generate. */
+  cappedOut: import('../empty-generate').CappedOut[];
 }
 
 export function outfitPromptV2(
@@ -444,15 +250,16 @@ export function outfitPromptV2(
   let requested = 0;
   let anchorBlockedReason: string | null = null;
   let anchorBlock: import('../empty-generate').AnchorBlock | null = null;
+  const cappedOut: import('../empty-generate').CappedOut[] = [];
   // Dec 26: "unused" means in no outfit on screen, kept or not (hidden and retired looks don't count), as Not in an outfit.
   const usedAnywhere = new Set(input.guardOutfits.filter((o) => !o.isRejected && !o.isRetired).flatMap((o) => o.items.map((e) => e.itemId)));
   const unused = (id: string) => !!input.preferUnused && !usedAnywhere.has(id);
   c.targetScenarios.forEach((s, si) => {
     const sAlias = `s${si + 1}`;
     scenarioAlias.set(sAlias, s.id);
-    const want = opts.count
-      ? opts.count
-      : Math.max(0, Math.min(opts.perScenario ?? 5, s.targetOutfits - (c.liveCountByScenario.get(s.id) ?? 0)));
+    // Dec 31: no hidden per-occasion total any more (its field left Settings on Dec 30); repeat limits and the
+    // duplicate check keep the list from filling with copies.
+    const want = opts.count || (opts.perScenario ?? 5);
     if (!want) return;
     const band = effectiveWeather ?? s.weatherBand;
     // Dec 24 (his words): "Outfit generation workflows should not consider to buy items unless they are explicitly added".
@@ -464,11 +271,14 @@ export function outfitPromptV2(
       if (band === 'Hot' && i.weatherMode === 'Cold') return false;
       if (band === 'Cold' && i.weatherMode === 'Hot') return false;
       if (band === 'Hot' && i.layer === 'Warm') return false;
-      if (s.slug === 'home' && (i.layer === 'Warm' || i.layer === 'Shoes')) return false;
+      if (isHomeOccasion(s) && (i.layer === 'Warm' || i.layer === 'Shoes')) return false;
       if (capFree(i)) return true;
       const overallLeft = c.caps.overall - (c.liveUsage.get(i.id) ?? 0);
       const scLeft = s.repeatCap - (perScenarioUse.get(`${i.id}:${s.id}`) ?? 0);
-      return overallLeft > 0 && scLeft > 0;
+      if (overallLeft > 0 && scLeft > 0) return true;
+      // Dec 31: remember who the repeat limits kept out, so an empty or short Generate can name the item.
+      cappedOut.push({ itemId: i.id, kind: pieceKind(i.category, i.layer), scope: scLeft <= 0 ? 'occasion' : 'overall', cap: scLeft <= 0 ? s.repeatCap : c.caps.overall });
+      return false;
     });
     const missingAnchor = anchors.find((id) => !pieces.some((p) => p.id === id));
     if (missingAnchor) {
@@ -494,7 +304,7 @@ export function outfitPromptV2(
           : band === 'Hot' && anchorItem.weatherMode === 'Cold' ? { itemId: anchorItem.id, cause: 'weather', needs: 'Cold' }
           : band === 'Cold' && anchorItem.weatherMode === 'Hot' ? { itemId: anchorItem.id, cause: 'weather', needs: 'Hot' }
           : band === 'Hot' && anchorItem.layer === 'Warm' ? { itemId: anchorItem.id, cause: 'warm', needs: 'Cold' }
-          : s.slug === 'home' ? { itemId: anchorItem.id, cause: 'home' }
+          : isHomeOccasion(s) ? { itemId: anchorItem.id, cause: 'home' }
           : { itemId: anchorItem.id, cause: 'other' };
       }
       return;
@@ -531,7 +341,7 @@ export function outfitPromptV2(
     const label: Record<string, string> = { top: 'Tops', bottom: 'Bottoms', set: 'Sets (complete base)', onepiece: 'One-pieces', warm: 'Warm layers', shoes: 'Shoes', jacket: 'Dress jackets', accessory: 'Accessories' };
     sections.push(
       [
-        `## ${sAlias}: ${s.name} (${s.slug === 'home' ? 'home look' : 'non-home look'}; weather: ${band === 'Both' ? 'any' : band.toLowerCase()})`,
+        `## ${sAlias}: ${s.name} (${isHomeOccasion(s) ? 'home look' : 'non-home look'}; weather: ${band === 'Both' ? 'any' : band.toLowerCase()})`,
         s.brief ? `Brief: ${s.brief}` : '',
         anchorAliases.length === 1 ? `REQUIRED ANCHOR: every outfit MUST include ${anchorAliases[0]}.` : '',
         anchorAliases.length > 1 ? `REQUIRED ANCHORS: every outfit MUST include all of ${anchorAliases.join(', ')}.` : '',
@@ -577,6 +387,7 @@ export function outfitPromptV2(
     requested,
     anchorBlockedReason,
     anchorBlock,
+    cappedOut,
   };
 }
 
@@ -669,113 +480,6 @@ export function intakePromptV2(input: IntakeInput) {
       input.pageSnippet ? `Page metadata: ${input.pageSnippet}` : 'Page metadata: none',
     ].filter(Boolean).join('\n'),
   };
-}
-
-// ── Watchlist outfits v2 (no AI verdict, no gaps) ──────────────────────────
-const slotCode = (what: string) => z.string().nullable().describe(`${what}: a code only (W or a p-code such as p12), never a name; null if unused`);
-export const WatchlistJudgmentSchemaV2 = z.object({
-  looks: z.array(z.object({
-    scenario: z.string().describe('a scenario code only, such as s2'), name: z.string(),
-    top: slotCode('top'), bottom: slotCode('bottom'), setOrOnePiece: slotCode('set or one-piece'),
-    shoes: slotCode('shoes'), warmLayer: slotCode('warm layer'),
-    accessory: slotCode('accessory such as a hat or belt').optional(),
-  })).describe('always return the 2 best looks that use the candidate (code W) with owned pieces'),
-});
-export const WatchlistOutfitsSchema = WatchlistJudgmentSchemaV2;
-export type WatchlistJudgmentV2 = z.infer<typeof WatchlistJudgmentSchemaV2>;
-
-function oWeatherConflict(itemWeather: string, targetWeather: 'Hot' | 'Cold'): boolean {
-  return itemWeather !== 'All' && itemWeather !== targetWeather;
-}
-
-export function watchlistPromptV2(input: WatchlistInput) {
-  const alias = new Map<string, string>();
-  const scAlias = new Map<string, string>();
-  input.scenarios.forEach((s, i) => scAlias.set(`s${i + 1}`, s.id));
-  alias.set('W', input.target.id);
-  const codeOf = new Map<string, string>();
-  input.owned.forEach((o, i) => {
-    codeOf.set(o.id, `p${i + 1}`);
-    alias.set(`p${i + 1}`, o.id);
-  });
-  const label: Record<string, string> = { top: 'Tops', bottom: 'Bottoms', set: 'Sets', onepiece: 'One-pieces', warm: 'Warm layers', shoes: 'Shoes', jacket: 'Dress jackets', accessory: 'Accessories' };
-  const t = input.target;
-  const tKind = pieceKind(t.category, t.layer);
-  const line = (o: WatchlistInput['owned'][number]) => `${codeOf.get(o.id)} ${o.name}, ${o.color}${o.weather !== 'All' ? `, ${o.weather.toLowerCase()} only` : ''}`;
-  const allIndexedScenarios = input.scenarios.map((s, i) => ({ ...s, code: `s${i + 1}` }));
-  const defaultScenarios = (() => {
-    const nonHome = allIndexedScenarios.filter((s) => s.slug !== 'home');
-    const pool = t.layer === 'Warm' || t.layer === 'Shoes' ? (nonHome.length ? nonHome : allIndexedScenarios) : allIndexedScenarios;
-    if (t.weatherMode === 'Cold') {
-      const coldMatched = pool.filter((s) => !/\bhot\b/i.test(`${s.slug} ${s.name}`));
-      if (coldMatched.length) return coldMatched.slice(0, 2);
-    }
-    if (t.weatherMode === 'Hot') {
-      const hotMatched = pool.filter((s) => !/\bcold\b/i.test(`${s.slug} ${s.name}`));
-      if (hotMatched.length) return hotMatched.slice(0, 2);
-    }
-    return pool.slice(0, 2);
-  })();
-  const lookScenarios = input.scenarioId
-    ? allIndexedScenarios.filter((s) => s.id === input.scenarioId)
-    : t.scenarioIds.length > 0
-      ? allIndexedScenarios.filter((s) => t.scenarioIds.includes(s.id))
-      : defaultScenarios;
-  const lookSections = lookScenarios.map((s) => {
-    const byKind = new Map<string, string[]>();
-    for (const o of input.owned.filter((x) => {
-      if (x.scenarios.length > 0 && !x.scenarios.includes(s.id)) return false;
-      if (t.weatherMode === 'Hot' && oWeatherConflict(x.weather, 'Hot')) return false;
-      if (t.weatherMode === 'Cold' && oWeatherConflict(x.weather, 'Cold')) return false;
-      return true;
-    })) {
-      const k = pieceKind(o.category, o.layer);
-      if (k === tKind) continue;
-      byKind.set(k, [...(byKind.get(k) ?? []), line(o)]);
-    }
-    return [`### ${s.code} ${s.name}: pieces you may pair with W`, ...[...byKind].map(([k, v]) => `${label[k]}: ${v.join('; ')}`)].join('\n');
-  });
-  const price = t.priceCents === null ? 'price unknown' : `${(t.priceCents / 100).toFixed(2)} ${t.currency}`;
-  const layerById = new Map<string, string>([[t.id, t.layer], ...input.owned.map((o) => [o.id, o.layer] as [string, string])]);
-  return {
-    alias,
-    scAlias,
-    layerById,
-    system: [
-      'You are a family wardrobe stylist. Given a candidate garment W, generate the 2 best complete outfits that pair W with owned pieces.',
-      'Repeat caps do NOT apply to watchlist looks, and you are NOT deciding whether to buy W: always return the 2 best outfits using W with owned pieces.',
-      'Looks: always return exactly 2 best looks. Each look is one complete outfit in one listed scenario, using W plus codes from THAT scenario\'s list only: top+bottom, or a set, or a one-piece; shoes for non-home scenarios; a warm layer for cold ones. Put W in the slot that matches its kind.',
-      'Write every slot as a code only: W for the candidate, p-codes for owned pieces, an s-code for the scenario. Never write a name or description in a slot.',
-      'A warm layer (sweater, sweatshirt, cardigan, fleece, jacket) goes over a top; it never replaces the top. An accessory such as a hat or belt goes in the accessory slot, on top of a complete outfit.',
-    ].join('\n'),
-    prompt: [
-      `Candidate W: ${t.brandName} ${t.name}, ${t.color || 'colour unknown'}, ${t.category} (${tKind}), ${t.weatherMode === 'All' ? 'any weather' : `${t.weatherMode.toLowerCase()} only`}, ${price}`,
-      `Policies and budget:\n${input.policies.slice(0, 30).map((p) => `- [${p.kind}] ${p.statement}`).join('\n') || '- none'}`,
-      lookSections.length ? `## Scenarios for looks\n${lookSections.join('\n\n')}` : 'No scenarios for looks.',
-    ].join('\n\n'),
-  };
-}
-
-/**
- * Turns one watchlist look (slot codes) into outfit items. The role comes from the item's own layer
- * (Warm = warm, everything else base, Dress Jacket included), so a cardigan written in the top slot
- * or a dress jacket written as the warm layer still lands in the right role.
- */
-export function decodeWatchlistLook(
-  l: { scenario: string; name: string; top: string | null; bottom: string | null; setOrOnePiece: string | null; shoes: string | null; warmLayer: string | null; accessory?: string | null },
-  p: { alias: Map<string, string>; scAlias: Map<string, string>; layerById?: Map<string, string> },
-) {
-  const items: { itemId: string; role: 'base' | 'warm' }[] = [];
-  const seen = new Set<string>();
-  for (const [code, slotRole] of [[l.top, 'base'], [l.bottom, 'base'], [l.setOrOnePiece, 'base'], [l.shoes, 'base'], [l.warmLayer, 'warm'], [l.accessory ?? null, 'base']] as const) {
-    if (!code) continue;
-    const itemId = p.alias.get(codeOnly(code)) ?? `unknown:${code}`;
-    if (seen.has(itemId)) continue;
-    seen.add(itemId);
-    const layer = p.layerById?.get(itemId);
-    items.push({ itemId, role: layer ? (layer === 'Warm' ? 'warm' : 'base') : slotRole });
-  }
-  return { scenarioId: p.scAlias.get(codeOnly(l.scenario)) ?? `unknown:${l.scenario}`, name: l.name, items };
 }
 
 // ── Discover shopping v2 (no gaps, explicit filters) ───────────────────────

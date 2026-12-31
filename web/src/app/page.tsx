@@ -1,4 +1,4 @@
-import { SparklesIcon } from '@/components/Icons';
+import { Icon } from '@/components/StylistIcons';
 import { signIn, signOut } from '@/lib/auth';
 import { requireAppSession } from '@/lib/session';
 import { WardrobeApp } from '@/components/WardrobeApp';
@@ -14,7 +14,7 @@ export default async function HomePage() {
         <div className="space-y-8">
           <div className="space-y-3">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <SparklesIcon size={24} />
+              <Icon name="spark" size={24} />
             </div>
             <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em]">
               Wardrobe
