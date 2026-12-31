@@ -157,3 +157,12 @@ test('as worn (Dec 23): every try-on says to dress the outfit as worn, never res
     }
   }
 });
+
+test('ankle-length trousers get their own length line next to their photo (Dec 31)', async () => {
+  const { garmentLengthLine } = await import('./prompt-registry.ts');
+  assert.match(garmentLengthLine({ category: 'Pants', name: 'Mid-Rise Polka Dot Ankle Relaxed Jeans' }), /ankle length/);
+  assert.match(garmentLengthLine({ category: 'Pants', name: 'Cropped wide trousers' }), /above the top of any boot/);
+  assert.equal(garmentLengthLine({ category: 'Pants', name: 'Suit Up Trouser (Regular)' }), '');
+  assert.equal(garmentLengthLine({ category: 'Tops', name: 'Cropped tee' }), '');
+  assert.equal(garmentLengthLine({ category: 'Shoes', name: 'Ankle boots' }), '');
+});
