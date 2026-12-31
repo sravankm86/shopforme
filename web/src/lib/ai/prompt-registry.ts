@@ -179,14 +179,16 @@ export const TRYON_AS_WORN_RULE =
 /**
  * Dec 31: after the as-worn rule, Muse drew ankle jeans at full length over boots twice, though the
  * name said "Ankle". A flat-lay photo shows no length on a body and a general rule lost to the boot
- * sentence, so a trouser whose name says its length gets its own line next to its photo.
+ * sentence, so a trouser whose name says its length gets its own line in the "How it is worn" block.
+ * Dec 31 (2): the line first went next to the garment photo, but Muse gets only the first text part, so it
+ * never saw it. It now goes into the main prompt text that every model reads.
  */
 const SHORT_LENGTH = /\b(ankle|cropped|crop|culottes?|capris?|7\/8)\b/i;
 const LEG_WEAR = /\b(pants?|trousers?|jeans?|denim|culottes?|capris?|chinos?|slacks)\b/i;
 export function garmentLengthLine(g: { name?: string | null; category?: string | null }): string {
   const name = g.name ?? '';
   if (!SHORT_LENGTH.test(name) || !LEG_WEAR.test(`${g.category ?? ''} ${name}`)) return '';
-  return 'This garment is ankle length: both hems end at the ankle bone, above the top of any boot, so the boot shaft shows below them. Never lengthen it to the floor or over the boots.';
+  return 'ankle length; both hems end at the ankle bone, above the top of any boot, so the boot shaft shows below them. Never lengthen it to the floor or over the boots.';
 }
 
 const AS_WORN_CHECK = ' Nothing is shortened, lengthened or moved to show or hide another garment; a garment hidden as it would be when worn is fine.';
@@ -227,6 +229,9 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   version: string;
   parts: TryonRequestPart[];
 } {
+  // Dec 31: a trouser's own length goes in the "How it is worn" block, which every model reads.
+  const lengthLines = input.garments.map((g) => { const l = garmentLengthLine(g); return l ? `${g.name}: ${l}` : ''; }).filter(Boolean);
+  if (lengthLines.length) input = { ...input, wearDirection: [input.wearDirection?.trim(), ...lengthLines].filter(Boolean).join('\n') };
   const hasReference = input.refImages.length > 0;
   const mannequinInstruction = 'Generate a realistic full-body fashion product photograph of a pale skin-toned retail display mannequin with a smooth, minimal-feature face. Stand it upright facing the camera, fully dressed in the listed garments, head to toe, against a clean warm neutral studio wall. This is a mannequin, not a human model. Use garment photos only for the clothing, never for a face or body.';
   if (version === 'tryon-v1') {
@@ -290,9 +295,8 @@ export function buildTryonPartsByVersion(version: string, input: TryonPromptInpu
   for (const g of input.garments) {
     if (!g.image) continue;
     const label = [g.category, g.brandName, g.name].filter(Boolean).join(' ').trim();
-    const length = garmentLengthLine(g);
     parts.push({
-      text: `GARMENT PHOTO: ${label}. Use ONLY the clothing. Ignore any person, face, mannequin or background in this photo.${length ? ' ' + length : ''}`,
+      text: `GARMENT PHOTO: ${label}. Use ONLY the clothing. Ignore any person, face, mannequin or background in this photo.`,
     });
     parts.push(g.image);
   }
