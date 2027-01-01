@@ -133,12 +133,6 @@ export async function tagItemStyleWithAi(item: TasteItemInput): Promise<ItemStyl
   }
 }
 
-export interface RecentExampleLook {
-  outfitId: string;
-  label: string;
-  reason?: string;
-}
-
 export async function loadTasteLinesForUser(
   householdId: string,
   userId: string,
@@ -174,105 +168,18 @@ export async function loadTasteLinesForUser(
   }));
 }
 
-export async function loadRecentExamplesForGenerate(input: {
-  householdId: string;
-  userId: string;
-  scenarioIds: string[];
-  limitPerKind?: number;
-}): Promise<{ kept: RecentExampleLook[]; hidden: RecentExampleLook[] }> {
-  const limit = input.limitPerKind ?? 3;
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-  const data = await withTenantContext(input.householdId, input.userId, async (tx) => {
-    const recentOutfits = await tx
-      .select()
-      .from(outfits)
-      .where(
-        and(
-          eq(outfits.householdId, input.householdId),
-          eq(outfits.userId, input.userId),
-          eq(outfits.isRetired, false),
-          gte(outfits.updatedAt, since),
-          ...(input.scenarioIds.length ? [inArray(outfits.scenarioId, input.scenarioIds)] : []),
-        ),
-      )
-      .orderBy(desc(outfits.updatedAt))
-      .limit(80);
-    if (!recentOutfits.length) return { recentOutfits: [], edges: [], itemRows: [] };
-
-    const outfitIds = recentOutfits.map((o) => o.id);
-    const edges = await tx.select().from(outfitItems).where(inArray(outfitItems.outfitId, outfitIds));
-    const itemIds = [...new Set(edges.map((e) => e.itemId))];
-    const itemRows = itemIds.length
-      ? await tx.select({ id: items.id, name: items.name, shortName: items.shortName }).from(items).where(inArray(items.id, itemIds))
-      : [];
-    return { recentOutfits, edges, itemRows };
-  });
-
-  const nameById = new Map(data.itemRows.map((i) => [i.id, i.shortName || i.name]));
-  const itemsByOutfit = new Map<string, string[]>();
-  for (const e of data.edges) {
-    const list = itemsByOutfit.get(e.outfitId) ?? [];
-    list.push(nameById.get(e.itemId) ?? e.itemId);
-    itemsByOutfit.set(e.outfitId, list);
-  }
-
-  const kept: RecentExampleLook[] = [];
-  const hidden: RecentExampleLook[] = [];
-
-  for (const o of data.recentOutfits) {
-    const label = (itemsByOutfit.get(o.id) ?? []).join(' + ');
-    if (!label) continue;
-    if (o.isLocked && !o.isRejected && kept.length < limit) {
-      kept.push({ outfitId: o.id, label });
-    } else if (o.isRejected && hidden.length < limit) {
-      // Never include finicky hides as "hid lately" examples.
-      const learnable = classifyHideLearnable({
-        reasons: o.rejectionReasons,
-        rejectReason: o.rejectReason,
-        note: o.notes,
-      });
-      if (learnable === 'full') {
-        const reasonText = [
-          ...(o.rejectionReasons ?? []).filter((r) => r && r !== 'Other'),
-          o.rejectReason?.trim() || '',
-          o.notes?.trim() || '',
-        ]
-          .filter(Boolean)
-          .join('; ');
-        hidden.push({ outfitId: o.id, label, reason: reasonText || 'reason provided' });
-      }
-    }
-    if (kept.length >= limit && hidden.length >= limit) break;
-  }
-
-  return { kept, hidden };
-}
-
 export async function loadTasteContextForGenerate(input: {
   householdId: string;
   userId: string;
   scenarioIds: string[];
-}): Promise<{
-  allLines: LearnedTasteLine[];
-  promptLines: string[];
-  recentKept: string[];
-  recentHidden: string[];
-}> {
-  const [allLines, examples] = await Promise.all([
-    loadTasteLinesForUser(input.householdId, input.userId),
-    loadRecentExamplesForGenerate({
-      householdId: input.householdId,
-      userId: input.userId,
-      scenarioIds: input.scenarioIds,
-    }),
-  ]);
+}): Promise<{ allLines: LearnedTasteLine[]; promptLines: string[] }> {
+  // Jan 1 (audit step 2): taste reaches Generate three ways only, the bar, What I've learned and his rules. The separate
+  // "looks kept or hid lately" lists are gone; What I've learned is built from the same keeps and hides.
+  const allLines = await loadTasteLinesForUser(input.householdId, input.userId);
   const topLines = selectTasteLinesForPrompt(allLines, 8);
   return {
     allLines,
     promptLines: topLines.map((l) => `${l.direction === '+' ? 'Prefer' : 'Avoid'}: ${l.statement}${l.lowConfidence ? ' [low confidence]' : ''}`),
-    recentKept: examples.kept.map((e) => e.label),
-    recentHidden: examples.hidden.map((e) => `${e.label}${e.reason ? ` (${e.reason})` : ''}`),
   };
 }
 

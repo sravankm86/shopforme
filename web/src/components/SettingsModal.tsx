@@ -14,6 +14,7 @@ import {
   GARMENT_CATEGORIES,
   type GarmentCategory,
   type InspirationRecord,
+  type PolicyRecord,
   type MemberRecord,
   type ScenarioRecord,
   type ScenarioWeatherBand,
@@ -21,6 +22,7 @@ import {
 
 export function SettingsModal({
   inspirations = [],
+  rules = [],
   authEmail,
   members,
   activeMember,
@@ -32,6 +34,7 @@ export function SettingsModal({
   onOpenTasks,
 }: {
   inspirations?: InspirationRecord[];
+  rules?: PolicyRecord[];
   authEmail: string;
   members: MemberRecord[];
   activeMember: MemberRecord;
@@ -58,7 +61,7 @@ export function SettingsModal({
   const [addingMember, setAddingMember] = useState(false);
   const [undo, setUndo] = useState<null | (() => void)>(null);
 
-  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'share' | 'people'>(null);
+  const [page, setPage] = useState<null | 'prof' | 'learn' | 'occ' | 'sbb' | 'ref' | 'insp' | 'share' | 'people' | 'rules'>(null);
   // Dec 28: Settings > Share from iPhone. The key is fetched only on that page, never kept anywhere else.
   const [shareKey, setShareKey] = useState<string | null>(null);
   const shareOn = Boolean(activeMember.shortcut?.on);
@@ -154,6 +157,43 @@ export function SettingsModal({
       }
       const added=!editSc.id;setEditSc(null);await onRefresh();setMsg(added?'Occasion added':'Occasion saved');
     }catch(err){setScError(err instanceof Error?err.message:'Could not save the occasion.')}finally{setBusy(false)}
+  }
+
+  // Rules (audit step 2): Remove marks a rule retired and Restore brings it back; Keep and Edit make it his.
+  const ruleRows = {
+    keep: rules.filter((r) => r.status === 'active' && !r.suggestion),
+    review: rules.filter((r) => r.status === 'active' && r.suggestion),
+    removed: rules.filter((r) => r.status === 'retired'),
+  };
+  const [ruleEdit, setRuleEdit] = useState<{ id: string | null; text: string } | null>(null);
+  const [ruleError, setRuleError] = useState<string | null>(null);
+  async function ruleCall(url: string, method: 'POST' | 'PATCH', body: object, fallback: string) {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(json.error || fallback);
+  }
+  async function setRuleStatus(ids: string[], status: 'active' | 'retired', text: string) {
+    setBusy(true); setError(null); setUndo(null);
+    try {
+      await ruleCall('/api/policies', 'PATCH', { userId: activeMember.id, ids, status }, 'Could not update the rules.');
+      await onRefresh(); setMsg(text);
+      if (status === 'retired') setUndo(() => () => { setUndo(null); void setRuleStatus(ids, 'active', ids.length === 1 ? 'Rule restored' : 'Rules restored'); });
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update the rules.'); } finally { setBusy(false); }
+  }
+  async function keepRule(id: string) {
+    setBusy(true); setError(null);
+    try { await ruleCall('/api/policies/' + id, 'PATCH', { keep: true }, 'Could not keep the rule.'); await onRefresh(); setMsg('Rule kept'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not keep the rule.'); } finally { setBusy(false); }
+  }
+  async function saveRule() {
+    if (!ruleEdit) return;
+    setBusy(true); setRuleError(null);
+    try {
+      const text = ruleEdit.text.trim();
+      if (ruleEdit.id) await ruleCall('/api/policies/' + ruleEdit.id, 'PATCH', { statement: text }, 'Could not save the rule.');
+      else await ruleCall('/api/policies', 'POST', { userId: activeMember.id, statement: text }, 'Could not add the rule.');
+      const added = !ruleEdit.id; setRuleEdit(null); await onRefresh(); setMsg(added ? 'Rule added' : 'Rule saved');
+    } catch (err) { setRuleError(err instanceof Error ? err.message : 'Could not save the rule.'); } finally { setBusy(false); }
   }
 
   // Sizes, brands and budgets save the whole list, in the shape the stylist reads.
@@ -284,7 +324,7 @@ export function SettingsModal({
 
   return (
     <>
-    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setUndo(null); setError(null); } : undefined} footer={page === 'prof' ? <button type="button" className="btn" disabled={busy} onClick={saveProfile}>Save</button> : page === 'share' ? (shareOn ? <button type="button" className="btn ghost" disabled={busy} onClick={() => void shortcutKey(true)}>Turn off key</button> : <button type="button" className="btn" disabled={busy} onClick={() => void shortcutKey()}>Turn on</button>) : undefined}>
+    <Overlay full title={page ? PAGE_TITLES[page] : 'Settings'} onClose={onClose} onBack={page ? () => { setPage(null); setMsg(null); setUndo(null); setError(null); } : undefined} footer={page === 'prof' ? <button type="button" className="btn" disabled={busy} onClick={saveProfile}>Save</button> : page === 'rules' && ruleRows.review.length ? <button type="button" className="btn ghost" disabled={busy} onClick={() => void setRuleStatus(ruleRows.review.map((r) => r.id), 'retired', `${count(ruleRows.review.length, 'rule')} removed`)}>{`Remove the ${count(ruleRows.review.length, 'suggested rule')}`}</button> : page === 'share' ? (shareOn ? <button type="button" className="btn ghost" disabled={busy} onClick={() => void shortcutKey(true)}>Turn off key</button> : <button type="button" className="btn" disabled={busy} onClick={() => void shortcutKey()}>Turn on</button>) : undefined}>
       <div className="settings-content">
           <FieldMessage>{error}</FieldMessage>
           {/* Dec 22: one list of rows; each opens its own page. */}
@@ -296,6 +336,7 @@ export function SettingsModal({
             <SetRow icon="camera" title="Reference photos" sub={`${activeMember.referenceMedia.length} photo${activeMember.referenceMedia.length === 1 ? '' : 's'}`} onClick={() => setPage('ref')} />
             <SetRow icon="image" title="Inspirations" sub={`${count(inspirations.length, 'photo')} · with kept outfits, your taste bar`} onClick={() => setPage('insp')} />
             <SetRow icon="spark" title="What I've learned" sub="From what you keep, hide and note" onClick={() => setPage('learn')} />
+            <SetRow icon="note" title="Rules" sub={[count(ruleRows.keep.length + ruleRows.review.length, 'rule'), ruleRows.review.length ? `${ruleRows.review.length} to review` : ''].filter(Boolean).join(' · ')} onClick={() => setPage('rules')} />
             <SetRow icon="share" title="Share from iPhone" sub={shareOn ? 'On · Share > Add to watchlist' : 'Off'} onClick={() => setPage('share')} />
             <div className="sgrp">Family</div>
             <SetRow icon="hanger" title="People" sub={`${count(members.filter((m) => m.isActive).length, 'profile')}${members.some((m) => !m.isActive) ? ` · ${members.filter((m) => !m.isActive).length} archived` : ''}`} onClick={() => setPage('people')} />
@@ -321,6 +362,24 @@ export function SettingsModal({
           </div>}
 
           {page === 'learn' && <LearnedTasteSection userId={activeMember.id} />}
+          {/* RULES (Jan 1, audit step 2): his rules in his words. Suggested ones still reach the stylist until he removes them. */}
+          {page === 'rules' && <div>
+            <p className="secs" style={{ margin: '0 2px 10px' }}>The stylist follows these in every Generate and Find, with your inspirations, kept outfits and what it has learned.</p>
+            {ruleRows.keep.map((r) => <EntryRow key={r.id} rule title={r.text} sub="" disabled={busy} onEdit={() => setRuleEdit({ id: r.id, text: r.text })} onRemove={() => void setRuleStatus([r.id], 'retired', 'Rule removed')} />)}
+            <AddRow label="Add a rule" onClick={() => setRuleEdit({ id: null, text: '' })} />
+            {ruleRows.review.length > 0 && <>
+              <div className="sgrp">Suggested to remove</div>
+              <p className="secs" style={{ margin: '0 2px 6px' }}>These look covered elsewhere or out of date. They still reach the stylist until you remove them.</p>
+              {ruleRows.review.map((r) => <div key={r.id} className="orw rule"><div><b>{r.text}</b><small>{r.suggestion}</small></div><span className="ras">
+                <button type="button" className="ra" disabled={busy} aria-label={'Keep rule: ' + r.text} onClick={() => void keepRule(r.id)}><Icon name="check" size={17} /><small>Keep</small></button>
+                <button type="button" className="ra" disabled={busy} aria-label={'Remove rule: ' + r.text} onClick={() => void setRuleStatus([r.id], 'retired', 'Rule removed')}><Icon name="x" size={17} /><small>Remove</small></button>
+              </span></div>)}
+            </>}
+            {ruleRows.removed.length > 0 && <>
+              <div className="sgrp">Removed</div>
+              {ruleRows.removed.map((r) => <div key={r.id} className="orw rule"><div><b>{r.text}</b></div><span className="ras"><button type="button" className="ra" disabled={busy} aria-label={'Restore rule: ' + r.text} onClick={() => void setRuleStatus([r.id], 'active', 'Rule restored')}><Icon name="back" size={17} /><small>Restore</small></button></span></div>)}
+            </>}
+          </div>}
           {page === 'share' && <div>
             <p className="secs" style={{ margin: '0 2px 10px' }}>Add a product page to {activeMember.displayName}&apos;s watchlist from Safari&apos;s Share button. The stylist reads it and makes 2 outfits with it, as with Add an item.</p>
             {shareOn && <>
@@ -394,6 +453,10 @@ export function SettingsModal({
       <label className="fld"><small>What it&apos;s for</small><input value={editSc.brief} placeholder="Dress code, or who it's with" autoComplete="off" onChange={(e) => setEditSc({ ...editSc, brief: e.target.value })} /></label>
       <FieldMessage>{scError}</FieldMessage>
     </Overlay>}
+    {ruleEdit && <Overlay full title={ruleEdit.id ? 'Edit rule' : 'Add a rule'} onClose={() => { setRuleEdit(null); setRuleError(null); }} save={() => void saveRule()} saveLabel={ruleEdit.id ? 'Save' : 'Add'} disabled={busy || ruleEdit.text.trim().length < 3}>
+      <label className="fld"><small>Rule</small><textarea rows={4} value={ruleEdit.text} autoFocus placeholder="No sneakers with shorts" onChange={(e) => setRuleEdit({ ...ruleEdit, text: e.target.value })} /></label>
+      <FieldMessage>{ruleError}</FieldMessage>
+    </Overlay>}
     {ent && <EntryPage ent={ent} currency={activeMember.defaultCurrency || 'USD'} busy={busy} error={entError} onChange={setEnt} onSave={() => void saveEntry()} onClose={() => { setEnt(null); setEntError(null); }} />}
     {addingMember && <Overlay full title="Add family member" onClose={() => setAddingMember(false)} save={() => void handleAddMember()} saveLabel="Add" disabled={busy || !newMemberName.trim()}>
       <label className="fld"><small>Name</small><input value={newMemberName} autoFocus placeholder="Their name" autoComplete="off" onChange={(e) => setNewMemberName(e.target.value)} /></label>
@@ -418,14 +481,14 @@ export function SettingsModal({
   );
 }
 
-const PAGE_TITLES = { prof: 'Profile and limits', insp: 'Inspirations', learn: "What I've learned", share: 'Share from iPhone', occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
+const PAGE_TITLES = { rules: 'Rules', prof: 'Profile and limits', insp: 'Inspirations', learn: "What I've learned", share: 'Share from iPhone', occ: 'Occasions', sbb: 'Sizes, brands and budgets', ref: 'Reference photos', people: 'People' } as const;
 
 function SetRow({ icon, title, sub, onClick }: { icon: IconName; title: string; sub: string; onClick: () => void }) {
   return <button type="button" className="srw" onClick={onClick}><Icon name={icon} size={20} /><span className="t">{title}<small>{sub}</small></span><span className="chev"><Icon name="back" size={16} /></span></button>;
 }
 
-function EntryRow({ title, sub, disabled, onEdit, onRemove }: { title: string; sub: string; disabled?: boolean; onEdit: () => void; onRemove: () => void }) {
-  return <div className="orw"><div><b>{title}</b>{sub && <small>{sub}</small>}</div><span className="ras">
+function EntryRow({ title, sub, rule, disabled, onEdit, onRemove }: { title: string; sub: string; rule?: boolean; disabled?: boolean; onEdit: () => void; onRemove: () => void }) {
+  return <div className={rule ? 'orw rule' : 'orw'}><div><b>{title}</b>{sub && <small>{sub}</small>}</div><span className="ras">
     <button type="button" className="ra" disabled={disabled} aria-label={'Edit ' + title} onClick={onEdit}><Icon name="pen" size={17} /><small>Edit</small></button>
     <button type="button" className="ra" disabled={disabled} aria-label={'Remove ' + title} onClick={onRemove}><Icon name="x" size={17} /><small>Remove</small></button>
   </span></div>;

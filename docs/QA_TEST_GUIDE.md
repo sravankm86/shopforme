@@ -1443,7 +1443,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ### T32 Settings pages
 
-**Scope.** Settings is one list of rows. Each row opens its own page with a back arrow: Profile and limits, Occasions, Sizes brands and budgets, Reference photos, What I've learned, People, Tasks. Sign out is the last row.
+**Scope.** Settings is one list of rows. Each row opens its own page with a back arrow: Profile and limits, Occasions, Sizes brands and budgets, Reference photos, Inspirations, What I've learned, Rules, People, Tasks. Sign out is the last row.
 
 **Preconditions.** Any profile; change values only on the QA profile.
 
@@ -1456,6 +1456,12 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T32-03 · R · $0 · UI** Nothing went missing.
   Steps: Visit every page.
   Pass when: Archive profile is under Profile and limits; Add family member and archived profiles are under People; Tasks opens the task list.
+- **T32-04 · U · $0 · UI** Rules page.
+  Steps: On QA, open Settings > Rules. Add a rule, edit it, remove it, tap Undo, then remove it again and Restore it from Removed.
+  Pass when: each step shows a short message and the row moves to the right group; the Rules row summary counts active rules and how many are suggested to remove.
+- **T32-05 · R · $0 · UI** Suggested to remove.
+  Steps: Open Rules on a profile with old imported rules (read only on family profiles).
+  Pass when: rules about budgets, brands, repeat limits, screens, filters, try-on, email or old hide notes sit under Suggested to remove, each with its reason; Keep moves a rule up to the main list; Remove the suggested rules (footer) retires them all at once, with Undo.
 
 ## Part 4. Suites
 

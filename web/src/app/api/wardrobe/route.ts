@@ -1,3 +1,4 @@
+import { ruleViews } from '@/lib/rules';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
@@ -259,7 +260,7 @@ export async function GET(req: NextRequest) {
     scenarios: userScenarios,
     items: visible.items,
     outfits: visible.outfits,
-    policies: userPolicies,
+    policies: ruleViews(userPolicies),
     insights: visible.insights,
     questions: userActivity.filter((a) => a.kind === 'question'),
     seenPickIds: seenPickRows.map(r=>r.itemId).filter((id):id is string=>!!id),

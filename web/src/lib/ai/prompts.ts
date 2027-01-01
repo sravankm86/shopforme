@@ -1,5 +1,6 @@
 // Pure prompt builders shared by the Inngest jobs and the eval harness.
 // "v1" reproduces the prompts that shipped before the eval work (main @ b534eac).
+import { rulesFor } from '../rules.ts';
 import { z } from 'zod';
 import type { GuardItem, GuardOutfit } from '../validation.ts';
 import { inspirationNotesFor } from '../stylist-prefs.ts';
@@ -105,8 +106,6 @@ export interface OutfitContextInput {
   repeatExemptCats: string[];
   policies: { kind: string; statement: string; scope?: string }[];
   tasteLines?: string[];
-  recentKeptExamples?: string[];
-  recentHiddenExamples?: string[];
   /** Dec 26: Settings > How the stylist picks > Use unused items first (or "rarely worn" in the words box). */
   preferUnused?: boolean;
   /** Dec 26: Settings > Inspirations, as the notes read from each photo (never the photos). */
@@ -333,8 +332,14 @@ export function outfitPromptV2(
     const loved = inspirationNotesFor(input.inspirations ?? [], s.id, BAR_NOTES);
     const anyUnused = pieces.some((i) => unused(i.id));
     const anchorAliases = anchors.map((id) => `${aliasOf.get(id)} (${nameById(id)})`);
-    const existing = input.guardOutfits
-      .filter((o) => o.scenarioId === s.id && !o.isRetired)
+    // Jan 1 (audit step 2): kept and new outfits, and only the 20 most recently hidden; the duplicate check still
+    // blocks every hidden look in code.
+    const here = input.guardOutfits.filter((o) => o.scenarioId === s.id && !o.isRetired);
+    const hiddenRecent = new Set(
+      here.filter((o) => o.isRejected).sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))).slice(0, HIDDEN_IN_HISTORY),
+    );
+    const existing = here
+      .filter((o) => !o.isRejected || hiddenRecent.has(o))
       .map((o) => `${o.isRejected ? 'REJECTED' : o.isLocked ? 'KEPT' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
     const keptHere = existing.some((l) => l.startsWith('KEPT:'));
     const order = ['top', 'bottom', 'set', 'onepiece', 'warm', 'shoes', 'jacket', 'accessory'];
@@ -358,26 +363,16 @@ export function outfitPromptV2(
       ].filter(Boolean).join('\n'),
     );
   });
-  const stylingPolicies = input.policies.filter(
-    (p) => !p.scope || p.scope === 'styling' || p.kind === 'limit',
-  );
+  const stylingPolicies = rulesFor('generate', input.policies);
   const policyText = stylingPolicies.slice(0, 40).map((p) => `- [${p.kind}] ${p.statement}`).join('\n');
   const tasteText = input.tasteLines?.length
     ? `Recent taste (soft, may change; follow unless the note or a rule says otherwise):\n${input.tasteLines.slice(0, 8).map((l) => `- ${l}`).join('\n')}`
-    : '';
-  const keptText = input.recentKeptExamples?.length
-    ? `Looks they kept lately:\n${input.recentKeptExamples.slice(0, 3).map((l) => `- ${l}`).join('\n')}`
-    : '';
-  const hiddenText = input.recentHiddenExamples?.length
-    ? `Looks they hid lately (with reason):\n${input.recentHiddenExamples.slice(0, 3).map((l) => `- ${l}`).join('\n')}`
     : '';
   return {
     system: STYLE_RULES_V2,
     prompt: [
       `Policies:\n${policyText || 'None'}`,
       tasteText,
-      keptText,
-      hiddenText,
       ...sections,
     ].filter(Boolean).join('\n\n'),
     itemAlias,
@@ -498,6 +493,9 @@ export const DiscoveryPickSchemaV2 = z.object({
 export const DiscoveryPicksSchemaV2 = z.object({ picks: z.array(DiscoveryPickSchemaV2) });
 
 /** Dec 31: Find thinks briefly; the picks come from the searches, not from long reasoning. */
+/** Hidden outfits listed as already made, per occasion (audit step 2). */
+export const HIDDEN_IN_HISTORY = 20;
+
 export const DISCOVERY_THINKING = { level: 'low' } as const;
 
 export function discoveryPromptV2(input: DiscoveryInput & { audience?: string; sizes?: string }) {
