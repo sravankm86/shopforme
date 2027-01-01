@@ -898,7 +898,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .signin .mark{display:inline-flex;width:3rem;height:3rem;align-items:center;justify-content:center;border-radius:1rem;background:var(--accent-soft);color:var(--accent)}
 .signin h1{font-size:28px;font-weight:600;line-height:1.25;letter-spacing:-.025em}
 .signin p{font-size:14px;color:var(--muted)}
-.signin button{height:3rem;width:100%;border-radius:.75rem;background:var(--accent);padding:0 1rem;font-size:14px;font-weight:600;color:#fff;transition:color,background-color,transform .15s cubic-bezier(.4,0,.2,1)}
+.signin button{height:3rem;width:100%;border-radius:.75rem;background:var(--accent);padding:0 1rem;font-size:14px;font-weight:600;color:#fff;transition-property:color,background-color,border-color,opacity,box-shadow,transform,scale;transition-duration:.15s;transition-timing-function:cubic-bezier(.4,0,.2,1)}
 @media(hover:hover){.signin button:hover{background:var(--accent-hover)}}
 .signin button:active{transform:scale(.99)}
 
