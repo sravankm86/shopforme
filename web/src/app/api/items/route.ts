@@ -105,7 +105,6 @@ export async function POST(req: NextRequest) {
       userId: data.userId,
       stage: data.stage,
       status: resolvedStatus,
-      wasWatchlisted: data.stage === 'watchlist',
       brandName: data.brandName.trim(),
       name: data.name.trim(),
       shortName: data.shortName.trim(),

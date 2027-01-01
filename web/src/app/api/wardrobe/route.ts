@@ -19,7 +19,6 @@ import {
   scenarios,
 } from '@/db/schema';
 import { requireAppSession, unauthorized } from '@/lib/session';
-import { stylistPrefs } from '@/lib/stylist-prefs';
 import { shortcutState, withoutStamp } from '@/lib/shortcut-key';
 import { listOrder } from '@/components/list-order';
 import { inspirations as inspirationsTable } from '@/db/schema';
@@ -251,7 +250,6 @@ export async function GET(req: NextRequest) {
       ...m,
       profile: withoutStamp(m.profile),
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
-      stylist: stylistPrefs(m.profile),
       shortcut: shortcutState(m.profile),
       order: listOrder(m.profile),
     })),

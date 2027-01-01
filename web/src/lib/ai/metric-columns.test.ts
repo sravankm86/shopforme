@@ -35,7 +35,7 @@ function viewColumnsFromSql(sqlText: string, viewName: string): Set<string> {
   return cols;
 }
 
-test('scorecard and correlation queries only reference columns defined by v_metric_* views', () => {
+test('v_metric_* views define the columns the metrics read', () => {
   const baseSql = loadViewSql('schema/migrations/ai_telemetry_and_metrics.sql');
   const tryonSql = loadViewSql('schema/migrations/tryon_fix_with_note.sql');
 
@@ -84,14 +84,6 @@ test('scorecard and correlation queries only reference columns defined by v_metr
   assert.ok(!tryonCols.has('failed_runs'), 'v_metric_tryon must not include failed_runs');
   assert.ok(!tryonCols.has('failure_rate'), 'v_metric_tryon must not include failure_rate');
 
-  // Ensure the buggy legacy names are gone from scorecard and correlation sources
-  const scorecardSrc = readFileSync(join(repoRoot, 'web/src/app/api/metrics/scorecard/route.ts'), 'utf8');
-  const corrSrc = readFileSync(join(repoRoot, 'web/src/inngest/eval-loop-jobs.ts'), 'utf8');
-  assert.doesNotMatch(scorecardSrc, /SUM\(total_runs\)::int AS runs/);
-  assert.doesNotMatch(scorecardSrc, /SUM\(agreed_count\)/);
-  assert.doesNotMatch(scorecardSrc, /SUM\(saved_picks\)/);
-  assert.doesNotMatch(corrSrc, /SUM\(agreed_count\)/);
-  assert.match(scorecardSrc, /FROM v_metric_tryon_runs/);
 });
 
 test('redesign migration adds Find items keep, hide and moved columns without dropping old ones', () => {
@@ -103,9 +95,3 @@ test('redesign migration adds Find items keep, hide and moved columns without dr
   }
 });
 
-test('weekly correlation no longer reads the retired watchlist verdict view', () => {
-  const corrSrc = readFileSync(join(here, '..', '..', 'inngest', 'eval-loop-jobs.ts'), 'utf8');
-  assert.doesNotMatch(corrSrc, /FROM v_metric_watchlist_judge/);
-  assert.doesNotMatch(corrSrc, /watchlist_wrong_buy|watchlist_missed_buy/);
-  assert.match(corrSrc, /FROM v_metric_discover_shopping/);
-});

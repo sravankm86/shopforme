@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { withTenantContext } from '@/db';
 import { aiOutputs, aiRuns, evalCases, feedbackEvents, outfits } from '@/db/schema';
-import { assignHoldoutDeterministic } from './eval-loop';
+import { assignHoldoutDeterministic } from './eval-capture';
 import { buildSliceTags } from './slices';
 import {
   CAPTURE_EVENTS,

@@ -8,9 +8,6 @@ const REQUIRED_TABLES = [
   'ai_outputs',
   'feedback_events',
   'eval_cases',
-  'eval_results',
-  'eval_sync_reports',
-  'job_rollout_configs',
 ] as const;
 const REQUIRED_VIEWS = [
   'v_metric_intake_field_correction',
@@ -50,10 +47,7 @@ export async function GET() {
                'ai_runs',
                'ai_outputs',
                'feedback_events',
-               'eval_cases',
-               'eval_results',
-               'eval_sync_reports',
-               'job_rollout_configs'
+               'eval_cases'
              )
         `),
         db.execute(sql`

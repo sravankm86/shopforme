@@ -933,7 +933,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ### T20 Admin, evals, metrics and health
 
-**Scope.** `/admin`, eval cases, eval runs, rollouts, metrics views, the scorecard, health.
+**Scope.** `/admin`, eval cases, metrics views, health.
 
 **Preconditions.** Signed in. These read household-level data; do not approve or reject real eval cases unless the owner asks.
 
@@ -943,16 +943,14 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Expect: Proposed eval cases with Approve and Reject, "N proposed waiting · M added this week", Refresh, a link back to the app.
 - **T20-02 · R · $0 · API** `GET /api/metrics` with no view lists the views and aliases.
 - **T20-03 · R · $0 · API** Each view returns 200: `intake`, `outfits`, `discover`, `tryon`, `tryon_runs`, `tryon_tags`, `cost`, `outfit_compare`. `watchlist` returns `retired: true` with no rows.
-- **T20-04 · R · $0 · API** `GET /api/metrics/scorecard` returns 200.
+- **T20-04 · R · $0 · API** Removed Jan 1: `/api/metrics/scorecard`, `/api/evals/run` and `/api/evals/rollout` return 404.
 - **T20-05 · R · $0 · API** `GET /api/health`: `schemaReady: true`, every table and view true, `writeFailures.totalFailures` 0.
 - **T20-06 · U · $0 · API** Eval case approve on a QA-made case only: `PATCH /api/evals/cases/<id> {"status":"approved"}` → 200.
-- **T20-07 · R · $0 · API** `GET /api/evals/rollout` lists rollout configs.
 
 **Edge cases**
 
 - **T20-E01** Unknown metrics view → 400 listing allowed views. `weeks=0` → treated as 1; `weeks=999` → 52; `weeks=abc` → 8.
 - **T20-E02** Eval case with a malformed ID → 400 "Invalid case ID".
-- **T20-E03** Rollout `promote` with no candidate → 400 "No candidate configured to promote". `set_candidate` failing the ship gate → 409 with the gate result. Run only on a preview.
 - **T20-E04** `/admin` has no admin role: any signed-in account can open it and approve cases. Record (T23).
 - **T20-E05** Metrics never return item names, links or photos (aggregates only).
 
@@ -1581,13 +1579,11 @@ All routes need sign-in except `/api/health`, `/api/inngest` (signed by Inngest)
 | `/api/feedback` | POST | Record a feedback event | returns `skipped: no_output_found` when nothing to attach |
 | `/api/taste` | GET, POST | Read lines, rebuild | |
 | `/api/taste/:id` | PATCH | confirm, reject, make_rule | statement 1–300 |
-| `/api/taste-choice` | POST | Waiting screen color choice | two different items, same category, different color family |
 | `/api/metrics?view=&weeks=&job=&prompt_version=` | GET | Aggregate metrics | weeks 1–52 |
-| `/api/metrics/scorecard` | GET | Weekly scorecard | |
+| `/api/policies` | POST, PATCH | Add a rule; remove or restore several | statement 3–500 |
+| `/api/policies/:id` | PATCH | Edit, keep, remove or restore a rule | statement 3–500 |
 | `/api/evals/cases` | GET | Eval cases | filters status, job |
 | `/api/evals/cases/:id` | PATCH | Approve, reject, retire | notes 1000 |
-| `/api/evals/run` | POST | Start an eval task | tasks distribution, harvest, private_eval, correlation, rule_proposals |
-| `/api/evals/rollout` | GET, PATCH | Prompt and model rollout | actions set_candidate, promote, rollback |
 | `/api/health` | GET | Config and schema check | public |
 | `/api/inngest` | any | Inngest worker endpoint | Inngest signature |
 
