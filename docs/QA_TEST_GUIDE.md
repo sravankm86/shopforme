@@ -308,9 +308,9 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 - **T04-01 · C · $0 · UI** Add an owned item by hand.
   Steps: New > Add an item > Fill in myself. A full page "Add an item" opens with the photo and Name at the top, then rows grouped About it, Details and Purchase, and "Add details" chips for fields not shown yet. Tap a row to change just that field. Name `QA White Oxford`, Category Shirts, Layer Base, Color white, Weather All, occasion `QA Outings`. Save (bottom of the page).
-  Expect: The page closes. The item is in the Wardrobe grid with its name under the tile ("No photo yet" with a camera if it has no photo). `POST /api/items` returns 201 with stage `owned` and status `Kept`.
+  Expect: The page closes. The item is in the Wardrobe grid with its name under the tile ("No photo yet" with a camera if it has no photo). `POST /api/items` returns 201 with state `owned`.
 - **T04-02 · R · $0 · UI** Open the item.
-  Expect: Item viewer with the photo or a placeholder. Details show brand · size · color, weather · category and its occasions, and the shop's domain as a link if it has one. Section "Outfits with this item" with a count and a Generate tile first in the row. Actions sit in a bar at the bottom: Edit and Note on the left, Retire on the right for owned items. Ordered items also show To wardrobe.
+  Expect: Item viewer with the photo or a placeholder. Details show brand · size · color, weather · category and its occasions, and the shop's domain as a link if it has one. Section "Outfits with this item" with a count and a Generate tile first in the row. Actions sit in a bar at the bottom: Edit and Note on the left, Retire on the right for owned items.
 - **T04-03 · U · $0 · UI** Edit fields.
   Steps: Edit (bottom bar), tap the Color row and type `off-white`, tap the Size row and pick `M`, Save.
   Expect: Values persist after reload. Only changed fields are sent in the `PATCH`.
@@ -326,10 +326,10 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T04-08 · C · $0 · UI** Shoes auto-layer.
   Steps: New item, Category Shoes.
   Expect: Layer becomes Shoes and the other layer choices are locked. Changing category back to Shirts sets layer to Base.
-- **T04-09 · C · $0 · UI** Add an ordered item.
-  Steps: Fill in myself, set the stage to Ordered.
-  Expect: Status defaults to Unconfirmed; the caption under the tile says "Ordered".
-- **T04-10 · R · $0 · UI** Wardrobe shows owned and ordered items only.
+- **T04-09 · C · $0 · UI** Item status row (Jan 1: one state).
+  Steps: Edit an owned item, More details, Status.
+  Expect: Chips To buy, Kept, Owned, Retired. Retired shows a Why row (Outgrown, Worn out, Returned, Passed on, Out of style). Saving sends `state` and, for Retired, `stateReason`.
+- **T04-10 · R · $0 · UI** Wardrobe shows owned items only.
   Expect: No watched items, no archived or retired items, no hidden items.
 
 **Edge cases**
@@ -453,24 +453,24 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ---
 
-### T07 Item lifecycle: ordered, to wardrobe, retire, undo
+### T07 Item lifecycle: I bought it, retire, undo
 
-**Scope.** Ordered and Unconfirmed items, "To wardrobe", Retire with each reason, Undo, what happens to linked outfits.
+**Scope.** A kept Shop item moved to the wardrobe, Retire with each reason, Undo, what happens to linked outfits.
 
 **Preconditions.** QA profile with at least one outfit using `QA Navy Cardigan` (one kept, one not kept).
 
 **Scenarios**
 
-- **T07-01 · U · $0 · UI** Ordered item to wardrobe.
-  Steps: Open an Ordered item > To wardrobe (bottom bar).
-  Expect: "Added to wardrobe". Stage owned, status Kept, bought-on date set to today in local time. The Ordered badge is gone.
+- **T07-01 · U · $0 · UI** Kept Shop item to wardrobe.
+  Steps: Open a kept Shop item > I bought it (bottom bar).
+  Expect: "Added to wardrobe". State owned, bought-on date set to today in local time.
 - **T07-02 · D · $0 · UI** Retire with "Outgrown".
   Steps: Open `QA Navy Cardigan` > Retire (bottom bar).
   Expect: Sheet "Retire item" with "Why retire it" chips (Outgrown, Worn out, Returned, Passed on, Out of style) and a warning "Removes N outfits, K of them kept." Retire button is red and disabled until a reason is picked. After Retire: "Item retired" with Undo. The item and its outfits leave the grids.
 - **T07-03 · U · $0 · UI** Undo the retire.
   Expect: Item and its outfits come back exactly as before (kept looks still kept).
 - **T07-04 · D · $0 · UI** Retire with "Returned".
-  Expect: Linked outfits are retired on the server, including kept ones (`isRetired:true`, `isLocked:false`). They never come back on their own and do not count toward repeat limits.
+  Expect: Linked outfits are hidden by the app on the server, including kept ones (`state:hidden`, `hiddenBy:app`). They never come back on their own and do not count toward repeat limits.
 - **T07-05 · U · $0 · UI** Undo a "Returned" retire.
   Expect: Item restored; linked outfits un-retired and the ones that were kept are kept again.
 - **T07-06 · D · $0 · UI** Retire with "Out of style".
@@ -621,8 +621,8 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T10-E03** Clear a note (save empty): the dot goes away.
 - **T10-E04** Keep twice quickly: ends in the state of the last tap, one request at a time ("Update already in progress" otherwise).
 - **T10-E05** Hide fails on the server (go offline before tapping Hide): the look comes back and "Could not hide outfit" or the server message shows.
-- **T10-E06** API: keep and hide in one call (`{"isLocked":true,"isRejected":true}`): the result is never both kept and hidden (database refuses both).
-- **T10-E07** API: retire a kept look (`{"isRetired":true}`): 409 "Unkeep this outfit before retiring it."
+- **T10-E06** API: an outfit has one `state` (`new`, `kept`, `hidden`), so it can never be both kept and hidden; any other value is 400.
+- **T10-E07** API: hide a kept look (`{"state":"hidden"}`): it is hidden by you (`hiddenBy:you`) and no longer kept, in one step.
 - **T10-E08** A hidden look's exact composition is never generated again (T11-E06).
 - **T10-E09** Keep, Note and Hide on a hand-made look (no AI output): saved; no feedback event (nothing to attach to); no error.
 
@@ -737,14 +737,14 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 **Scope.** The Shop tab: list, New and Kept filters, price and was price, Keep and unkeep, Hide and Undo, To wardrobe, edits that re-run outfits, the unseen dot. Find items has no entry point since PR #55.
 
-**Preconditions.** QA profile with 4+ watched items (from T06-04 or Fill in myself with stage Watching), one on sale.
+**Preconditions.** QA profile with 4+ watched items (from T06-04 or Fill in myself with Watching), one on sale.
 
 **Scenarios**
 
 - **T13-01 · R · $0 · UI** Shop grid.
   Expect: Two columns of watched items with photo, price and a struck-through was price for sale items, and a small heart on kept ones. No Buy / No buy label (R3). No hidden items (R4).
 - **T13-02 · R · $0 · UI** New and Kept chips.
-  Expect: New shows items with no decision; Kept shows kept ones; tapping the selected chip clears it. There is no Hidden chip.
+  Expect: New shows items in state new; Kept shows kept ones; tapping the selected chip clears it. There is no Hidden chip.
 - **T13-03 · U · $0 · UI** Keep.
   Steps: Open a watched item > Keep (heart, bottom bar).
   Expect: "Kept" toast at once, heart fills, item moves under Kept. A `liked` feedback event is recorded when the item has an AI pick or judgment behind it (Find items picks and older watched items); items added by Easy Add or by hand have none.
@@ -966,7 +966,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T22-02 · X · $0** One decision per look: no look is both kept and hidden.
 - **T22-03 · X · $0** Retire with Returned retires every linked look (including kept ones) and the looks stop counting toward repeat limits.
 - **T22-04 · X · $0** Hiding a watched item retires its watchlist looks; Undo brings both back.
-- **T22-05 · X · $0** A watched item moved to wardrobe: `wasWatchlisted` true, bought-on set, status Kept (or Unconfirmed if moved to Ordered).
+- **T22-05 · X · $0** A watched item moved to wardrobe: state owned, bought-on set, and a `bought` feedback event.
 - **T22-06 · X · $0** Outfit numbers are unique per profile and increase. Hidden and retired looks keep their numbers.
 - **T22-07 · X · $0** Every look has at least one item; every item in a look exists and belongs to the same profile or is shared with it.
 - **T22-08 · X · $0** Try-on images belong to their look; a look's current image set matches its current items and note (otherwise it is marked stale).
@@ -1021,13 +1021,13 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T24-03 · X · $0 · API** Unknown IDs (valid UUID, no row) → 404 ("Item not found", "Outfit not found", "Scenario not found", "Member not found", "Question not found", "Not found" for media).
 - **T24-04 · X · $0 · API** Non-UUID IDs in the path (`/api/items/abc`, `/api/outfits/abc`, `/api/media/abc`, `/api/questions/abc`) → 400 or 404, never 500. Only the cancel route checks the ID format first (Appendix D).
 - **T24-05 · X · $0 · API** Over-length strings at each limit in Appendix B → 400.
-- **T24-06 · X · $0 · API** Wrong enum values (category "Hats", layer "Insulation", stage "sold", weather "Warm") → 400.
+- **T24-06 · X · $0 · API** Wrong enum values (category "Hats", layer "Insulation", state "sold", weather "Warm") → 400.
 - **T24-07 · X · $0 · API** Extra unknown fields are ignored and never stored.
 
 **Edge cases**
 
-- **T24-E01** Unvalidated strings that reach the database: `purchasedOn`, `startDate`, `endDate` with bad dates; `priceCents` above 2,147,483,647. Expected 400; record actual (Appendix D).
-- **T24-E02** Out of style item patched to `isRejected:false` without changing status: the database refuses. Expected 400; record actual.
+- **T24-E01** Unvalidated strings that reach the database: `purchasedOn` with a bad date; `priceCents` above 2,147,483,647. Expected 400; record actual (Appendix D).
+- **T24-E02** An item patched to `state:removed` with a `stateReason` outside the list (Outgrown, Worn out, Returned, Passed on, Out of style, Hidden): 400.
 - **T24-E03** SQL-looking input (`'; drop table items; --`) in names and notes is stored as text.
 - **T24-E04** Script in notes and names (`<img src=x onerror=alert(1)>`) never runs anywhere in the app.
 - **T24-E05** Server-side fetches (Easy Add link, product image download, Find items links) of internal addresses: `http://127.0.0.1`, `http://169.254.169.254/latest/meta-data`, `http://[::1]`, a domain that resolves to a private IP, and a public link that redirects to one. Expected: refused. Record actual (Appendix D).
@@ -1056,7 +1056,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T25-E03** Model timeout or malformed output: the task retries (Easy Add twice, others once) and then fails with a message; no partial records.
 - **T25-E04** Slow network (devtools "Slow 3G"): buttons show busy states; nothing is sent twice.
 - **T25-E05** Switch profile mid-request: the late response for the old profile is ignored.
-- **T25-E06** Time zone: dates the server writes (decision date, last checked) use UTC and can show tomorrow's date in the evening Pacific time. Bought-on from "To wardrobe" uses the device's local date. Record any date shown to the person that is a day off.
+- **T25-E06** Time zone: dates the server writes (last checked) use UTC and can show tomorrow's date in the evening Pacific time. Bought-on from "To wardrobe" uses the device's local date. Record any date shown to the person that is a day off.
 - **T25-E07** Daily caps reset at midnight UTC (4 pm Pacific in winter), not local midnight.
 - **T25-E08** Device clock wrong by a day: Delayed labels and the 10-minute cancel window are judged on server times and still behave.
 - **T25-E09** Background tab for an hour, then return: data refreshes, no duplicate toasts for runs that finished while away (only the newest finished run toasts).
@@ -1504,31 +1504,29 @@ Everything in the smoke suite, plus: T06-01, T06-02, T06-04, T06-E02, T06-E03, T
 
 | Field | Values |
 | --- | --- |
-| stage | `watchlist`, `ordered`, `owned`, `archived` |
-| status | `Unconfirmed`, `Kept`, `Return started`, `Returned`, `Worn out`, `Outgrown`, `Passed on`, `Out of style` |
+| state | `new` and `kept` (Shop), `owned`, `found` (waits out of Shop until an outfit with it is kept), `removed` |
+| stateReason | for `removed`: `Returned`, `Worn out`, `Outgrown`, `Passed on`, `Out of style`, or `Hidden` for a Shop item |
 | category | Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories |
 | layer | Base, Shoes, Dress Jacket, Warm (Insulation removed) |
 | weather | Hot, Cold, All |
-| decision (watched) | null (New), `Liked` (Kept), `Passed` (Hidden) |
 | owner | one profile, no profile (household), or shared through `item_owners` |
 
-- **Visible in Wardrobe:** stage owned or ordered, not rejected, not Passed, status not Returned, Worn out, Outgrown, Passed on or Out of style.
-- **Visible in Shop:** same, with stage watchlist.
-- **Usable by the editor:** owned, Kept, not rejected, layer matches the slot.
-- **Usable by Generate:** owned and Kept (ordered items are eligible to the rule gate but not sent to the model), not rejected, tagged for the occasion or not tagged at all.
+- **Visible in Wardrobe:** state `owned`.
+- **Visible in Shop:** state `new` or `kept`.
+- **Usable by the editor:** any state but `removed`, layer matches the slot.
+- **Usable by Generate:** state `owned`, tagged for the occasion or not tagged at all; an item to buy only when it is put on the board.
 
 ### Outfits (`outfits`, `outfit_items`)
 
 | Field | Meaning |
 | --- | --- |
-| isLocked | Kept (heart). Never changed by AI. |
-| isRejected | Hidden by the person. Never shown again. |
-| isRetired | Removed by the system (item returned, watched item hidden). |
+| state | `new`, `kept` (heart; never changed by AI) or `hidden` |
+| hiddenBy | `you` (Hide; never made again) or `app` (an item left, or the outfit fell below the bar) |
 | roles | `base` or `warm` per item |
 | lastUpdatedBy | AI or Manual |
 | tryonSignature | Ties the current try-on images to the exact items and note |
 
-Derived (database view): **tentative** if any item is watched; **broken** if any item is archived, rejected or not Kept/Unconfirmed; **live** if not hidden, not retired, not tentative and not broken.
+Derived (database view): **tentative** if any item is to buy (new, kept or found); **broken** if any item is removed; **live** if the outfit is not hidden and every item is owned.
 
 - **Outfits grid:** live looks whose items are all owned and visible, newest first.
 - **Repair list:** visible, broken, not tentative, not kept.
@@ -1561,10 +1559,10 @@ All routes need sign-in except `/api/health`, `/api/inngest` (signed by Inngest)
 | --- | --- | --- | --- |
 | `/api/wardrobe?ui=2&userId=` | GET | Everything the app shows for one profile | Unknown or archived `userId` falls back to the first active profile |
 | `/api/items` | POST | Create item | name 1–200, brand 120, short name 80, color 80, size 40, URL 1000, order and SKU 120, notes and reason 1500, currency 3 letters, price integer ≥ 0; 409 on duplicate |
-| `/api/items/:id` | PATCH | Edit item, decisions, stage, status, occasions | notes and reason 2000, reject reason 1000; 404 unknown |
+| `/api/items/:id` | PATCH | Edit item, state and its reason, occasions | notes and reason 2000, reject reason 1000; 404 unknown |
 | `/api/outfits` | POST | Create outfit | items ≥ 1, roles base or warm, name 120, note 500 |
-| `/api/outfits/:id` | PATCH | Keep, hide, retire, note, edit | notes 1000, reject reason 1000; 409 retire while kept |
-| `/api/scenarios` | POST | Create occasion | name 1–100, icon 16, brief 1000, target 1–200, cap 1–50, location 120 |
+| `/api/outfits/:id` | PATCH | Keep, hide or restore (`state`), note, edit | notes 1000, reject reason 1000 |
+| `/api/scenarios` | POST | Create occasion | name 1–100, icon 16, brief 1000, target 1–200, cap 1–50 |
 | `/api/scenarios/:id` | PATCH | Edit or archive occasion | same limits; 404 unknown |
 | `/api/users` | POST | Create profile | name 1–80, cap 1–30, location 120 |
 | `/api/users/:id` | PATCH | Profile settings, archive, restore | 400 last active; tryonMode off, ai, on_demand |

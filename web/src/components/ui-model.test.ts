@@ -1,18 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wardrobeBucket, runIsActive, statusLabel, normalizeTryonMode, runDelayed, canCancelQueuedRun, newTaskIssues, taskIssueResolved } from './ui-model.ts';
+import { runIsActive, statusLabel, normalizeTryonMode, runDelayed, canCancelQueuedRun, newTaskIssues, taskIssueResolved } from './ui-model.ts';
 import type { ItemRecord, OutfitRecord, ScenarioRecord, ActivityRecord } from './types';
-const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,stage:'owned',status:'Kept',category:'Shirts',isRejected:false,scenarioIds:[],...overrides} as ItemRecord);
-const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,isLocked:false,isRejected:false,isTentative:false,isRetired:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
+const piece = (id:string, overrides:Partial<ItemRecord>={}):ItemRecord => ({id,name:id,state:'owned',stateReason:'',category:'Shirts',scenarioIds:[],...overrides} as ItemRecord);
+const look = (id:string, ids:string[], overrides:Partial<OutfitRecord>={}):OutfitRecord => ({id,scenarioId:'office',isLive:true,state:'new',hiddenBy:null,isTentative:false,items:ids.map(itemId=>({itemId,role:'base'})),...overrides} as OutfitRecord);
 const scenario = {id:'office',targetOutfits:15} as ScenarioRecord;
-test('wardrobe buckets are disjoint; stock stage and review status stay distinct',()=>{
-  assert.equal(wardrobeBucket(piece('owned')),'owned');
-  assert.equal(wardrobeBucket(piece('ordered',{stage:'ordered',status:'Unconfirmed'})),'ordered');
-  assert.equal(wardrobeBucket(piece('review',{status:'Unconfirmed'})),'review');
-  assert.equal(wardrobeBucket(piece('returned',{status:'Returned'})),'archived');
-  assert.equal(wardrobeBucket(piece('rejected',{isRejected:true})),'archived');
-  assert.equal(wardrobeBucket(piece('pick',{stage:'watchlist'})),null);
-});
 test('queued and running jobs are active; failed and completed are terminal',()=>{
   for(const status of ['queued','running','in_progress','pending']) assert.equal(runIsActive({status} as ActivityRecord),true);
   for(const status of ['failed','succeeded','cancelled']) assert.equal(runIsActive({status} as ActivityRecord),false);
@@ -54,15 +46,16 @@ test('stale queued and terminal runs do not draw looms or double count local pen
 });
 test('shop dot depends on unseen New rows and profile load prefers explicit/persisted identity',async()=>{
   const {hasUnseenNewPick,profileLoadTarget,outfitHideRestore}=await import('./ui-model.ts');
-  const newPick=piece('new',{stage:'watchlist',decision:null});
+  const newPick=piece('new',{state:'new'});
   assert.equal(hasUnseenNewPick([newPick],new Set()),true);
   assert.equal(hasUnseenNewPick([newPick],new Set(['new'])),false);
   assert.equal(hasUnseenNewPick([newPick],new Set(),['new']),false);
-  assert.equal(hasUnseenNewPick([{...newPick,decision:'Liked'}],new Set()),false);
+  assert.equal(hasUnseenNewPick([{...newPick,state:'kept'}],new Set()),false);
+  assert.equal(hasUnseenNewPick([{...newPick,state:'found'}],new Set()),false);
   assert.equal(profileLoadTarget(undefined,'','persisted'),'persisted');
   assert.equal(profileLoadTarget(undefined,'current','persisted'),'current');
   assert.equal(profileLoadTarget('switched','current','persisted'),'switched');
-  assert.deepEqual(outfitHideRestore(look('kept',['p'],{isLocked:true,rejectReason:'',rejectionReasons:[],notes:'Styling note'})),{isLocked:true,isRejected:false,rejectReason:'',rejectionReasons:[]});
+  assert.deepEqual(outfitHideRestore(look('kept',['p'],{state:'kept',rejectReason:'',rejectionReasons:[],notes:'Styling note'})),{state:'kept',rejectReason:'',rejectionReasons:[]});
 });
 
 test('historical failures do not replay; a new failure or delayed queue is announced once',()=>{

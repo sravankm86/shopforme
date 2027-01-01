@@ -22,7 +22,7 @@ async function main() {
   const rows = await db
     .select()
     .from(items)
-    .where(eq(items.stage, 'owned'));
+    .where(eq(items.state, 'owned'));
 
   let overwritten = 0;
   let patternDisagreements = 0;

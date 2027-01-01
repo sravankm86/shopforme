@@ -68,12 +68,12 @@ test('Item 1: uploadMediaFile posts FormData to /api/media/upload and hides raw 
 test('Item 2: outfitPromptV2 puts USER NOTE (REQUIRED) next to anchor and code validator enforces dark denim + easy-off layers', () => {
   const scId = '00000000-0000-4000-8000-000000000010';
   const catalog: GuardItem[] = [
-    { id: 'tee', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [scId], name: 'White Long-Sleeve Tee', color: 'White' },
-    { id: 'jeans', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [scId], name: 'Dark Wash Jeans', color: 'Dark Wash' },
-    { id: 'twill', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [scId], name: 'Olive Twill Pants', color: 'Olive' },
-    { id: 'cardi', stage: 'owned', status: 'Kept', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', isRejected: false, scenarioIds: [scId], name: 'Fox Cardigan', color: 'Navy' },
-    { id: 'pullover', stage: 'owned', status: 'Kept', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', isRejected: false, scenarioIds: [scId], name: 'Half Zip Sweater', color: 'Grey' },
-    { id: 'shoes', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [scId], name: 'Navy Sneakers', color: 'Navy' },
+    { id: 'tee', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [scId], name: 'White Long-Sleeve Tee', color: 'White' },
+    { id: 'jeans', state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: [scId], name: 'Dark Wash Jeans', color: 'Dark Wash' },
+    { id: 'twill', state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: [scId], name: 'Olive Twill Pants', color: 'Olive' },
+    { id: 'cardi', state: 'owned', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', scenarioIds: [scId], name: 'Fox Cardigan', color: 'Navy' },
+    { id: 'pullover', state: 'owned', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', scenarioIds: [scId], name: 'Half Zip Sweater', color: 'Grey' },
+    { id: 'shoes', state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [scId], name: 'Navy Sneakers', color: 'Navy' },
   ];
   const note = 'Pair it with dark denim. Layers must come off easily indoors.';
 
@@ -360,13 +360,13 @@ test('Item 12: resolveSavedSizeForCategory maps saved sizes to store labels and 
 test('Item 13: filterWardrobeForUi ?ui=2 excludes retired outfits and outfits referencing Passed items', () => {
   const payload = {
     items: [
-      { id: 'owned-1', decision: null },
-      { id: 'watch-passed', decision: 'Passed' },
+      { id: 'owned-1', state: 'owned' },
+      { id: 'watch-passed', state: 'removed', stateReason: 'Hidden' },
     ],
     outfits: [
-      { id: 'live-1', isRejected: false, isRetired: false, items: [{ itemId: 'owned-1' }] },
-      { id: 'retired-1', isRejected: false, isRetired: true, items: [{ itemId: 'owned-1' }] },
-      { id: 'linked-passed', isRejected: false, isRetired: false, items: [{ itemId: 'owned-1' }, { itemId: 'watch-passed' }] },
+      { id: 'live-1', state: 'new', items: [{ itemId: 'owned-1' }] },
+      { id: 'retired-1', state: 'hidden', items: [{ itemId: 'owned-1' }] },
+      { id: 'linked-passed', state: 'new', items: [{ itemId: 'owned-1' }, { itemId: 'watch-passed' }] },
     ],
     insights: [],
   };

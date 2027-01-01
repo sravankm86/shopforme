@@ -1,7 +1,7 @@
 import { plainIssue } from '@/lib/api-errors';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { expireQueuedRuns } from '@/lib/queued-runs';
 import { activityLog, itemOwners, items, outfits, scenarios, users } from '@/db/schema';
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
   if (data.itemId) {
     const [item] = await db.select({id:items.id}).from(items).where(and(
       eq(items.id,data.itemId),eq(items.householdId,session.householdId),
-      eq(items.userId,data.userId),eq(items.stage,'watchlist'),
+      eq(items.userId,data.userId),inArray(items.state,['new','kept','found']),
     )).limit(1);
     if (!item) return badRequest('Watchlist item not found for this profile.');
   }
@@ -88,8 +88,7 @@ export async function POST(req: NextRequest) {
       eq(items.id, data.anchorItemId),
       eq(items.householdId, session.householdId),
       // Dec 24 (his words): to-buy items join generation only when explicitly added, as here.
-      data.job === 'build_outfits' ? inArray(items.stage, ['owned', 'watchlist']) : eq(items.stage, 'owned'),
-      eq(items.isRejected, false),
+      data.job === 'build_outfits' ? inArray(items.state, ['owned', 'new', 'kept', 'found']) : eq(items.state, 'owned'),
     )).limit(1);
     if (!anchor) return badRequest('Anchor item not found in confirmed wardrobe.');
     if (anchor.userId && anchor.userId !== data.userId) {
@@ -106,8 +105,7 @@ export async function POST(req: NextRequest) {
     const found = await db.select({ id: items.id, userId: items.userId }).from(items).where(and(
       inArray(items.id, ids),
       eq(items.householdId, session.householdId),
-      inArray(items.stage, ['owned', 'watchlist']),
-      eq(items.isRejected, false),
+      inArray(items.state, ['owned', 'new', 'kept', 'found']),
     ));
     if (found.length !== ids.length) return badRequest('One of the items you picked is no longer in the wardrobe.');
     const foreign = found.filter((f) => f.userId && f.userId !== data.userId).map((f) => f.id);
@@ -119,7 +117,7 @@ export async function POST(req: NextRequest) {
   if (data.outfitId) {
     const [outfit] = await db.select({id:outfits.id}).from(outfits).where(and(
       eq(outfits.id,data.outfitId),eq(outfits.householdId,session.householdId),
-      eq(outfits.userId,data.userId),eq(outfits.isRetired,false),eq(outfits.isRejected,false),
+      eq(outfits.userId,data.userId),ne(outfits.state,'hidden'),
     )).limit(1);
     if (!outfit) return badRequest('Active outfit not found for this profile.');
   }

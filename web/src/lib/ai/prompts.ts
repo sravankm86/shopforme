@@ -123,15 +123,13 @@ export function outfitContext(input: OutfitContextInput) {
   const targetScenarios = input.scenarios.filter(
     (s) => s.isActive && (!input.targetScenarioId || s.id === input.targetScenarioId),
   );
-  const ownedEligible = input.guardItems.filter(
-    (i) => i.stage === 'owned' && !i.isRejected && (i.status === '' || i.status === 'Kept'),
-  );
-  const stageById = new Map(input.guardItems.map((i) => [i.id, i.stage]));
+  const ownedEligible = input.guardItems.filter((i) => i.state === 'owned');
+  const stateById = new Map(input.guardItems.map((i) => [i.id, i.state]));
   const liveUsage = new Map<string, number>();
   const liveCountByScenario = new Map<string, number>();
   for (const o of input.guardOutfits) {
-    if (o.isRejected || o.isRetired) continue;
-    if (o.items.some((e) => stageById.get(e.itemId) === 'watchlist')) continue;
+    if (o.state === 'hidden') continue;
+    if (o.items.some((e) => stateById.get(e.itemId) !== 'owned')) continue;
     liveCountByScenario.set(o.scenarioId, (liveCountByScenario.get(o.scenarioId) ?? 0) + 1);
     for (const id of new Set(o.items.map((e) => e.itemId))) liveUsage.set(id, (liveUsage.get(id) ?? 0) + 1);
   }
@@ -167,14 +165,13 @@ export interface DiscoveryInput {
  * Used as the default discovery target when the user provides no explicit filters.
  */
 export function computeThinCategories(
-  guardItems: Pick<GuardItem, 'stage' | 'status' | 'isRejected' | 'category'>[],
+  guardItems: Pick<GuardItem, 'state' | 'category'>[],
   limit = 3,
 ): { category: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const cat of CATEGORIES) counts.set(cat, 0);
   for (const item of guardItems) {
-    if (item.stage !== 'owned' || item.isRejected) continue;
-    if (item.status !== '' && item.status !== 'Kept') continue;
+    if (item.state !== 'owned') continue;
     counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
   }
   return [...counts.entries()]
@@ -185,6 +182,7 @@ export function computeThinCategories(
 
 import { pieceKind } from '../item-kind.ts';
 import { isHomeOccasion } from '../home-occasion.ts';
+import { toBuy } from '../item-state.ts';
 export { pieceKind };
 
 export const STYLE_RULES_V2 = `You are a family wardrobe stylist. Build complete, practical, good-looking outfits from the listed pieces only.
@@ -239,7 +237,7 @@ export function outfitPromptV2(
   const scenarioAlias = new Map<string, string>();
   const perScenarioUse = new Map<string, number>();
   for (const o of input.guardOutfits) {
-    if (o.isRejected || o.isRetired) continue;
+    if (o.state === 'hidden') continue;
     for (const id of new Set(o.items.map((e) => e.itemId))) {
       const k = `${id}:${o.scenarioId}`;
       perScenarioUse.set(k, (perScenarioUse.get(k) ?? 0) + 1);
@@ -251,7 +249,7 @@ export function outfitPromptV2(
   let anchorBlock: import('../empty-generate').AnchorBlock | null = null;
   const cappedOut: import('../empty-generate').CappedOut[] = [];
   // Dec 26: "unused" means in no outfit on screen, kept or not (hidden and retired looks don't count), as Not in an outfit.
-  const usedAnywhere = new Set(input.guardOutfits.filter((o) => !o.isRejected && !o.isRetired).flatMap((o) => o.items.map((e) => e.itemId)));
+  const usedAnywhere = new Set(input.guardOutfits.filter((o) => o.state !== 'hidden').flatMap((o) => o.items.map((e) => e.itemId)));
   const unused = (id: string) => !!input.preferUnused && !usedAnywhere.has(id);
   c.targetScenarios.forEach((s, si) => {
     const sAlias = `s${si + 1}`;
@@ -263,7 +261,7 @@ export function outfitPromptV2(
     const band = effectiveWeather ?? s.weatherBand;
     // Dec 24 (his words): "Outfit generation workflows should not consider to buy items unless they are explicitly added".
     // A to-buy item joins the list only when he kept it on Add outfits.
-    const keptToBuy = input.guardItems.filter((i) => i.stage === 'watchlist' && !i.isRejected && anchors.includes(i.id));
+    const keptToBuy = input.guardItems.filter((i) => toBuy(i) && anchors.includes(i.id));
     const pieces = [...c.ownedEligible, ...keptToBuy].filter((i) => {
       if (skip.has(pieceKind(i.category, i.layer)) && !anchors.includes(i.id)) return false;
       if (i.scenarioIds.length > 0 && !i.scenarioIds.includes(s.id)) return false; // empty occasion preference = OK with any occasion
@@ -334,13 +332,13 @@ export function outfitPromptV2(
     const anchorAliases = anchors.map((id) => `${aliasOf.get(id)} (${nameById(id)})`);
     // Jan 1 (audit step 2): kept and new outfits, and only the 20 most recently hidden; the duplicate check still
     // blocks every hidden look in code.
-    const here = input.guardOutfits.filter((o) => o.scenarioId === s.id && !o.isRetired);
+    const here = input.guardOutfits.filter((o) => o.scenarioId === s.id && !(o.state === 'hidden' && o.hiddenBy !== 'you'));
     const hiddenRecent = new Set(
-      here.filter((o) => o.isRejected).sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))).slice(0, HIDDEN_IN_HISTORY),
+      here.filter((o) => o.state === 'hidden').sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))).slice(0, HIDDEN_IN_HISTORY),
     );
     const existing = here
-      .filter((o) => !o.isRejected || hiddenRecent.has(o))
-      .map((o) => `${o.isRejected ? 'REJECTED' : o.isLocked ? 'KEPT' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
+      .filter((o) => o.state !== 'hidden' || hiddenRecent.has(o))
+      .map((o) => `${o.state === 'hidden' ? 'REJECTED' : o.state === 'kept' ? 'KEPT' : 'existing'}: ${o.items.map((e) => nameById(e.itemId)).join(' + ')}`);
     const keptHere = existing.some((l) => l.startsWith('KEPT:'));
     const order = ['top', 'bottom', 'set', 'onepiece', 'warm', 'shoes', 'jacket', 'accessory'];
     const label: Record<string, string> = { top: 'Tops', bottom: 'Bottoms', set: 'Sets (complete base)', onepiece: 'One-pieces', warm: 'Warm layers', shoes: 'Shoes', jacket: 'Dress jackets', accessory: 'Accessories' };

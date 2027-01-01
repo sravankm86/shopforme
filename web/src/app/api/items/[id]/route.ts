@@ -1,6 +1,7 @@
 import { plainIssue } from '@/lib/api-errors';
 import { validateScenarioIds } from '@/lib/scope-validation';
-import { isRetireStatus, retiresOutfits } from '@/lib/item-lifecycle';
+import { itemTransition, REMOVED_REASONS } from '@/lib/item-lifecycle';
+import { inShop, ITEM_STATES, shopSide } from '@/lib/item-state';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -18,13 +19,9 @@ import { noteOwnedBrands } from '@/lib/owned-brands';
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
 const PatchItemSchema = z.object({
-  stage: z.enum(['watchlist', 'ordered', 'owned', 'archived']).optional(),
-  status: z
-    .enum([
-      'Unconfirmed', 'Kept', 'Return started', 'Returned',
-      'Worn out', 'Outgrown', 'Passed on', 'Out of style',
-    ])
-    .optional(),
+  // Jan 1 (audit step 3): one state per item. new or kept (Shop), owned, found, or removed with its reason.
+  state: z.enum(ITEM_STATES as [string, ...string[]]).optional(),
+  stateReason: z.enum(REMOVED_REASONS).optional(),
   brandName: z.string().max(120).optional(),
   name: z.string().min(1).max(200).optional(),
   shortName: z.string().max(80).optional(),
@@ -45,10 +42,7 @@ const PatchItemSchema = z.object({
   productUrl: z.string().max(1000).nullable().optional(),
   orderRef: z.string().max(120).nullable().optional(),
   sku: z.string().max(120).nullable().optional(),
-  decision: z.enum(['Liked', 'Passed']).nullable().optional(),
-  recommendation: z.enum(['Buy', 'No buy']).nullable().optional(),
   reason: z.string().max(2000).optional(),
-  isRejected: z.boolean().optional(),
   rejectReason: z.string().max(1000).optional(),
   rejectionReasons: z.array(z.enum(REJECTION_REASONS)).optional(),
   notes: z.string().max(2000).optional(),
@@ -85,33 +79,13 @@ export async function PATCH(
     updatedAt: new Date(),
   };
 
-  if (patch.stage !== undefined) {
-    nextUpdate.stage = patch.stage;
-    // Purchase graduation: watchlist -> ordered or owned preserves history & defaults status cleanly
-    if (existing.stage === 'watchlist' && (patch.stage === 'ordered' || patch.stage === 'owned')) {
-      if (patch.status === undefined) {
-        nextUpdate.status = patch.stage === 'ordered' ? 'Unconfirmed' : 'Kept';
-      }
-      if (!existing.purchasedOn && patch.purchasedOn === undefined) {
-        nextUpdate.purchasedOn = new Date().toISOString().slice(0, 10);
-      }
-    }
-  }
-  if (patch.status !== undefined) {
-    nextUpdate.status = patch.status;
-    if (isRetireStatus(patch.status)) {
-      if (patch.stage === undefined && existing.stage !== 'watchlist') {
-        nextUpdate.stage = 'archived';
-      }
-    }
-    if (patch.status === 'Out of style') {
-      nextUpdate.isRejected = true;
-    }
-    if (patch.status === 'Kept' && patch.stage === undefined && existing.stage === 'archived') {
-      nextUpdate.stage = 'owned';
-      nextUpdate.isRejected = false;
-    }
-  }
+  const move = itemTransition(existing, {
+    state: patch.state as typeof existing.state | undefined,
+    stateReason: patch.stateReason,
+    priceCents: patch.priceCents,
+    purchasedOn: patch.purchasedOn,
+  });
+  Object.assign(nextUpdate, move.set);
   if (patch.brandName !== undefined) nextUpdate.brandName = patch.brandName.trim();
   if (patch.name !== undefined) nextUpdate.name = patch.name.trim();
   if (patch.shortName !== undefined) nextUpdate.shortName = patch.shortName.trim();
@@ -127,28 +101,7 @@ export async function PATCH(
   if (patch.productUrl !== undefined) nextUpdate.productUrl = patch.productUrl?.trim() || null;
   if (patch.orderRef !== undefined) nextUpdate.orderRef = patch.orderRef?.trim() || null;
   if (patch.sku !== undefined) nextUpdate.sku = patch.sku?.trim() || null;
-  if (patch.decision !== undefined) {
-    nextUpdate.decision = patch.decision;
-    if (patch.decision === 'Liked') {
-      nextUpdate.isRejected = false;
-      nextUpdate.rejectionReasons = [];
-      // Dec 30: keeping an item starts its daily price watch from today's price.
-      if (existing.decision !== 'Liked') nextUpdate.keptPriceCents = patch.priceCents !== undefined ? patch.priceCents : existing.priceCents;
-    } else {
-      if (patch.decision === 'Passed') nextUpdate.isRejected = true;
-      nextUpdate.keptPriceCents = null;
-    }
-  }
   if (patch.reason !== undefined) nextUpdate.reason = patch.reason;
-  if (patch.isRejected !== undefined) {
-    nextUpdate.isRejected = patch.isRejected;
-    if (patch.isRejected && existing.stage === 'watchlist' && patch.decision === undefined) {
-      nextUpdate.decision = 'Passed';
-    } else if (!patch.isRejected && existing.stage === 'watchlist' && existing.decision === 'Passed' && patch.decision === undefined) {
-      nextUpdate.decision = null;
-      nextUpdate.rejectionReasons = [];
-    }
-  }
   if (patch.rejectReason !== undefined) nextUpdate.rejectReason = patch.rejectReason;
   if (patch.rejectionReasons !== undefined) nextUpdate.rejectionReasons = patch.rejectionReasons;
   if (patch.notes !== undefined) nextUpdate.notes = patch.notes;
@@ -160,7 +113,7 @@ export async function PATCH(
     .returning();
 
   const prevScenarioRows =
-    patch.scenarioIds !== undefined || existing.stage === 'watchlist'
+    patch.scenarioIds !== undefined || shopSide(existing)
       ? await db
           .select({ scenarioId: itemScenarios.scenarioId })
           .from(itemScenarios)
@@ -184,18 +137,11 @@ export async function PATCH(
 
   const actorUserId = existing.userId ?? session.members[0]?.id;
   // Dec 27: an item moved into the wardrobe marks its brand and item type (never over a brand to avoid).
-  if (existing.stage !== 'owned' && updated?.stage === 'owned') await noteOwnedBrands(session.householdId, updated.userId, [{ brand: updated.brandName, category: updated.category }]);
+  if (move.bought) await noteOwnedBrands(session.householdId, updated.userId, [{ brand: updated.brandName, category: updated.category }]);
 
-  // B: When a watchlist item is passed, archive (retire) its linked tentative looks
-  const becamePassed =
-    existing.stage === 'watchlist' &&
-    (nextUpdate.decision === 'Passed' ||
-      (patch.isRejected === true && existing.decision !== 'Passed'));
-  // Retired item lifecycle rule: retiring an item for any reason retires ALL linked outfits
-  // everywhere (including kept ones), so they never appear or count toward caps. Undo restores them.
-  const becameRetired = retiresOutfits(existing.status, nextUpdate.status);
-
-  if (becamePassed || becameRetired) {
+  // An item that leaves (hidden in Shop, or retired for any reason) hides all its outfits for the app, kept ones
+  // too, so they never show or count toward limits. Undo puts each back as it was.
+  if (move.left) {
     const linkedEdges = await db
       .select({ outfitId: outfitItems.outfitId })
       .from(outfitItems)
@@ -204,7 +150,7 @@ export async function PATCH(
     if (linkedIds.length) {
       await db
         .update(outfits)
-        .set({ isRetired: true, isLocked: false, updatedAt: new Date() })
+        .set({ state: 'hidden', hiddenBy: 'app', updatedAt: new Date() })
         .where(
           and(
             eq(outfits.householdId, session.householdId),
@@ -216,27 +162,21 @@ export async function PATCH(
 
   // Telemetry: judgment outcome events (bought > liked > passed) + intake_field corrections
   if (actorUserId) {
-    const boughtFromWatchlist =
-      existing.stage === 'watchlist' && (patch.stage === 'ordered' || patch.stage === 'owned');
-    if (
-      boughtFromWatchlist ||
-      becamePassed ||
-      (existing.stage === 'watchlist' && patch.decision === 'Liked')
-    ) {
+    if (move.bought || move.hiddenInShop || move.kept) {
       // Redesign: watched items have no AI verdict. A Find items pick carries the decision instead;
       // older items keep their judgment output.
       const latestJudgment =
         (await latestOutputForSubject({ householdId: session.householdId, kind: 'pick', itemId: id })) ??
         (await latestOutputForSubject({ householdId: session.householdId, kind: 'judgment', itemId: id }));
       if (latestJudgment) {
-        const eventType = boughtFromWatchlist ? 'bought' : becamePassed ? 'passed' : 'liked';
+        const eventType = move.bought ? 'bought' : move.hiddenInShop ? 'passed' : 'liked';
         await recordFeedbackEvent({
           outputId: latestJudgment.id,
           householdId: session.householdId,
           userId: actorUserId,
           event: eventType,
           reasons: patch.rejectionReasons ?? updated.rejectionReasons ?? [],
-          newValue: { stage: updated.stage, decision: updated.decision },
+          newValue: { state: updated.state },
           surface: 'pwa',
         });
       }
@@ -288,7 +228,7 @@ export async function PATCH(
     scenariosChanged;
 
   let autoJudge: { enqueued: boolean; runId?: string; reason?: string } | null = null;
-  if (actorUserId && updated.stage === 'watchlist' && judgedFieldChanged && !becamePassed) {
+  if (actorUserId && inShop(updated) && judgedFieldChanged) {
     autoJudge = await enqueueWatchlistJudge({
       householdId: session.householdId,
       userId: actorUserId,
@@ -306,14 +246,14 @@ export async function PATCH(
     });
   }
 
-  if (existing.userId && (patch.stage || patch.status || patch.decision !== undefined || patch.isRejected !== undefined || patch.scenarioIds !== undefined)) {
+  if (existing.userId && (move.set.state || move.set.stateReason !== undefined || patch.scenarioIds !== undefined)) {
     await db.insert(activityLog).values({
       householdId: session.householdId,
       userId: existing.userId,
       kind: 'decision',
       status: 'logged',
       title: `Updated item: ${updated.name}`,
-      body: [patch.stage, patch.status, patch.decision, patch.scenarioIds !== undefined ? 'Occasions updated' : null].filter(Boolean).join(' · '),
+      body: [move.set.state, move.set.stateReason, patch.scenarioIds !== undefined ? 'Occasions updated' : null].filter(Boolean).join(' · '),
       itemId: id,
       triggerSource: 'pwa',
       payload: { patch },

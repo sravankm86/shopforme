@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {anyOccasionPlan,applyParsed,allowedWeather,buildPlan,canSave,defaultSlots,keptIds,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,wearSummary} from './add-outfits.ts';
 import type {ItemRecord,OutfitRecord,ScenarioRecord} from './types.ts';
-const sc=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,kind:'Standing',userId:'u'} as ScenarioRecord);
+const sc=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,userId:'u'} as ScenarioRecord);
 // Jan 1: one row per occasion.
 const rows=[sc('hh','Home','Both',0),sc('oh','Outings','Both',1),sc('eh','Events','Both',3)];
-const item=(id:string,name:string,category:string,layer='Base',extra:Partial<ItemRecord>={})=>({id,name,shortName:'',category,layer,color:'',stage:'owned',status:'Kept',weatherMode:'All',scenarioIds:[],...extra} as unknown as ItemRecord);
+const item=(id:string,name:string,category:string,layer='Base',extra:Partial<ItemRecord>={})=>({id,name,shortName:'',category,layer,color:'',state: 'owned',weatherMode:'All',scenarioIds:[],...extra} as unknown as ItemRecord);
 const tee=item('t','White Oxford','Shirts','Base',{color:'White'}),cords=item('c','Navy Cords','Pants','Base',{color:'Navy'}),cardi=item('k','Grey Cardigan','Sweaters','Warm'),shoes=item('s','Navy Wingtips','Shoes','Shoes');
 const all=[tee,cords,cardi,shoes];
-const look=(scenarioId:string)=>({scenarioId,isRejected:false,isRetired:false} as OutfitRecord);
+const look=(scenarioId:string)=>({scenarioId} as OutfitRecord);
 
 test('a new page leaves every kind to the stylist, so the button is Generate',()=>{
  const s=defaultSlots();

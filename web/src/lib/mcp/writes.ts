@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { ruleText, rulesFor } from '@/lib/rules';
 import { activityLog, itemScenarios, items, learnedTaste, mediaAssets, outfitItems, outfits, policies, scenarios } from '@/db/schema';
@@ -33,17 +33,17 @@ export async function addItem(scope: McpScope, f: ItemFields) {
   const existing = await db.select().from(items).where(and(eq(items.householdId, scope.householdId), eq(items.userId, scope.userId)));
   const dup = dedupeItem(existing.map((r) => ({ ...r, scenarioIds: [] })), { brandName: c.row.brandName, name: c.row.name, color: c.row.color, sizeLabel: c.row.sizeLabel, productUrl: c.row.productUrl, orderRef: null, sku: null });
   if (dup.action === 'reuse_canonical' || dup.action === 'block_returned_or_removed') return { error: dup.action === 'block_returned_or_removed' ? 'This matches an item they returned or removed.' : 'This item is already in their stylist.' };
-  const stage = f.toBuy ? 'watchlist' : 'owned';
-  const [created] = await db.insert(items).values({ householdId: scope.householdId, userId: scope.userId, stage, status: 'Kept', ...c.row }).returning();
-  if (stage === 'owned') await noteOwnedBrands(scope.householdId, scope.userId, [{ brand: created.brandName, category: created.category }]);
+  const state = f.toBuy ? 'new' : 'owned';
+  const [created] = await db.insert(items).values({ householdId: scope.householdId, userId: scope.userId, state, ...c.row }).returning();
+  if (state === 'owned') await noteOwnedBrands(scope.householdId, scope.userId, [{ brand: created.brandName, category: created.category }]);
   const uniq = [...new Set(scIds as string[])];
   if (uniq.length) await db.insert(itemScenarios).values(uniq.map((scenarioId) => ({ itemId: created.id, scenarioId })));
   const photo = c.imageUrl ? await downloadProductImageToR2({ imageUrl: c.imageUrl, refererUrl: c.row.productUrl, householdId: scope.householdId, userId: scope.userId, itemId: created.id, isPrimary: true }) : null;
   await db.insert(activityLog).values({
-    householdId: scope.householdId, userId: scope.userId, kind: 'decision', status: 'logged', title: `Added ${stage} item from Muse: ${created.name}`,
-    body: created.brandName ? `${created.brandName} · ${created.category}` : created.category, itemId: created.id, triggerSource: 'muse', payload: { stage, source: 'muse' },
+    householdId: scope.householdId, userId: scope.userId, kind: 'decision', status: 'logged', title: `Added ${f.toBuy ? 'to-buy' : 'owned'} item from Muse: ${created.name}`,
+    body: created.brandName ? `${created.brandName} · ${created.category}` : created.category, itemId: created.id, triggerSource: 'muse', payload: { state, source: 'muse' },
   });
-  return { saved: true, id: created.id, list: stage === 'owned' ? 'wardrobe' : 'shop', photo: photo ? 'saved' : c.imageUrl ? 'could not be downloaded' : 'none given' };
+  return { saved: true, id: created.id, list: state === 'owned' ? 'wardrobe' : 'shop', photo: photo ? 'saved' : c.imageUrl ? 'could not be downloaded' : 'none given' };
 }
 
 /** Save an outfit from items the person already has (or is watching), for one occasion. No AI runs. */
@@ -103,7 +103,7 @@ export async function styleGuide(scope: McpScope) {
 /** Items whose collage photo needs a look: none chosen, an old outline, or a photo the stylist made. */
 export async function photoFixes(scope: McpScope, limit = 20) {
   const db = getDb();
-  const own = await db.select().from(items).where(and(eq(items.householdId, scope.householdId), eq(items.userId, scope.userId), eq(items.isRejected, false), inArray(items.stage, ['owned', 'watchlist'])));
+  const own = await db.select().from(items).where(and(eq(items.householdId, scope.householdId), eq(items.userId, scope.userId), ne(items.state, 'removed')));
   const ids = own.map((i) => i.id);
   const media = ids.length ? await db.select().from(mediaAssets).where(and(eq(mediaAssets.householdId, scope.householdId), eq(mediaAssets.entityType, 'item'), inArray(mediaAssets.entityId, ids))).orderBy(desc(mediaAssets.isPrimary), desc(mediaAssets.createdAt)) : [];
   const out = [];

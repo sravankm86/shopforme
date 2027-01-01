@@ -13,10 +13,10 @@ const PANTS = '00000000-0000-4000-8000-000000000102';
 const SHOES = '00000000-0000-4000-8000-000000000103';
 const POLO = '00000000-0000-4000-8000-000000000105';
 const items: GuardItem[] = [
-  { id: TEE, stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Navy Tee', color: 'Navy' },
-  { id: POLO, stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Green Polo', color: 'Green' },
-  { id: PANTS, stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Khaki Chinos', color: 'Khaki' },
-  { id: SHOES, stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'White Sneakers', color: 'White' },
+  { id: TEE, state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Navy Tee', color: 'Navy' },
+  { id: POLO, state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Green Polo', color: 'Green' },
+  { id: PANTS, state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Khaki Chinos', color: 'Khaki' },
+  { id: SHOES, state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [], name: 'White Sneakers', color: 'White' },
 ];
 const scenarios = [
   { id: SC, name: 'Outings', slug: 'outings', weatherBand: 'Both', brief: '', targetOutfits: 10, repeatCap: 3, isActive: true },
@@ -78,8 +78,8 @@ test('a photo saved again keeps one row: a tagged photo gains the new occasion, 
 test('an item in a kept outfit counts for that outfit occasion; untagged items and hidden outfits are left alone', () => {
   const tagged = items.map((i) => (i.id === SHOES ? { ...i, scenarioIds: [SC2] } : i.id === PANTS ? { ...i, scenarioIds: [SC2] } : i));
   const outfits: GuardOutfit[] = [
-    { id: 'k', scenarioId: SC, isLocked: true, items: [{ itemId: SHOES, role: 'base' }, { itemId: TEE, role: 'base' }] },
-    { id: 'h', scenarioId: SC, isLocked: true, isRejected: true, items: [{ itemId: PANTS, role: 'base' }] },
+    { id: 'k', scenarioId: SC, state: 'kept', items: [{ itemId: SHOES, role: 'base' }, { itemId: TEE, role: 'base' }] },
+    { id: 'h', scenarioId: SC, state: 'hidden', hiddenBy: 'you', items: [{ itemId: PANTS, role: 'base' }] },
   ];
   const out = withKeptOccasions(tagged, outfits);
   assert.deepEqual(out.find((i) => i.id === SHOES)?.scenarioIds, [SC2, SC]);

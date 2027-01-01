@@ -1,17 +1,5 @@
 import type { ActivityRecord, ItemRecord, OutfitRecord } from './types';
 
-export type WardrobeBucket = 'owned' | 'ordered' | 'review' | 'archived';
-
-// Purchase stage and condition remain independent. Every non-watchlist piece has one browse bucket.
-export function wardrobeBucket(item: ItemRecord): WardrobeBucket | null {
-  if (item.stage === 'watchlist') return null;
-  if (item.stage === 'archived' || item.isRejected ||
-      ['Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'].includes(item.status)) return 'archived';
-  if (item.stage === 'ordered') return 'ordered';
-  if (item.status !== 'Kept') return 'review';
-  return 'owned';
-}
-
 export function runIsActive(run: ActivityRecord) {
   return run.status === 'queued' || run.status === 'running' || run.status === 'in_progress' || run.status === 'pending';
 }
@@ -61,13 +49,14 @@ export function visibleRunCount(runs:ActivityRecord[],pending:Record<string,{job
     +Object.entries(pending).filter(([id,p])=>p.job===job&&!runs.some(r=>r.id===id)).reduce((n,[,p])=>n+p.count,0);
 }
 export function hasUnseenNewPick(items:ItemRecord[],local:Set<string>,server:string[]=[]) {
-  return items.some(i=>i.stage==='watchlist'&&i.status!=='Unconfirmed'&&!i.isRejected&&i.decision===null&&!local.has(i.id)&&!server.includes(i.id));
+  return items.some(i=>i.state==='new'&&!local.has(i.id)&&!server.includes(i.id));
 }
 export function profileLoadTarget(requested:string|undefined,current:string,saved:string|null) {
   return requested||current||saved||undefined;
 }
+/** What Undo sends to put a hidden outfit back as it was. */
 export function outfitHideRestore(o:OutfitRecord) {
-  return {isRejected:o.isRejected,rejectionReasons:o.rejectionReasons,rejectReason:o.rejectReason,isLocked:o.isLocked};
+  return {state:o.state,...(o.state==='hidden'&&o.hiddenBy?{hiddenBy:o.hiddenBy}:{}),rejectionReasons:o.rejectionReasons,rejectReason:o.rejectReason};
 }
 
 /** Only queued work may be cancelled; running jobs can already have side effects. */

@@ -23,7 +23,7 @@ export async function noteOwnedBrands(householdId: string, userId: string | null
 export async function brandsFromWardrobe(householdId: string, userId: string) {
   const db = getDb();
   const rows = await db.select({ brand: items.brandName, category: items.category }).from(items).where(and(
-    eq(items.householdId, householdId), eq(items.stage, 'owned'), eq(items.isRejected, false),
+    eq(items.householdId, householdId), eq(items.state, 'owned'),
     or(eq(items.userId, userId), inArray(items.id, db.select({ id: itemOwners.itemId }).from(itemOwners).where(eq(itemOwners.userId, userId)))),
   ));
   const [u] = await db.select({ brands: users.brands }).from(users).where(and(eq(users.id, userId), eq(users.householdId, householdId)));

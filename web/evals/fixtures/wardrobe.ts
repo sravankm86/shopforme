@@ -90,17 +90,15 @@ const specs: Spec[] = [
   ['Brown Leather Belt', 'Janie and Jack', 'Accessories', 'Base', 'Brown', 'All', ['event'], { kind: 'accessory' }],
   ['Graphic Truck Tee', 'Old Navy', 'Shirts', 'Base', 'Blue', 'All', [], { kind: 'top', sleeve: 'short' }],
   ['Yellow Rain Jacket', 'Zara', 'Outerwear', 'Warm', 'Yellow', 'Cold', [], { kind: 'warm' }],
-  ['Synthetic Golf Polo', 'Gap', 'Shirts', 'Base', 'White', 'All', ['hot', 'event'], { kind: 'top', sleeve: 'short', isRejected: true }],
+  ['Synthetic Golf Polo', 'Gap', 'Shirts', 'Base', 'White', 'All', ['hot', 'event'], { kind: 'top', sleeve: 'short', state: 'removed', stateReason: 'Out of style' }],
 ];
 
 export const items: FixtureItem[] = specs.map(([shortName, brand, category, layer, color, weather, scs, extra]) => ({
   id: fakeUuid(`item-${shortName}`),
-  stage: 'owned',
-  status: 'Kept',
+  state: 'owned',
   category,
   layer,
   weatherMode: weather,
-  isRejected: false,
   scenarioIds: scs.map((k) => S[k]),
   brandName: brand,
   name: `${brand} ${shortName}`,
@@ -134,8 +132,8 @@ export const outfits: GuardOutfit[] = [
   look('home', ['Blue Tee and Shorts Set']),
   look('hot', ['White Short-Sleeve Tee', 'Denim Pull-On Shorts', 'White Canvas Sneakers']),
   look('cold', ['White Long-Sleeve Tee', 'Dark Wash Jeans', 'Navy Velcro Sneakers'], ['Fox Cardigan']),
-  look('event', ['Blue Oxford Shirt', 'Khaki Chinos', 'Brown Loafers', 'Brown Leather Belt'], [], { isLocked: true }),
-  look('hot', ['Red Stripe Short-Sleeve Tee', 'Khaki Chino Shorts', 'Tan Sandals'], [], { isRejected: true }),
+  look('event', ['Blue Oxford Shirt', 'Khaki Chinos', 'Brown Loafers', 'Brown Leather Belt'], [], { state: 'kept' }),
+  look('hot', ['Red Stripe Short-Sleeve Tee', 'Khaki Chino Shorts', 'Tan Sandals'], [], { state: 'hidden', hiddenBy: 'you' }),
 ];
 
 export const policies = [

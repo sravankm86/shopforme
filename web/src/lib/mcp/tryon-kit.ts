@@ -20,7 +20,7 @@ import { photoUrl, type McpScope } from './data';
 async function outfitFor(scope: McpScope, outfitId: string) {
   const db = getDb();
   const [o] = await db.select().from(outfits).where(and(eq(outfits.id, outfitId), eq(outfits.householdId, scope.householdId), eq(outfits.userId, scope.userId))).limit(1);
-  if (!o || o.isRejected || o.isRetired) return null;
+  if (!o || o.state === 'hidden') return null;
   const edges = await db.select().from(outfitItems).where(eq(outfitItems.outfitId, o.id));
   return { o, edges };
 }

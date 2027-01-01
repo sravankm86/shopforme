@@ -1,4 +1,5 @@
 'use client';
+import {isToBuyState} from '../lib/item-state';
 /** Dec 25 (his words "Build them"): Add outfits. Generate and Put one together on one page.
  *  Six tiles fill the screen (Inspiration, Top, Bottom, Layer, Shoes, Extras), a words box sits at the bottom
  *  with Inspire, Items, For and Weather, and one button: Generate N while any tile is left to the stylist,
@@ -21,7 +22,7 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong'
 
 export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,outfits,initialAnchor,fromOutfit,initialOccasion='',initialWeather='',onClose,trigger,triggerBuild,onSaved}:{inspirations?:InspirationRecord[];wearMemory?:(ids:string[])=>Record<string,Record<string,string>>;member:MemberRecord;scenarios:ScenarioRecord[];items:ItemRecord[];outfits:OutfitRecord[];initialAnchor?:ItemRecord;fromOutfit?:OutfitRecord;initialOccasion?:string;initialWeather?:''|GenerationWeather;onClose:()=>void;trigger:Trigger;triggerBuild:(targets:GenerationTarget[],anchor?:ItemRecord,note?:string,autoTryon?:boolean,extra?:BuildExtra)=>Promise<unknown>;onSaved:(outfitId:string,toBuy:boolean)=>Promise<unknown>|void}){
  const map=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items]);
- const owned=useMemo(()=>items.filter(i=>wardrobeVisible(i)&&i.stage==='owned'&&i.status==='Kept'),[items]);
+ const owned=useMemo(()=>items.filter(wardrobeVisible),[items]);
  // Dec 24 (his words): to-buy items join only when he adds them, from the To buy group on the Items page.
  const toBuy=useMemo(()=>items.filter(shopVisible),[items]);
  const groups=useMemo(()=>groupOccasions(scenarios),[scenarios]);
@@ -118,7 +119,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
  const occLabel=occ?groups.find(g=>g.id===occ||g.variants.some(v=>v.id===occ))?.label??'Any':'Any';
  const hasLook=looks.length>0;
  // Dec 27 (his model): the taste bar is his saved inspirations plus his kept outfits for these occasions.
- const bar=tasteBar({scenarioIds:occScope,inspirations,outfits,owned:id=>items.find(x=>x.id===id)?.stage==='owned'});
+ const bar=tasteBar({scenarioIds:occScope,inspirations,outfits,owned:id=>items.find(x=>x.id===id)?.state==='owned'});
  const intent=intentLine({saveLook:true,look:hasLook,kept:kept.map(i=>itemLabel(i)),open,canSave:canSave(slots),bar,occasion:occ?occLabel:''});
 
  // Dec 27 (his words): "Anything uploaded in inspirations should be stored even when is is uploaded as a part of generate
@@ -140,7 +141,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
     const r=await request<{outfit:{id:string}}>('/api/outfits','POST',{userId:member.id,scenarioId,items:kept.map(i=>({itemId:i.id,role:i.layer==='Warm'?'warm':'base'}))});
     const id=r.outfit?.id;
     if(id&&tryon)await trigger('generate_tryon',{outfitId:id,wear:(()=>{const wi=kept.map(i=>({id:i.id,name:i.name,shortName:i.shortName,category:i.category,layer:i.layer,wearTraits:i.wearTraits}));const fromWords=wearFromKinds(wi,wearKinds);return sanitizeWear(prefillWear(fromWords,wearMemory?.(kept.map(i=>i.id))??{},kept.map(i=>i.id)),wi)})()},true);
-    if(id)await onSaved(id,kept.some(i=>i.stage==='watchlist'));
+    if(id)await onSaved(id,kept.some(i=>isToBuyState(i.state)));
     onClose();
    }
   }catch(e){setError(errorText(e))}finally{setBusy(false)}
@@ -171,7 +172,7 @@ export function AddOutfits({inspirations=[],wearMemory,member,scenarios,items,ou
   const x=slots[tab];
   const pool=owned.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
   const buy=toBuy.filter(i=>slotOf(i)===tab&&matchText(itemText(i),query));
-  const cell=(i:ItemRecord)=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(i.stage==='watchlist'?', to buy':'')} onClick={()=>{const n=userSet(tab,{m:'keep',id:i.id});const nx=n[tab].m==='keep'?nextOpenSlot(n,tab):undefined;if(nx){setTab(nx);setQuery('')}}}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span>{i.stage==='watchlist'&&<span className="cap"><span className="wn"><Price item={i}/></span></span>}</div>;
+  const cell=(i:ItemRecord)=><div className="cell" key={i.id}><button className={'pc'+(x.m==='keep'&&x.id===i.id?' on':'')} aria-pressed={x.m==='keep'&&x.id===i.id} aria-label={itemLabel(i)+(isToBuyState(i.state)?', to buy':'')} onClick={()=>{const n=userSet(tab,{m:'keep',id:i.id});const nx=n[tab].m==='keep'?nextOpenSlot(n,tab):undefined;if(nx){setTab(nx);setQuery('')}}}><Photo id={itemMedia(i)} w={400}/></button><span className="cap"><span>{itemLabel(i)}</span></span>{isToBuyState(i.state)&&<span className="cap"><span className="wn"><Price item={i}/></span></span>}</div>;
   return <Overlay full title="Items" onClose={onClose} onBack={()=>setView('main')} footer={<button className="btn" onClick={()=>setView('main')}>Done</button>}>
    <div className="wrap" style={{margin:'2px 0 12px'}} role="tablist">{SLOTS.map(([k,l])=><Chip key={k} on={tab===k} onClick={()=>{setTab(k);setQuery('')}}>{slots[k].m==='keep'&&<Icon name="check" size={14} width={2}/>}{l}</Chip>)}</div>
    <div className="wrap" style={{marginBottom:12}}><Chip on={x.m==='pick'} onClick={()=>userSet(tab,{m:'pick'})}><Icon name="spark" size={16}/>Stylist picks</Chip>{OPTIONAL.has(tab)&&<Chip on={x.m==='out'} onClick={()=>userSet(tab,{m:'out'})}><Icon name="x" size={16}/>None</Chip>}</div>

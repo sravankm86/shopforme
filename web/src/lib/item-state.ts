@@ -1,32 +1,37 @@
-/** One state per item and per outfit, so every screen, check and assistant tool agrees on it.
- *  Item: New or Kept (to buy), Owned, Found (an older find waiting on a kept outfit), or Removed.
- *  Outfit: New, Kept or Hidden (by you, or by the app when an item left or it fell below the bar).
- *  Jan 1 (audit step 3): the state is stored (items.state, outfits.state) and a database trigger keeps it in step with
- *  the older fields until they are dropped. Until then these work the state out from the older fields when a record has
- *  them, since screens change those first when you tap Hide or Keep, and read the stored state otherwise. */
+/** One state per item and per outfit, stored once (items.state, outfits.state), so every screen, check and assistant
+ *  tool agrees on it (Dec 30 rule, stored since Jan 1, audit step 3).
+ *  Item: new or kept (in Shop, to buy), owned (in the wardrobe), found (an older find waiting on a kept outfit), or
+ *  removed. A removed item's state_reason says why: a wardrobe reason, or Hidden for a Shop item.
+ *  Outfit: new, kept or hidden; hidden_by says who hid it: you (Hide), or the app (an item left, or below the bar). */
 export type ItemState = 'new' | 'kept' | 'owned' | 'found' | 'removed';
 export type OutfitState = 'new' | 'kept' | 'hidden';
+export type HiddenBy = 'you' | 'app';
+/** Why an owned item left the wardrobe. */
 export const REMOVED_STATUSES = ['Returned', 'Worn out', 'Outgrown', 'Passed on', 'Out of style'] as const;
+export type RemovedReason = (typeof REMOVED_STATUSES)[number];
+/** The reason a Shop item was hidden. */
+export const SHOP_HIDDEN = 'Hidden';
+export const ITEM_STATES: readonly ItemState[] = ['new', 'kept', 'owned', 'found', 'removed'];
+export const OUTFIT_STATES: readonly OutfitState[] = ['new', 'kept', 'hidden'];
 
-const ITEM_STATES: readonly string[] = ['new', 'kept', 'owned', 'found', 'removed'];
-const OUTFIT_STATES: readonly string[] = ['new', 'kept', 'hidden'];
+type WithState = { state: ItemState | string; stateReason?: string | null };
 
-export function itemState(i: { state?: string | null; stage?: string; status?: string; decision?: string | null; isRejected?: boolean }): ItemState {
-  if (i.stage === undefined && i.isRejected === undefined && i.state && ITEM_STATES.includes(i.state)) return i.state as ItemState;
-  const status = i.status ?? '';
-  if (i.isRejected || i.decision === 'Passed' || i.stage === 'archived' || (REMOVED_STATUSES as readonly string[]).includes(status)) return 'removed';
-  if (i.stage === 'watchlist') return status === 'Unconfirmed' ? 'found' : i.decision === 'Liked' ? 'kept' : 'new';
-  return 'owned';
+export function itemState(i: WithState): ItemState {
+  return (ITEM_STATES as readonly string[]).includes(i.state) ? (i.state as ItemState) : 'owned';
 }
+/** In Shop: not owned yet, not hidden. */
+export const inShop = (i: WithState) => { const s = itemState(i); return s === 'new' || s === 'kept'; };
+/** A Shop-side item, hidden ones included: what used to be stage "watchlist". */
+export const shopSide = (i: WithState) => { const s = itemState(i); return s === 'new' || s === 'kept' || s === 'found' || (s === 'removed' && i.stateReason === SHOP_HIDDEN); };
+/** Not owned yet (to buy or found). */
+export const toBuy = (i: WithState) => { const s = itemState(i); return s === 'new' || s === 'kept' || s === 'found'; };
 
-export function outfitState(o: { state?: string | null; isLocked?: boolean; isRejected?: boolean; isRetired?: boolean }): OutfitState {
-  if (o.isLocked === undefined && o.isRejected === undefined && o.isRetired === undefined && o.state && OUTFIT_STATES.includes(o.state)) return o.state as OutfitState;
-  if (o.isRejected || o.isRetired) return 'hidden';
-  return o.isLocked ? 'kept' : 'new';
+export function outfitState(o: { state: OutfitState | string }): OutfitState {
+  return (OUTFIT_STATES as readonly string[]).includes(o.state) ? (o.state as OutfitState) : 'new';
 }
-
-/** Who hid an outfit: you (Hide), or the app (an item left the wardrobe, or it fell below the bar). */
-export function hiddenBy(o: { hiddenBy?: string | null; isRejected?: boolean; isRetired?: boolean }): 'you' | 'app' | null {
-  if (o.isRejected === undefined && o.isRetired === undefined) return o.hiddenBy === 'you' || o.hiddenBy === 'app' ? o.hiddenBy : null;
-  return o.isRejected ? 'you' : o.isRetired ? 'app' : null;
+const hiddenOutfit = (o: { state: string }) => outfitState(o) === 'hidden';
+export function hiddenBy(o: { state: string; hiddenBy?: string | null }): HiddenBy | null {
+  return hiddenOutfit(o) ? (o.hiddenBy === 'you' ? 'you' : 'app') : null;
 }
+/** The same test as toBuy, on a state that may be missing (an item that isn't loaded). */
+export const isToBuyState = (s: string | null | undefined) => s === 'new' || s === 'kept' || s === 'found';

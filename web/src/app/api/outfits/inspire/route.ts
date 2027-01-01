@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const sharedIds = shared.map((s) => s.itemId);
   const owned = await db.select({ id: items.id, name: items.name, shortName: items.shortName, category: items.category, layer: items.layer, color: items.color })
     .from(items)
-    .where(and(eq(items.householdId, session.householdId), eq(items.stage, 'owned'), eq(items.isRejected, false), sharedIds.length ? or(eq(items.userId, userId), inArray(items.id, sharedIds)) : eq(items.userId, userId)));
+    .where(and(eq(items.householdId, session.householdId), eq(items.state, 'owned'), sharedIds.length ? or(eq(items.userId, userId), inArray(items.id, sharedIds)) : eq(items.userId, userId)));
   const list = owned.map((o) => ({ id: o.id, name: o.shortName || o.name, category: o.category, layer: o.layer, color: o.color ?? '' }));
   const p = inspirePrompt(list);
   const model = process.env.GEMINI_STYLE_MODEL || 'gemini-3.1-flash-lite';

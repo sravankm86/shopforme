@@ -1,5 +1,5 @@
 import { isAccessoryKind, pieceKind } from './item-kind.ts';
-import { itemState } from './item-state.ts';
+import { itemState, type HiddenBy, type ItemState, type OutfitState } from './item-state.ts';
 import { isHomeOccasion } from './home-occasion.ts';
 // Deterministic ($0) wardrobe guardrails ported from validation/ops.py & repeat_caps.py.
 // Executed in code inside Inngest workflows before any AI output touches Neon Postgres.
@@ -8,12 +8,11 @@ export type Role = 'base' | 'warm';
 
 export interface GuardItem {
   id: string;
-  stage: 'watchlist' | 'ordered' | 'owned' | 'archived';
-  status: string;
+  state: ItemState;
+  stateReason?: string;
   category: string;
   layer: string;
   weatherMode: 'Hot' | 'Cold' | 'All';
-  isRejected: boolean;
   scenarioIds: string[];
   brandName?: string;
   name?: string;
@@ -31,7 +30,7 @@ export interface GuardItem {
 export function withKeptOccasions(items: GuardItem[], outfits: GuardOutfit[]): GuardItem[] {
   const extra = new Map<string, Set<string>>();
   for (const o of outfits) {
-    if (!o.isLocked || o.isRejected || o.isRetired) continue;
+    if (o.state !== 'kept') continue;
     for (const e of o.items) (extra.get(e.itemId) ?? extra.set(e.itemId, new Set()).get(e.itemId)!).add(o.scenarioId);
   }
   return items.map((item) => {
@@ -61,9 +60,9 @@ export interface GuardOutfit {
   scenarioSlug?: string;
   weatherMode?: 'Hot' | 'Cold' | 'All';
   items: { itemId: string; role: Role }[];
-  isLocked?: boolean;
-  isRejected?: boolean;
-  isRetired?: boolean;
+  /** Saved outfits carry their state; a candidate has none yet (it would be new). */
+  state?: OutfitState;
+  hiddenBy?: HiddenBy | null;
   /** When it last changed; orders the hidden outfits Generate lists as already made. */
   updatedAt?: Date | string;
 }
@@ -143,10 +142,8 @@ export function dedupeItem(
       }
     }
     if (!signals.length) continue;
-    const blocked =
-      item.stage === 'archived' ||
-      ['Returned', 'Passed on', 'Return started'].includes(item.status);
-    const entry = { id: item.id, status: item.status, blocked, signals };
+    const blocked = itemState(item) === 'removed';
+    const entry = { id: item.id, status: item.stateReason || item.state, blocked, signals };
     if (signals.some((s) => s === 'order_ref' || s === 'sku' || s === 'brand_style_color_size')) {
       exact.push(entry);
     } else {
@@ -209,10 +206,7 @@ export function boardFit(
 
 export function isItemEligible(item: GuardItem): boolean {
   // Dec 30: the one item state decides first; a removed or hidden item is never used.
-  if (itemState(item) === 'removed') return false;
-  if (item.stage === 'watchlist') return true;
-  if (item.stage === 'ordered') return item.status === 'Unconfirmed' || item.status === 'Kept';
-  return item.status === '' || item.status === 'Kept';
+  return itemState(item) !== 'removed';
 }
 
 /**
@@ -257,15 +251,15 @@ export function preflightCandidates(
   for (const o of existingOutfits) {
     const comp = compositionKey(o.items);
     const clothes = clothesKey(o.items, itemById);
-    if (o.isRejected) {
-      rejectedCombos.add(comp);
+    // A look you hid is never made again; one the app hid (an item left, or below the bar) simply doesn't count.
+    if (o.state === 'hidden') {
+      if (o.hiddenBy === 'you') rejectedCombos.add(comp);
       continue;
     }
-    if (o.isRetired) continue;
     // Dec 30: every outfit gets the same checks, so an outfit with an item to buy counts as one you have for
     // duplicates. Repeat limits still count only outfits made of what you own.
     liveCombos.add(clothes);
-    const isTentative = o.items.some((e) => itemById.get(e.itemId)?.stage === 'watchlist');
+    const isTentative = o.items.some((e) => { const it = itemById.get(e.itemId); return !!it && itemState(it) !== 'owned'; });
     if (isTentative) continue;
     for (const id of new Set(o.items.map((e) => e.itemId))) {
       usage.set(id, (usage.get(id) ?? 0) + 1);

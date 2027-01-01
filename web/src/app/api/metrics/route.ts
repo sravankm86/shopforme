@@ -8,7 +8,6 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 const ALLOWED_VIEWS: Record<string, { hasJob: boolean; hasPromptVersion: boolean }> = {
   v_metric_intake_field_correction: { hasJob: true, hasPromptVersion: true },
   v_metric_build_outfits: { hasJob: true, hasPromptVersion: true },
-  v_metric_watchlist_judge: { hasJob: true, hasPromptVersion: true },
   v_metric_discover_shopping: { hasJob: true, hasPromptVersion: true },
   v_metric_tryon: { hasJob: true, hasPromptVersion: true },
   v_metric_tryon_runs: { hasJob: true, hasPromptVersion: true },
@@ -19,7 +18,6 @@ const ALLOWED_VIEWS: Record<string, { hasJob: boolean; hasPromptVersion: boolean
 const VIEW_ALIASES: Record<string, string> = {
   intake: 'v_metric_intake_field_correction',
   outfits: 'v_metric_build_outfits',
-  watchlist: 'v_metric_watchlist_judge',
   discover: 'v_metric_discover_shopping',
   tryon: 'v_metric_tryon',
   tryon_runs: 'v_metric_tryon_runs',
@@ -51,19 +49,6 @@ export async function GET(req: NextRequest) {
   const weeks = Number.isFinite(weeksParam) ? Math.max(1, Math.min(52, weeksParam)) : 8;
   const job = (searchParams.get('job') ?? '').trim() || null;
   const promptVersion = (searchParams.get('prompt_version') ?? '').trim() || null;
-
-  // Watchlist AI verdict metrics (agreement / wrong Buy / missed Buy) are retired.
-  if (viewName === 'v_metric_watchlist_judge') {
-    return NextResponse.json({
-      ok: true,
-      view: viewName,
-      weeks,
-      filters: { job, promptVersion },
-      retired: true,
-      rowCount: 0,
-      rows: [],
-    });
-  }
 
   const memberIds = session.members.map((m) => m.id);
   if (!memberIds.length) {

@@ -20,10 +20,10 @@ test('the line names the taste bar; Dec 30: no promise of items to buy (they joi
 test('the taste bar counts inspirations for the occasion (or untagged) and kept outfits of owned items only', () => {
   const owned = new Set(['t', 'b']);
   const outfits = [
-    { scenarioId: 'o1', isLocked: true, items: [{ itemId: 't' }, { itemId: 'b' }] },
-    { scenarioId: 'o1', isLocked: false, items: [{ itemId: 't' }] },
-    { scenarioId: 'o1', isLocked: true, items: [{ itemId: 't' }, { itemId: 'buy' }] },
-    { scenarioId: 'e1', isLocked: true, items: [{ itemId: 'b' }] },
+    { scenarioId: 'o1', state: 'kept', items: [{ itemId: 't' }, { itemId: 'b' }] },
+    { scenarioId: 'o1', state: 'new', items: [{ itemId: 't' }] },
+    { scenarioId: 'o1', state: 'kept', items: [{ itemId: 't' }, { itemId: 'buy' }] },
+    { scenarioId: 'e1', state: 'kept', items: [{ itemId: 'b' }] },
   ] as never[];
   const inspirations = [{ scenarioIds: ['o1'] }, { scenarioIds: [] }, { scenarioIds: ['e1'] }];
   const bar = (ids: string[] | null) => tasteBar({ scenarioIds: ids, inspirations, outfits, owned: (id) => owned.has(id) });

@@ -12,7 +12,7 @@ import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 import { inngest } from '@/inngest/client';
 import { compositionDigest } from '@/lib/outfit-integrity';
-import { humanOutfitDecisionPatch } from '@/lib/outfit-decision';
+import { outfitTransition } from '@/lib/outfit-decision';
 import { captureTryonKept } from '@/lib/ai/eval-capture-db';
 import { latestOutputForSubject, recordFeedbackEvent } from '@/lib/ai/telemetry';
 import { classifyHideLearnable, diffOutfitEdges } from '@/lib/ai/taste';
@@ -21,9 +21,9 @@ import { isHomeOccasion } from '@/lib/home-occasion';
 const REJECTION_REASONS = ['Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other'] as const;
 
 const PatchOutfitSchema = z.object({
-  isLocked: z.boolean().optional(),
-  isRejected: z.boolean().optional(),
-  isRetired: z.boolean().optional(),
+  // Jan 1 (audit step 3): one state per outfit. hiddenBy says who hid it (you by default).
+  state: z.enum(['new', 'kept', 'hidden']).optional(),
+  hiddenBy: z.enum(['you', 'app']).optional(),
   rejectReason: z.string().max(1000).optional(),
   notes: z.string().max(1000).optional(),
   deferTryon: z.boolean().optional(),
@@ -66,13 +66,10 @@ export async function PATCH(
     return NextResponse.json({ error: 'Outfit not found' }, { status: 404 });
   }
 
-  // Authenticated human edits preserve Keep. AI writers still enforce locked composition.
-  // Retirement is not an implicit unlock; an explicit Hide is atomic below.
+  // Authenticated human edits preserve Keep; Hide unkeeps in the same step.
   const isCompositionEdit =
     patch.items !== undefined || patch.scenarioId !== undefined || patch.name !== undefined;
-  if (existing.isLocked && patch.isRetired === true) {
-    return NextResponse.json({ error: 'Unkeep this outfit before retiring it.' }, { status: 409 });
-  }
+  const move = outfitTransition(existing, patch);
 
   const beforeEdges=await db.select().from(outfitItems).where(eq(outfitItems.outfitId,id));
   if(isCompositionEdit){
@@ -84,8 +81,7 @@ export async function PATCH(
     updatedAt: new Date(),
   };
 
-  Object.assign(nextUpdate,humanOutfitDecisionPatch(patch));
-  if (patch.isRetired !== undefined) nextUpdate.isRetired = patch.isRetired;
+  Object.assign(nextUpdate, move.set);
   if (patch.rejectReason !== undefined) nextUpdate.rejectReason = patch.rejectReason;
   if (patch.notes !== undefined) nextUpdate.notes = patch.notes;
   if (patch.rejectionReasons !== undefined) nextUpdate.rejectionReasons = patch.rejectionReasons;
@@ -124,10 +120,10 @@ export async function PATCH(
 
   // Record decision event for feedback / judgment changes
   const summaryParts: string[] = [];
-  if (patch.isLocked === true) summaryParts.push('Locked');
-  if (patch.isLocked === false) summaryParts.push('Unlocked');
-  if (patch.isRejected === true) summaryParts.push('Rejected');
-  if (patch.isRejected === false) summaryParts.push('Restored');
+  if (move.kept) summaryParts.push('Kept');
+  if (move.unkept && move.to === 'new') summaryParts.push('Unkept');
+  if (move.to === 'hidden' && move.from !== 'hidden') summaryParts.push(move.hiddenByYou ? 'Hidden' : 'Hidden by the app');
+  if (move.from === 'hidden' && move.to !== 'hidden') summaryParts.push('Restored');
   if (patch.notes !== undefined) summaryParts.push('Updated note');
   if (isCompositionEdit) summaryParts.push('Edited composition');
 
@@ -160,7 +156,7 @@ export async function PATCH(
         surface: 'outfit_decision',
       });
       let shouldRebuildTaste = patch.notes !== undefined;
-      if (patch.isRejected === true) {
+      if (move.hiddenByYou) {
         const reasons = patch.rejectionReasons ?? updated.rejectionReasons ?? [];
         const rejectReason = patch.rejectReason ?? updated.rejectReason;
         const learnable = classifyHideLearnable({
@@ -179,7 +175,7 @@ export async function PATCH(
           learnable,
         });
         shouldRebuildTaste = true;
-      } else if (patch.isRejected === false) {
+      } else if (move.unhidden) {
         await recordFeedbackEvent({
           outputId: latestLook.id,
           householdId: session.householdId,
@@ -209,7 +205,7 @@ export async function PATCH(
         shouldRebuildTaste = true;
       }
       // Keep (heart) is a grade too: log it so metrics and evals see kept looks.
-      if (patch.isLocked === true && !existing.isLocked) {
+      if (move.kept) {
         await recordFeedbackEvent({
           outputId: latestLook.id,
           householdId: session.householdId,
@@ -220,7 +216,7 @@ export async function PATCH(
         // Dec 23 (capture): the try-on photos on a kept outfit are good examples for evals.
         await captureTryonKept(session.householdId, existing.userId, id);
         shouldRebuildTaste = true;
-      } else if (patch.isLocked === false && existing.isLocked) {
+      } else if (move.unkept) {
         await recordFeedbackEvent({
           outputId: latestLook.id,
           householdId: session.householdId,
@@ -255,7 +251,7 @@ export async function PATCH(
   // Only a visual edit of an active look triggers automatic AI (never a lock/reject or unchanged save).
   // Respect the profile's opt-out and the Home exclusion.
   // Dec 27: an assistant's edit never starts a try-on (the stylist's own AI); the person can redo it in the app.
-  if(visualChange && !patch.deferTryon && !inAssistantCall() && !updated.isRejected && !updated.isRetired && patch.isRejected!==false){
+  if(visualChange && !patch.deferTryon && !inAssistantCall() && updated.state!=='hidden' && move.from!=='hidden'){
     const [member]=await db.select().from(users).where(and(eq(users.id,updated.userId),eq(users.householdId,session.householdId),eq(users.isActive,true))).limit(1);
     const [scenario]=await db.select().from(scenarios).where(and(eq(scenarios.id,updated.scenarioId),eq(scenarios.householdId,session.householdId))).limit(1);
     if(member && ['ai','on_demand'].includes(member.tryonMode) && scenario && !isHomeOccasion(scenario)){
@@ -270,10 +266,10 @@ export async function PATCH(
     }
   }
   // Dec 29 (his pick "Ask first"): an item found from Outfits joins Shop once he keeps an outfit with it.
-  if (updated.isLocked) {
+  if (updated.state === 'kept') {
     const ids = (await db.select({ itemId: outfitItems.itemId }).from(outfitItems).where(eq(outfitItems.outfitId, id))).map((r) => r.itemId);
-    if (ids.length) await db.update(items).set({ status: 'Kept', updatedAt: new Date() })
-      .where(and(eq(items.householdId, session.householdId), inArray(items.id, ids), eq(items.stage, 'watchlist'), eq(items.status, 'Unconfirmed')));
+    if (ids.length) await db.update(items).set({ state: 'new', updatedAt: new Date() })
+      .where(and(eq(items.householdId, session.householdId), inArray(items.id, ids), eq(items.state, 'found')));
   }
   return NextResponse.json({ outfit: updated });
 }

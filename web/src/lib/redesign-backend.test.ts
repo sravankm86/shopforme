@@ -26,9 +26,9 @@ const ITEM_2 = '00000000-0000-4000-8000-000000000102';
 const ITEM_3 = '00000000-0000-4000-8000-000000000103';
 
 const baseItems: GuardItem[] = [
-  { id: ITEM_1, stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SCENARIO_ID], name: 'Navy Tee', color: 'Navy' },
-  { id: ITEM_2, stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SCENARIO_ID], name: 'Khaki Chinos', color: 'Khaki' },
-  { id: ITEM_3, stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [SCENARIO_ID], name: 'White Sneakers', color: 'White' },
+  { id: ITEM_1, state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [SCENARIO_ID], name: 'Navy Tee', color: 'Navy' },
+  { id: ITEM_2, state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: [SCENARIO_ID], name: 'Khaki Chinos', color: 'Khaki' },
+  { id: ITEM_3, state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [SCENARIO_ID], name: 'White Sneakers', color: 'White' },
 ];
 
 const scenarios = [
@@ -222,13 +222,13 @@ test('build_outfits prompt: enforces anchor, count, weather override, note, and 
 test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while legacy UI keeps them', () => {
   const payload = {
     items: [
-      { id: '1', decision: null },
-      { id: '2', decision: 'Liked' },
-      { id: '3', decision: 'Passed' },
+      { id: '1', state: 'new' },
+      { id: '2', state: 'kept' },
+      { id: '3', state: 'removed', stateReason: 'Hidden' },
     ],
     outfits: [
-      { id: 'o1', isRejected: false },
-      { id: 'o2', isRejected: true },
+      { id: 'o1', state: 'new' },
+      { id: 'o2', state: 'hidden' },
     ],
     insights: [{ id: 'g1', problem: 'Old gap' }],
   };

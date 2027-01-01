@@ -7,8 +7,8 @@
 --
 --   1. users          (absorbs Users, Config, Sizes, Brands, Budget Rules)
 --   2. scenarios      (absorbs Dressing Scenarios + Terms[Occasion]; fixed terms = SQL ENUMs)
---   3. items          (unifies My Wardrobe + Shopping Shortlist via item_stage!)
---   4. outfits        (+ outfit_items join; tentative/live derived from items.stage!)
+--   3. items          (unifies My Wardrobe + Shopping Shortlist via one item state)
+--   4. outfits        (+ outfit_items join; tentative/live derived from the item states)
 --   5. policies       (unifies Rules + Styling Preferences via strict policy_kind enum)
 --   6. insights       (lean replacement for 21-column Gaps + insight_resolvers)
 --   7. activity_log   (unifies Decisions, Questions UI inbox, and managed agent_runs)
@@ -52,38 +52,6 @@ CREATE TYPE scenario_weather_band AS ENUM (
   'Hot',
   'Cold',
   'Both'
-);
-
-CREATE TYPE scenario_kind AS ENUM (
-  'Standing',
-  'Trip',
-  'One-off'
-);
-
--- Unified lifecycle replacing the My Wardrobe <-> Shopping Shortlist table split.
--- Buying a watchlisted item is a single UPDATE (stage: 'watchlist' -> 'ordered'/'owned');
--- every linked outfit graduates automatically with zero record copying or ID swapping.
-CREATE TYPE item_stage AS ENUM (
-  'watchlist',
-  'ordered',
-  'owned',
-  'archived'
-);
-
-CREATE TYPE piece_status AS ENUM (
-  'Unconfirmed',
-  'Kept',
-  'Return started',
-  'Returned',
-  'Worn out',
-  'Outgrown',
-  'Passed on',
-  'Out of style'
-);
-
-CREATE TYPE watchlist_decision AS ENUM (
-  'Liked',
-  'Passed'
 );
 
 CREATE TYPE outfit_role AS ENUM (
@@ -157,7 +125,6 @@ $$;
 CREATE TABLE households (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name              TEXT NOT NULL,
-  airtable_base_id  TEXT UNIQUE,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -184,7 +151,6 @@ CREATE TABLE users (
   brands              JSONB NOT NULL DEFAULT '[]'::jsonb,
   budget_rules        JSONB NOT NULL DEFAULT '[]'::jsonb,
   profile             JSONB NOT NULL DEFAULT '{}'::jsonb,
-  airtable_id         TEXT UNIQUE,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (household_id, user_key)
@@ -203,21 +169,14 @@ CREATE TABLE scenarios (
   slug            TEXT NOT NULL,
   icon            TEXT NOT NULL DEFAULT '',
   brief           TEXT NOT NULL DEFAULT '',
-  kind            scenario_kind NOT NULL DEFAULT 'Standing',
   weather_band    scenario_weather_band NOT NULL DEFAULT 'Both',
   target_outfits  INTEGER NOT NULL DEFAULT 15 CHECK (target_outfits > 0),
   repeat_cap      INTEGER NOT NULL DEFAULT 3 CHECK (repeat_cap > 0),
   sort_order      INTEGER NOT NULL DEFAULT 100,
-  start_date      DATE,
-  end_date        DATE,
-  location        TEXT,
   is_active       BOOLEAN NOT NULL DEFAULT true,
   archived_at     TIMESTAMPTZ,
-  maps_to_id      UUID REFERENCES scenarios(id) ON DELETE SET NULL, -- retired alias redirect
-  airtable_id     TEXT UNIQUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE UNIQUE INDEX uq_scenarios_owner_slug
@@ -225,16 +184,17 @@ CREATE UNIQUE INDEX uq_scenarios_owner_slug
 
 -- -----------------------------------------------------------------------------
 -- 4. Core Table 3: items
---    (unifies My Wardrobe + Shopping Shortlist into one lifecycle-staged entity)
+--    (unifies My Wardrobe + Shopping Shortlist into one entity with one state)
 -- -----------------------------------------------------------------------------
 
 CREATE TABLE items (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   household_id          UUID NOT NULL REFERENCES households(id) ON DELETE CASCADE,
   user_id               UUID REFERENCES users(id) ON DELETE CASCADE, -- NULL = household-shared piece
-  stage                 item_stage NOT NULL DEFAULT 'owned',
-  status                piece_status NOT NULL DEFAULT 'Kept',
-  was_watchlisted       BOOLEAN NOT NULL DEFAULT false, -- preserves provenance after purchase
+  -- One state: new or kept (Shop, to buy), owned, found (waits out of Shop for a kept outfit), or removed.
+  -- state_reason says why a removed item left: a wardrobe reason, or Hidden for a Shop item.
+  state                 TEXT NOT NULL DEFAULT 'owned' CHECK (state IN ('new', 'kept', 'owned', 'found', 'removed')),
+  state_reason          TEXT NOT NULL DEFAULT '',
   -- Product identity & styling attributes
   brand_name            TEXT NOT NULL DEFAULT '',
   name                  TEXT NOT NULL,
@@ -253,24 +213,16 @@ CREATE TABLE items (
   product_url           TEXT,
   order_ref             TEXT,
   sku                   TEXT,
-  -- Watchlist & feedback fields
-  decision              watchlist_decision,
+  -- Shop & feedback fields
   reason                TEXT NOT NULL DEFAULT '', -- concise zero-outfit note on watched items (Brief D)
-  decided_on            DATE,
   last_checked_on       DATE,
-  is_rejected           BOOLEAN NOT NULL DEFAULT false,
-  reject_reason         TEXT NOT NULL DEFAULT '', -- pass reason / out-of-style note
+  reject_reason         TEXT NOT NULL DEFAULT '', -- hide note
   rejection_reasons     rejection_reason[] NOT NULL DEFAULT ARRAY[]::rejection_reason[],
   notes                 TEXT NOT NULL DEFAULT '',
-  -- Collage rendering hints (images themselves live in media_assets)
-  collage_crop          TEXT,
+  -- The clean single-item photo collages use (images themselves live in media_assets)
   collage_cutout_url    TEXT,
-  -- Idempotent Airtable migration keys (merged promoted pairs retain both IDs)
-  airtable_wardrobe_id  TEXT UNIQUE,
-  airtable_watchlist_id TEXT UNIQUE,
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (status <> 'Out of style' OR is_rejected = true)
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Explicit subset sharing when an owned piece belongs to >1 household member
@@ -289,7 +241,7 @@ CREATE TABLE item_scenarios (
 
 -- -----------------------------------------------------------------------------
 -- 5. Core Table 4: outfits (+ outfit_items join)
---    (no Shopping picks / Watchlist origins / Promoting hacks — derived from items.stage!)
+--    (no Shopping picks / Watchlist origins / Promoting hacks — derived from the item states)
 -- -----------------------------------------------------------------------------
 
 CREATE TABLE outfits (
@@ -299,20 +251,19 @@ CREATE TABLE outfits (
   scenario_id         UUID NOT NULL REFERENCES scenarios(id) ON DELETE RESTRICT,
   outfit_number       INTEGER NOT NULL CHECK (outfit_number > 0),
   name                TEXT NOT NULL DEFAULT '',
-  is_locked           BOOLEAN NOT NULL DEFAULT false,
-  is_rejected         BOOLEAN NOT NULL DEFAULT false,
+  -- One state (new, kept, hidden) and who hid it: you (Hide) or the app (an item left, or below the bar).
+  state               TEXT NOT NULL DEFAULT 'new',
+  hidden_by           TEXT,
   reject_reason       TEXT NOT NULL DEFAULT '', -- Hide reason only
   notes               TEXT NOT NULL DEFAULT '', -- stylist direction
   rejection_reasons   rejection_reason[] NOT NULL DEFAULT ARRAY[]::rejection_reason[],
-  is_retired          BOOLEAN NOT NULL DEFAULT false,
   tryon_signature     TEXT,
   tryon_generated_by  TEXT,
   last_updated_by     TEXT NOT NULL DEFAULT '',
-  airtable_id         TEXT UNIQUE,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, outfit_number),
-  CHECK (NOT (is_locked AND is_rejected))
+  CONSTRAINT outfits_state_check CHECK (state IN ('new', 'kept', 'hidden') AND (hidden_by IS NULL OR hidden_by IN ('you', 'app')))
 );
 
 CREATE TABLE outfit_items (
@@ -322,34 +273,23 @@ CREATE TABLE outfit_items (
   PRIMARY KEY (outfit_id, role, item_id)
 );
 
--- Derived classification: tentative vs live vs broken outfits computed purely from items.stage/status
+-- Derived classification from the item and outfit states: tentative (an item to buy), broken (an item removed), live.
 CREATE VIEW v_outfits_classified AS
 SELECT
   o.*,
   EXISTS (
-    SELECT 1 FROM outfit_items oi
-    JOIN items i ON i.id = oi.item_id
-    WHERE oi.outfit_id = o.id AND i.stage = 'watchlist'
+    SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+    WHERE oi.outfit_id = o.id AND i.state IN ('new', 'kept', 'found')
   ) AS is_tentative,
   EXISTS (
-    SELECT 1 FROM outfit_items oi
-    JOIN items i ON i.id = oi.item_id
-    WHERE oi.outfit_id = o.id
-      AND (i.stage = 'archived' OR i.is_rejected OR i.status NOT IN ('Kept', 'Unconfirmed'))
+    SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+    WHERE oi.outfit_id = o.id AND i.state = 'removed'
   ) AS is_broken,
   (
-    NOT o.is_rejected
-    AND NOT o.is_retired
+    o.state <> 'hidden'
     AND NOT EXISTS (
-      SELECT 1 FROM outfit_items oi
-      JOIN items i ON i.id = oi.item_id
-      WHERE oi.outfit_id = o.id AND i.stage = 'watchlist'
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM outfit_items oi
-      JOIN items i ON i.id = oi.item_id
-      WHERE oi.outfit_id = o.id
-        AND (i.stage = 'archived' OR i.is_rejected OR i.status NOT IN ('Kept', 'Unconfirmed'))
+      SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+      WHERE oi.outfit_id = o.id AND i.state <> 'owned'
     )
   ) AS is_live
 FROM outfits o;
@@ -373,8 +313,6 @@ CREATE TABLE policies (
   params               JSONB NOT NULL DEFAULT '{}'::jsonb, -- structured cap/rule parameters
   source_quote         TEXT NOT NULL DEFAULT '',
   source_key           TEXT NOT NULL DEFAULT '', -- idempotency key for note reconciliation
-  supersedes_policy_id UUID REFERENCES policies(id) ON DELETE SET NULL,
-  airtable_id          TEXT UNIQUE,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -395,14 +333,10 @@ CREATE TABLE activity_log (
   answer_text     TEXT, -- used when kind = 'question'
   job_name        TEXT, -- used when kind = 'agent_run'
   trigger_source  TEXT, -- 'app' | 'schedule' | 'webhook' | 'chat'
-  model_name      TEXT,
   item_id         UUID REFERENCES items(id) ON DELETE SET NULL,
   outfit_id       UUID REFERENCES outfits(id) ON DELETE SET NULL,
   policy_id       UUID REFERENCES policies(id) ON DELETE SET NULL,
   payload         JSONB NOT NULL DEFAULT '{}'::jsonb, -- inputs, outputs, deterministic audit summary
-  input_tokens    INTEGER NOT NULL DEFAULT 0,
-  output_tokens   INTEGER NOT NULL DEFAULT 0,
-  airtable_id     TEXT UNIQUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   finished_at     TIMESTAMPTZ
 );
@@ -418,14 +352,12 @@ CREATE TABLE media_assets (
   entity_type            media_entity_type NOT NULL,
   entity_id              UUID NOT NULL,
   storage_url            TEXT NOT NULL,
-  thumbnail_url          TEXT,
   mime_type              TEXT NOT NULL DEFAULT 'image/jpeg',
   width                  INTEGER,
   height                 INTEGER,
   sort_order             INTEGER NOT NULL DEFAULT 0,
   is_primary             BOOLEAN NOT NULL DEFAULT false,
   is_generated           BOOLEAN NOT NULL DEFAULT false,
-  airtable_attachment_id TEXT UNIQUE,
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -433,10 +365,10 @@ CREATE TABLE media_assets (
 -- 9. Hot-Path Indexes
 -- -----------------------------------------------------------------------------
 
-CREATE INDEX idx_items_user_stage       ON items (household_id, user_id, stage, status);
+CREATE INDEX idx_items_state            ON items (household_id, state);
 CREATE INDEX idx_items_order_ref        ON items (household_id, order_ref) WHERE order_ref IS NOT NULL;
 CREATE INDEX idx_items_url              ON items (household_id, product_url) WHERE product_url IS NOT NULL;
-CREATE INDEX idx_outfits_user_active    ON outfits (user_id, scenario_id) WHERE NOT is_rejected AND NOT is_retired;
+CREATE INDEX idx_outfits_state          ON outfits (household_id, user_id, state);
 CREATE INDEX idx_outfit_items_item      ON outfit_items (item_id);
 CREATE INDEX idx_policies_hard_active   ON policies (user_id, kind) WHERE kind IN ('must', 'limit') AND status IN ('active', 'proposed');
 CREATE INDEX idx_policies_pref_active   ON policies (user_id) WHERE kind = 'preference' AND status = 'active';

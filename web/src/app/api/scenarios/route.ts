@@ -11,13 +11,9 @@ const CreateScenarioSchema = z.object({
   name: z.string().min(1).max(100),
   icon: z.string().max(16).optional().default(''),
   brief: z.string().max(1000).optional().default(''),
-  kind: z.enum(['Standing', 'Trip', 'One-off']).default('Standing'),
   weatherBand: z.enum(['Hot', 'Cold', 'Both']).default('Both'),
   targetOutfits: z.number().int().min(1).max(200).default(15),
   repeatCap: z.number().int().min(1).max(50).default(3),
-  startDate: z.string().nullable().optional(),
-  endDate: z.string().nullable().optional(),
-  location: z.string().max(120).nullable().optional(),
 });
 
 function slugify(input: string): string {
@@ -70,14 +66,10 @@ export async function POST(req: NextRequest) {
       slug,
       icon: data.icon.trim(),
       brief: data.brief.trim(),
-      kind: data.kind,
       weatherBand: data.weatherBand,
       targetOutfits: data.targetOutfits,
       repeatCap: data.repeatCap,
       sortOrder: maxOrder + 10,
-      startDate: data.startDate ?? null,
-      endDate: data.endDate ?? null,
-      location: data.location?.trim() || null,
       isActive: true,
     })
     .returning();

@@ -1,5 +1,5 @@
 'use client';
-import {itemState,outfitState} from '../lib/item-state';
+import {itemState,outfitState,toBuy} from '../lib/item-state';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ZoomView,type ZoomPhoto } from './Zoom';
 import { Icon, type IconName } from './StylistIcons';
@@ -26,12 +26,12 @@ export const foundPending=(i:ItemRecord)=>itemState(i)==='found';
 export const shopVisible=(i:ItemRecord)=>{const st=itemState(i);return st==='new'||st==='kept'};
 export const lookVisible=(o:OutfitRecord)=>outfitState(o)!=='hidden';
 export function ownedLook(o:OutfitRecord,items:Map<string,ItemRecord>){
-  return lookVisible(o)&&!o.isBroken&&!o.isTentative&&o.items.length>0&&o.items.every(e=>items.get(e.itemId)?.stage==='owned'&&itemVisible(items.get(e.itemId)!));
+  return lookVisible(o)&&!o.isBroken&&!o.isTentative&&o.items.length>0&&o.items.every(e=>items.get(e.itemId)?.state==='owned');
 }
-/** Dec 24 (his words): "An outfit can contain to buy items or owned items." A to-buy look holds at least one item on Watching. */
-export function toBuyCount(o:OutfitRecord,items:Map<string,ItemRecord>){return o.items.filter(e=>items.get(e.itemId)?.stage==='watchlist').length}
+/** Dec 24 (his words): "An outfit can contain to buy items or owned items." A to-buy look holds at least one item to buy. */
+export function toBuyCount(o:OutfitRecord,items:Map<string,ItemRecord>){return o.items.filter(e=>{const it=items.get(e.itemId);return !!it&&toBuy(it)}).length}
 export function toBuyLook(o:OutfitRecord,items:Map<string,ItemRecord>){
-  return lookVisible(o)&&!o.isBroken&&o.items.length>0&&toBuyCount(o,items)>0&&o.items.every(e=>{const it=items.get(e.itemId);return !!it&&itemVisible(it)&&(it.stage==='owned'||it.stage==='watchlist')});
+  return lookVisible(o)&&!o.isBroken&&o.items.length>0&&toBuyCount(o,items)>0&&o.items.every(e=>{const it=items.get(e.itemId);return !!it&&itemVisible(it)});
 }
 export function itemLooks(item:ItemRecord,looks:OutfitRecord[],items:Map<string,ItemRecord>){
   // Owned looks first, then looks with items to buy.

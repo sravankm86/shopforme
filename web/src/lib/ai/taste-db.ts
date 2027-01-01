@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenantContext } from '@/db';
 import {
@@ -198,7 +198,7 @@ export async function rebuildUserTasteInDb(
         tx
           .select()
           .from(outfits)
-          .where(and(eq(outfits.householdId, householdId), eq(outfits.userId, userId), eq(outfits.isRetired, false))),
+          .where(and(eq(outfits.householdId, householdId), eq(outfits.userId, userId), or(ne(outfits.state, 'hidden'), eq(outfits.hiddenBy, 'you')))),
         tx.select().from(outfitItems),
         tx
           .select()
@@ -335,7 +335,7 @@ export async function rebuildUserTasteInDb(
     const lookItems = edgesByOutfit.get(o.id) ?? [];
     if (!lookItems.length) continue;
     const sc = scById.get(o.scenarioId);
-    if (o.isLocked && !o.isRejected) {
+    if (o.state === 'kept') {
       events.push({
         outputId: `manual:${o.id}`,
         outfitId: o.id,
@@ -344,7 +344,7 @@ export async function rebuildUserTasteInDb(
         scenarioSlug: sc?.slug ?? null,
         items: lookItems,
       });
-    } else if (o.isRejected) {
+    } else if (o.state === 'hidden' && o.hiddenBy === 'you') {
       const learnable = classifyHideLearnable({
         reasons: o.rejectionReasons,
         rejectReason: o.rejectReason,
