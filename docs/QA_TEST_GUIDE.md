@@ -757,7 +757,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
   Steps: Open a watched item > To wardrobe (bottom bar).
   Expect: "Added to wardrobe". The item is in Wardrobe as owned and Kept with today's bought-on date. A `bought` event under the same condition as T13-03. Its watchlist looks now contain only owned items: record whether they appear in the Outfits grid (expected by code: yes).
 - **T13-08 · R · $0 · UI** Unseen dot.
-  Expect: The Shop tab shows a dot when a New item has not been seen; it clears once the item tile has been on screen.
+  Expect: The Shop tab shows a dot when there is a New item you haven't seen. Opening Shop clears it on that phone or browser, and it comes back only when another New item arrives.
 - **T13-09 · R · $0 · UI** Product link.
   Expect: The viewer shows the shop's domain as a link that opens in a new tab.
 - **T13-10 · R · $0 · UI** No Find items button.

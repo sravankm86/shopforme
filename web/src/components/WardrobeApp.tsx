@@ -15,7 +15,7 @@ import {similarNote} from '../lib/similar-find';
 import {SettingsModal} from './SettingsModal';
 import {combinedRun,generationPlan,tryonSlots,type GenerationTarget} from './generation-plan';
 import {groupOccasions,occasionGroupId,occasionMatchesWeather} from './occasion-groups';
-import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,profileLoadTarget,outfitHideRestore,newTaskIssues,taskHasIssue,taskIssueResolved} from './ui-model';
+import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,markShopSeen,profileLoadTarget,outfitHideRestore,newTaskIssues,taskHasIssue,taskIssueResolved} from './ui-model';
 import {mediaUrl,sortedOutfitMedia} from './format';
 import {isPolicyBlockReason} from '../lib/ai/brief-d-guards';
 import {prefillWear,rememberedWear} from '../lib/wear';
@@ -118,6 +118,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  // Broken but non-hidden outfits can still be repaired through an explicit editor entry.
  const repairOutfits=outfits.filter(o=>lookVisible(o)&&o.isBroken&&!o.isTentative&&o.state!=='kept');
  const watched=byOrder(items.filter(shopVisible),i=>i.id,savedOrder.shop),wardrobe=byOrder(items.filter(wardrobeVisible),i=>i.id,savedOrder.wardrobe);
+ useEffect(()=>{if(tab!=='shop'||!uid||!data)return;const next=markShopSeen(watched,seenPicks);if(!next)return;setSeenPicks(new Set(next));try{localStorage.setItem('shopforme:seen:'+uid,JSON.stringify(next))}catch{}},[tab,uid,data,seenPicks]);
  const filteredLooks=visibleOutfits.filter(o=>occasionMatchesWeather(scenarios,o.scenarioId,weather)&&matchesLookWeather(o,itemMap,weather)&&matchText(lookText(o,itemMap,scenarios),queries.outfits));
  const filteredItems=wardrobe.filter(i=>(weather==='All'||i.weatherMode==='All'||i.weatherMode===weather)&&matchText(itemText(i),queries.wardrobe));
  useEffect(()=>{if(category&&!filteredItems.some(i=>i.category===category))setCategory('')},[category,data,weather,queries]);

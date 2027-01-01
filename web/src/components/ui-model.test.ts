@@ -79,3 +79,14 @@ test('later successful try-on or explicit retry supersedes only that failure',()
  assert.equal(taskIssueResolved(failed,[failed,{...success,status:'queued',retryOf:failed.id}]),true);
  assert.deepEqual(newTaskIssues([failed,success],new Set(),new Set(['generate_tryon']),false),[]);
 });
+
+test('opening Shop marks New items seen, once, and keeps the newest 500', async () => {
+  const {markShopSeen,hasUnseenNewPick}=await import('./ui-model.ts');
+  const it=(id:string,state='new')=>({id,state}) as never;
+  const next=markShopSeen([it('a'),it('b','kept')],new Set(['x']));
+  assert.deepEqual(next,['x','a']);
+  assert.equal(hasUnseenNewPick([it('a')],new Set(next!)),false);
+  assert.equal(markShopSeen([it('a')],new Set(next!)),null);
+  assert.equal(markShopSeen([it('n')],new Set(Array.from({length:500},(_,i)=>'o'+i)))!.length,500);
+});
+
