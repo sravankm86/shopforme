@@ -151,8 +151,7 @@ export async function POST(req: NextRequest) {
         && (payload.note ?? '') === (data.note?.trim() ?? '')
       ));
   });
-  // A connection check is deliberately repeatable, including after a failed registration.
-  if (duplicate && data.job !== 'check_connection') return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
+  if (duplicate) return NextResponse.json({ok:true,runId:duplicate.id,status:duplicate.status,alreadyQueued:true}, {status:202});
 
   // One retry per original task, even for simultaneous requests; retry a failed child separately.
   const retryHex = data.retryRunId ? createHash('sha256').update('retry:'+data.retryRunId).digest('hex') : null;

@@ -790,7 +790,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ### T15 Background tasks: queue, retry, cancel, timeouts
 
-**Scope.** Settings > Tasks, failure and delay toasts, Retry, Cancel, the 10-minute delay and 30-minute timeout, the worker connection check, duplicate protection.
+**Scope.** Settings > Tasks, failure and delay toasts, Retry, Cancel, the 10-minute delay and 30-minute timeout, duplicate protection.
 
 **Preconditions.** QA profile. For timeout tests, a preview where the Inngest worker can be paused or the event key removed.
 
@@ -799,10 +799,8 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T15-01 · R · $0 · UI** Tasks list.
   Steps: Avatar > Settings > Tasks.
   Expect: Recent tasks for this profile (the app loads the latest 80 tasks and questions together), newest first, each with a spinner or result icon, title, status (Queued, Running, Completed, Partially completed, Failed, Cancelled), "· Delayed" when late, time, and Details (message, tokens and estimated cost). "All quiet" when empty.
-- **T15-02 · C · $0 · UI** Test worker connection.
-  Expect: A "Check worker connection" task completes with "Background worker connected successfully. No AI model was called."
 - **T15-03 · U · $ · UI** Retry a failed task.
-  Expect: Retry appears on failed or cancelled tasks of type Build outfits, Generating outfits, Generate AI try-on, Easy add and Check worker connection. Retry starts one new task linked to the old one; the Retry button disappears from the old one.
+  Expect: Retry appears on failed or cancelled tasks of type Build outfits, Generating outfits, Generate AI try-on and Easy add. Retry starts one new task linked to the old one; the Retry button disappears from the old one.
 - **T15-04 · R · $0 · UI** Failure toast.
   Expect: When a task fails while the app is open, a toast "<task> failed" with Retry appears once. Failures from before you opened the app are not announced again (they show only in Tasks). A failure toast goes away by itself once a retry of that task succeeds.
 - **T15-05 · R · $0 · UI** Delay toast.
@@ -1465,7 +1463,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 No model calls. Run after every deploy.
 
-T01-01, T01-02, T01-05, T01-07, T02-02, T02-03, T03-01, T03-06, T04-01, T04-02, T04-03, T04-05, T05-01, T05-07, T06-07, T07-02, T07-03, T08-01, T08-05, T08-07, T08-08, T09-01, T10-01, T10-04, T10-05, T13-01, T13-03, T13-05, T13-06, T13-10, T15-01, T15-02, T16-03, T17-06, T18-02, T20-05, T26-02, T26-07, T26-09 to T26-12, T28-01 to T28-03, T28-07, T28-11, T28-17 to T28-19, T28-22, T28-23, T28-45 to T28-47.
+T01-01, T01-02, T01-05, T01-07, T02-02, T02-03, T03-01, T03-06, T04-01, T04-02, T04-03, T04-05, T05-01, T05-07, T06-07, T07-02, T07-03, T08-01, T08-05, T08-07, T08-08, T09-01, T10-01, T10-04, T10-05, T13-01, T13-03, T13-05, T13-06, T13-10, T15-01, T16-03, T17-06, T18-02, T20-05, T26-02, T26-07, T26-09 to T26-12, T28-01 to T28-03, T28-07, T28-11, T28-17 to T28-19, T28-22, T28-23, T28-45 to T28-47.
 
 ### 4.1a Error handling pack (mostly free)
 
