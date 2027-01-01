@@ -12,9 +12,8 @@ export type GarmentCategory =
 export type GarmentLayer = 'Base' | 'Shoes' | 'Dress Jacket' | 'Warm';
 export type WeatherMode = 'Hot' | 'Cold' | 'All';
 export type ScenarioWeatherBand = 'Hot' | 'Cold' | 'Both';
-export type { ItemState, OutfitState, HiddenBy, RemovedReason } from '../lib/item-state';
+export type { ItemState } from '../lib/item-state';
 export type RejectionReason = 'Fit' | 'Fabric' | 'Color' | 'Style' | 'Matching' | 'Other';
-export type InsightStatus = 'Open' | 'Accepted' | 'Rejected' | 'Closed';
 
 export const GARMENT_CATEGORIES: GarmentCategory[] = [
   'Shirts',
@@ -172,20 +171,6 @@ export interface PolicyRecord {
   suggestion: string | null;
 }
 
-export interface InsightRecord {
-  id: string;
-  userId: string;
-  scenarioId: string | null;
-  category: GarmentCategory | null;
-  layer: GarmentLayer | null;
-  weatherBand: ScenarioWeatherBand | null;
-  problem: string;
-  solution: string;
-  evidence: string;
-  status: InsightStatus;
-  resolverItemIds: string[];
-}
-
 export interface IntakeResult { itemId?: string; aiFilledFields?: string[]; needsClarification?: unknown }
 
 
@@ -250,7 +235,6 @@ export interface WardrobePayload {
   items: ItemRecord[];
   outfits: OutfitRecord[];
   policies: PolicyRecord[];
-  insights: InsightRecord[];
   questions: ActivityRecord[];
   agentRuns: ActivityRecord[];
   seenPickIds?: string[];

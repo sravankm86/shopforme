@@ -4,7 +4,6 @@
  */
 
 export type SeenKind = 'look' | 'tryon_image' | 'pick';
-export type SeenEvent = { kind: SeenKind; id: string };
 
 /** One "seen" per tile per phone. A new try-on photo on the same outfit is a new thing to have seen. */
 export const seenKey = (uid: string, kind: SeenKind, id: string, version = '') =>

@@ -203,7 +203,7 @@ async function generateExtras(householdId: string, userId: string, _profile: unk
       notes = await getDb().select({ scenarioIds: inspirations.scenarioIds, note: inspirations.note, createdAt: inspirations.createdAt })
         .from(inspirations).where(and(eq(inspirations.householdId, householdId), eq(inspirations.userId, userId)))
         .orderBy(desc(inspirations.createdAt)).limit(60);
-    } catch { notes = []; } // the table arrives with schema/migrations/inspirations.sql
+    } catch { notes = []; } // a database older than Dec 26 has no inspirations table
   }
   // Dec 27 (his model): the taste bar is inspirations plus kept outfits, and an outfit "should be attempted to construct
   // with as many wardrobe items as possible". Unused items always go first; the old switch is no longer read.

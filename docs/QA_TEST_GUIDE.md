@@ -48,8 +48,6 @@ It was written from the code on `main` at commit `fc03dad`, after the redesign w
   - [T31 Wardrobe and Outfits grouped by use](#t31-wardrobe-and-outfits-grouped-by-use)
   - [T32 Settings pages](#t32-settings-pages)
 - [Part 4. Suites](#part-4-suites)
-- [Appendix A. Data model and visibility rules](#appendix-a-data-model-and-visibility-rules)
-- [Appendix B. API reference](#appendix-b-api-reference)
 - [Appendix C. Results template](#appendix-c-results-template)
 - [Appendix D. Open findings](#appendix-d-open-findings)
 
@@ -1012,7 +1010,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 
 ### T24 API contract, validation and security
 
-**Scope.** Direct API requests with bad, missing, oversized or hostile input. Use the signed-in console. See [Appendix B](#appendix-b-api-reference) for every route.
+**Scope.** Direct API requests with bad, missing, oversized or hostile input. Use the signed-in console. Every route and its input limits are in `web/src/app/api/` (the zod schema at the top of each route).
 
 **Scenarios**
 
@@ -1020,7 +1018,7 @@ Each theme lists: scope, preconditions and test data, scenarios, and edge cases.
 - **T24-02 · X · $0 · API** Missing required fields → 400 naming the first problem.
 - **T24-03 · X · $0 · API** Unknown IDs (valid UUID, no row) → 404 ("Item not found", "Outfit not found", "Scenario not found", "Member not found", "Question not found", "Not found" for media).
 - **T24-04 · X · $0 · API** Non-UUID IDs in the path (`/api/items/abc`, `/api/outfits/abc`, `/api/media/abc`, `/api/questions/abc`) → 400 or 404, never 500. Only the cancel route checks the ID format first (Appendix D).
-- **T24-05 · X · $0 · API** Over-length strings at each limit in Appendix B → 400.
+- **T24-05 · X · $0 · API** Over-length strings at each route's zod limit → 400.
 - **T24-06 · X · $0 · API** Wrong enum values (category "Hats", layer "Insulation", state "sold", weather "Warm") → 400.
 - **T24-07 · X · $0 · API** Extra unknown fields are ignored and never stored.
 
@@ -1498,97 +1496,6 @@ Everything in the smoke suite, plus: T06-01, T06-02, T06-04, T06-E02, T06-E03, T
 
 ---
 
-## Appendix A. Data model and visibility rules
-
-### Items (`items`)
-
-| Field | Values |
-| --- | --- |
-| state | `new` and `kept` (Shop), `owned`, `found` (waits out of Shop until an outfit with it is kept), `removed` |
-| stateReason | for `removed`: `Returned`, `Worn out`, `Outgrown`, `Passed on`, `Out of style`, or `Hidden` for a Shop item |
-| category | Shirts, Sweaters, Pants, Shorts, Outerwear, One-pieces, Sets, Shoes, Accessories |
-| layer | Base, Shoes, Dress Jacket, Warm (Insulation removed) |
-| weather | Hot, Cold, All |
-| owner | one profile, no profile (household), or shared through `item_owners` |
-
-- **Visible in Wardrobe:** state `owned`.
-- **Visible in Shop:** state `new` or `kept`.
-- **Usable by the editor:** any state but `removed`, layer matches the slot.
-- **Usable by Generate:** state `owned`, tagged for the occasion or not tagged at all; an item to buy only when it is put on the board.
-
-### Outfits (`outfits`, `outfit_items`)
-
-| Field | Meaning |
-| --- | --- |
-| state | `new`, `kept` (heart; never changed by AI) or `hidden` |
-| hiddenBy | `you` (Hide; never made again) or `app` (an item left, or the outfit fell below the bar) |
-| roles | `base` or `warm` per item |
-| lastUpdatedBy | AI or Manual |
-| tryonSignature | Ties the current try-on images to the exact items and note |
-
-Derived (database view): **tentative** if any item is to buy (new, kept or found); **broken** if any item is removed; **live** if the outfit is not hidden and every item is owned.
-
-- **Outfits grid:** live looks whose items are all owned and visible, newest first.
-- **Repair list:** visible, broken, not tentative, not kept.
-- **Item drill-down:** for an owned item, live looks with it; for a watched item, its watchlist looks.
-
-### Occasions (`scenarios`)
-
-Per profile, or household-wide when no owner. Fields: name, kind (Standing, Trip, One-off), weather band (Hot, Cold, Both), target looks (1–200), repeat cap (1–50), order, trip dates, location, active.
-
-### Rules and taste
-
-- `policies`: kind `must`, `limit` or `preference`; status `active`, `proposed`, `superseded`, `retired`; scope `styling`, `shopping`, `tryon`, `app`.
-- `learned_taste`: one line per feature per profile with direction, confidence, status (`active`, `fading`, `expired`) and override (`none`, `confirmed`, `rejected`).
-
-### Tasks and questions (`activity_log`)
-
-Kinds `decision`, `question`, `agent_run`. Task statuses `queued`, `running`, `succeeded`, `partial`, `failed`, `dismissed`. Question statuses `open`, `answered`, `dismissed`.
-
-### Telemetry
-
-`ai_runs` (one per model call: model, prompt version, tokens, cost, latency), `ai_outputs` (one per field, look, pick or image), `feedback_events` (seen, edited, rejected, redo, saved, liked, passed, bought, cleared, link_checked, fix_requested; hides carry `learnable` full or finicky).
-
----
-
-## Appendix B. API reference
-
-All routes need sign-in except `/api/health`, `/api/inngest` (signed by Inngest) and `/api/intake` with the Shortcut token.
-
-| Route | Method | Purpose | Key limits and errors |
-| --- | --- | --- | --- |
-| `/api/wardrobe?ui=2&userId=` | GET | Everything the app shows for one profile | Unknown or archived `userId` falls back to the first active profile |
-| `/api/items` | POST | Create item | name 1–200, brand 120, short name 80, color 80, size 40, URL 1000, order and SKU 120, notes and reason 1500, currency 3 letters, price integer ≥ 0; 409 on duplicate |
-| `/api/items/:id` | PATCH | Edit item, state and its reason, occasions | notes and reason 2000, reject reason 1000; 404 unknown |
-| `/api/outfits` | POST | Create outfit | items ≥ 1, roles base or warm, name 120, note 500 |
-| `/api/outfits/:id` | PATCH | Keep, hide or restore (`state`), note, edit | notes 1000, reject reason 1000 |
-| `/api/scenarios` | POST | Create occasion | name 1–100, icon 16, brief 1000, target 1–200, cap 1–50 |
-| `/api/scenarios/:id` | PATCH | Edit or archive occasion | same limits; 404 unknown |
-| `/api/users` | POST | Create profile | name 1–80, cap 1–30, location 120 |
-| `/api/users/:id` | PATCH | Profile settings, archive, restore | 400 last active; tryonMode off, ai, on_demand |
-| `/api/media/upload` | POST multipart | Upload photo | image types only, 12 MB server limit (Vercel body limit is lower) |
-| `/api/media/:id` | GET | Signed photo redirect (1 hour); `?w=400` or `?w=800` returns a WebP preview | 404 other household |
-| `/api/media/copy-remote` | POST | Copies photos still hosted on shop sites into private storage. Body `{dryRun, limit, afterId}`; pass back `nextAfterId` to go on | run with `dryRun:true` first; owner's yes before a real run |
-| `/api/media/:id` | PATCH | Set main item photo | only `{"isPrimary":true}` |
-| `/api/intake` | POST | Easy Add (app or Shortcut) | url 2000, text 4000, needs one of url, text, photo |
-| `/api/agents/trigger` | POST | Start a background job | jobs build_outfits, discover_shopping, generate_tryon, easy_intake, check_connection; count 1–5 or 10; note 1000; fix note 2000 |
-| `/api/agents/:id/cancel` | POST | Cancel a queued task | only queued ≥ 10 min; 409 otherwise |
-| `/api/questions/:id` | PATCH | Answer or dismiss | answer 1500, required to answer |
-| `/api/feedback` | POST | Record a feedback event | returns `skipped: no_output_found` when nothing to attach |
-| `/api/taste` | GET, POST | Read lines, rebuild | |
-| `/api/taste/:id` | PATCH | confirm, reject, make_rule | statement 1–300 |
-| `/api/metrics?view=&weeks=&job=&prompt_version=` | GET | Aggregate metrics | weeks 1–52 |
-| `/api/policies` | POST, PATCH | Add a rule; remove or restore several | statement 3–500 |
-| `/api/policies/:id` | PATCH | Edit, keep, remove or restore a rule | statement 3–500 |
-| `/api/evals/cases` | GET | Eval cases | filters status, job |
-| `/api/evals/cases/:id` | PATCH | Approve, reject, retire | notes 1000 |
-| `/api/health` | GET | Config and schema check | public |
-| `/api/inngest` | any | Inngest worker endpoint | Inngest signature |
-
-There are no DELETE routes for app data. The only DELETE is closing a try-on grading set.
-
----
-
 ## Appendix C. Results template
 
 Copy this into your report or a results file. Do not commit results that contain personal data.
@@ -1649,7 +1556,6 @@ Found while reading the code on Dec 22, 2026 (first at `3089017`, then again aft
 15. **Try-on failures hide the reason** in the toast and show provider text in Tasks; the landscape message shows image sizes. (T28-33, T28-34, T28-35)
 16. **Duplicates can't be opened** from the message, by hand or through Easy Add, and there is no "Add anyway". (T28-10, T28-11)
 17. **Failures while the app was closed are never announced** outside Settings > Tasks. (T28-39)
-18. **A rule block can't be acted on,** because there is no rules screen. (T28-50)
 
 **Behaviour to confirm with the owner**
 
@@ -1665,21 +1571,9 @@ Found while reading the code on Dec 22, 2026 (first at `3089017`, then again aft
 **Gaps against earlier decisions**
 
 27. Settings still cannot edit or remove sizes, brands, budget rules or reference photos, or change an occasion's order or trip dates. Occasion name, weather, target, cap and brief can now be edited. (T03-E09, T17-E05)
-28. There is no screen for rules (policies): no list, add, edit or retire. (T14 preconditions, T17-E10, T28-50)
 29. The editor does not require shoes, while Generate does (outside Home). (T09-E01)
 
 **Copy (rule R1 and consistency)**
 
 30. "piece" or "pieces" still appears in messages people see: "This item matches a previously returned or removed piece.", "A piece can only appear once in an outfit.", "One or more pieces are not available to this profile.", "No confirmed wardrobe pieces are available. Add and confirm pieces before generating outfits.", "This item looks similar to an existing wardrobe piece. Should we keep both or merge?" (T28-12, T28-29)
 31. Occasion words don't match: the add form says "Target", "Cap" and "Scenario added!" while Edit says "Outfits to keep ready", "Times an item can repeat" and "Occasion saved". Success messages use exclamation marks and the photo message names Cloudflare R2. The cancel error mentions "Activity", a screen that was removed. (T03-E11, T17-E07, T28-40, T28-49)
-
-**Fixed by the Dec 22 redesign (kept for reference)**
-
-- Try-on no longer needs 3 reference photos; with none it uses a mannequin.
-- The reference photo text no longer names Gemini Nano Banana.
-- The Questions list and its raw "Error: ..." text are gone; questions show on their item.
-- Occasions can be edited.
-
-**Superseded documentation**
-
-32. `docs/QA_TEST_PLAN.md` described Find items, a Shop item hide flow and a count of 3 that no longer match the app. It now points here.

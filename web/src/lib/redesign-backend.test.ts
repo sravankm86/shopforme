@@ -219,7 +219,7 @@ test('build_outfits prompt: enforces anchor, count, weather override, note, and 
   assert.match(blocked.anchorBlockedReason ?? '', /0 uses remaining/i);
 });
 
-test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while legacy UI keeps them', () => {
+test('wardrobe ?ui=2 excludes Passed items and rejected outfits while legacy UI keeps them', () => {
   const payload = {
     items: [
       { id: '1', state: 'new' },
@@ -230,18 +230,15 @@ test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while
       { id: 'o1', state: 'new' },
       { id: 'o2', state: 'hidden' },
     ],
-    insights: [{ id: 'g1', problem: 'Old gap' }],
   };
 
   const v2 = filterWardrobeForUi(payload, '2');
   assert.deepEqual(v2.items.map((i) => i.id), ['1', '2']);
   assert.deepEqual(v2.outfits.map((o) => o.id), ['o1']);
-  assert.deepEqual(v2.insights, []);
 
   const legacy = filterWardrobeForUi(payload, null);
   assert.equal(legacy.items.length, 3);
   assert.equal(legacy.outfits.length, 2);
-  assert.equal(legacy.insights.length, 1);
 });
 
 test('one prompt-version list, matching what runs (Dec 31)', () => {

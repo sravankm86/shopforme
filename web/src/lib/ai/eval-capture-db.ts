@@ -3,13 +3,12 @@
 // Every call is best effort: a failed capture never blocks the feedback that made it.
 
 import { randomUUID } from 'crypto';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenantContext } from '@/db';
-import { aiOutputs, aiRuns, evalCases, feedbackEvents, outfits } from '@/db/schema';
+import { aiOutputs, aiRuns, evalCases, feedbackEvents } from '@/db/schema';
 import { assignHoldoutDeterministic } from './eval-capture';
 import { buildSliceTags } from './slices';
 import {
-  CAPTURE_EVENTS,
   evalCaseFromFeedback,
   judgeNewCase,
   tryonKeptCase,
@@ -164,111 +163,3 @@ export async function captureWearPicks(
   }
 }
 
-export interface BackfillCounts {
-  byKind: Record<string, number>;
-  skippedNoReason: number;
-  alreadyCases: number;
-  /** Left out as repeats of a scenario already covered. */
-  redundant: number;
-  saved: number;
-}
-
-/**
- * Turns past feedback into cases the same way the live capture does. With dryRun it only counts.
- * Used by the eval-capture-backfill job, which runs only when asked.
- */
-export async function backfillEvalCases(
-  householdId: string,
-  userId: string,
-  opts: { since: Date; dryRun: boolean },
-): Promise<BackfillCounts> {
-  return withTenantContext(householdId, userId, async (tx) => {
-    const counts: BackfillCounts = { byKind: {}, skippedNoReason: 0, alreadyCases: 0, redundant: 0, saved: 0 };
-    const existing = await tx
-      .select({ id: evalCases.id, outputId: evalCases.sourceOutputId, sourceKind: evalCases.sourceKind, status: evalCases.status, sliceTags: evalCases.sliceTags, goldLabel: evalCases.goldLabel, inputSnapshot: evalCases.inputSnapshot, userId: evalCases.userId })
-      .from(evalCases)
-      .where(eq(evalCases.householdId, householdId));
-    const have = new Set(existing.map((e) => `${e.outputId}|${e.sourceKind}`));
-    // Oldest first, so a later change of mind retires the earlier case, as it would have live.
-    let sim: ExistingCase[] = existing.filter((e) => e.status === 'approved' && e.userId === userId) as ExistingCase[];
-    const pending: CapturedCase[] = [];
-    const add = (c: CapturedCase) => {
-      const key = `${c.outputId}|${c.sourceKind}`;
-      if (have.has(key)) {
-        counts.alreadyCases += 1;
-        return;
-      }
-      have.add(key);
-      pending.push(c);
-    };
-    const events = await tx
-      .select(feedbackSelect)
-      .from(feedbackEvents)
-      .innerJoin(aiOutputs, eq(aiOutputs.id, feedbackEvents.outputId))
-      .leftJoin(aiRuns, eq(aiRuns.id, aiOutputs.runId))
-      .where(and(
-        eq(feedbackEvents.householdId, householdId),
-        eq(feedbackEvents.userId, userId),
-        gte(feedbackEvents.createdAt, opts.since),
-        inArray(feedbackEvents.event, [...CAPTURE_EVENTS]),
-      ))
-      .orderBy(feedbackEvents.createdAt);
-    for (const ev of events) {
-      const c = evalCaseFromFeedback(ev as FeedbackForCapture);
-      if (c) add(c);
-      else if ((ev.event === 'rejected' && ev.kind === 'look') || (ev.event === 'passed' && ev.kind === 'pick')) counts.skippedNoReason += 1;
-    }
-
-    // Try-on photos with "How it's worn" picks.
-    const worn = await tx
-      .select({ id: aiOutputs.id, outfitId: aiOutputs.outfitId, layer: aiOutputs.layer, aiValue: aiOutputs.aiValue, snap: aiRuns.inputSnapshot })
-      .from(aiOutputs)
-      .innerJoin(aiRuns, eq(aiRuns.id, aiOutputs.runId))
-      .where(and(
-        eq(aiOutputs.householdId, householdId),
-        eq(aiOutputs.userId, userId),
-        eq(aiOutputs.kind, 'tryon_image'),
-        gte(aiOutputs.createdAt, opts.since),
-        sql`jsonb_array_length(coalesce(${aiRuns.inputSnapshot}->'wear','[]'::jsonb)) > 0`,
-      ))
-      .orderBy(aiOutputs.createdAt);
-    for (const w of worn) {
-      const wear = ((w.snap as { wear?: unknown } | null)?.wear ?? []) as string[];
-      const c = wearPickCase({ outputId: w.id, outfitId: w.outfitId ?? '', aiValue: w.aiValue, runInputSnapshot: w.snap, sliceTags: { job: 'generate_tryon', layer: w.layer ?? 'Base' } }, wear);
-      if (c) add(c);
-    }
-
-    // The current try-on of each kept outfit.
-    const kept = await tx
-      .select({ id: aiOutputs.id, outfitId: aiOutputs.outfitId, layer: aiOutputs.layer, aiValue: aiOutputs.aiValue, snap: aiRuns.inputSnapshot, occasion: aiOutputs.occasion, weather: aiOutputs.weather, category: aiOutputs.category })
-      .from(aiOutputs)
-      .innerJoin(outfits, and(eq(outfits.id, aiOutputs.outfitId), eq(outfits.state, 'kept')))
-      .leftJoin(aiRuns, eq(aiRuns.id, aiOutputs.runId))
-      .where(and(eq(aiOutputs.householdId, householdId), eq(aiOutputs.userId, userId), eq(aiOutputs.kind, 'tryon_image')))
-      .orderBy(desc(aiOutputs.createdAt));
-    const keptSeen = new Set<string>();
-    const newestKept = kept.filter((k) => {
-      const key = `${k.outfitId}|${k.layer ?? 'Base'}`;
-      if (!k.outfitId || keptSeen.has(key)) return false;
-      keptSeen.add(key);
-      return true;
-    });
-    for (const k0 of newestKept.reverse()) {
-      const k = { ...k0, outfitId: k0.outfitId!, sliceTags: tryonSlices(k0) };
-      add(tryonKeptCase({ outputId: k.id, outfitId: k.outfitId, aiValue: k.aiValue, runInputSnapshot: k.snap, sliceTags: k.sliceTags }));
-    }
-
-    for (const c of pending) {
-      const d = judgeNewCase(c, sim);
-      if (!d.keep) {
-        counts.redundant += 1;
-        continue;
-      }
-      counts.byKind[c.sourceKind] = (counts.byKind[c.sourceKind] ?? 0) + 1;
-      sim = sim.filter((e) => !d.retireIds.includes(e.id));
-      sim.push({ ...c, id: `${c.outputId}|${c.sourceKind}` });
-      if (!opts.dryRun && (await insertCapturedCase(tx, householdId, userId, c))) counts.saved += 1;
-    }
-    return counts;
-  });
-}

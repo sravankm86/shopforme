@@ -224,12 +224,11 @@ export async function GET(req: NextRequest) {
     {
       items: formattedItems,
       outfits: formattedOutfits,
-      insights: [],
     },
     uiVersion,
   );
 
-  // Dec 26: Settings > Inspirations. Until schema/migrations/inspirations.sql is applied the table is missing; show none.
+  // Dec 26: Settings > Inspirations. If the table is missing (a database older than Dec 26), show none.
   const inspirationRows = await db.select().from(inspirationsTable)
     .where(and(eq(inspirationsTable.householdId, hhId), eq(inspirationsTable.userId, uid)))
     .orderBy(desc(inspirationsTable.createdAt))
@@ -272,7 +271,6 @@ export async function GET(req: NextRequest) {
     items: visible.items.map(withoutHousehold),
     outfits: visible.outfits.map(withoutHousehold),
     policies: ruleViews(userPolicies),
-    insights: visible.insights,
     questions: userActivity.filter((a) => a.kind === 'question').map(withoutHousehold),
     seenPickIds: seenPickRows.map(r=>r.itemId).filter((id):id is string=>!!id),
     agentRuns: userActivity

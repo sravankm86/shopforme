@@ -74,15 +74,15 @@ export function AdminEvalReview() {
   const weeklyWaiting = cases.filter((c) => new Date(c.createdAt).getTime() >= weekAgo).length;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div className="flex items-center justify-between gap-4">
+    <div className="adm">
+      <div className="row">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Eval Review</h1>
-          <p className="text-sm text-[var(--muted)]">
+          <h1>Eval Review</h1>
+          <p className="sub">
             {cases.length} proposed waiting · {weeklyWaiting} added this week
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="acts">
           <button type="button" className="ui-button" onClick={() => void load()} disabled={loading}>
             Refresh
           </button>
@@ -94,54 +94,54 @@ export function AdminEvalReview() {
 
 
       {error && (
-        <p role="alert" className="rounded-xl border border-[var(--caution)] bg-[var(--caution-soft)] p-3 text-sm text-[var(--caution)]">
+        <p role="alert" className="warn">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-[var(--muted)]">Loading proposed cases…</p>
+        <p className="sub">Loading proposed cases…</p>
       ) : cases.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border)] bg-white p-8 text-center text-sm text-[var(--muted)] dark:bg-[var(--bg)]">
+        <div className="none">
           No proposed eval cases waiting for approval.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="stack">
           {cases.map((c) => {
             const aiVal = c.inputSnapshot?.aiValue ?? null;
             return (
-              <article key={c.id} className="space-y-3 rounded-2xl border border-[var(--border)] bg-white p-4 dark:bg-[var(--bg)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-xs font-semibold">
+              <article key={c.id} className="card">
+                <div className="row">
+                  <div className="acts">
+                    <span className="tag">
                       {c.sourceKind}
                     </span>
-                    <span className="text-xs text-[var(--muted)]">{c.job}</span>
-                    <span className="text-xs text-[var(--muted)]">priority {c.priority}</span>
+                    <span className="tiny">{c.job}</span>
+                    <span className="tiny">priority {c.priority}</span>
                   </div>
-                  <span className="text-[11px] text-[var(--muted)]">
+                  <span className="fine">
                     {new Date(c.createdAt).toLocaleDateString()}
                   </span>
                 </div>
 
-                {c.notes && <p className="text-sm font-medium">{c.notes}</p>}
+                {c.notes && <p className="name">{c.notes}</p>}
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">AI value</p>
-                    <pre className="overflow-x-auto rounded-xl bg-[var(--surface)] p-2.5 text-[11px] leading-relaxed">
+                <div className="two">
+                  <div className="pair">
+                    <p className="cap">AI value</p>
+                    <pre>
                       {summarizeJson(aiVal)}
                     </pre>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Correction / Gold label</p>
-                    <pre className="overflow-x-auto rounded-xl bg-[var(--surface)] p-2.5 text-[11px] leading-relaxed">
+                  <div className="pair">
+                    <p className="cap">Correction / Gold label</p>
+                    <pre>
                       {summarizeJson(c.goldLabel)}
                     </pre>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="acts">
                   <button
                     type="button"
                     className="ui-button"

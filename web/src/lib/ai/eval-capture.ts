@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 // and so does a try-on redo with no note and no tag.
 //
 // This file is pure (no db), so the mapping is tested once and shared by the live capture in
-// telemetry.ts, the try-on worker, the outfits route and the harvest / backfill job.
+// telemetry.ts, the try-on worker and the outfits route.
 
 import { buildSliceTags } from './slices.ts';
 
@@ -43,21 +43,6 @@ export interface CapturedCase {
   goldLabel: Record<string, unknown>;
   notes: string;
 }
-
-/** Kinds that the live capture makes; the harvest and backfill only fill gaps in these. */
-export const CAPTURE_KINDS = [
-  'tryon_fix_fail',
-  'tryon_wear_pick',
-  'tryon_kept',
-  'intake_correction',
-  'look_rejected',
-  'look_edited',
-  'look_kept',
-  'discover_pick_hidden',
-  'discover_dead',
-  'discover_price_mismatch',
-  'discover_wrong_product',
-] as const;
 
 /** Feedback events the capture reads. */
 export const CAPTURE_EVENTS = ['edited', 'rejected', 'passed', 'saved', 'link_checked', 'fix_requested'] as const;

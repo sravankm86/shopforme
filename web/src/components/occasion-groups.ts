@@ -1,4 +1,4 @@
-/** Jan 1 (audit step 3): one row per occasion in the database (schema/migrations/one_row_per_occasion.sql merged the old
+/** Jan 1 (audit step 3): one row per occasion in the database (the Jan 1 one_row_per_occasion migration merged the old
  *  weather rows). These helpers keep their shape for the screens, with one variant per occasion. */
 export type OccasionVariant = { id:string; name:string; weatherBand:'Hot'|'Cold'|'Both'; isActive:boolean; kind?:string; userId?:string|null; brief?:string; sortOrder?:number };
 export type OccasionGroup<T extends OccasionVariant=OccasionVariant> = { id:string; label:string; variants:T[] };
