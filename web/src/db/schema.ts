@@ -127,6 +127,10 @@ export const items = pgTable('items', {
   reason: text('reason').default('').notNull(),
   decidedOn: date('decided_on'),
   lastCheckedOn: date('last_checked_on'),
+  // Jan 1 (audit step 3): one state per item, kept in step with the older fields by a database trigger
+  // (schema/migrations/item_outfit_state.sql) until those are dropped. Read it with itemState().
+  state: text('state').$type<'new' | 'kept' | 'owned' | 'found' | 'removed'>().default('owned').notNull(),
+  stateReason: text('state_reason').default('').notNull(),
   isRejected: boolean('is_rejected').default(false).notNull(),
   rejectReason: text('reject_reason').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
@@ -163,6 +167,9 @@ export const outfits = pgTable('outfits', {
   notes: text('notes').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
   isRetired: boolean('is_retired').default(false).notNull(),
+  // Jan 1 (audit step 3): one state per outfit (and who hid it), kept in step by a database trigger. Read it with outfitState().
+  state: text('state').$type<'new' | 'kept' | 'hidden'>().default('new').notNull(),
+  hiddenBy: text('hidden_by').$type<'you' | 'app'>(),
   tryonSignature: text('tryon_signature'),
   tryonGeneratedBy: text('tryon_generated_by'),
   lastUpdatedBy: text('last_updated_by').default('').notNull(),

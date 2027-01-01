@@ -119,6 +119,9 @@ export interface ItemRecord {
   userId: string | null;
   stage: ItemStage;
   status: PieceStatus;
+  /** Jan 1 (audit step 3): the stored state and why it was removed; read it with itemState(). */
+  state?: 'new' | 'kept' | 'owned' | 'found' | 'removed';
+  stateReason?: string;
   brandName: string;
   name: string;
   shortName: string;
@@ -166,6 +169,9 @@ export interface OutfitRecord {
   rejectReason: string;
   rejectionReasons: RejectionReason[];
   isRetired: boolean;
+  /** Jan 1 (audit step 3): the stored state; read it with outfitState(). */
+  state?: 'new' | 'kept' | 'hidden';
+  hiddenBy?: 'you' | 'app' | null;
   isTentative: boolean;
   isBroken: boolean;
   isLive: boolean;
