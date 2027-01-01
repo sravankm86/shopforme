@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generationPlan,tryonSlots,combinedRun} from './generation-plan.ts';
 import type {ScenarioRecord,ItemRecord,OutfitRecord,ActivityRecord} from './types.ts';
-const scenario=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,kind:'Standing',userId:'u'} as ScenarioRecord);
+const scenario=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,userId:'u'} as ScenarioRecord);
 // Jan 1: one row per occasion; weather comes from the Generate, not the occasion.
 const rows=[scenario('o','Outings','Both'),scenario('e','Events','Both')];
 test('two outfits total cover distinct occasions and weather where possible',()=>{

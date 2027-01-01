@@ -31,7 +31,7 @@ outfits): the assistant does that work itself.
 ## Operating the app
 
 1. Call `list_app_actions` for the actions and their fields.
-2. Call `use_app` with `method`, `path` and `body`, for example `PATCH /api/outfits/<id>` with `{"isLocked": true}` to keep an outfit, or `{"isRejected": true}` to hide it.
+2. Call `use_app` with `method`, `path` and `body`, for example `PATCH /api/outfits/<id>` with `{"state": "kept"}` to keep an outfit, or `{"state": "hidden"}` to hide it.
 3. Ask the person before you hide or change something they didn't ask about.
 
 ## Adding an item well

@@ -8,15 +8,13 @@ import { hiddenBy, itemState, outfitState, REMOVED_STATUSES } from './item-state
 const here = dirname(fileURLToPath(import.meta.url));
 const sql = (f: string) => readFileSync(join(here, '..', '..', '..', 'schema', 'migrations', f), 'utf8');
 
-test('Jan 1: the stored state is read when a record has no older fields; older fields win when present', () => {
+test('Jan 1: the stored state is the only state', () => {
   assert.equal(itemState({ state: 'kept' }), 'kept');
   assert.equal(itemState({ state: 'bogus' }), 'owned');
-  assert.equal(itemState({ state: 'owned', stage: 'watchlist', status: 'Kept', decision: 'Passed', isRejected: true }), 'removed');
   assert.equal(outfitState({ state: 'hidden' }), 'hidden');
-  assert.equal(outfitState({ state: 'kept', isLocked: false, isRejected: true, isRetired: false }), 'hidden');
-  assert.equal(hiddenBy({ hiddenBy: 'app' }), 'app');
-  assert.equal(hiddenBy({ isRejected: false, isRetired: true }), 'app');
-  assert.equal(hiddenBy({ isRejected: true, isRetired: true }), 'you');
+  assert.equal(hiddenBy({ state: 'hidden', hiddenBy: 'app' }), 'app');
+  assert.equal(hiddenBy({ state: 'hidden', hiddenBy: 'you' }), 'you');
+  assert.equal(hiddenBy({ state: 'kept', hiddenBy: null }), null);
 });
 
 test('Jan 1: the database trigger uses the same rule as itemState and outfitState', () => {

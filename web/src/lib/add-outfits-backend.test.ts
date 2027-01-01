@@ -12,10 +12,10 @@ const PANTS = '00000000-0000-4000-8000-000000000102';
 const SHOES = '00000000-0000-4000-8000-000000000103';
 const CARDI = '00000000-0000-4000-8000-000000000104';
 const items: GuardItem[] = [
-  { id: TEE, stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SC], name: 'Navy Tee', color: 'Navy' },
-  { id: PANTS, stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SC], name: 'Khaki Chinos', color: 'Khaki' },
-  { id: SHOES, stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [SC], name: 'White Sneakers', color: 'White' },
-  { id: CARDI, stage: 'owned', status: 'Kept', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', isRejected: false, scenarioIds: [SC], name: 'Grey Cardigan', color: 'Grey' },
+  { id: TEE, state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [SC], name: 'Navy Tee', color: 'Navy' },
+  { id: PANTS, state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: [SC], name: 'Khaki Chinos', color: 'Khaki' },
+  { id: SHOES, state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [SC], name: 'White Sneakers', color: 'White' },
+  { id: CARDI, state: 'owned', category: 'Sweaters', layer: 'Warm', weatherMode: 'Cold', scenarioIds: [SC], name: 'Grey Cardigan', color: 'Grey' },
 ];
 const scenarios = [{ id: SC, name: 'Play', slug: 'play', weatherBand: 'Both', brief: '', targetOutfits: 10, repeatCap: 3, isActive: true }];
 const ctx = () => ({ guardItems: items, shortNameById: new Map(items.map((i) => [i.id, i.name ?? ''])), guardOutfits: [] as GuardOutfit[], scenarios, targetScenarioId: SC, repeatCapOverall: 5, repeatExemptCats: ['Shoes'], policies: [] });
@@ -80,7 +80,7 @@ test('worn words apply to every item of that kind in the outfit', () => {
 
 test('a to-buy item joins the stylist list only when it is kept', () => {
   const BUY = '00000000-0000-4000-8000-000000000105';
-  const withBuy = () => ({ ...ctx(), guardItems: [...items, { id: BUY, stage: 'watchlist', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [SC], name: 'Sage Linen Shirt', color: 'Sage' } as GuardItem] });
+  const withBuy = () => ({ ...ctx(), guardItems: [...items, { id: BUY, state: 'new', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [SC], name: 'Sage Linen Shirt', color: 'Sage' } as GuardItem] });
   const c = withBuy();
   assert.doesNotMatch(outfitPromptV2({ ...c, shortNameById: new Map(c.guardItems.map((i) => [i.id, i.name ?? ''])) }, { count: 1, weather: 'Hot' }).prompt, /Sage Linen Shirt/);
   const kept = outfitPromptV2({ ...c, shortNameById: new Map(c.guardItems.map((i) => [i.id, i.name ?? ''])) }, { count: 1, weather: 'Hot', anchorItemId: BUY });

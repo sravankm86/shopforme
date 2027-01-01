@@ -6,14 +6,12 @@
  *   - Weather mismatch when outfit weather is Hot/Cold and piece weatherMode does not include it (All fits Hot and Cold).
  */
 export interface ManualPiece {
-  stage: string;
-  status: string;
-  isRejected: boolean;
+  /** The one item state (lib/item-state.ts). */
+  state: string;
+  stateReason?: string;
   layer: string;
   weatherMode: string;
   scenarioIds: string[];
-  /** Shop decision on a to-buy item: Passed means hidden. */
-  decision?: string | null;
 }
 
 export interface ManualOccasion {
@@ -29,11 +27,8 @@ export function manualOutfitPieceIssue(
   role: 'base' | 'warm',
 ): string | null {
   if (!piece) return 'Piece is unavailable in this profile.';
-  if (piece.isRejected) return 'Piece is rejected or out of style.';
   // Dec 24 (his words): "An outfit can contain to buy items or owned items." A to-buy item counts unless it was hidden.
-  if (piece.stage === 'watchlist') {
-    if (piece.decision === 'Passed') return 'This to-buy item is hidden.';
-  } else if (piece.stage !== 'owned' || piece.status !== 'Kept') return 'Piece is not confirmed as owned.';
+  if (piece.state === 'removed') return piece.stateReason === 'Hidden' ? 'This to-buy item is hidden.' : 'Piece is no longer in the wardrobe.';
   if (!occasion?.isActive) return 'Choose an active occasion.';
   if ((piece.layer === 'Warm') !== (role === 'warm')) {
     return role === 'warm' ? 'Choose a warm-layer piece.' : 'Move this warm-layer piece to Warm.';

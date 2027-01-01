@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, eq, gte, inArray } from 'drizzle-orm';
+import { and, eq, gte, inArray, ne, or } from 'drizzle-orm';
 import { getDb } from '../src/db';
 import { aiOutputs, feedbackEvents, items, outfitItems, outfits, scenarios } from '../src/db/schema';
 import {
@@ -36,7 +36,7 @@ async function main() {
   const [itemRows, scRows, outfitRows, edgeRows, outputRows, fbRows] = await Promise.all([
     db.select().from(items),
     db.select().from(scenarios),
-    db.select().from(outfits).where(eq(outfits.isRetired, false)),
+    db.select().from(outfits).where(or(ne(outfits.state, 'hidden'), eq(outfits.hiddenBy, 'you'))),
     db.select().from(outfitItems),
     db.select().from(aiOutputs).where(and(eq(aiOutputs.kind, 'look'), gte(aiOutputs.createdAt, since))),
     db.select().from(feedbackEvents).where(and(gte(feedbackEvents.createdAt, since), inArray(feedbackEvents.event, ['saved', 'liked', 'rejected', 'cleared', 'edited']))),
@@ -103,7 +103,7 @@ async function main() {
   }
 
   for (const o of outfitRows) {
-    if (seenOutfitIds.has(o.id) || (!o.isLocked && !o.isRejected)) continue;
+    if (seenOutfitIds.has(o.id) || o.state === 'new') continue;
     const lookItems = edgesByOutfit.get(o.id) ?? [];
     if (!lookItems.length) continue;
     const sc = scById.get(o.scenarioId);
@@ -111,18 +111,18 @@ async function main() {
     const ev: TasteGradeEvent = {
       outputId: `manual:${o.id}`,
       outfitId: o.id,
-      event: o.isRejected ? 'rejected' : 'saved',
+      event: o.state === 'hidden' ? 'rejected' : 'saved',
       createdAt: t,
       scenarioSlug: sc?.slug ?? null,
       reasons: o.rejectionReasons ?? [],
       rejectReason: o.rejectReason,
       note: o.notes,
-      learnable: o.isRejected
+      learnable: o.state === 'hidden'
         ? classifyHideLearnable({ reasons: o.rejectionReasons, rejectReason: o.rejectReason, note: o.notes })
         : 'full',
       items: lookItems,
     };
-    push(o.userId, ev, o.isRejected ? 0 : 1, t.getTime());
+    push(o.userId, ev, o.state === 'hidden' ? 0 : 1, t.getTime());
   }
 
   const allScores: number[] = [];

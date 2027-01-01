@@ -1,14 +1,13 @@
 /**
  * Filters /api/wardrobe data when `?ui=2` is requested:
- * - excludes Passed items (`decision === 'Passed'`)
- * - excludes rejected or retired outfits (`isRejected === true || isRetired === true`)
- * - excludes any outfit referencing a hidden/Passed item
+ * - excludes Shop items that were hidden (state removed, reason Hidden)
+ * - excludes hidden outfits, and any outfit holding a hidden Shop item
  * - drops insights (`[]`)
- * Without `?ui=2`, returns the payload unchanged for the legacy UI.
+ * Without `?ui=2`, returns the payload unchanged.
  */
 export function filterWardrobeForUi<
-  TItem extends { id?: string; decision?: string | null; isRejected?: boolean },
-  TOutfit extends { isRejected: boolean; isRetired?: boolean; items?: { itemId: string }[] },
+  TItem extends { id?: string; state: string; stateReason?: string | null },
+  TOutfit extends { state: string; items?: { itemId: string }[] },
   TInsight,
 >(
   data: { items: TItem[]; outfits: TOutfit[]; insights: TInsight[] },
@@ -17,17 +16,14 @@ export function filterWardrobeForUi<
   if (uiVersion !== '2') return data;
   const hiddenItemIds = new Set<string>();
   const visibleItems = data.items.filter((it) => {
-    const hidden = it.decision === 'Passed';
+    const hidden = it.state === 'removed' && it.stateReason === 'Hidden';
     if (hidden && it.id) hiddenItemIds.add(it.id);
     return !hidden;
   });
   return {
     items: visibleItems,
     outfits: data.outfits.filter(
-      (o) =>
-        !o.isRejected &&
-        !o.isRetired &&
-        !(o.items && o.items.some((e) => hiddenItemIds.has(e.itemId))),
+      (o) => o.state !== 'hidden' && !(o.items && o.items.some((e) => hiddenItemIds.has(e.itemId))),
     ),
     insights: [],
   };

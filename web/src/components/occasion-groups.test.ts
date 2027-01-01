@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groupOccasions,occasionGroupId,resolveOccasion,groupedWeather,occasionMatchesWeather,occasionLabel} from './occasion-groups.ts';
-const out={id:'s1',name:'Outings',weatherBand:'Both' as const,isActive:true,kind:'Standing',userId:'test'};
+const out={id:'s1',name:'Outings',weatherBand:'Both' as const,isActive:true,userId:'test'};
 const home={...out,id:'s3',name:'Home'};
 const old={...out,id:'s2',name:'Hot, outing',weatherBand:'Hot' as const,isActive:false};
 

@@ -47,14 +47,14 @@ test('Jan 1: hide-note rules read by their title; Generate and Find read only th
 
 const S = '00000000-0000-4000-8000-0000000000b1';
 const items: GuardItem[] = [
-  { id: 'i1', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Blue Tee', color: 'Blue' },
-  { id: 'i2', stage: 'owned', status: 'Kept', category: 'Shorts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Cotton Shorts', color: 'Navy' },
-  { id: 'i3', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Sneakers', color: 'White' },
+  { id: 'i1', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Blue Tee', color: 'Blue' },
+  { id: 'i2', state: 'owned', category: 'Shorts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Cotton Shorts', color: 'Navy' },
+  { id: 'i3', state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [], name: 'Sneakers', color: 'White' },
 ];
 
 test('Jan 1: Generate lists kept outfits and only the 20 newest hidden ones; no kept/hid-lately lists; app rules stay out', () => {
-  const hidden: GuardOutfit[] = Array.from({ length: 25 }, (_, n) => ({ id: 'h' + n, scenarioId: S, isRejected: true, updatedAt: new Date(Date.UTC(2026, 11, 1 + n)).toISOString(), items: [{ itemId: 'i1', role: 'base' }, { itemId: 'i2', role: 'base' }, { itemId: 'i3', role: 'base' }] }));
-  const kept: GuardOutfit = { id: 'k1', scenarioId: S, isLocked: true, items: [{ itemId: 'i1', role: 'base' }, { itemId: 'i3', role: 'base' }] };
+  const hidden: GuardOutfit[] = Array.from({ length: 25 }, (_, n) => ({ id: 'h' + n, scenarioId: S, state: 'hidden', hiddenBy: 'you', updatedAt: new Date(Date.UTC(2026, 11, 1 + n)).toISOString(), items: [{ itemId: 'i1', role: 'base' }, { itemId: 'i2', role: 'base' }, { itemId: 'i3', role: 'base' }] }));
+  const kept: GuardOutfit = { id: 'k1', scenarioId: S, state: 'kept', items: [{ itemId: 'i1', role: 'base' }, { itemId: 'i3', role: 'base' }] };
   const p = outfitPromptV2({
     guardItems: items, shortNameById: new Map(items.map((i) => [i.id, i.name ?? ''])), guardOutfits: [...hidden, kept],
     scenarios: [{ id: S, name: 'Outing', slug: 'outing', weatherBand: 'Both', brief: '', targetOutfits: 2, repeatCap: 50, isActive: true }],

@@ -35,7 +35,7 @@ test('the MCP server lists read-only tools and answers calls from the profile da
   await handleRpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_outfits', arguments: { occasion: 'Casual', weather: 'Cold', kept_only: true } } }, data);
   assert.deepEqual(calls[0], { occasion: 'Casual', weather: 'Cold', keptOnly: true, includeToBuy: false });
   await handleRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'list_shop', arguments: {} } }, data);
-  assert.deepEqual(calls[1], { query: undefined, stage: 'watchlist' });
+  assert.deepEqual(calls[1], { query: undefined, where: 'shop' });
   const bad = await handleRpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'delete_everything' } }, data) as { error: { code: number } };
   assert.equal(bad.error.code, -32602);
 });

@@ -242,7 +242,7 @@ export async function backfillEvalCases(
     const kept = await tx
       .select({ id: aiOutputs.id, outfitId: aiOutputs.outfitId, layer: aiOutputs.layer, aiValue: aiOutputs.aiValue, snap: aiRuns.inputSnapshot, occasion: aiOutputs.occasion, weather: aiOutputs.weather, category: aiOutputs.category })
       .from(aiOutputs)
-      .innerJoin(outfits, and(eq(outfits.id, aiOutputs.outfitId), eq(outfits.isLocked, true)))
+      .innerJoin(outfits, and(eq(outfits.id, aiOutputs.outfitId), eq(outfits.state, 'kept')))
       .leftJoin(aiRuns, eq(aiRuns.id, aiOutputs.runId))
       .where(and(eq(aiOutputs.householdId, householdId), eq(aiOutputs.userId, userId), eq(aiOutputs.kind, 'tryon_image')))
       .orderBy(desc(aiOutputs.createdAt));

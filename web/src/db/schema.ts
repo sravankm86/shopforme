@@ -25,13 +25,6 @@ export const garmentLayerEnum = pgEnum('garment_layer', [
 ]);
 export const weatherModeEnum = pgEnum('weather_mode', ['Hot', 'Cold', 'All']);
 export const scenarioWeatherBandEnum = pgEnum('scenario_weather_band', ['Hot', 'Cold', 'Both']);
-export const scenarioKindEnum = pgEnum('scenario_kind', ['Standing', 'Trip', 'One-off']);
-export const itemStageEnum = pgEnum('item_stage', ['watchlist', 'ordered', 'owned', 'archived']);
-export const pieceStatusEnum = pgEnum('piece_status', [
-  'Unconfirmed', 'Kept', 'Return started', 'Returned',
-  'Worn out', 'Outgrown', 'Passed on', 'Out of style',
-]);
-export const watchlistDecisionEnum = pgEnum('watchlist_decision', ['Liked', 'Passed']);
 export const outfitRoleEnum = pgEnum('outfit_role', ['base', 'warm', 'insulation']);
 export const rejectionReasonEnum = pgEnum('rejection_reason', [
   'Fit', 'Fabric', 'Color', 'Style', 'Matching', 'Other',
@@ -47,7 +40,6 @@ export const mediaEntityTypeEnum = pgEnum('media_entity_type', ['user_reference'
 export const households = pgTable('households', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
-  airtableBaseId: text('airtable_base_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -63,14 +55,11 @@ export const users = pgTable('users', {
   repeatCapOverall: integer('repeat_cap_overall').default(5).notNull(),
   repeatExemptCats: garmentCategoryEnum('repeat_exempt_cats').array().default(['Shoes']).notNull(),
   tryonMode: text('tryon_mode').default('off').notNull(),
-  // Dec 30: Compare models and blind grading are removed; this column and tryon_grading_sets stay until he OKs dropping them.
-  aiCompareEnabled: boolean('ai_compare_enabled').default(false).notNull(),
   homeLocation: text('home_location').default('').notNull(),
   sizes: jsonb('sizes').default([]).notNull(),
   brands: jsonb('brands').default([]).notNull(),
   budgetRules: jsonb('budget_rules').default([]).notNull(),
   profile: jsonb('profile').default({}).notNull(),
-  airtableId: text('airtable_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex('uq_users_household_key').on(t.householdId, t.userKey)]);
@@ -83,18 +72,12 @@ export const scenarios = pgTable('scenarios', {
   slug: text('slug').notNull(),
   icon: text('icon').default('').notNull(),
   brief: text('brief').default('').notNull(),
-  kind: scenarioKindEnum('kind').default('Standing').notNull(),
   weatherBand: scenarioWeatherBandEnum('weather_band').default('Both').notNull(),
   targetOutfits: integer('target_outfits').default(15).notNull(),
   repeatCap: integer('repeat_cap').default(3).notNull(),
   sortOrder: integer('sort_order').default(100).notNull(),
-  startDate: date('start_date'),
-  endDate: date('end_date'),
-  location: text('location'),
   isActive: boolean('is_active').default(true).notNull(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
-  mapsToId: uuid('maps_to_id'),
-  airtableId: text('airtable_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -103,9 +86,6 @@ export const items = pgTable('items', {
   id: uuid('id').defaultRandom().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
-  stage: itemStageEnum('stage').default('owned').notNull(),
-  status: pieceStatusEnum('status').default('Kept').notNull(),
-  wasWatchlisted: boolean('was_watchlisted').default(false).notNull(),
   brandName: text('brand_name').default('').notNull(),
   name: text('name').notNull(),
   shortName: text('short_name').default('').notNull(),
@@ -123,23 +103,18 @@ export const items = pgTable('items', {
   productUrl: text('product_url'),
   orderRef: text('order_ref'),
   sku: text('sku'),
-  decision: watchlistDecisionEnum('decision'),
   reason: text('reason').default('').notNull(),
-  decidedOn: date('decided_on'),
   lastCheckedOn: date('last_checked_on'),
-  // Jan 1 (audit step 3): one state per item, kept in step with the older fields by a database trigger
-  // (schema/migrations/item_outfit_state.sql) until those are dropped. Read it with itemState().
+  // Jan 1 (audit step 3): one state per item (lib/item-state.ts). state_reason says why it was removed: a wardrobe
+  // reason (Returned, Worn out, Outgrown, Passed on, Out of style) or Hidden for a Shop item. Hide notes and chips
+  // stay in reject_reason and rejection_reasons.
   state: text('state').$type<'new' | 'kept' | 'owned' | 'found' | 'removed'>().default('owned').notNull(),
   stateReason: text('state_reason').default('').notNull(),
-  isRejected: boolean('is_rejected').default(false).notNull(),
   rejectReason: text('reject_reason').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
   notes: text('notes').default('').notNull(),
   styleTags: jsonb('style_tags'),
-  collageCrop: text('collage_crop'),
   collageCutoutUrl: text('collage_cutout_url'),
-  airtableWardrobeId: text('airtable_wardrobe_id').unique(),
-  airtableWatchlistId: text('airtable_watchlist_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -161,19 +136,15 @@ export const outfits = pgTable('outfits', {
   scenarioId: uuid('scenario_id').notNull().references(() => scenarios.id, { onDelete: 'restrict' }),
   outfitNumber: integer('outfit_number').notNull(),
   name: text('name').default('').notNull(),
-  isLocked: boolean('is_locked').default(false).notNull(),
-  isRejected: boolean('is_rejected').default(false).notNull(),
   rejectReason: text('reject_reason').default('').notNull(),
   notes: text('notes').default('').notNull(),
   rejectionReasons: rejectionReasonEnum('rejection_reasons').array().default([]).notNull(),
-  isRetired: boolean('is_retired').default(false).notNull(),
-  // Jan 1 (audit step 3): one state per outfit (and who hid it), kept in step by a database trigger. Read it with outfitState().
+  // Jan 1 (audit step 3): one state per outfit, and who hid it: you (Hide) or the app (an item left, or below the bar).
   state: text('state').$type<'new' | 'kept' | 'hidden'>().default('new').notNull(),
   hiddenBy: text('hidden_by').$type<'you' | 'app'>(),
   tryonSignature: text('tryon_signature'),
   tryonGeneratedBy: text('tryon_generated_by'),
   lastUpdatedBy: text('last_updated_by').default('').notNull(),
-  airtableId: text('airtable_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex('uq_outfits_user_number').on(t.userId, t.outfitNumber)]);
@@ -199,8 +170,6 @@ export const policies = pgTable('policies', {
   params: jsonb('params').default({}).notNull(),
   sourceQuote: text('source_quote').default('').notNull(),
   sourceKey: text('source_key').default('').notNull(),
-  supersedesPolicyId: uuid('supersedes_policy_id'),
-  airtableId: text('airtable_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -216,14 +185,10 @@ export const activityLog = pgTable('activity_log', {
   answerText: text('answer_text'),
   jobName: text('job_name'),
   triggerSource: text('trigger_source'),
-  modelName: text('model_name'),
   itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }),
   outfitId: uuid('outfit_id').references(() => outfits.id, { onDelete: 'set null' }),
   policyId: uuid('policy_id').references(() => policies.id, { onDelete: 'set null' }),
   payload: jsonb('payload').default({}).notNull(),
-  inputTokens: integer('input_tokens').default(0).notNull(),
-  outputTokens: integer('output_tokens').default(0).notNull(),
-  airtableId: text('airtable_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
 });
@@ -235,14 +200,12 @@ export const mediaAssets = pgTable('media_assets', {
   entityType: mediaEntityTypeEnum('entity_type').notNull(),
   entityId: uuid('entity_id').notNull(),
   storageUrl: text('storage_url').notNull(),
-  thumbnailUrl: text('thumbnail_url'),
   mimeType: text('mime_type').default('image/jpeg').notNull(),
   width: integer('width'),
   height: integer('height'),
   sortOrder: integer('sort_order').default(0).notNull(),
   isPrimary: boolean('is_primary').default(false).notNull(),
   isGenerated: boolean('is_generated').default(false).notNull(),
-  airtableAttachmentId: text('airtable_attachment_id').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -320,16 +283,6 @@ export const feedbackEvents = pgTable('feedback_events', {
 // Closed Eval-Production Loop (private, household-scoped, RLS-enabled)
 // =============================================================================
 
-export const evalSyncReports = pgTable('eval_sync_reports', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
-  reportType: text('report_type').notNull(), // 'distribution' | 'correlation' | 'scorecard'
-  periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
-  periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
-  payload: jsonb('payload').default({}).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
 export const evalCases = pgTable('eval_cases', {
   id: uuid('id').defaultRandom().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
@@ -348,60 +301,6 @@ export const evalCases = pgTable('eval_cases', {
   approvedAt: timestamp('approved_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
-export const evalResults = pgTable('eval_results', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  caseId: uuid('case_id').notNull().references(() => evalCases.id, { onDelete: 'cascade' }),
-  runGroupId: uuid('run_group_id').notNull(),
-  job: text('job').notNull(),
-  promptVersion: text('prompt_version').notNull(),
-  model: text('model').notNull(),
-  passed: boolean('passed').default(false).notNull(),
-  score: text('score'), // mapped to numeric(6,4)
-  dimensionScores: jsonb('dimension_scores').default({}).notNull(),
-  outputSnapshot: jsonb('output_snapshot').default({}).notNull(),
-  inputTokens: integer('input_tokens').default(0).notNull(),
-  outputTokens: integer('output_tokens').default(0).notNull(),
-  thinkingTokens: integer('thinking_tokens').default(0).notNull(),
-  costUsd: text('cost_usd').default('0').notNull(), // mapped to numeric(12,6)
-  latencyMs: integer('latency_ms').default(0).notNull(),
-  error: text('error'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
-export const jobRolloutConfigs = pgTable('job_rollout_configs', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
-  job: text('job').notNull(),
-  activePromptVersion: text('active_prompt_version').notNull(),
-  activeModel: text('active_model').notNull(),
-  candidatePromptVersion: text('candidate_prompt_version'),
-  candidateModel: text('candidate_model'),
-  candidateSharePct: integer('candidate_share_pct').default(0).notNull(),
-  maxCostUsdPerRun: text('max_cost_usd_per_run'), // mapped to numeric(12,6)
-  status: text('status').default('stable').notNull(), // 'stable' | 'canary' | 'rolled_back'
-  gateStatus: jsonb('gate_status').default({}).notNull(),
-  canaryStartedAt: timestamp('canary_started_at', { withTimezone: true }),
-  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [uniqueIndex('uq_job_rollout_configs_household_job').on(t.householdId, t.job)]);
-
-// Dec 30: blind grading is removed; past grades stay in this table.
-export const tryonGradingSets = pgTable('tryon_grading_sets', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  outfitId: uuid('outfit_id').notNull().references(() => outfits.id, { onDelete: 'cascade' }),
-  runId: uuid('run_id'),
-  candidates: jsonb('candidates').notNull(),
-  status: text('status').default('open').notNull(),
-  winnerMediaAssetId: uuid('winner_media_asset_id'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  gradedAt: timestamp('graded_at', { withTimezone: true }),
 });
 
 export const learnedTaste = pgTable('learned_taste', {

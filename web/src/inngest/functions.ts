@@ -236,7 +236,7 @@ async function scoreAgainstBar(o: {
     await recordAiRun({ job: 'bar_score', householdId: o.householdId, userId: o.userId, trigger: o.trigger, model, promptVersion: BAR_SCORE_VERSION, usage: res.usage, costUsd: res.costUsd, latencyMs: Date.now() - t0, status: 'ok' });
     const scores = toBarScores(res.object as z.infer<typeof BarScoreSchema>, outs.map((x) => x.id));
     const retired = weakOutfits(scores, outs.map((x) => x.id));
-    if (retired.length) await getDb().update(outfits).set({ isRetired: true, lastUpdatedBy: 'bar', updatedAt: new Date() }).where(and(eq(outfits.householdId, o.householdId), eq(outfits.userId, o.userId), inArray(outfits.id, retired)));
+    if (retired.length) await getDb().update(outfits).set({ state: 'hidden', hiddenBy: 'app', lastUpdatedBy: 'bar', updatedAt: new Date() }).where(and(eq(outfits.householdId, o.householdId), eq(outfits.userId, o.userId), inArray(outfits.id, retired)));
     return { scores, retired };
   } catch (err) {
     console.error('bar score failed', err);
@@ -344,12 +344,11 @@ async function loadWardrobeContext(householdId: string, userId: string) {
 
   const taggedItems: GuardItem[] = userItems.map((it) => ({
     id: it.id,
-    stage: it.stage,
-    status: it.status,
+    state: it.state,
+    stateReason: it.stateReason,
     category: it.category,
     layer: it.layer,
     weatherMode: it.weatherMode,
-    isRejected: it.isRejected,
     scenarioIds: scByItem.get(it.id) ?? [],
     brandName: it.brandName,
     name: it.name,
@@ -366,9 +365,8 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     scenarioId: o.scenarioId,
     scenarioSlug: scById.get(o.scenarioId)?.slug,
     items: edgesByOutfit.get(o.id) ?? [],
-    isLocked: o.isLocked,
-    isRejected: o.isRejected,
-    isRetired: o.isRetired,
+    state: o.state,
+    hiddenBy: o.hiddenBy,
     updatedAt: o.updatedAt,
   }));
   // Dec 27: items in a kept outfit also count for that outfit's occasion (his pick "Kept outfits widen tags").
@@ -762,8 +760,7 @@ export const easyIntakeJob = inngest.createFunction(
             .values({
               householdId,
               userId,
-              stage,
-              status: 'Kept',
+              state: stage === 'owned' ? 'owned' : 'new',
               brandName: obj.brandName.trim(),
               name: obj.name.trim(),
               shortName: obj.shortName.trim() || obj.name.trim().slice(0, 40),
@@ -832,7 +829,7 @@ export const easyIntakeJob = inngest.createFunction(
         }
         // Dec 27 (his ask): every added item gets one clean single-item photo for its collages, catalog first.
         await queueCleanPhoto(householdId, userId, created.id, pageHint.imageUrls ?? []);
-        if (created.stage === 'owned') await noteOwnedBrands(householdId, userId, [{ brand: created.brandName, category: created.category }]);
+        if (created.state === 'owned') await noteOwnedBrands(householdId, userId, [{ brand: created.brandName, category: created.category }]);
 
         // C/D.1: Log each AI-filled intake field as its own output for correction & invented-value rate
         const sourceText = `${rawInput}\n${pageHint.snippet}`.toLowerCase();
@@ -937,10 +934,10 @@ async function autoTryonEvents(parentRunId:string,householdId:string,userId:stri
   const [parent]=await db.select({payload:activityLog.payload,status:activityLog.status}).from(activityLog).where(and(eq(activityLog.id,parentRunId),eq(activityLog.householdId,householdId),eq(activityLog.userId,userId))).limit(1);
   const payload=parent?.payload as {autoTryon?:boolean;createdOutfitIds?:string[];wearKinds?:WearKinds}|undefined;
   if(!payload?.autoTryon||!['succeeded','partial'].includes(parent?.status??'')||!payload.createdOutfitIds?.length)return [];
-  const rows=await db.select({id:outfits.id,isLocked:outfits.isLocked,isRejected:outfits.isRejected,isRetired:outfits.isRetired}).from(outfits).where(and(eq(outfits.householdId,householdId),eq(outfits.userId,userId),inArray(outfits.id,payload.createdOutfitIds)));
+  const rows=await db.select({id:outfits.id,state:outfits.state}).from(outfits).where(and(eq(outfits.householdId,householdId),eq(outfits.userId,userId),inArray(outfits.id,payload.createdOutfitIds)));
   const events=[];
   for(const row of rows){
-    if(row.isLocked||row.isRejected||row.isRetired)continue;
+    if(row.state!=='new')continue;
     // Dec 25: styling words from Add outfits ("shirt untucked") become this outfit's wear choice.
     let wear:WearChoice|null=null;
     if(payload.wearKinds&&Object.keys(payload.wearKinds).length){
@@ -1029,7 +1026,7 @@ export const buildOutfitsJob = inngest.createFunction(
         }
 
         const ownedEligible = ctx.guardItems.filter(
-          (i) => i.stage === 'owned' && !i.isRejected && (i.status === '' || i.status === 'Kept'),
+          (i) => i.state === 'owned',
         );
         if (!ownedEligible.length) throw new Error('No confirmed wardrobe pieces are available. Add and confirm pieces before generating outfits.');
         const itemLookup = new Map(ctx.items.map((i) => [i.id, i]));
@@ -1127,8 +1124,8 @@ export const buildOutfitsJob = inngest.createFunction(
             note: note?.trim() || null,
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
             policies: generateRules.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
-            catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
-            guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
+            catalogCount: ctx.guardItems.filter((i) => i.state === 'owned').length,
+            guardItems: ctx.guardItems.filter((i) => i.state === 'owned').slice(0, 120),
           },
         });
         const rawCandidates = p.decode(gen.object as never);
@@ -1137,7 +1134,7 @@ export const buildOutfitsJob = inngest.createFunction(
 
         // Enforce checkable user note constraints (e.g. "Pair it with dark denim", "No sneakers", easy-off layers)
         const noteCatalog = ctx.items
-          .filter((it) => it.stage === 'owned' && !it.isRejected && it.status === 'Kept')
+          .filter((it) => it.state === 'owned')
           .map((it) => ({
             id: it.id,
             name: it.name,
@@ -1692,10 +1689,9 @@ export const discoverShoppingJob = inngest.createFunction(
             .values({
               householdId,
               userId,
-              stage: 'watchlist',
               // Dec 29 (his pick "Ask first"): a find started from Outfits (it carries a Generate's batch) waits out of
-              // Shop as Unconfirmed until he keeps an outfit with it; a find started in Shop lands in Shop as before.
-              status: batchId ? 'Unconfirmed' : 'Kept',
+              // Shop as found until he keeps an outfit with it; a find started in Shop lands in Shop as new.
+              state: batchId ? 'found' : 'new',
               brandName: pick.brandName.trim(),
               name: pick.name.trim(),
               shortName: pick.shortName.trim() || pick.name.trim().slice(0, 40),
@@ -1839,7 +1835,7 @@ export const generateTryonJob = inngest.createFunction(
           .from(outfits)
           .where(and(eq(outfits.id, outfitId), eq(outfits.householdId, householdId), eq(outfits.userId, userId)))
           .limit(1);
-        if (!outfit || outfit.isRetired || outfit.isRejected) throw new Error('Active outfit not found');
+        if (!outfit || outfit.state === 'hidden') throw new Error('Active outfit not found');
 
         const [refPhotos, edges] = await Promise.all([
           db
@@ -2325,7 +2321,7 @@ export const generateTryonJob = inngest.createFunction(
           if(task?.status!=='running')return false;
           const [latest]=await tx.select().from(outfits).where(and(eq(outfits.id,outfitId),eq(outfits.householdId,householdId),eq(outfits.userId,userId))).for('update');
           const latestEdges=await tx.select().from(outfitItems).where(eq(outfitItems.outfitId,outfitId));
-          if(!latest||latest.isRetired||latest.isRejected||compositionDigest(latestEdges,latest.notes)!==compositionDigest(edges,outfit.notes)||latest.tryonSignature!==outfit.tryonSignature){
+          if(!latest||latest.state==='hidden'||compositionDigest(latestEdges,latest.notes)!==compositionDigest(edges,outfit.notes)||latest.tryonSignature!==outfit.tryonSignature){
             await tx.update(activityLog).set({status:'succeeded',body:'Superseded by a newer outfit edit or try-on; previous images unchanged.',finishedAt:new Date()}).where(eq(activityLog.id,runId));
             return false;
           }

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { inspirations, itemOwners, items, mediaAssets, outfitItems, outfits, scenarios, users } from '@/db/schema';
 import { signReadUrl } from '@/lib/r2';
@@ -35,19 +35,19 @@ export async function profileOf(scope: McpScope) {
 
 async function itemRows(scope: McpScope) {
   const db = getDb();
-  return db.select().from(items).where(and(eq(items.householdId, scope.householdId), eq(items.isRejected, false),
+  return db.select().from(items).where(and(eq(items.householdId, scope.householdId), ne(items.state, 'removed'),
     or(eq(items.userId, scope.userId), inArray(items.id, db.select({ id: itemOwners.itemId }).from(itemOwners).where(eq(itemOwners.userId, scope.userId))))));
 }
 
 const itemView = (i: typeof items.$inferSelect, photo?: string) => ({
   id: i.id, name: i.shortName || i.name, category: i.category, color: i.color, brand: i.brandName, size: i.sizeLabel, weather: i.weatherMode,
-  ...(i.stage === 'watchlist' ? { price: i.priceCents == null ? null : `${(i.priceCents / 100).toFixed(2)} ${i.currency}`, link: i.productUrl || null } : {}),
+  ...(i.state !== 'owned' ? { price: i.priceCents == null ? null : `${(i.priceCents / 100).toFixed(2)} ${i.currency}`, link: i.productUrl || null } : {}),
   photo: photo ?? null,
 });
 
-export async function wardrobe(scope: McpScope, o: { category?: string; query?: string; stage: 'owned' | 'watchlist' }) {
+export async function wardrobe(scope: McpScope, o: { category?: string; query?: string; where: 'wardrobe' | 'shop' }) {
   const q = (o.query ?? '').trim().toLowerCase();
-  const rows = (await itemRows(scope)).filter((i) => i.stage === o.stage && (!o.category || i.category.toLowerCase() === o.category.toLowerCase()) && (!q || `${i.name} ${i.shortName} ${i.color} ${i.brandName}`.toLowerCase().includes(q))).slice(0, 80);
+  const rows = (await itemRows(scope)).filter((i) => (o.where === 'wardrobe' ? i.state === 'owned' : i.state === 'new' || i.state === 'kept') && (!o.category || i.category.toLowerCase() === o.category.toLowerCase()) && (!q || `${i.name} ${i.shortName} ${i.color} ${i.brandName}`.toLowerCase().includes(q))).slice(0, 80);
   const ph = await photos(scope, 'item', rows.map((r) => r.id));
   return rows.map((r) => itemView(r, ph.get(r.id)));
 }
@@ -56,24 +56,24 @@ export async function outfitList(scope: McpScope, o: { occasion?: string; weathe
   const db = getDb();
   const occ = await db.select({ id: scenarios.id, name: scenarios.name }).from(scenarios).where(and(eq(scenarios.householdId, scope.householdId), eq(scenarios.userId, scope.userId)));
   const occName = new Map(occ.map((s) => [s.id, s.name]));
-  let rows = await db.select().from(outfits).where(and(eq(outfits.householdId, scope.householdId), eq(outfits.userId, scope.userId), eq(outfits.isRejected, false), eq(outfits.isRetired, false))).orderBy(desc(outfits.isLocked), desc(outfits.outfitNumber)).limit(400);
+  let rows = await db.select().from(outfits).where(and(eq(outfits.householdId, scope.householdId), eq(outfits.userId, scope.userId), ne(outfits.state, 'hidden'))).orderBy(desc(eq(outfits.state, 'kept')), desc(outfits.outfitNumber)).limit(400);
   if (o.id) rows = rows.filter((r) => r.id === o.id);
-  if (o.keptOnly) rows = rows.filter((r) => r.isLocked);
+  if (o.keptOnly) rows = rows.filter((r) => r.state === 'kept');
   if (o.occasion) { const want = o.occasion.trim().toLowerCase(); rows = rows.filter((r) => (occName.get(r.scenarioId) ?? '').toLowerCase().startsWith(want)); }
   if (!rows.length) return [];
   const edges = await db.select().from(outfitItems).where(inArray(outfitItems.outfitId, rows.map((r) => r.id)));
   const its = new Map((await itemRows(scope)).map((i) => [i.id, i]));
   const views = rows.map((r) => {
     const parts = edges.filter((e) => e.outfitId === r.id).map((e) => its.get(e.itemId)).filter((i): i is NonNullable<typeof i> => !!i);
-    const missing = edges.some((e) => e.outfitId === r.id && !its.has(e.itemId)) || !parts.length || parts.some((i) => i.stage !== 'owned' && i.stage !== 'watchlist');
-    const toBuy = parts.filter((i) => i.stage === 'watchlist').length;
+    const missing = edges.some((e) => e.outfitId === r.id && !its.has(e.itemId)) || !parts.length;
+    const toBuy = parts.filter((i) => i.state !== 'owned').length;
     const cold = parts.some((i) => i.weatherMode === 'Cold'), hot = parts.some((i) => i.weatherMode === 'Hot');
     return { r, parts, missing, toBuy, cold, hot };
   }).filter((v) => !v.missing && (o.includeToBuy || o.id || v.toBuy === 0) && (!o.weather || (o.weather === 'Cold' ? !v.hot : !v.cold))).slice(0, o.id ? 1 : 40);
   const covers = await photos(scope, 'outfit_tryon', views.map((v) => v.r.id));
   const itemPh = o.id ? await photos(scope, 'item', views.flatMap((v) => v.parts.map((i) => i.id))) : new Map<string, string>();
   return views.map((v) => ({
-    id: v.r.id, name: v.r.name, occasion: occName.get(v.r.scenarioId) ?? '', kept: v.r.isLocked, itemsToBuy: v.toBuy,
+    id: v.r.id, name: v.r.name, occasion: occName.get(v.r.scenarioId) ?? '', kept: v.r.state === 'kept', itemsToBuy: v.toBuy,
     items: o.id ? v.parts.map((i) => itemView(i, itemPh.get(i.id))) : v.parts.map((i) => i.shortName || i.name),
     photo: covers.get(v.r.id) ?? null,
   }));

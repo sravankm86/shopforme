@@ -26,7 +26,7 @@ export const priceWatchJob = inngest.createFunction(
     const kept = await step.run('list-kept-items', async () => getDb()
       .select({ id: items.id, productUrl: items.productUrl, priceCents: items.priceCents, currency: items.currency })
       .from(items)
-      .where(and(eq(items.stage, 'watchlist'), eq(items.decision, 'Liked'), eq(items.isRejected, false), isNotNull(items.productUrl))));
+      .where(and(eq(items.state, 'kept'), isNotNull(items.productUrl))));
     let checked = 0, changed = 0, skipped = 0;
     for (let i = 0; i < kept.length; i += BATCH) {
       const r = await step.run(`check-${i / BATCH}`, async () => {
@@ -38,7 +38,7 @@ export const priceWatchJob = inngest.createFunction(
           if (!page) { s++; return; }
           const next = checkedPrice(it, page);
           await db.update(items).set(next != null ? { priceCents: next, lastCheckedOn: today, updatedAt: new Date() } : { lastCheckedOn: today })
-            .where(and(eq(items.id, it.id), eq(items.decision, 'Liked')));
+            .where(and(eq(items.id, it.id), eq(items.state, 'kept')));
           c++; if (next != null) n++;
         }));
         return { c, n, s };

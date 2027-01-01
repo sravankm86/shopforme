@@ -47,7 +47,7 @@ export function allowedWeather(kept:ItemRecord[],pick:''|GenerationWeather):Gene
  return pick?w.filter(x=>x===pick):w;
 }
 
-const liveOutfit=(o:OutfitRecord)=>!o.isRejected&&!o.isRetired;
+const liveOutfit=(o:OutfitRecord)=>o.state!=='hidden';
 /** "Any" occasion: spread the outfits over the occasions with the fewest outfits, rotating weather. */
 export function anyOccasionPlan(scenarios:ScenarioRecord[],outfits:OutfitRecord[],weather:GenerationWeather[],count:number,anchor?:ItemRecord):GenerationTarget[]{
  const groups=groupOccasions(scenarios);
@@ -109,7 +109,7 @@ export function parseWords(text:string,scenarios:ScenarioRecord[],items:ItemReco
  if(/\bcuff(ed|s)?\b/.test(t))put('Pants','Hem','Cuffed');
  res.wear=Object.keys(wear).length?wear:null;
  for(const it of items){
-  if(it.stage!=='owned')continue;
+  if(it.state!=='owned')continue;
   const name=(it.shortName||it.name).toLowerCase();const words=name.split(/\s+/).filter(w=>w.length>2);const last=words.at(-1);const col=(it.color??'').toLowerCase();
   const hit=t.includes(name)||(!!last&&!!col&&t.includes(col+' '+last))||(words.length>1&&(t.includes(words.slice(-2).join(' '))||t.includes(words[0]+' '+last)));
   const s=slotOf(it);if(hit&&!res.keep[s])res.keep[s]=it.id;
@@ -152,10 +152,10 @@ export const saveAsIsSlots=(s:Slots):Slots=>Object.fromEntries(SLOTS.map(([k])=>
  *  its occasions (tagged with one of them, or untagged) and its kept outfits made only of owned items. With no occasion
  *  picked, every inspiration and kept outfit counts. */
 export interface TasteBar{inspirations:number;kept:number}
-export function tasteBar(o:{scenarioIds:string[]|null;inspirations:{scenarioIds:string[]}[];outfits:Pick<OutfitRecord,'scenarioId'|'isLocked'|'items'>[];owned:(itemId:string)=>boolean}):TasteBar{
+export function tasteBar(o:{scenarioIds:string[]|null;inspirations:{scenarioIds:string[]}[];outfits:Pick<OutfitRecord,'scenarioId'|'state'|'items'>[];owned:(itemId:string)=>boolean}):TasteBar{
  const inScope=(id:string|null|undefined)=>!o.scenarioIds||(!!id&&o.scenarioIds.includes(id));
  const inspirations=o.inspirations.filter(x=>!o.scenarioIds||!x.scenarioIds.length||x.scenarioIds.some(inScope)).length;
- const kept=o.outfits.filter(x=>x.isLocked&&inScope(x.scenarioId)&&x.items.length>0&&x.items.every(e=>o.owned(e.itemId))).length;
+ const kept=o.outfits.filter(x=>x.state==='kept'&&inScope(x.scenarioId)&&x.items.length>0&&x.items.every(e=>o.owned(e.itemId))).length;
  return {inspirations,kept};
 }
 export const hasBar=(b:TasteBar,look:boolean)=>look||b.inspirations+b.kept>0;

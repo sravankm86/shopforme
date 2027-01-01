@@ -12,14 +12,14 @@ test('normalizeUrl strips tracking params and trailing slash', () => {
 test('dedupeItem detects exact, returned-block, ambiguous URL, and new items', () => {
   const existing: GuardItem[] = [
     {
-      id: 'i1', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base',
-      weatherMode: 'All', isRejected: false, scenarioIds: ['sc1'],
+      id: 'i1', state: 'owned', category: 'Shirts', layer: 'Base',
+      weatherMode: 'All', scenarioIds: ['sc1'],
       brandName: 'Cos', name: 'Merino Polo', color: 'Navy', sizeLabel: 'M',
       productUrl: 'https://cos.com/polo?utm_medium=mail',
     },
     {
-      id: 'i2', stage: 'archived', status: 'Returned', category: 'Pants', layer: 'Base',
-      weatherMode: 'All', isRejected: false, scenarioIds: ['sc1'],
+      id: 'i2', state: 'removed', stateReason: 'Returned', category: 'Pants', layer: 'Base',
+      weatherMode: 'All', scenarioIds: ['sc1'],
       brandName: 'Zara', name: 'Linen Trousers', color: 'Sand', sizeLabel: '32',
       orderRef: 'ORD-42-L1',
     },
@@ -32,15 +32,15 @@ test('dedupeItem detects exact, returned-block, ambiguous URL, and new items', (
 
 test('preflightCandidates enforces caps, weather conflicts, rejections, and Home shoe exemption', () => {
   const items: GuardItem[] = [
-    { id: 's_hot', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'Hot', isRejected: false, scenarioIds: ['office'] },
-    { id: 'p_cold', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'Cold', isRejected: false, scenarioIds: ['office'] },
-    { id: 'shoe', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: ['office'] },
-    { id: 'home_p', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['home'] },
-    { id: 'home_t', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['home'] },
-    { id: 't_all', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: ['office'] },
+    { id: 's_hot', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'Hot', scenarioIds: ['office'] },
+    { id: 'p_cold', state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'Cold', scenarioIds: ['office'] },
+    { id: 'shoe', state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: ['office'] },
+    { id: 'home_p', state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'All', scenarioIds: ['home'] },
+    { id: 'home_t', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: ['home'] },
+    { id: 't_all', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: ['office'] },
   ];
   const existing: GuardOutfit[] = [
-    { id: 'o_rej', scenarioId: 'office', items: [{ itemId: 's_hot', role: 'base' }, { itemId: 'shoe', role: 'base' }], isRejected: true },
+    { id: 'o_rej', scenarioId: 'office', items: [{ itemId: 's_hot', role: 'base' }, { itemId: 'shoe', role: 'base' }], state: 'hidden', hiddenBy: 'you' },
   ];
   const res = preflightCandidates(
     items,
@@ -64,9 +64,9 @@ test('preflightCandidates enforces caps, weather conflicts, rejections, and Home
 
 test('preflightCandidates allows empty scenarioIds (any occasion) and enforces outfit weatherMode', () => {
   const items: GuardItem[] = [
-    { id: 'any_tee', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [] },
-    { id: 'cold_pants', stage: 'owned', status: 'Kept', category: 'Pants', layer: 'Base', weatherMode: 'Cold', isRejected: false, scenarioIds: [] },
-    { id: 'shoe', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [] },
+    { id: 'any_tee', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [] },
+    { id: 'cold_pants', state: 'owned', category: 'Pants', layer: 'Base', weatherMode: 'Cold', scenarioIds: [] },
+    { id: 'shoe', state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [] },
   ];
   const res = preflightCandidates(
     items,
@@ -83,7 +83,7 @@ test('preflightCandidates allows empty scenarioIds (any occasion) and enforces o
 });
 
 test('structureIssues flags doubled or incomplete outfits', () => {
-  const it = (id: string, category: string, layer = 'Base'): GuardItem => ({ id, stage: 'owned', status: 'Kept', category, layer, weatherMode: 'All', isRejected: false, scenarioIds: [] });
+  const it = (id: string, category: string, layer = 'Base'): GuardItem => ({ id, state: 'owned', category, layer, weatherMode: 'All', scenarioIds: [] });
   assert.deepEqual(structureIssues([it('a', 'Shirts'), it('b', 'Pants'), it('c', 'Shoes', 'Shoes')], false), []);
   assert.deepEqual(structureIssues([it('s', 'Sets')], true), []);
   assert.deepEqual(structureIssues([it('o', 'One-pieces'), it('t', 'Shirts')], false), []);
@@ -103,7 +103,7 @@ test('productFactsFromHtml reads og tags and Product JSON-LD', async () => {
   assert.ok(out.includes('color: Dark Wash'));
 });
 
-const gi = (id: string, category: string, layer: string, extra: Partial<GuardItem> = {}): GuardItem => ({ id, stage: 'owned', status: 'Kept', category, layer, weatherMode: 'All', isRejected: false, scenarioIds: [], ...extra });
+const gi = (id: string, category: string, layer: string, extra: Partial<GuardItem> = {}): GuardItem => ({ id, state: 'owned', category, layer, weatherMode: 'All', scenarioIds: [], ...extra });
 
 test('Dec 30: generated outfits that differ only in shoes or accessories count as the same outfit', () => {
   const items = [gi('t', 'Shirts', 'Base'), gi('p', 'Pants', 'Base'), gi('s1', 'Shoes', 'Shoes'), gi('s2', 'Shoes', 'Shoes'), gi('belt', 'Accessories', 'Base'), gi('t2', 'Shirts', 'Base')];
@@ -120,7 +120,7 @@ test('Dec 30: generated outfits that differ only in shoes or accessories count a
 });
 
 test('Dec 30: outfits with an item to buy get the same checks: shoes, duplicates and repeat limits', () => {
-  const items = [gi('t', 'Shirts', 'Base'), gi('p', 'Pants', 'Base'), gi('s', 'Shoes', 'Shoes'), gi('buy', 'Shirts', 'Base', { stage: 'watchlist', status: '' })];
+  const items = [gi('t', 'Shirts', 'Base'), gi('p', 'Pants', 'Base'), gi('s', 'Shoes', 'Shoes'), gi('buy', 'Shirts', 'Base', { state: 'new' })];
   const existing: GuardOutfit[] = [{ id: 'o1', scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }, { itemId: 's', role: 'base' }] }];
   const res = preflightCandidates(items, existing, [
     { scenarioId: 'out', items: [{ itemId: 'buy', role: 'base' }, { itemId: 'p', role: 'base' }] },
@@ -152,16 +152,13 @@ test('Dec 30: a board item joins only the occasions it is tagged for; the same o
 });
 
 test('Dec 30: one state per item and outfit', async () => {
-  const { itemState, outfitState } = await import('./item-state.ts');
-  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: null }), 'new');
-  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: 'Liked' }), 'kept');
-  assert.equal(itemState({ stage: 'watchlist', status: 'Kept', decision: 'Passed' }), 'removed');
-  assert.equal(itemState({ stage: 'watchlist', status: 'Unconfirmed', decision: null }), 'found');
-  assert.equal(itemState({ stage: 'owned', status: 'Kept' }), 'owned');
-  assert.equal(itemState({ stage: 'ordered', status: 'Unconfirmed' }), 'owned');
-  assert.equal(itemState({ stage: 'archived', status: 'Outgrown' }), 'removed');
-  assert.equal(itemState({ stage: 'owned', status: 'Kept', isRejected: true }), 'removed');
-  assert.equal(outfitState({ isLocked: true }), 'kept');
-  assert.equal(outfitState({ isLocked: true, isRetired: true }), 'hidden');
-  assert.equal(outfitState({}), 'new');
+  const { itemState, outfitState, inShop, toBuy, shopSide } = await import('./item-state.ts');
+  assert.equal(itemState({ state: 'kept' }), 'kept');
+  assert.equal(itemState({ state: 'bogus' }), 'owned');
+  assert.equal(inShop({ state: 'found' }), false);
+  assert.equal(toBuy({ state: 'found' }), true);
+  assert.equal(shopSide({ state: 'removed', stateReason: 'Hidden' }), true);
+  assert.equal(shopSide({ state: 'removed', stateReason: 'Outgrown' }), false);
+  assert.equal(outfitState({ state: 'kept' }), 'kept');
+  assert.equal(outfitState({ state: '' }), 'new');
 });

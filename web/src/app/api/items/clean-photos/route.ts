@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ queued: made.length });
   }
   const rows = await getDb().select({ id: items.id }).from(items)
-    .where(and(eq(items.householdId, session.householdId), or(eq(items.userId, userId), inArray(items.id, getDb().select({ id: itemOwners.itemId }).from(itemOwners).where(eq(itemOwners.userId, userId)))), inArray(items.stage, ['owned', 'watchlist']), eq(items.isRejected, false), or(isNull(items.collageCutoutUrl), eq(items.collageCutoutUrl, ''))))
+    .where(and(eq(items.householdId, session.householdId), or(eq(items.userId, userId), inArray(items.id, getDb().select({ id: itemOwners.itemId }).from(itemOwners).where(eq(itemOwners.userId, userId)))), inArray(items.state, ['owned', 'new', 'kept', 'found']), or(isNull(items.collageCutoutUrl), eq(items.collageCutoutUrl, ''))))
     .limit(limit);
   if (rows.length) await inngest.send(rows.map((r) => ({ name: 'wardrobe/item.clean-photo', data: { householdId: session.householdId, userId, itemId: r.id } })));
   return NextResponse.json({ queued: rows.length });

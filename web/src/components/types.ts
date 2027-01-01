@@ -12,17 +12,7 @@ export type GarmentCategory =
 export type GarmentLayer = 'Base' | 'Shoes' | 'Dress Jacket' | 'Warm';
 export type WeatherMode = 'Hot' | 'Cold' | 'All';
 export type ScenarioWeatherBand = 'Hot' | 'Cold' | 'Both';
-export type ScenarioKind = 'Standing' | 'Trip' | 'One-off';
-export type ItemStage = 'watchlist' | 'ordered' | 'owned' | 'archived';
-export type PieceStatus =
-  | 'Unconfirmed'
-  | 'Kept'
-  | 'Return started'
-  | 'Returned'
-  | 'Worn out'
-  | 'Outgrown'
-  | 'Passed on'
-  | 'Out of style';
+export type { ItemState, OutfitState, HiddenBy, RemovedReason } from '../lib/item-state';
 export type RejectionReason = 'Fit' | 'Fabric' | 'Color' | 'Style' | 'Matching' | 'Other';
 export type InsightStatus = 'Open' | 'Accepted' | 'Rejected' | 'Closed';
 
@@ -101,14 +91,10 @@ export interface ScenarioRecord {
   slug: string;
   icon: string;
   brief: string;
-  kind: ScenarioKind;
   weatherBand: ScenarioWeatherBand;
   targetOutfits: number;
   repeatCap: number;
   sortOrder: number;
-  startDate: string | null;
-  endDate: string | null;
-  location: string | null;
   isActive: boolean;
 }
 
@@ -117,11 +103,9 @@ export interface ItemRecord {
   collageCutoutUrl?: string | null;
   id: string;
   userId: string | null;
-  stage: ItemStage;
-  status: PieceStatus;
-  /** Jan 1 (audit step 3): the stored state and why it was removed; read it with itemState(). */
-  state?: 'new' | 'kept' | 'owned' | 'found' | 'removed';
-  stateReason?: string;
+  /** Jan 1 (audit step 3): the one item state (lib/item-state.ts), and why a removed item left. */
+  state: 'new' | 'kept' | 'owned' | 'found' | 'removed';
+  stateReason: string;
   brandName: string;
   name: string;
   shortName: string;
@@ -139,10 +123,7 @@ export interface ItemRecord {
   productUrl: string | null;
   orderRef: string | null;
   sku: string | null;
-  decision: 'Liked' | 'Passed' | null;
-  recommendation: 'Buy' | 'No buy' | null;
   reason: string;
-  isRejected: boolean;
   rejectReason: string;
   rejectionReasons: RejectionReason[];
   notes: string;
@@ -164,14 +145,11 @@ export interface OutfitRecord {
   scenarioId: string;
   outfitNumber: number;
   name: string;
-  isLocked: boolean;
-  isRejected: boolean;
   rejectReason: string;
   rejectionReasons: RejectionReason[];
-  isRetired: boolean;
-  /** Jan 1 (audit step 3): the stored state; read it with outfitState(). */
-  state?: 'new' | 'kept' | 'hidden';
-  hiddenBy?: 'you' | 'app' | null;
+  /** Jan 1 (audit step 3): the one outfit state, and who hid it (you, or the app when an item left). */
+  state: 'new' | 'kept' | 'hidden';
+  hiddenBy: 'you' | 'app' | null;
   isTentative: boolean;
   isBroken: boolean;
   isLive: boolean;

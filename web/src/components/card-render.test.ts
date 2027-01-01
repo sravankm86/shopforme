@@ -19,10 +19,10 @@ const {Action,Viewer,Chip,FilterChips,LookPhoto,ownedLook,itemLooks,toBuyLook,to
 const {changedItemFields}=require('./StylistForms.tsx');
 const noop=()=>{};
 const asyncNoop=async()=>{};
-const scenario:ScenarioRecord={id:'sc',userId:'qa',name:'Casual',slug:'casual',icon:'',brief:'',kind:'Standing',weatherBand:'Both',targetOutfits:15,repeatCap:3,sortOrder:0,startDate:null,endDate:null,location:null,isActive:true};
-const piece=(id:string,partial:Partial<ItemRecord>={}):ItemRecord=>({id,userId:'qa',stage:'owned',status:'Kept',brandName:'Example',name:'Synthetic '+id,shortName:id,category:'Shirts',layer:'Base',color:'Navy',sizeLabel:'M',weatherMode:'All',priceCents:1200,originalPriceCents:null,currency:'USD',purchasedOn:null,productUrl:null,orderRef:null,sku:null,decision:null,recommendation:null,reason:'',isRejected:false,rejectReason:'',rejectionReasons:[],notes:'',scenarioIds:['sc'],media:[{id:'photo-'+id,isPrimary:true,isGenerated:false}],liveUsageCount:1,...partial});
-const shirt=piece('shirt'), pants=piece('pants',{category:'Pants'}), pick=piece('pick',{stage:'watchlist',decision:'Liked'});
-const outfit:OutfitRecord={id:'look',userId:'qa',scenarioId:'sc',outfitNumber:42,name:'Old name',isLocked:false,isRejected:false,rejectReason:'',rejectionReasons:[],isRetired:false,isTentative:false,isBroken:false,isLive:true,tryonSignature:null,tryonGeneratedBy:null,lastUpdatedBy:'Manual',items:[{itemId:shirt.id,role:'base'},{itemId:pants.id,role:'base'}],media:[]};
+const scenario:ScenarioRecord={id:'sc',userId:'qa',name:'Casual',slug:'casual',icon:'',brief:'',weatherBand:'Both',targetOutfits:15,repeatCap:3,sortOrder:0,isActive:true};
+const piece=(id:string,partial:Partial<ItemRecord>={}):ItemRecord=>({id,userId:'qa',state: 'owned',stateReason:'',brandName:'Example',name:'Synthetic '+id,shortName:id,category:'Shirts',layer:'Base',color:'Navy',sizeLabel:'M',weatherMode:'All',priceCents:1200,originalPriceCents:null,currency:'USD',purchasedOn:null,productUrl:null,orderRef:null,sku:null,reason:'',rejectReason:'',rejectionReasons:[],notes:'',scenarioIds:['sc'],media:[{id:'photo-'+id,isPrimary:true,isGenerated:false}],liveUsageCount:1,...partial});
+const shirt=piece('shirt'), pants=piece('pants',{category:'Pants'}), pick=piece('pick',{state:'kept'});
+const outfit:OutfitRecord={id:'look',userId:'qa',scenarioId:'sc',outfitNumber:42,name:'Old name',state:'new',hiddenBy:null,rejectReason:'',rejectionReasons:[],isTentative:false,isBroken:false,isLive:true,tryonSignature:null,tryonGeneratedBy:null,lastUpdatedBy:'Manual',items:[{itemId:shirt.id,role:'base'},{itemId:pants.id,role:'base'}],media:[]};
 const items=[shirt,pants,pick],itemById=new Map(items.map(i=>[i.id,i])),scenarioById=new Map([[scenario.id,scenario]]);
 const render=(component:unknown,props:Record<string,unknown>)=>renderToStaticMarkup(React.createElement(component,props)) as string;
 test('one action pattern stays neutral except the kept heart',()=>{
@@ -34,14 +34,14 @@ test('one action pattern stays neutral except the kept heart',()=>{
 });
 test('Dec 24: an item lists owned looks first, then looks with items to buy; hidden, archived and broken looks never browse',()=>{
  assert.equal(ownedLook(outfit,itemById),true);
- for(const patch of [{isRejected:true},{isRetired:true},{isBroken:true},{isTentative:true}])assert.equal(ownedLook({...outfit,...patch},itemById),false);
+ for(const patch of [{state:'hidden' as const,hiddenBy:'you' as const},{state:'hidden' as const,hiddenBy:'app' as const},{isBroken:true},{isTentative:true}])assert.equal(ownedLook({...outfit,...patch},itemById),false);
  const tentative={...outfit,id:'tent',isTentative:true,items:[...outfit.items,{itemId:pick.id,role:'base' as const}]};
  assert.deepEqual(itemLooks(shirt,[tentative,outfit],itemById).map((o:OutfitRecord)=>o.id),['look','tent']);
  assert.equal(toBuyLook(tentative,itemById),true);assert.equal(toBuyLook(outfit,itemById),false);assert.equal(toBuyCount(tentative,itemById),1);
  assert.deepEqual(itemLooks(pick,[outfit,tentative],itemById).map((o:OutfitRecord)=>o.id),['tent']);
- assert.equal(shopVisible({...pick,decision:'Passed'}),false);
- assert.equal(wardrobeVisible({...shirt,stage:'archived'}),false);
- assert.equal(wardrobeVisible({...shirt,stage:'ordered',status:'Unconfirmed'}),true);
+ assert.equal(shopVisible({...pick,state:'removed',stateReason:'Hidden'}),false);
+ assert.equal(shopVisible({...pick,state:'found'}),false);
+ assert.equal(wardrobeVisible({...shirt,state:'removed',stateReason:'Outgrown'}),false);
 });
 test('a look with items to buy carries the tag cue in its caption',()=>{
  assert.match(render(Caption,{text:'Look',toBuy:2}),/class="nw tbuy" role="img" aria-label="Has 2 items to buy"/);
@@ -71,7 +71,7 @@ test('a try-on redo animates over the photos it replaces without adding thumbnai
  assert.match(markup,/Warm try-on, being redone/);
 });
 test('Easy Add correction PATCH contains only changed item fields',()=>{
- const d={name:shirt.name,shortName:shirt.shortName,productUrl:'',brandName:shirt.brandName,color:'Red',category:shirt.category,layer:shirt.layer,sizeLabel:shirt.sizeLabel,weatherMode:shirt.weatherMode,priceCents:'12',originalPriceCents:'',currency:shirt.currency,stage:shirt.stage,status:shirt.status,purchasedOn:'',orderRef:'',sku:'',scenarioIds:shirt.scenarioIds,notes:shirt.notes};
+ const d={name:shirt.name,shortName:shirt.shortName,productUrl:'',brandName:shirt.brandName,color:'Red',category:shirt.category,layer:shirt.layer,sizeLabel:shirt.sizeLabel,weatherMode:shirt.weatherMode,priceCents:'12',originalPriceCents:'',currency:shirt.currency,state:shirt.state,stateReason:shirt.stateReason,purchasedOn:'',orderRef:'',sku:'',scenarioIds:shirt.scenarioIds,notes:shirt.notes};
  assert.deepEqual(changedItemFields(d,shirt),{color:'Red'});
  assert.deepEqual(changedItemFields({...d,color:shirt.color,category:'Shoes'},shirt),{category:'Shoes',layer:'Shoes'});
 });
@@ -164,9 +164,9 @@ test('missing occasion shows one field error, not per-item removal suggestions',
 });
 test('only a genuinely unavailable item gets an inline slot error',()=>{
  const {OutfitEditor}=require('./StylistForms.tsx');
- const markup=render(OutfitEditor,{existing:outfit,member:{id:'qa'},scenarios:[scenario],items:[shirt,{...pants,status:'Returned'}],onClose:noop,onSaved:asyncNoop,trigger:asyncNoop});
+ const markup=render(OutfitEditor,{existing:outfit,member:{id:'qa'},scenarios:[scenario],items:[shirt,{...pants,state:'removed',stateReason:'Returned'}],onClose:noop,onSaved:asyncNoop,trigger:asyncNoop});
  assert.equal((markup.match(/class="slot invalid"/g)||[]).length,1);
- assert.match(markup,/Item is not confirmed as owned. Tap to replace/);
+ assert.match(markup,/Item is no longer in the wardrobe. Tap to replace/);
  assert.doesNotMatch(markup,/Choose an active occasion/);
  assert.match(markup,/class="ft"><button class="btn" disabled="">Save/);
 });

@@ -12,13 +12,8 @@ import { noteOwnedBrands } from '@/lib/owned-brands';
 
 const CreateItemSchema = z.object({
   userId: z.string().uuid(),
-  stage: z.enum(['watchlist', 'ordered', 'owned', 'archived']).default('owned'),
-  status: z
-    .enum([
-      'Unconfirmed', 'Kept', 'Return started', 'Returned',
-      'Worn out', 'Outgrown', 'Passed on', 'Out of style',
-    ])
-    .optional(),
+  // Jan 1 (audit step 3): a new item is owned (the wardrobe) or new (Shop, to buy).
+  state: z.enum(['owned', 'new']).default('owned'),
   brandName: z.string().max(120).optional().default(''),
   name: z.string().min(1).max(200),
   shortName: z.string().max(80).optional().default(''),
@@ -95,16 +90,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const resolvedStatus =
-    data.status ?? (data.stage === 'ordered' ? 'Unconfirmed' : 'Kept');
-
   const [created] = await db
     .insert(items)
     .values({
       householdId: session.householdId,
       userId: data.userId,
-      stage: data.stage,
-      status: resolvedStatus,
+      state: data.state,
       brandName: data.brandName.trim(),
       name: data.name.trim(),
       shortName: data.shortName.trim(),
@@ -137,17 +128,17 @@ export async function POST(req: NextRequest) {
     userId: data.userId,
     kind: 'decision',
     status: 'logged',
-    title: `Added ${data.stage} item: ${created.name}`,
+    title: `Added ${data.state === 'new' ? 'to-buy' : 'owned'} item: ${created.name}`,
     body: created.brandName ? `${created.brandName} · ${created.category}` : created.category,
     itemId: created.id,
     triggerSource: 'pwa',
-    payload: { stage: data.stage },
+    payload: { state: data.state },
   });
 
-  if (data.stage === 'owned') await noteOwnedBrands(session.householdId, data.userId, [{ brand: created.brandName, category: created.category }]);
+  if (data.state === 'owned') await noteOwnedBrands(session.householdId, data.userId, [{ brand: created.brandName, category: created.category }]);
 
   let autoJudge: { enqueued: boolean; runId?: string; reason?: string } | null = null;
-  if (data.stage === 'watchlist') {
+  if (data.state === 'new') {
     autoJudge = await enqueueWatchlistJudge({
       householdId: session.householdId,
       userId: data.userId,

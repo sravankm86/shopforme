@@ -7,9 +7,9 @@ import { preflightCandidates, type GuardItem, type GuardOutfit } from './validat
 
 const S = '00000000-0000-4000-8000-0000000000a1';
 const items: GuardItem[] = [
-  { id: 'i1', stage: 'owned', status: 'Kept', category: 'Shirts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Blue Tee', color: 'Blue' },
-  { id: 'i2', stage: 'owned', status: 'Kept', category: 'Shorts', layer: 'Base', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Cotton Shorts', color: 'Navy' },
-  { id: 'i3', stage: 'owned', status: 'Kept', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', isRejected: false, scenarioIds: [], name: 'Sneakers', color: 'White' },
+  { id: 'i1', state: 'owned', category: 'Shirts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Blue Tee', color: 'Blue' },
+  { id: 'i2', state: 'owned', category: 'Shorts', layer: 'Base', weatherMode: 'All', scenarioIds: [], name: 'Cotton Shorts', color: 'Navy' },
+  { id: 'i3', state: 'owned', category: 'Shoes', layer: 'Shoes', weatherMode: 'All', scenarioIds: [], name: 'Sneakers', color: 'White' },
 ];
 const scen = (slug: string, name: string) => [{ id: S, name, slug, weatherBand: 'Both' as const, brief: '', targetOutfits: 2, repeatCap: 2, isActive: true }];
 const input = (slug: string, name: string, outfits: GuardOutfit[] = []) => ({
