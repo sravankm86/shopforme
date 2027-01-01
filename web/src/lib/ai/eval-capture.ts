@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Dec 23: Sravan's "Do 1 for sure" (capture). Every piece of his feedback that carries a label
 // becomes an approved eval case the moment he gives it, instead of a weekly proposal that waits
 // for approval. A hide with no reason and no note stays out (his Dec 22 rule: "I should be able
@@ -377,4 +378,10 @@ export function judgeNewCase(c: CaseLike, existing: ExistingCase[], cap = SCENAR
     return { keep: true, retireIds, why: 'nothing to compare' };
   }
   return { keep: retireIds.length > 0, retireIds, why: retireIds.length ? 'change of mind' : `already ${cap} of this scenario` };
+}
+
+/** Deterministic 20% frozen holdout assignment (never used for tuning). */
+export function assignHoldoutDeterministic(caseId: string): boolean {
+  const digest = createHash('sha256').update(caseId).digest();
+  return digest[0] % 5 === 0;
 }

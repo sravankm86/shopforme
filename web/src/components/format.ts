@@ -81,15 +81,6 @@ export function outfitMatchesWeather(
   return baseItems.every((i) => i.weatherMode === 'Cold' || i.weatherMode === 'All');
 }
 
-export function estimateGeminiCostUsd(inputTokens: number, outputTokens: number, modelName?: string | null): string {
-  const isPro = (modelName || '').toLowerCase().includes('pro');
-  const inRate = isPro ? 1.25 / 1_000_000 : 0.15 / 1_000_000;
-  const outRate = isPro ? 10.0 / 1_000_000 : 0.6 / 1_000_000;
-  const cost = inputTokens * inRate + outputTokens * outRate;
-  if (cost < 0.0001) return '<$0.001';
-  return `$${cost.toFixed(4)}`;
-}
-
 export const UPLOAD_PHOTO_ERROR = "Couldn't upload the photo. Try again.";
 
 const RESIZE_THRESHOLD_BYTES = 2.5 * 1024 * 1024;

@@ -2,12 +2,11 @@ import { createHash } from 'crypto';
 import { inAssistantCall } from '@/lib/mcp/context';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
-import { activityLog, aiOutputs, aiRuns, feedbackEvents, items, itemScenarios, jobRolloutConfigs, scenarios } from '@/db/schema';
+import { activityLog, aiOutputs, aiRuns, feedbackEvents, items, itemScenarios, scenarios } from '@/db/schema';
 import { inngest } from '@/inngest/client';
 import type { GeminiUsage } from './gemini';
 import type { LinkVerdict } from './links';
 import { buildSliceTags } from './slices';
-import { pickRolloutVariant } from './eval-loop';
 import { CAPTURE_EVENTS } from './eval-capture';
 import { captureFeedbackEvent } from './eval-capture-db';
 import { autoOccasion } from '../auto-occasion';
@@ -47,44 +46,6 @@ export function getTelemetryFailureStats(): TelemetryFailureStats {
       telemetryFailures.recordFeedbackEvent,
     lastFailureAt: telemetryFailures.lastFailureAt,
     lastFailureOp: telemetryFailures.lastFailureOp,
-  };
-}
-
-/**
- * Look up per-job rollout config (DB-backed canary/stable) and choose promptVersion + model.
- * Falls back cleanly to defaults when no config row exists or the DB lookup fails.
- */
-export async function resolveJobRollout(input: {
-  householdId: string;
-  userId?: string;
-  job: string;
-  defaultPromptVersion: string;
-  defaultModel: string;
-  seedKey: string;
-}): Promise<{ promptVersion: string; model: string; isCandidate: boolean }> {
-  try {
-    const cfg = await withTenantContext(input.householdId, input.userId ?? '', async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(jobRolloutConfigs)
-        .where(
-          and(
-            eq(jobRolloutConfigs.householdId, input.householdId),
-            eq(jobRolloutConfigs.job, input.job),
-          ),
-        )
-        .limit(1);
-      return row ?? null;
-    });
-    const picked = pickRolloutVariant(cfg, input.seedKey);
-    if (picked) return picked;
-  } catch {
-    // Non-fatal: always fall back to default prompt & model.
-  }
-  return {
-    promptVersion: input.defaultPromptVersion,
-    model: input.defaultModel,
-    isCandidate: false,
   };
 }
 

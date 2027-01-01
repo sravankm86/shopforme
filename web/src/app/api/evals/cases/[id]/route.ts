@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenantContext } from '@/db';
 import { evalCases } from '@/db/schema';
-import { assignHoldoutDeterministic } from '@/lib/ai/eval-loop';
+import { assignHoldoutDeterministic } from '@/lib/ai/eval-capture';
 import { badRequest, requireAppSession, unauthorized } from '@/lib/session';
 
 const PatchCaseSchema = z.object({

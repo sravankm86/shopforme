@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evalCaseFromFeedback, hideHasReason, tryonKeptCase, wearPickCase, type FeedbackForCapture } from './eval-capture.ts';
+import { assignHoldoutDeterministic, evalCaseFromFeedback, hideHasReason, tryonKeptCase, wearPickCase, type FeedbackForCapture } from './eval-capture.ts';
 
 const ev = (over: Partial<FeedbackForCapture>): FeedbackForCapture => ({
   eventId: 'e1', outputId: 'o1', event: 'rejected', reasons: [], newValue: null, learnable: null,
@@ -103,4 +103,12 @@ test('looks: a near copy is skipped, a change of mind retires the older case', (
   const reasons = [1, 2, 3].map((i) => look(`r${i}`, 'look_rejected', [`p${i}`, `q${i}`], { reasons: ['Too dressy'] }));
   assert.equal(judgeNewCase(look('n', 'look_rejected', ['m', 'n'], { reasons: ['Too dressy'] }), reasons).keep, false);
   assert.ok(caseFacets(reasons[0]).includes('reason:casual|too dressy'));
+});
+
+test('holdout assignment is deterministic and about 20%', () => {
+  const first = assignHoldoutDeterministic('case-abc-123');
+  assert.equal(first, assignHoldoutDeterministic('case-abc-123'));
+  let holdouts = 0;
+  for (let i = 0; i < 1000; i++) if (assignHoldoutDeterministic(`case-${i}`)) holdouts += 1;
+  assert.ok(holdouts > 150 && holdouts < 250);
 });

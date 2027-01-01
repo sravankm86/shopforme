@@ -3,22 +3,23 @@ import assert from 'node:assert/strict';
 import {generationPlan,tryonSlots,combinedRun} from './generation-plan.ts';
 import type {ScenarioRecord,ItemRecord,OutfitRecord,ActivityRecord} from './types.ts';
 const scenario=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,kind:'Standing',userId:'u'} as ScenarioRecord);
-const rows=[scenario('oh','Outings','Hot'),scenario('oc','Outings','Cold'),scenario('eh','Events','Hot'),scenario('ec','Events','Cold')];
+// Jan 1: one row per occasion; weather comes from the Generate, not the occasion.
+const rows=[scenario('o','Outings','Both'),scenario('e','Events','Both')];
 test('two outfits total cover distinct occasions and weather where possible',()=>{
- assert.deepEqual(generationPlan(rows,['oh','eh'],['Hot','Cold'],2),[{scenarioId:'oh',weather:'Hot',count:1},{scenarioId:'ec',weather:'Cold',count:1}]);
- assert.equal(generationPlan(rows,['oh','eh'],['Hot','Cold'],5).reduce((sum,t)=>sum+t.count,0),5);
+ assert.deepEqual(generationPlan(rows,['o','e'],['Hot','Cold'],2),[{scenarioId:'o',weather:'Hot',count:1},{scenarioId:'e',weather:'Cold',count:1}]);
+ assert.equal(generationPlan(rows,['o','e'],['Hot','Cold'],5).reduce((sum,t)=>sum+t.count,0),5);
 });
-test('anchor weather constrains the plan but explicitly selected occasions override saved tags',()=>{
- const anchor={weatherMode:'Cold',scenarioIds:['oc'],layer:'Base'} as ItemRecord;
- assert.deepEqual(generationPlan(rows,['oh','eh'],['Hot','Cold'],2,anchor),[{scenarioId:'ec',weather:'Cold',count:1},{scenarioId:'oc',weather:'Cold',count:1}]);
+test('anchor weather constrains the plan',()=>{
+ const anchor={weatherMode:'Cold',scenarioIds:['o'],layer:'Base'} as ItemRecord;
+ assert.deepEqual(generationPlan(rows,['o','e'],['Hot','Cold'],2,anchor),[{scenarioId:'e',weather:'Cold',count:1},{scenarioId:'o',weather:'Cold',count:1}]);
 });
-test('all-weather polo can generate cold Dressy outfits even when tagged for a different occasion',()=>{
- const dressy=[scenario('dh','Dressy','Hot'),scenario('dc','Dressy','Cold')];
- const anchor={weatherMode:'All',scenarioIds:['dh'],layer:'Base'} as ItemRecord;
- assert.deepEqual(generationPlan(dressy,['dh'],['Cold'],2,anchor),[{scenarioId:'dc',weather:'Cold',count:2}]);
- assert.deepEqual(generationPlan(dressy,['dh'],['Hot','Cold'],2,anchor),[{scenarioId:'dh',weather:'Hot',count:1},{scenarioId:'dc',weather:'Cold',count:1}]);
- assert.deepEqual(generationPlan(dressy,['dh'],['Cold'],2,{...anchor,weatherMode:'Hot'}),[]);
- assert.deepEqual(generationPlan(dressy,['dh'],['Hot'],2,{...anchor,layer:'Warm'}),[]);
+test('an all-weather polo can make cold Dressy outfits; hot or warm anchors limit the weather',()=>{
+ const dressy=[scenario('d','Dressy','Both')];
+ const anchor={weatherMode:'All',scenarioIds:['d'],layer:'Base'} as ItemRecord;
+ assert.deepEqual(generationPlan(dressy,['d'],['Cold'],2,anchor),[{scenarioId:'d',weather:'Cold',count:2}]);
+ assert.deepEqual(generationPlan(dressy,['d'],['Hot','Cold'],2,anchor),[{scenarioId:'d',weather:'Hot',count:1},{scenarioId:'d',weather:'Cold',count:1}]);
+ assert.deepEqual(generationPlan(dressy,['d'],['Cold'],2,{...anchor,weatherMode:'Hot'}),[]);
+ assert.deepEqual(generationPlan(dressy,['d'],['Hot'],2,{...anchor,layer:'Warm'}),[]);
 });
 test('classic and grading modes reserve one slot per image, including warm variants',()=>{
  const look={items:[{role:'base'},{role:'warm'}]} as OutfitRecord;

@@ -89,7 +89,6 @@ export async function PATCH(
     nextUpdate.stage = patch.stage;
     // Purchase graduation: watchlist -> ordered or owned preserves history & defaults status cleanly
     if (existing.stage === 'watchlist' && (patch.stage === 'ordered' || patch.stage === 'owned')) {
-      nextUpdate.wasWatchlisted = true;
       if (patch.status === undefined) {
         nextUpdate.status = patch.stage === 'ordered' ? 'Unconfirmed' : 'Kept';
       }
@@ -130,7 +129,6 @@ export async function PATCH(
   if (patch.sku !== undefined) nextUpdate.sku = patch.sku?.trim() || null;
   if (patch.decision !== undefined) {
     nextUpdate.decision = patch.decision;
-    nextUpdate.decidedOn = patch.decision ? new Date().toISOString().slice(0, 10) : null;
     if (patch.decision === 'Liked') {
       nextUpdate.isRejected = false;
       nextUpdate.rejectionReasons = [];
@@ -146,7 +144,6 @@ export async function PATCH(
     nextUpdate.isRejected = patch.isRejected;
     if (patch.isRejected && existing.stage === 'watchlist' && patch.decision === undefined) {
       nextUpdate.decision = 'Passed';
-      nextUpdate.decidedOn = new Date().toISOString().slice(0, 10);
     } else if (!patch.isRejected && existing.stage === 'watchlist' && existing.decision === 'Passed' && patch.decision === undefined) {
       nextUpdate.decision = null;
       nextUpdate.rejectionReasons = [];

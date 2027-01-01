@@ -79,7 +79,6 @@ export interface MemberRecord {
   budgetRules: Record<string, unknown>[];
   referenceMedia: MediaThumb[];
   /** Dec 26: Settings > Profile and limits > How the stylist picks. */
-  stylist?: { preferUnused: boolean; suggestToBuy: boolean };
   /** Dec 28: Settings > Share from iPhone. Whether this profile's Shortcut key is on, and since when. */
   shortcut?: { on: boolean; since?: string };
   /** Dec 29: the saved order of Shop, Wardrobe and Outfits, as ids. */
@@ -120,7 +119,9 @@ export interface ItemRecord {
   userId: string | null;
   stage: ItemStage;
   status: PieceStatus;
-  wasWatchlisted: boolean;
+  /** Jan 1 (audit step 3): the stored state and why it was removed; read it with itemState(). */
+  state?: 'new' | 'kept' | 'owned' | 'found' | 'removed';
+  stateReason?: string;
   brandName: string;
   name: string;
   shortName: string;
@@ -168,6 +169,9 @@ export interface OutfitRecord {
   rejectReason: string;
   rejectionReasons: RejectionReason[];
   isRetired: boolean;
+  /** Jan 1 (audit step 3): the stored state; read it with outfitState(). */
+  state?: 'new' | 'kept' | 'hidden';
+  hiddenBy?: 'you' | 'app' | null;
   isTentative: boolean;
   isBroken: boolean;
   isLive: boolean;
@@ -253,11 +257,8 @@ export interface ActivityRecord {
   jobName: string | null;
   triggerSource: string | null;
   retryOf?: string | null;
-  modelName: string | null;
   itemId: string | null;
   outfitId: string | null;
-  inputTokens: number;
-  outputTokens: number;
   createdAt: string;
   finishedAt: string | null;
 }

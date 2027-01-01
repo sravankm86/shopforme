@@ -20,7 +20,7 @@ const {changedItemFields}=require('./StylistForms.tsx');
 const noop=()=>{};
 const asyncNoop=async()=>{};
 const scenario:ScenarioRecord={id:'sc',userId:'qa',name:'Casual',slug:'casual',icon:'',brief:'',kind:'Standing',weatherBand:'Both',targetOutfits:15,repeatCap:3,sortOrder:0,startDate:null,endDate:null,location:null,isActive:true};
-const piece=(id:string,partial:Partial<ItemRecord>={}):ItemRecord=>({id,userId:'qa',stage:'owned',status:'Kept',wasWatchlisted:false,brandName:'Example',name:'Synthetic '+id,shortName:id,category:'Shirts',layer:'Base',color:'Navy',sizeLabel:'M',weatherMode:'All',priceCents:1200,originalPriceCents:null,currency:'USD',purchasedOn:null,productUrl:null,orderRef:null,sku:null,decision:null,recommendation:null,reason:'',isRejected:false,rejectReason:'',rejectionReasons:[],notes:'',scenarioIds:['sc'],media:[{id:'photo-'+id,isPrimary:true,isGenerated:false}],liveUsageCount:1,...partial});
+const piece=(id:string,partial:Partial<ItemRecord>={}):ItemRecord=>({id,userId:'qa',stage:'owned',status:'Kept',brandName:'Example',name:'Synthetic '+id,shortName:id,category:'Shirts',layer:'Base',color:'Navy',sizeLabel:'M',weatherMode:'All',priceCents:1200,originalPriceCents:null,currency:'USD',purchasedOn:null,productUrl:null,orderRef:null,sku:null,decision:null,recommendation:null,reason:'',isRejected:false,rejectReason:'',rejectionReasons:[],notes:'',scenarioIds:['sc'],media:[{id:'photo-'+id,isPrimary:true,isGenerated:false}],liveUsageCount:1,...partial});
 const shirt=piece('shirt'), pants=piece('pants',{category:'Pants'}), pick=piece('pick',{stage:'watchlist',decision:'Liked'});
 const outfit:OutfitRecord={id:'look',userId:'qa',scenarioId:'sc',outfitNumber:42,name:'Old name',isLocked:false,isRejected:false,rejectReason:'',rejectionReasons:[],isRetired:false,isTentative:false,isBroken:false,isLive:true,tryonSignature:null,tryonGeneratedBy:null,lastUpdatedBy:'Manual',items:[{itemId:shirt.id,role:'base'},{itemId:pants.id,role:'base'}],media:[]};
 const items=[shirt,pants,pick],itemById=new Map(items.map(i=>[i.id,i])),scenarioById=new Map([[scenario.id,scenario]]);
@@ -199,7 +199,7 @@ test('a selected item in any picker gets the same ring on the tile edge (Dec 26)
 
 test('Dec 27: Settings lists Inspirations as the taste bar with no stylist switches, and Add outfits names the bar',()=>{
  const {SettingsModal}=require('./SettingsModal.tsx');
- const member={id:'qa',userKey:'qa',displayName:'QA',isActive:true,defaultCurrency:'USD',repeatCapOverall:5,repeatExemptCats:['Shoes'],tryonMode:'ai',homeLocation:'',sizes:[],brands:[],budgetRules:[],referenceMedia:[],stylist:{preferUnused:true,suggestToBuy:false}};
+ const member={id:'qa',userKey:'qa',displayName:'QA',isActive:true,defaultCurrency:'USD',repeatCapOverall:5,repeatExemptCats:['Shoes'],tryonMode:'ai',homeLocation:'',sizes:[],brands:[],budgetRules:[],referenceMedia:[]};
  const insp=[{id:'i1',scenarioIds:['sc'],note:'Navy shirt, khaki pants; casual',mediaId:'m1',createdAt:'2026-12-26'},{id:'i2',scenarioIds:[],note:'Any day look',mediaId:'m2',createdAt:'2026-12-25'}];
  const settings=render(SettingsModal,{inspirations:insp,authEmail:'qa@example.com',members:[member],activeMember:member,scenarios:[scenario],onSelectMember:noop,onClose:noop,onRefresh:asyncNoop,onSignOut:noop});
  assert.match(settings,/Inspirations<small>2 photos · with kept outfits, your taste bar/);

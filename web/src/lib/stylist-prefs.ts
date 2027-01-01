@@ -1,14 +1,3 @@
-/** Dec 26 (his words): "where can i config ... Maximize for using unused items" and "Owned or not should be a config".
- *  Two per-profile switches under Settings > Profile and limits > How the stylist picks. Both are off unless he turns
- *  them on. They live in users.profile.stylist, so no new column is needed. */
-export interface StylistPrefs { preferUnused: boolean; suggestToBuy: boolean }
-
-export function stylistPrefs(profile: unknown): StylistPrefs {
-  const p = profile && typeof profile === 'object' ? (profile as Record<string, unknown>).stylist : null;
-  const s = p && typeof p === 'object' ? (p as Record<string, unknown>) : {};
-  return { preferUnused: s.preferUnused === true, suggestToBuy: s.suggestToBuy === true };
-}
-
 /** Dec 26 (his words): "Let's add inspirations in the settings ... tag an occasion that they prefer to wear it for.
  *  This will go as an into any outfit generation but we need to figure out a smart way to avoid blowing up costs".
  *  Each photo is read once into a note. A Generate sends at most MAX_NOTES notes per occasion, newest first: the ones

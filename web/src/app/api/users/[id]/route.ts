@@ -26,8 +26,6 @@ const PatchUserSchema = z.object({
   sizes: z.array(z.record(z.unknown())).optional(),
   brands: z.array(z.record(z.unknown())).optional(),
   budgetRules: z.array(z.record(z.unknown())).optional(),
-  // Dec 26: Settings > Profile and limits > How the stylist picks (kept in profile.stylist).
-  stylist: z.object({ preferUnused: z.boolean().optional(), suggestToBuy: z.boolean().optional() }).strict().optional(),
   // Dec 29 (his ask): the saved order of Shop, Wardrobe and Outfits (kept in profile.order).
   order: z.object(Object.fromEntries(ORDER_TABS.map((t) => [t, z.array(z.string().uuid()).max(ORDER_MAX).optional()]))).strict().optional(),
 });
@@ -68,11 +66,6 @@ export async function PATCH(
   if (patch.brands !== undefined) nextUpdate.brands = patch.brands;
   if (patch.budgetRules !== undefined) nextUpdate.budgetRules = patch.budgetRules;
   let profileExpr = sql`coalesce(${users.profile}, '{}'::jsonb)`, profileChanged = false;
-  if (patch.stylist && Object.keys(patch.stylist).length) {
-    // Merge into profile.stylist so the rest of the profile (and the other switch) stays as it is.
-    profileExpr = sql`jsonb_set(${profileExpr}, '{stylist}', coalesce(${users.profile}->'stylist', '{}'::jsonb) || ${JSON.stringify(patch.stylist)}::jsonb)`;
-    profileChanged = true;
-  }
   const order = Object.fromEntries(Object.entries(patch.order ?? {}).filter(([, v]) => Array.isArray(v)));
   if (Object.keys(order).length) {
     // Each list replaces only its own saved order.

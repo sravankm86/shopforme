@@ -19,7 +19,6 @@ import {
   scenarios,
 } from '@/db/schema';
 import { requireAppSession, unauthorized } from '@/lib/session';
-import { stylistPrefs } from '@/lib/stylist-prefs';
 import { shortcutState, withoutStamp } from '@/lib/shortcut-key';
 import { listOrder } from '@/components/list-order';
 import { inspirations as inspirationsTable } from '@/db/schema';
@@ -72,7 +71,7 @@ export async function GET(req: NextRequest) {
     db.execute(sql`
       SELECT
         id, household_id, user_id, scenario_id, outfit_number, name,
-        is_locked, is_rejected, reject_reason, rejection_reasons, is_retired,
+        is_locked, is_rejected, reject_reason, rejection_reasons, is_retired, state, hidden_by,
         tryon_signature, tryon_generated_by, last_updated_by,
         is_tentative, is_broken, is_live, created_at, updated_at,
         (SELECT notes FROM outfits WHERE outfits.id = v_outfits_classified.id) AS notes
@@ -201,6 +200,8 @@ export async function GET(req: NextRequest) {
       notes: String(o.notes ?? ''),
       rejectionReasons: reasons,
       isRetired: Boolean(o.is_retired),
+      state: (o.state ? String(o.state) : undefined) as 'new' | 'kept' | 'hidden' | undefined,
+      hiddenBy: (o.hidden_by ? String(o.hidden_by) : null) as 'you' | 'app' | null,
       isTentative: Boolean(o.is_tentative),
       isBroken: Boolean(o.is_broken),
       isLive,
@@ -251,7 +252,6 @@ export async function GET(req: NextRequest) {
       ...m,
       profile: withoutStamp(m.profile),
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
-      stylist: stylistPrefs(m.profile),
       shortcut: shortcutState(m.profile),
       order: listOrder(m.profile),
     })),

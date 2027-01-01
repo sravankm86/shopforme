@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TriggerSchema, buildTriggerPayload, restoreTriggerFromPayload } from './agent-trigger.ts';
 import { outfitPromptV2 } from './ai/prompts.ts';
-import { inspirationNotesFor, mergeInspirationTags, stylistPrefs } from './stylist-prefs.ts';
+import { inspirationNotesFor, mergeInspirationTags } from './stylist-prefs.ts';
 import { withKeptOccasions, type GuardItem, type GuardOutfit } from './validation.ts';
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
@@ -24,12 +24,6 @@ const scenarios = [
 ];
 const used: GuardOutfit[] = [{ id: 'o1', scenarioId: SC, items: [{ itemId: TEE, role: 'base' }, { itemId: PANTS, role: 'base' }, { itemId: SHOES, role: 'base' }] }];
 const ctx = (extra: Record<string, unknown> = {}) => ({ guardItems: items, shortNameById: new Map(items.map((i) => [i.id, i.name ?? ''])), guardOutfits: used, scenarios, targetScenarioId: SC, repeatCapOverall: 5, repeatExemptCats: ['Shoes'], policies: [], ...extra });
-
-test('the two stylist switches are off unless the profile turns them on', () => {
-  assert.deepEqual(stylistPrefs({}), { preferUnused: false, suggestToBuy: false });
-  assert.deepEqual(stylistPrefs(null), { preferUnused: false, suggestToBuy: false });
-  assert.deepEqual(stylistPrefs({ stylist: { preferUnused: true, suggestToBuy: 'yes' } }), { preferUnused: true, suggestToBuy: false });
-});
 
 test('a Generate gets at most 3 notes: that occasion first, newest first, then untagged ones', () => {
   const at = (d: number) => new Date(Date.UTC(2026, 11, d)).toISOString();

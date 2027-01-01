@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {anyOccasionPlan,applyParsed,allowedWeather,buildPlan,canSave,defaultSlots,keptIds,openSlots,parseWords,saveScenarioId,setSlot,skipKinds,wearSummary} from './add-outfits.ts';
 import type {ItemRecord,OutfitRecord,ScenarioRecord} from './types.ts';
 const sc=(id:string,name:string,weatherBand:'Hot'|'Cold'|'Both',sortOrder=0)=>({id,name,weatherBand,sortOrder,isActive:true,kind:'Standing',userId:'u'} as ScenarioRecord);
-const rows=[sc('hh','Home','Hot',0),sc('oh','Outings','Hot',1),sc('oc','Outings','Cold',2),sc('eh','Events','Hot',3),sc('ec','Events','Cold',4)];
+// Jan 1: one row per occasion.
+const rows=[sc('hh','Home','Both',0),sc('oh','Outings','Both',1),sc('eh','Events','Both',3)];
 const item=(id:string,name:string,category:string,layer='Base',extra:Partial<ItemRecord>={})=>({id,name,shortName:'',category,layer,color:'',stage:'owned',status:'Kept',weatherMode:'All',scenarioIds:[],...extra} as unknown as ItemRecord);
 const tee=item('t','White Oxford','Shirts','Base',{color:'White'}),cords=item('c','Navy Cords','Pants','Base',{color:'Navy'}),cardi=item('k','Grey Cardigan','Sweaters','Warm'),shoes=item('s','Navy Wingtips','Shoes','Shoes');
 const all=[tee,cords,cardi,shoes];
@@ -33,15 +34,15 @@ test('Any occasion spreads outfits over the occasions with the fewest outfits',(
  assert.equal(plan.reduce((a,t)=>a+t.count,0),3);
  assert.equal(plan[0].scenarioId.startsWith('e'),true,'events has none yet, so it goes first');
  assert.ok(plan.some(t=>t.scenarioId==='hh'),'home still gets one when three are asked across three occasions');
- assert.deepEqual(buildPlan(rows,outfits,'oh',['Cold'],2),[{scenarioId:'oc',weather:'Cold',count:2}]);
+ assert.deepEqual(buildPlan(rows,outfits,'oh',['Cold'],2),[{scenarioId:'oh',weather:'Cold',count:2}]);
 });
-test('Any occasion with cold only skips occasions that have no cold variant',()=>{
+test('Any occasion with cold only dresses every target for cold',()=>{
  const plan=anyOccasionPlan(rows,[],['Cold'],2);
- assert.ok(plan.every(t=>t.weather==='Cold'&&t.scenarioId!=='hh'));
+ assert.ok(plan.every(t=>t.weather==='Cold'));
  assert.equal(plan.reduce((a,t)=>a+t.count,0),2);
 });
 test('save uses his occasion, else the first kept item\'s occasion',()=>{
- assert.equal(saveScenarioId(rows,'oh',['Cold'],[tee]),'oc');
+ assert.equal(saveScenarioId(rows,'oh',['Cold'],[tee]),'oh');
  assert.equal(saveScenarioId(rows,'',[],[{...tee,scenarioIds:['eh']} as ItemRecord]),'eh');
  assert.equal(saveScenarioId(rows,'',[],[tee]),'hh');
 });

@@ -9,7 +9,6 @@ import { z } from 'zod';
 import { inngest } from './client';
 import { avoidedPick, brandRules, brandsFor } from '@/lib/brand-rules';
 import { noteOwnedBrands } from '@/lib/owned-brands';
-import { evalLoopFunctions } from './eval-loop-jobs';
 import { cleanItemPhotoJob } from './clean-photo-job';
 import { priceWatchJob } from './price-watch-job';
 import { getDb, withTenantContext } from '@/db';
@@ -76,7 +75,6 @@ import {
   tryonOutputForMedia,
   recordAiRun,
   recordFeedbackEvent,
-  resolveJobRollout,
   linkOutputToItem,
   watchlistInputHash,
   type AiTrigger,
@@ -136,19 +134,11 @@ export function getModelName(tier: 'intake' | 'style' | 'search' | 'tryon'): str
   return process.env.TRYON_MODEL || 'muse-image-2.0';
 }
 
-/** Billed tokens for the activity log: tool (search) tokens count as input, thinking as output. */
-function logTokens(u: GeminiUsage) {
-  return { inputTokens: u.inputTokens + u.toolTokens, outputTokens: u.outputTokens + u.thoughtTokens };
-}
-
 async function markRunStatus(
   runId: string,
   status: 'running' | 'succeeded' | 'partial' | 'failed',
   fields: {
     body?: string;
-    modelName?: string;
-    inputTokens?: number;
-    outputTokens?: number;
     payload?: Record<string, unknown>;
     itemId?: string | null;
     outfitId?: string | null;
@@ -160,9 +150,6 @@ async function markRunStatus(
     .set({
       status,
       ...(fields.body !== undefined ? { body: fields.body } : {}),
-      ...(fields.modelName !== undefined ? { modelName: fields.modelName } : {}),
-      ...(fields.inputTokens !== undefined ? { inputTokens: fields.inputTokens } : {}),
-      ...(fields.outputTokens !== undefined ? { outputTokens: fields.outputTokens } : {}),
       ...(fields.payload !== undefined ? { payload: sql`${activityLog.payload} || ${JSON.stringify(fields.payload)}::jsonb` } : {}),
       ...(fields.itemId !== undefined ? { itemId: fields.itemId } : {}),
       ...(fields.outfitId !== undefined ? { outfitId: fields.outfitId } : {}),
@@ -180,7 +167,7 @@ async function markRunStatus(
 async function claimQueuedRun(runId: string, householdId: string, userId: string, jobName: string, modelName: string) {
   await expireQueuedRuns(householdId,userId);
   const db = getDb();
-  const [claimed] = await db.update(activityLog).set({ status: 'running', modelName })
+  const [claimed] = await db.update(activityLog).set({ status: 'running' })
     .where(and(
       eq(activityLog.id, runId), eq(activityLog.householdId, householdId),
       eq(activityLog.userId, userId), eq(activityLog.jobName, jobName),
@@ -660,14 +647,7 @@ export const easyIntakeJob = inngest.createFunction(
           }
         }
 
-        const rollout = await resolveJobRollout({
-          householdId,
-          userId,
-          job: 'easy_intake',
-          defaultPromptVersion: PROMPT_VERSIONS.easy_intake,
-          defaultModel: getModelName('intake'),
-          seedKey: runId,
-        });
+        const rollout = { promptVersion: PROMPT_VERSIONS.easy_intake, model: getModelName('intake') };
         const savedSizes = formatSavedSizes(ctx.user.sizes);
         const p = buildIntakePromptByVersion(rollout.promptVersion, {
           stage,
@@ -709,7 +689,7 @@ export const easyIntakeJob = inngest.createFunction(
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ slug: s.slug, name: s.name })),
           },
         });
-        return { object: p.normalize(result.object), aiRunId, ...logTokens(result.usage) };
+        return { object: p.normalize(result.object), aiRunId };
       });
 
       const outcome = await step.run('dedupe-and-save-item', async () => {
@@ -759,8 +739,6 @@ export const easyIntakeJob = inngest.createFunction(
               : `Skipped "${obj.name}" because it is already in the wardrobe.`;
           await markRunStatus(runId, 'partial', {
             body: msg,
-            inputTokens: parsed.inputTokens,
-            outputTokens: parsed.outputTokens,
             payload: { parsed: obj, dedupe },
           });
           return { action: dedupe.action, itemId: null };
@@ -786,7 +764,6 @@ export const easyIntakeJob = inngest.createFunction(
               userId,
               stage,
               status: 'Kept',
-              wasWatchlisted: stage === 'watchlist',
               brandName: obj.brandName.trim(),
               name: obj.name.trim(),
               shortName: obj.shortName.trim() || obj.name.trim().slice(0, 40),
@@ -924,8 +901,6 @@ export const easyIntakeJob = inngest.createFunction(
         await markRunStatus(runId, 'succeeded', {
           body: `Added "${created.name}" to ${stage}.`,
           itemId: created.id,
-          inputTokens: parsed.inputTokens,
-          outputTokens: parsed.outputTokens,
           payload: {
             parsed: obj,
             itemId: created.id,
@@ -1065,14 +1040,7 @@ export const buildOutfitsJob = inngest.createFunction(
           perScenario: Object.fromEntries(ctx.scenarios.map((s) => [s.id, s.repeatCap])),
           exemptCategories: ctx.user.repeatExemptCats,
         };
-        const rollout = await resolveJobRollout({
-          householdId,
-          userId,
-          job: 'build_outfits',
-          defaultPromptVersion: PROMPT_VERSIONS.build_outfits,
-          defaultModel: getModelName('style'),
-          seedKey: runId,
-        });
+        const rollout = { promptVersion: PROMPT_VERSIONS.build_outfits, model: getModelName('style') };
         // Dec 30 (his words): "remove all the testing toggles where extra outfits were generated for an AB test". Learned
         // taste shapes every Generate (TASTE_PROFILE=0 still turns it off), and the stylist is asked for the number he asked for.
         const tasteArm = resolveTasteRunArm(runId);
@@ -1163,8 +1131,6 @@ export const buildOutfitsJob = inngest.createFunction(
             guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
           },
         });
-        let totalIn = logTokens(gen.usage).inputTokens;
-        let totalOut = logTokens(gen.usage).outputTokens;
         const rawCandidates = p.decode(gen.object as never);
         const anchorFiltered = rawCandidates.filter((c) => candidateFitsPicks(c.items, requiredIds2, skippedKinds, kindOfItem(ctx.items)));
         const droppedForMissingAnchor = rawCandidates.length - anchorFiltered.length;
@@ -1215,9 +1181,6 @@ export const buildOutfitsJob = inngest.createFunction(
               system: p.system,
               prompt: retryPrompt,
             });
-            const rt = logTokens(retryGen.usage);
-            totalIn += rt.inputTokens;
-            totalOut += rt.outputTokens;
             const retryDecoded = p.decode(retryGen.object as never);
             const retryValid = retryDecoded.filter(
               (c) =>
@@ -1406,8 +1369,6 @@ export const buildOutfitsJob = inngest.createFunction(
         }) : null;
         await markRunStatus(runId, insertedIds.length > 0 ? 'succeeded' : 'partial', {
           body: bodyMsg,
-          inputTokens: totalIn,
-          outputTokens: totalOut,
           payload: {
             ...(bar && Object.keys(bar.scores).length ? { barScores: bar.scores, ...(bar.retired.length ? { barRetired: bar.retired } : {}) } : {}),
             createdOutfitIds: insertedIds,
@@ -1494,14 +1455,7 @@ export const discoverShoppingJob = inngest.createFunction(
         );
         const thinCategories = hasExplicitFilters ? [] : computeThinCategories(ctx.guardItems);
 
-        const rollout = await resolveJobRollout({
-          householdId,
-          userId,
-          job: 'discover_shopping',
-          defaultPromptVersion: PROMPT_VERSIONS.discover_shopping,
-          defaultModel: getModelName('search'),
-          seedKey: runId,
-        });
+        const rollout = { promptVersion: PROMPT_VERSIONS.discover_shopping, model: getModelName('search') };
         const audience = inferProfileAudience(ctx.user, ctx.items);
         const savedSizes = formatSavedSizes(ctx.user.sizes);
         // Jan 1 (audit step 2): Find reads styling and shopping musts only, not rules about screens or try-on.
@@ -1742,7 +1696,6 @@ export const discoverShoppingJob = inngest.createFunction(
               // Dec 29 (his pick "Ask first"): a find started from Outfits (it carries a Generate's batch) waits out of
               // Shop as Unconfirmed until he keeps an outfit with it; a find started in Shop lands in Shop as before.
               status: batchId ? 'Unconfirmed' : 'Kept',
-              wasWatchlisted: true,
               brandName: pick.brandName.trim(),
               name: pick.name.trim(),
               shortName: pick.shortName.trim() || pick.name.trim().slice(0, 40),
@@ -1816,14 +1769,11 @@ export const discoverShoppingJob = inngest.createFunction(
           });
         }
 
-        const { inputTokens: totalIn, outputTokens: totalOut } = logTokens(usage);
         await markRunStatus(runId, createdIds.length > 0 ? 'succeeded' : 'partial', {
           body:
             createdIds.length > 0
               ? `Added ${createdIds.length} grounded pick(s) to Watchlist.`
               : 'No new deduplicated shopping picks found for current filters.',
-          inputTokens: totalIn,
-          outputTokens: totalOut,
           payload: { createdItemIds: createdIds },
         });
         return { createdCount: createdIds.length };
@@ -2016,21 +1966,12 @@ export const generateTryonJob = inngest.createFunction(
           if (p.priceCents === null) return acc;
           return acc === null ? p.priceCents : Math.max(acc, p.priceCents);
         }, null);
-        const rollout = await resolveJobRollout({
-          householdId,
-          userId,
-          job: 'generate_tryon',
-          defaultPromptVersion: PROMPT_VERSIONS.generate_tryon,
-          defaultModel: tryonModel,
-          seedKey: runId,
-        });
+        const rollout = { promptVersion: PROMPT_VERSIONS.generate_tryon, model: tryonModel };
         const effectiveTryonModel = rollout.model;
 
 
         const generatedAssets: { id:string; objectKey:string; layerLabel:'Base'|'Warm'; sortOrder:number; mimeType:string; width:number|null; height:number|null }[] = [];
         const outputs: Parameters<typeof recordAiOutput>[0][] = [];
-        let totalInputTokens = 0;
-        let totalOutputTokens = 0;
 
         for (const spec of renderSpecs) {
           const previous=currentMedia.find(m=>m.id===parentMediaAssetId&&m.sortOrder===spec.sortOrder)
@@ -2279,8 +2220,6 @@ export const generateTryonJob = inngest.createFunction(
             runCost = costUsd(effectiveTryonModel, usage, false);
           }
 
-          totalInputTokens += usage.inputTokens;
-          totalOutputTokens += usage.outputTokens;
 
           if (!imgBuffer) {
             await recordAiRun({
@@ -2394,7 +2333,7 @@ export const generateTryonJob = inngest.createFunction(
           await tx.insert(mediaAssets).values(ordered.filter(a=>!a.kept).map(a=>({id:a.id,householdId,userId,entityType:'outfit_tryon' as const,entityId:outfitId,storageUrl:a.objectKey,mimeType:a.mimeType,width:a.width,height:a.height,isPrimary:a.id===primaryAsset.id,isGenerated:true,sortOrder:a.sortOrder})));
           if(primaryAsset.kept)await tx.update(mediaAssets).set({isPrimary:true}).where(and(eq(mediaAssets.id,primaryAsset.id),eq(mediaAssets.householdId,householdId)));
           await tx.update(outfits).set({tryonSignature:signature,tryonGeneratedBy:effectiveTryonModel,updatedAt:new Date()}).where(eq(outfits.id,outfitId));
-          await tx.update(activityLog).set({status:'succeeded',body:partial?`Redid the ${generatedAssets.map(a=>a.layerLabel==='Warm'?'photo with the layer':'photo without the layer').join(' and ')} for outfit #${outfit.outfitNumber}; kept the other photo.`:`Generated ${ordered.length} AI try-on(s) (${ordered.map(a=>a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,outfitId,inputTokens:totalInputTokens,outputTokens:totalOutputTokens,payload:sql`${activityLog.payload} || ${JSON.stringify({mediaAssetId:primaryAsset.id,objectKey:primaryAsset.objectKey,assets:ordered.filter(a=>!a.kept)})}::jsonb`,finishedAt:new Date()}).where(eq(activityLog.id,runId));
+          await tx.update(activityLog).set({status:'succeeded',body:partial?`Redid the ${generatedAssets.map(a=>a.layerLabel==='Warm'?'photo with the layer':'photo without the layer').join(' and ')} for outfit #${outfit.outfitNumber}; kept the other photo.`:`Generated ${ordered.length} AI try-on(s) (${ordered.map(a=>a.layerLabel).join(' + ')}) for outfit #${outfit.outfitNumber}.`,outfitId,payload:sql`${activityLog.payload} || ${JSON.stringify({mediaAssetId:primaryAsset.id,objectKey:primaryAsset.objectKey,assets:ordered.filter(a=>!a.kept)})}::jsonb`,finishedAt:new Date()}).where(eq(activityLog.id,runId));
           return true;
         });
         if(!published)return {skipped:'Task cancelled or superseded'};
@@ -2488,6 +2427,5 @@ export const functions = [
   rebuildTasteNightlyJob,
   cleanItemPhotoJob,
   priceWatchJob,
-  ...evalLoopFunctions,
 ];
 

@@ -34,7 +34,7 @@ export async function addItem(scope: McpScope, f: ItemFields) {
   const dup = dedupeItem(existing.map((r) => ({ ...r, scenarioIds: [] })), { brandName: c.row.brandName, name: c.row.name, color: c.row.color, sizeLabel: c.row.sizeLabel, productUrl: c.row.productUrl, orderRef: null, sku: null });
   if (dup.action === 'reuse_canonical' || dup.action === 'block_returned_or_removed') return { error: dup.action === 'block_returned_or_removed' ? 'This matches an item they returned or removed.' : 'This item is already in their stylist.' };
   const stage = f.toBuy ? 'watchlist' : 'owned';
-  const [created] = await db.insert(items).values({ householdId: scope.householdId, userId: scope.userId, stage, status: 'Kept', wasWatchlisted: stage === 'watchlist', ...c.row }).returning();
+  const [created] = await db.insert(items).values({ householdId: scope.householdId, userId: scope.userId, stage, status: 'Kept', ...c.row }).returning();
   if (stage === 'owned') await noteOwnedBrands(scope.householdId, scope.userId, [{ brand: created.brandName, category: created.category }]);
   const uniq = [...new Set(scIds as string[])];
   if (uniq.length) await db.insert(itemScenarios).values(uniq.map((scenarioId) => ({ itemId: created.id, scenarioId })));
