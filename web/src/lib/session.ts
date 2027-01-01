@@ -37,9 +37,8 @@ export async function requireAppSession(): Promise<AppSession | null> {
   if (!email) return null;
 
   const db = getDb();
-  const hhRows = await db.select().from(households).limit(1);
-  if (!hhRows.length) return null;
-  const hh = hhRows[0];
+  const hh = await theHousehold();
+  if (!hh) return null;
   const memberRows = await db
     .select()
     .from(users)
@@ -52,6 +51,17 @@ export async function requireAppSession(): Promise<AppSession | null> {
     householdName: hh.name,
     members: memberRows,
   };
+}
+
+// Jan 1 (his pick "the first 4 + no idle"): the one household row never changes in the app, so a warm server
+// keeps it for 5 minutes instead of asking the database on every call. Profiles are still read fresh each time.
+const HOUSEHOLD_TTL_MS = 5 * 60_000;
+let householdCache: { row: typeof households.$inferSelect; at: number } | null = null;
+async function theHousehold() {
+  if (householdCache && Date.now() - householdCache.at < HOUSEHOLD_TTL_MS) return householdCache.row;
+  const [row] = await getDb().select().from(households).limit(1);
+  householdCache = row ? { row, at: Date.now() } : null;
+  return row ?? null;
 }
 
 export function unauthorized() {

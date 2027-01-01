@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, withTenantContext } from '@/db';
 import { currentTryonMedia, tryonVerification } from '@/lib/outfit-integrity';
-import { expireQueuedRuns } from '@/lib/queued-runs';
+import { expireQueuedRuns, QUEUE_TIMEOUT_MESSAGE, QUEUE_TIMEOUT_MS } from '@/lib/queued-runs';
 import { filterWardrobeForUi } from '@/lib/wardrobe-filter';
 import {
   activityLog,
@@ -40,8 +40,6 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const hhId = session.householdId;
   const uid = activeUser.id;
-  await expireQueuedRuns(hhId,uid);
-
   const [
     userScenarios,
     sharedOwnerRows,
@@ -241,28 +239,45 @@ export async function GET(req: NextRequest) {
     mediaId: mediaByEntity.get(`inspiration:${r.id}`)?.[0]?.id ?? null,
   }));
 
+  // Jan 1 (his pick "the first 4 + no idle"): a reload no longer writes to the database. Only when a task sat
+  // queued past 30 minutes does it mark that task failed, as before.
+  const now = Date.now();
+  if (userActivity.some((a) => a.kind === 'agent_run' && a.status === 'queued' && now - new Date(a.createdAt).getTime() >= QUEUE_TIMEOUT_MS)) {
+    await expireQueuedRuns(hhId, uid, new Date(now));
+    for (const a of userActivity) {
+      if (a.kind === 'agent_run' && a.status === 'queued' && now - new Date(a.createdAt).getTime() >= QUEUE_TIMEOUT_MS) {
+        a.status = 'failed'; a.body = QUEUE_TIMEOUT_MESSAGE; a.finishedAt = new Date(now);
+      }
+    }
+  }
+
   return NextResponse.json({
     household: { id: hhId, name: session.householdName },
     authEmail: session.email,
-    members: session.members.map((m) => ({
+    // Jan 1: only the open profile carries its sizes, brands, limits and settings. The others carry what the
+    // profile picker shows; switching profiles loads the rest.
+    members: session.members.map((m) => m.id === uid ? {
       ...m,
       profile: withoutStamp(m.profile),
       referenceMedia: mediaByEntity.get(`user_reference:${m.id}`) ?? [],
       shortcut: shortcutState(m.profile),
       order: listOrder(m.profile),
-    })),
+    } : {
+      ...withoutBulk(m),
+      referenceMedia: (mediaByEntity.get(`user_reference:${m.id}`) ?? []).slice(0, 1),
+    }),
     inspirations: inspirationList,
     activeUserId: uid,
     scenarios: userScenarios,
-    items: visible.items,
-    outfits: visible.outfits,
+    items: visible.items.map(withoutHousehold),
+    outfits: visible.outfits.map(withoutHousehold),
     policies: ruleViews(userPolicies),
     insights: visible.insights,
-    questions: userActivity.filter((a) => a.kind === 'question'),
+    questions: userActivity.filter((a) => a.kind === 'question').map(withoutHousehold),
     seenPickIds: seenPickRows.map(r=>r.itemId).filter((id):id is string=>!!id),
     agentRuns: userActivity
       .filter((a) => a.kind === 'agent_run')
-      .map(({ payload, ...a }) => {
+      .map(({ payload, householdId: _hh, ...a }) => {
         const p = (payload ?? {}) as {
           retryOf?: string;
           count?: number;
@@ -336,4 +351,17 @@ export async function GET(req: NextRequest) {
         };
       }),
   });
+}
+
+/** Jan 1: every row repeated the one household id; the app never reads it. */
+function withoutHousehold<T extends object>(row: T): T {
+  if (!('householdId' in row)) return row;
+  const { householdId: _hh, ...rest } = row as T & { householdId?: unknown };
+  return rest as T;
+}
+
+/** Jan 1: another profile in the picker needs its name and photo, not its sizes, brands or settings. */
+function withoutBulk<T extends { profile?: unknown; sizes?: unknown; brands?: unknown; budgetRules?: unknown }>(m: T) {
+  const { profile: _p, ...rest } = m;
+  return { ...rest, sizes: [], brands: [], budgetRules: [] };
 }

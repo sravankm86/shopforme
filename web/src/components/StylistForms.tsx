@@ -161,7 +161,7 @@ export function AddComposer({member,stage:defaultStage,scenarios,items,runs,onCl
  useEffect(()=>{if(!photo){setPreview('');return}const url=URL.createObjectURL(photo);setPreview(url);return()=>URL.revokeObjectURL(url)},[photo]);
  const task=runs.find(r=>r.id===runId);const result=task?.result??task?.payload?.result??(task?{itemId:task.itemId??undefined,aiFilledFields:task.aiFilledFields,needsClarification:task.needsClarification}:undefined);
  const completedItem=items.find(i=>i.id===(result?.itemId??task?.itemId));
- useEffect(()=>{if(!runId||completedItem||task?.status==='failed'||task?.status==='dismissed'||task?.status==='succeeded'||task?.status==='partial')return;const t=setInterval(()=>{void onRefresh()},2500);return()=>clearInterval(t)},[runId,completedItem,task?.status,onRefresh]);
+ // Jan 1: the app's own task watch (status only, every 2.5 s) follows this add, so the form no longer reloads on its own.
  // Dec 23 (his words): "add items has to be a photo or product link".
  const hasLink=/https?:\/\/\S+\.\S+/.test(text),addReady=!!photo||hasLink;
  const start=()=>run(async()=>{const url=text.match(/https?:\/\/\S+/)?.[0];const note=url?text.replace(url,'').trim():text.trim();
