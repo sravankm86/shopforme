@@ -64,6 +64,8 @@ export interface GuardOutfit {
   isLocked?: boolean;
   isRejected?: boolean;
   isRetired?: boolean;
+  /** When it last changed; orders the hidden outfits Generate lists as already made. */
+  updatedAt?: Date | string;
 }
 
 export interface RepeatCapConfig {

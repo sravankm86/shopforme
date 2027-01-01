@@ -855,6 +855,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .stylist .orw>div{flex:1;min-width:0}
 .stylist .orw b{font-weight:600;font-size:15px;display:block}
 .stylist .orw small{display:block;color:var(--mute);font-size:13px}
+.stylist .orw.rule b{font-weight:400;font-size:14px;line-height:1.4}
+.stylist .orw.rule small{margin-top:3px}
 .stylist .ras{display:flex;gap:2px;flex:none}
 .stylist .ra{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;min-height:48px;color:var(--ink);border-radius:12px}
 .stylist .ra small{font-size:11px;color:var(--mute)}

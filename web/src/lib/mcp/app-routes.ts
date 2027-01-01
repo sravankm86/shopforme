@@ -19,6 +19,8 @@ export const APP_ROUTES: AppRoute[] = [
   { method: 'GET', path: '/api/taste', what: "What the stylist has learned (What I've learned)." },
   { method: 'POST', path: '/api/taste', what: 'Rebuild what the stylist has learned from keeps and hides (no AI).' },
   { method: 'PATCH', path: '/api/taste/:id', what: 'Confirm, reject or turn a learning into a rule.', body: 'action (confirm|reject|make_rule), statement' },
+  { method: 'POST', path: '/api/policies', what: 'Add a rule in their words (Settings > Rules).', body: 'userId, statement' },
+  { method: 'PATCH', path: '/api/policies/:id', what: 'Edit a rule, keep a suggested one, or remove (status retired) and restore it.', body: 'statement, keep (true), status (active|retired)' },
 ];
 
 /** Profile fields an assistant may not change: who can sign in for it, and app switches. */

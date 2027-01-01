@@ -1,3 +1,4 @@
+import { ruleText, rulesFor } from '@/lib/rules';
 import { explainEmpty, explainAnchorBlock, explainShort, explainCappedOut, closestOutfit, EMPTY_GENERIC, EMPTY_NONE } from '../lib/empty-generate';
 import { createHash } from 'node:crypto';
 import type { FailureEventArgs } from 'inngest';
@@ -381,6 +382,7 @@ async function loadWardrobeContext(householdId: string, userId: string) {
     isLocked: o.isLocked,
     isRejected: o.isRejected,
     isRetired: o.isRetired,
+    updatedAt: o.updatedAt,
   }));
   // Dec 27: items in a kept outfit also count for that outfit's occasion (his pick "Kept outfits widen tags").
   const guardItems = withKeptOccasions(taggedItems, guardOutfits);
@@ -1083,6 +1085,8 @@ export const buildOutfitsJob = inngest.createFunction(
               })
             : null;
         const promptCount = count ?? undefined;
+        // Jan 1 (audit step 2): Generate reads the styling rules only, in the words the Rules page shows.
+        const generateRules = rulesFor('generate', ctx.policies).map((r) => ({ ...r, statement: ruleText(r) }));
         const extras = await generateExtras(householdId, userId, ctx.user.profile, { inspired, preferUnused });
         const photos = inspired ? [] : await barPhotos(householdId, userId, targetScenarios.map((s) => s.id));
         const p = buildOutfitPromptByVersion(
@@ -1098,15 +1102,9 @@ export const buildOutfitsJob = inngest.createFunction(
             note: note?.trim() || null,
             repeatCapOverall: ctx.user.repeatCapOverall,
             repeatExemptCats: ctx.user.repeatExemptCats,
-            policies: ctx.policies,
+            policies: generateRules,
             ...extras,
-            ...(tasteCtx
-              ? {
-                  tasteLines: tasteCtx.promptLines,
-                  recentKeptExamples: tasteCtx.recentKept,
-                  recentHiddenExamples: tasteCtx.recentHidden,
-                }
-              : {}),
+            ...(tasteCtx ? { tasteLines: tasteCtx.promptLines } : {}),
           },
           {
             perScenario: scenarioId ? 5 : 3,
@@ -1160,7 +1158,7 @@ export const buildOutfitsJob = inngest.createFunction(
             count,
             note: note?.trim() || null,
             scenarios: ctx.scenarios.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name, slug: s.slug, weatherBand: s.weatherBand, repeatCap: s.repeatCap, targetOutfits: s.targetOutfits })),
-            policies: ctx.policies.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
+            policies: generateRules.slice(0, 40).map((pl) => ({ kind: pl.kind, statement: pl.statement })),
             catalogCount: ctx.guardItems.filter((i) => i.stage === 'owned').length,
             guardItems: ctx.guardItems.filter((i) => i.stage === 'owned' && !i.isRejected).slice(0, 120),
           },
@@ -1506,7 +1504,9 @@ export const discoverShoppingJob = inngest.createFunction(
         });
         const audience = inferProfileAudience(ctx.user, ctx.items);
         const savedSizes = formatSavedSizes(ctx.user.sizes);
-        const mustPolicies = ctx.policies
+        // Jan 1 (audit step 2): Find reads styling and shopping musts only, not rules about screens or try-on.
+        const findRules = rulesFor('find', ctx.policies).map((r) => ({ ...r, statement: ruleText(r) }));
+        const mustPolicies = findRules
           .filter((pl) => pl.kind === 'must')
           .map((pl) => pl.statement)
           .slice(0, 15);
@@ -1590,7 +1590,7 @@ export const discoverShoppingJob = inngest.createFunction(
 
         for (const pk of rawPicks.slice(0, 4)) {
           if (isWrongAudiencePick(pk, audience.gender)) continue;
-          if (findMustPolicyConflict(pk, ctx.policies)) continue;
+          if (findMustPolicyConflict(pk, findRules)) continue;
           if (avoidedPick(rules, pk.brandName, pk.category)) continue;
 
           const resolved = pk.productUrl ? await resolveRedirect(pk.productUrl) : null;

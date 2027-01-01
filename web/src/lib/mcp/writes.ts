@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
+import { ruleText, rulesFor } from '@/lib/rules';
 import { activityLog, itemScenarios, items, learnedTaste, mediaAssets, outfitItems, outfits, policies, scenarios } from '@/db/schema';
 import { cleanMediaId, cleanMediaUrl } from '@/lib/ai/clean-photo';
 import { downloadProductImageToR2 } from '@/lib/ai/media-download';
@@ -77,11 +78,11 @@ export async function addOutfit(scope: McpScope, o: { itemIds: string[]; occasio
 export async function styleGuide(scope: McpScope) {
   const db = getDb();
   const [rules, taste] = await Promise.all([
-    db.select({ statement: policies.statement, kind: policies.kind, categories: policies.categories }).from(policies).where(and(eq(policies.householdId, scope.householdId), eq(policies.userId, scope.userId), eq(policies.status, 'active'))).limit(40),
+    db.select({ statement: policies.statement, title: policies.title, kind: policies.kind, scope: policies.scope, sourceKey: policies.sourceKey, categories: policies.categories }).from(policies).where(and(eq(policies.householdId, scope.householdId), eq(policies.userId, scope.userId), eq(policies.status, 'active'))),
     db.select({ statement: learnedTaste.statement, direction: learnedTaste.direction, confidence: learnedTaste.confidence, override: learnedTaste.override }).from(learnedTaste).where(and(eq(learnedTaste.householdId, scope.householdId), eq(learnedTaste.userId, scope.userId), eq(learnedTaste.status, 'active'))).orderBy(desc(learnedTaste.confidence)).limit(30),
   ]);
   return {
-    theirRules: rules.map((r) => ({ rule: r.statement, kind: r.kind, ...(r.categories.length ? { itemTypes: r.categories } : {}) })),
+    theirRules: rulesFor('generate', rules).slice(0, 40).map((r) => ({ rule: ruleText(r), kind: r.kind, ...(r.categories.length ? { itemTypes: r.categories } : {}) })),
     learnedTaste: taste.filter((t) => t.override !== 'rejected').map((t) => ({ [t.direction === '-' ? 'avoid' : 'likes']: t.statement, confidence: Math.round(t.confidence * 100) / 100, ...(t.override === 'confirmed' ? { confirmedByThem: true } : {}) })),
     theBar: 'Their inspirations (list_inspirations) are what they like most; their kept outfits are the practical version. Aim for that, with as many owned items as possible.',
     outfitRules: [

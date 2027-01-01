@@ -245,7 +245,7 @@ test('wardrobe ?ui=2 excludes Passed items, rejected outfits, and insights while
 });
 
 test('one prompt-version list, matching what runs (Dec 31)', () => {
-  assert.equal(PROMPT_VERSIONS.build_outfits, 'outfits-v4');
+  assert.equal(PROMPT_VERSIONS.build_outfits, 'outfits-v5');
   assert.equal(PROMPT_VERSIONS.discover_shopping, 'discovery-v4');
 });
 

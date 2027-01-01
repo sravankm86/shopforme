@@ -181,12 +181,13 @@ export interface OutfitRecord {
   media: MediaThumb[];
 }
 
+/** One rule on the Rules page (lib/rules.ts ruleViews): his words, and why it looks covered elsewhere, if it does. */
 export interface PolicyRecord {
   id: string;
   kind: 'must' | 'limit' | 'preference';
-  status: string;
-  title: string;
-  statement: string;
+  status: 'active' | 'retired';
+  text: string;
+  suggestion: string | null;
 }
 
 export interface InsightRecord {
