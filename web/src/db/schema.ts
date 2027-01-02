@@ -323,7 +323,7 @@ export const learnedTaste = pgTable('learned_taste', {
 }, (t) => [uniqueIndex('uq_learned_taste_user_feature').on(t.householdId, t.userId, t.featureKey)]);
 
 // Dec 26 (his words): "Let's add inspirations in the settings ... photos of thier ideal outfits and also tag an occasion".
-// Each photo is read once into a short note; Generate sends only the notes (schema/migrations/inspirations.sql).
+// Each photo is read once into a short note; Generate sends only the notes.
 export const inspirations = pgTable('inspirations', {
   id: uuid('id').defaultRandom().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id, { onDelete: 'cascade' }),

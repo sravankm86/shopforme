@@ -368,7 +368,6 @@ test('Item 13: filterWardrobeForUi ?ui=2 excludes retired outfits and outfits re
       { id: 'retired-1', state: 'hidden', items: [{ itemId: 'owned-1' }] },
       { id: 'linked-passed', state: 'new', items: [{ itemId: 'owned-1' }, { itemId: 'watch-passed' }] },
     ],
-    insights: [],
   };
   const v2 = filterWardrobeForUi(payload, '2');
   assert.deepEqual(v2.items.map((i) => i.id), ['owned-1']);

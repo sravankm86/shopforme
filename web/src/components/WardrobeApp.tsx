@@ -15,7 +15,7 @@ import {similarNote} from '../lib/similar-find';
 import {SettingsModal} from './SettingsModal';
 import {combinedRun,generationPlan,tryonSlots,type GenerationTarget} from './generation-plan';
 import {groupOccasions,occasionGroupId,occasionMatchesWeather} from './occasion-groups';
-import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,profileLoadTarget,outfitHideRestore,newTaskIssues,taskHasIssue,taskIssueResolved} from './ui-model';
+import {runIsActive,canCancelQueuedRun,runDelayed,statusLabel,visibleRunCount,hasUnseenNewPick,markShopSeen,profileLoadTarget,outfitHideRestore,newTaskIssues,taskHasIssue,taskIssueResolved} from './ui-model';
 import {mediaUrl,sortedOutfitMedia} from './format';
 import {isPolicyBlockReason} from '../lib/ai/brief-d-guards';
 import {prefillWear,rememberedWear} from '../lib/wear';
@@ -30,7 +30,7 @@ type Tab='outfits'|'wardrobe'|'shop';
 type Selection={type:'outfit'|'item';id:string};
 type Sheet={type:'people'|'settings'|'tasks'|'generate'|'add'|'edit-item'|'edit-outfit'|'hide'|'retire'|'note'|'tryon'|'more'|'new';id?:string;stage?:'owned'|'watchlist';kind?:'outfit'|'item';qid?:string};
 type Toast={message:string;label?:string;action?:()=>Promise<unknown>;cancel?:()=>Promise<unknown>;persistent?:boolean;runId?:string};
-const jobs=new Set(['build_outfits','judge_watchlist','generate_tryon','easy_intake','check_connection']);
+const jobs=new Set(['build_outfits','judge_watchlist','generate_tryon','easy_intake']);
 const dateToday=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const runTitle=(r:ActivityRecord)=>r.jobName==='judge_watchlist'?'Generating outfits':r.jobName==='discover_shopping'?'Find items':r.title||r.jobName||'Task';
 export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
@@ -118,6 +118,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  // Broken but non-hidden outfits can still be repaired through an explicit editor entry.
  const repairOutfits=outfits.filter(o=>lookVisible(o)&&o.isBroken&&!o.isTentative&&o.state!=='kept');
  const watched=byOrder(items.filter(shopVisible),i=>i.id,savedOrder.shop),wardrobe=byOrder(items.filter(wardrobeVisible),i=>i.id,savedOrder.wardrobe);
+ useEffect(()=>{if(tab!=='shop'||!uid||!data)return;const next=markShopSeen(watched,seenPicks);if(!next)return;setSeenPicks(new Set(next));try{localStorage.setItem('shopforme:seen:'+uid,JSON.stringify(next))}catch{}},[tab,uid,data,seenPicks]);
  const filteredLooks=visibleOutfits.filter(o=>occasionMatchesWeather(scenarios,o.scenarioId,weather)&&matchesLookWeather(o,itemMap,weather)&&matchText(lookText(o,itemMap,scenarios),queries.outfits));
  const filteredItems=wardrobe.filter(i=>(weather==='All'||i.weatherMode==='All'||i.weatherMode===weather)&&matchText(itemText(i),queries.wardrobe));
  useEffect(()=>{if(category&&!filteredItems.some(i=>i.category===category))setCategory('')},[category,data,weather,queries]);
@@ -361,7 +362,7 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
    <p className="secs" style={{margin:'10px 0 0'}}>From the last {hc.count} scored outfit{hc.count===1?'':'s'}, {hc.avg} of 5 on average.</p></>}
   </Overlay>})()}
  {sheet?.type==='settings'&&<SettingsModal inspirations={data.inspirations??[]} rules={data.policies??[]} authEmail={data.authEmail} members={data.members} activeMember={member} scenarios={scenarios} onSelectMember={switchMember} onClose={closeSheet} onRefresh={refresh} onSignOut={onSignOut} onOpenTasks={()=>selectSheet('tasks')}/>}
-  {sheet?.type==='tasks'&&<Tasks userId={uid} runs={data.agentRuns} onClose={()=>selectSheet('settings')} refresh={refresh} trigger={trigger} retry={retry}/>}
+  {sheet?.type==='tasks'&&<Tasks userId={uid} runs={data.agentRuns} onClose={()=>selectSheet('settings')} refresh={refresh} retry={retry}/>}
  {sheet?.type==='generate'&&member&&<AddOutfits inspirations={data.inspirations??[]} member={member} wearMemory={wearMemory} initialAnchor={sheet.kind==='outfit'?undefined:sheetItem} fromOutfit={sheet.kind==='outfit'?sheetOutfit:undefined} initialOccasion={openSec?.tab==='outfits'&&openSec.id!=='other'?occasionGroupId(scenarios,openSec.id):''} initialWeather={weather==='Hot'||weather==='Cold'?weather:''} items={items} outfits={outfits} scenarios={scenarios} onClose={closeSheet} trigger={trigger} triggerBuild={triggerBuild} onSaved={async(id,toBuy)=>{await refresh();if(toBuy)setOwnedOnly(false);scroll.current.outfits=0;if(tab!=='outfits')changeTab('outfits');setSelection([{type:'outfit',id}])}}/>}
  {sheet?.type==='add'&&<AddComposer member={member} stage={sheet.stage??'owned'} scenarios={scenarios} items={items} runs={data.agentRuns} onClose={closeSheet} onRefresh={refresh} onRetry={retry}/>}
  {sheet?.type==='edit-item'&&sheetItem&&(()=>{const q=sheet.qid?data.questions.find(x=>x.id===sheet.qid):openQuestion(sheetItem);return <ItemForm item={sheetItem} state={sheetItem.state==='owned'?'owned':'new'} member={member} scenarios={scenarios} question={q?{text:q.body||q.title}:undefined} onClose={closeSheet} onSaved={async()=>{if(q)await request('/api/questions/'+q.id,'PATCH',{status:'answered',answerText:'Updated the item'}).catch(()=>undefined);await refresh()}}/>})()}
@@ -375,10 +376,10 @@ export function WardrobeApp({onSignOut}:{onSignOut:()=>void}){
  {toast&&<div className={'toast'+(!toast.label?' solo':'')} role="status">{toast.message}{toast.cancel&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.cancel?.()??Promise.resolve())}}>Cancel</button>}{toast.label&&<button onClick={()=>{const t=toast;setToast(null);void handle(()=>t.action?.()??Promise.resolve())}}>{toast.label}</button>}</div>}
  </div>
 }
-function Tasks({userId,runs,onClose,refresh,trigger,retry}:{userId:string;runs:ActivityRecord[];onClose:()=>void;refresh:()=>Promise<unknown>;trigger:Trigger;retry:(r:ActivityRecord)=>Promise<string>}){
+function Tasks({userId,runs,onClose,refresh,retry}:{userId:string;runs:ActivityRecord[];onClose:()=>void;refresh:()=>Promise<unknown>;retry:(r:ActivityRecord)=>Promise<string>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');try{await fn();await refresh()}catch(e){setError(String(e))}finally{setBusy(false)}};
- return <Overlay title="Tasks" onClose={onClose}><div className="wrap"><Chip onClick={()=>run(refresh)}>Refresh</Chip><Chip onClick={()=>run(()=>trigger('check_connection'))}>Test worker connection</Chip></div><FieldMessage>{error}</FieldMessage>{runs.map(r=><div className="task" key={r.id}>{runIsActive(r)?<span className="sp"/>:<span className="ok"><Icon name={r.status==='failed'?'x':'check'} size={15}/></span>}<div style={{flex:1}}><strong>{runTitle(r)}</strong><div><small>{statusLabel(r.status)}{r.status==='failed'&&taskIssueResolved(r,runs)?' · Superseded':''}{runDelayed(r)?' · Delayed':''} · {new Date(r.createdAt).toLocaleString()}</small></div><details><summary>Details</summary><p>{r.body}</p></details>{canCancelQueuedRun(r)&&<button className="chip" disabled={busy} onClick={()=>run(()=>request('/api/agents/'+r.id+'/cancel','POST',{userId}))}>Cancel queued task</button>}{['failed','dismissed'].includes(r.status)&&jobs.has(r.jobName??'')&&!taskIssueResolved(r,runs)&&<button className="chip" disabled={busy} onClick={()=>run(()=>retry(r))}>Retry</button>}</div></div>)}{!runs.length&&<div className="empty">All quiet</div>}</Overlay>
+ return <Overlay title="Tasks" onClose={onClose}><div className="wrap"><Chip onClick={()=>run(refresh)}>Refresh</Chip></div><FieldMessage>{error}</FieldMessage>{runs.map(r=><div className="task" key={r.id}>{runIsActive(r)?<span className="sp"/>:<span className="ok"><Icon name={r.status==='failed'?'x':'check'} size={15}/></span>}<div style={{flex:1}}><strong>{runTitle(r)}</strong><div><small>{statusLabel(r.status)}{r.status==='failed'&&taskIssueResolved(r,runs)?' · Superseded':''}{runDelayed(r)?' · Delayed':''} · {new Date(r.createdAt).toLocaleString()}</small></div><details><summary>Details</summary><p>{r.body}</p></details>{canCancelQueuedRun(r)&&<button className="chip" disabled={busy} onClick={()=>run(()=>request('/api/agents/'+r.id+'/cancel','POST',{userId}))}>Cancel queued task</button>}{['failed','dismissed'].includes(r.status)&&jobs.has(r.jobName??'')&&!taskIssueResolved(r,runs)&&<button className="chip" disabled={busy} onClick={()=>run(()=>retry(r))}>Retry</button>}</div></div>)}{!runs.length&&<div className="empty">All quiet</div>}</Overlay>
 }
 
 /** Dec 22: one look for every group: a name and count, two rows of tiles, and All when there are more. */

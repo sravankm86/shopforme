@@ -203,7 +203,7 @@ async function generateExtras(householdId: string, userId: string, _profile: unk
       notes = await getDb().select({ scenarioIds: inspirations.scenarioIds, note: inspirations.note, createdAt: inspirations.createdAt })
         .from(inspirations).where(and(eq(inspirations.householdId, householdId), eq(inspirations.userId, userId)))
         .orderBy(desc(inspirations.createdAt)).limit(60);
-    } catch { notes = []; } // the table arrives with schema/migrations/inspirations.sql
+    } catch { notes = []; } // a database older than Dec 26 has no inspirations table
   }
   // Dec 27 (his model): the taste bar is inspirations plus kept outfits, and an outfit "should be attempted to construct
   // with as many wardrobe items as possible". Unused items always go first; the old switch is no longer read.
@@ -2353,30 +2353,6 @@ export const generateTryonJob = inngest.createFunction(
   },
 );
 
-/** No model, shopping request, or data mutation outside the diagnostic activity row. */
-export const checkWorkerConnection = inngest.createFunction(
-  { id: 'check-worker-connection', retries: 0, idempotency: 'event.data.runId', onFailure: failRunAfterRetries('check_connection') },
-  { event: 'wardrobe/connection.check' },
-  async ({ event, step }) => {
-    const { runId, householdId, userId } = event.data as {
-      runId: string; householdId: string; userId: string;
-    };
-    return step.run('record-worker-connection', async () => {
-      await expireQueuedRuns(householdId,userId);
-      const db = getDb();
-      const [updated] = await db.update(activityLog).set({
-        status: 'succeeded', body: 'Background worker connected successfully. No AI model was called.',
-        finishedAt: new Date(),
-      }).where(and(
-        eq(activityLog.id, runId), eq(activityLog.householdId, householdId),
-        eq(activityLog.userId, userId), eq(activityLog.jobName, 'check_connection'),
-        eq(activityLog.kind, 'agent_run'), eq(activityLog.status, 'queued'),
-      )).returning({ id: activityLog.id });
-      return { completed: Boolean(updated) };
-    });
-  },
-);
-
 export const rebuildTasteJob = inngest.createFunction(
   {
     id: 'rebuild-taste',
@@ -2418,7 +2394,6 @@ export const functions = [
   buildOutfitsJob,
   discoverShoppingJob,
   generateTryonJob,
-  checkWorkerConnection,
   rebuildTasteJob,
   rebuildTasteNightlyJob,
   cleanItemPhotoJob,

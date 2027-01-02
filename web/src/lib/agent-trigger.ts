@@ -8,7 +8,6 @@ export const TriggerSchema = z.object({
     'discover_shopping',
     'generate_tryon',
     'easy_intake',
-    'check_connection',
   ]),
   retryRunId: z.string().uuid().optional(),
   scenarioId: z.string().uuid().optional(),
@@ -63,7 +62,6 @@ export const EVENT_BY_JOB = {
   discover_shopping: 'wardrobe/shopping.discover',
   generate_tryon: 'wardrobe/tryon.generate',
   easy_intake: 'wardrobe/item.intake',
-  check_connection: 'wardrobe/connection.check',
 } as const;
 
 export const TITLE_BY_JOB = {
@@ -71,7 +69,6 @@ export const TITLE_BY_JOB = {
   discover_shopping: 'Find items',
   generate_tryon: 'Generate AI try-on',
   easy_intake: 'Easy add item',
-  check_connection: 'Check worker connection',
 } as const;
 
 export function buildTriggerPayload(data: TriggerInput): Record<string, unknown> {

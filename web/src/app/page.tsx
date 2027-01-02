@@ -10,16 +10,16 @@ export default async function HomePage() {
 
   if (!session) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center bg-[var(--bg)] px-6 py-10 text-[var(--fg)]">
-        <div className="space-y-8">
-          <div className="space-y-3">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+      <main className="signin">
+        <div>
+          <div className="lead">
+            <div className="mark">
               <Icon name="spark" size={24} />
             </div>
-            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em]">
+            <h1>
               Wardrobe
             </h1>
-            <p className="text-[14px] text-[var(--muted)]">Private family closet & outfits.</p>
+            <p>Private family closet & outfits.</p>
           </div>
 
           <form
@@ -30,7 +30,6 @@ export default async function HomePage() {
           >
             <button
               type="submit"
-              className="h-12 w-full rounded-xl bg-[var(--accent)] px-4 text-[14px] font-semibold text-white transition hover:bg-[var(--accent-hover)] active:scale-[0.99]"
             >
               Continue with Google
             </button>

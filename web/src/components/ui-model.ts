@@ -51,6 +51,11 @@ export function visibleRunCount(runs:ActivityRecord[],pending:Record<string,{job
 export function hasUnseenNewPick(items:ItemRecord[],local:Set<string>,server:string[]=[]) {
   return items.some(i=>i.state==='new'&&!local.has(i.id)&&!server.includes(i.id));
 }
+/** Jan 1 (his pick "fix dot"): opening Shop marks every New item seen on this device. Returns the ids to keep, or null when nothing changed. */
+export function markShopSeen(items:ItemRecord[],local:Set<string>,max=500):string[]|null {
+  const fresh=items.filter(i=>i.state==='new'&&!local.has(i.id)).map(i=>i.id);
+  return fresh.length?[...local,...fresh].slice(-max):null;
+}
 export function profileLoadTarget(requested:string|undefined,current:string,saved:string|null) {
   return requested||current||saved||undefined;
 }
